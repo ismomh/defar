@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { Api } from '../api/api';
 import { ClientHttp } from '../api/client';
-import type { Ecran, Enregistrement, MetaPublique, MetaSession, ModeleDEcran, Reference } from '../api/types';
+import type { Ecran, Enregistrement, FormatDExport, MetaPublique, MetaSession, ModeleDEcran, Reference } from '../api/types';
 import { ContexteApplication, ContexteSocle } from '../contexte';
 import type { Formulaire } from '../ecrans/formulaire';
 import { Contenu } from '../rendu';
@@ -30,6 +30,8 @@ export interface OptionsDeBanc {
   adresse?: string;
   /** Délai des réponses de l'API simulée, en millisecondes. */
   delai?: number;
+  /** Formats que le serveur annonce savoir exporter. */
+  exports?: FormatDExport[];
 }
 
 /** Formulaire factice autour d'un enregistrement : les écritures sont des espions. */
@@ -78,10 +80,10 @@ export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): Ren
   const contexte: ContexteDEcran = {
     ref: 'atelier:banc', ecran, entite, contenu, formulaire,
     conditions: options.conditions === undefined ? {} : options.conditions,
-    selection: null, listePrincipale: { current: null }, compte: null, compter: vi.fn(), panneau: null, ouverts: new Set(), ouvrir: vi.fn(), fermer: vi.fn(), aller: vi.fn(),
+    selection: null, exportables: new Map(), compte: null, compter: vi.fn(), panneau: null, ouverts: new Set(), ouvrir: vi.fn(), fermer: vi.fn(), aller: vi.fn(),
   };
   const socle = { api: new Api(http), fournisseur: new SessionDEssai(null), publique: { name: 'essai-unitaire', auth: { mode: 'essai' }, trial: true } as unknown as MetaPublique, region: REGION };
-  const application = { cle: 'awa', session: { login: 'A001', label: 'Awa Diop', roles: ['agent'] } as unknown as MetaSession, meta: META };
+  const application = { cle: 'awa', session: { login: 'A001', label: 'Awa Diop', roles: ['agent'] } as unknown as MetaSession, meta: options.exports ? { ...META, exports: options.exports } : META };
   const memoire = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const arbre: ReactElement = (
     <Antd>

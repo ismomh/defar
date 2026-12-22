@@ -32,8 +32,14 @@ export function couper(texte) {
   return texte.slice(0, fin) + COUPE;
 }
 
-/** Au-delà de quinze chiffres significatifs, un tableur arrondirait le nombre en silence. */
-const tropPrecis = (n) => nombreEnTexte(n).replace(/[-.]/g, '').replace(/^0+|0+$/g, '').length > CHIFFRES_MAX;
+/**
+ * Au-delà de quinze chiffres significatifs, un tableur arrondirait le nombre en silence : il s'écrit en texte. Seuls
+ * comptent les chiffres que la colonne montre : les décimales de trop d'un quotient calculé (un taux) ne disent rien.
+ */
+function tropPrecis(colonne, n) {
+  const [entiere, decimales = ''] = nombreEnTexte(n).replace('-', '').split('.');
+  return `${entiere}${decimales.slice(0, colonne.scale ?? 0)}`.replace(/^0+|0+$/g, '').length > CHIFFRES_MAX;
+}
 
 /** Titre d'une colonne, avec sa devise : « Montant (XOF) ». */
 export const titreDeColonne = (c) => (c.currency ? `${c.label} (${c.currency})` : c.label);
@@ -51,7 +57,7 @@ const minutes = (heure) => Number(heure.slice(0, 2)) * 60 + Number(heure.slice(3
 export function celluleDe(colonne, valeur) {
   if (valeur === null || valeur === undefined) return colonne.kind === 'group' ? { texte: GROUPE_VIDE } : null;
   if (NOMBRES.has(colonne.type)) {
-    if (tropPrecis(valeur)) return { texte: nombreEnClair(valeur) };
+    if (tropPrecis(colonne, valeur)) return { texte: nombreEnClair(valeur) };
     return { nombre: valeur, style: colonne.type === 'integer' ? 'integer' : colonne.scale === undefined ? 'general' : `scale:${colonne.scale}` };
   }
   if (colonne.type === 'boolean') return { texte: valeur ? 'Oui' : 'Non' };

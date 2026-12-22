@@ -1577,7 +1577,10 @@ export class Moteur {
     return calculerAgregat(this, session, ref, params, options);
   }
 
-  /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
+  /**
+   * Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. C'est le premier de l'écran
+   * tel que l'utilisateur le reçoit : un tableau réservé à d'autres rôles n'impose pas son filtre au sien.
+   */
   tableauDe(session, refEcran, ref) {
     const ecran = this.modele.screens[refEcran];
     if (!ecran) introuvable(`écran inconnu : ${refEcran}`);
@@ -1593,7 +1596,7 @@ export class Moteur {
       visiter(corps.content);
       for (const c of Object.values(corps.slots ?? {})) visiter(c);
     };
-    visiter(ecran.content);
+    visiter(session.systeme ? ecran.content : filtrerContenu(ecran.content, new Set(session.roles ?? [])));
     return trouve ?? {};
   }
 

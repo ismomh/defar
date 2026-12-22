@@ -1022,11 +1022,15 @@ public final class Lecture {
         return composant.get("slots") instanceof Map<?, ?> emplacements && emplacements.values().stream().anyMatch(c -> parcourir(c, visiteur));
     }
 
-    /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
+    /**
+     * Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. C'est le premier de l'écran
+     * tel que l'utilisateur le reçoit : un tableau réservé à d'autres rôles n'impose pas son filtre au sien.
+     */
     private Map<?, ?> tableauDe(Session session, String refEcran, String ref) {
         Map<String, Object> ecran = ecran(session, refEcran);
         Map<?, ?>[] trouve = {Map.of()};
-        parcourir(ecran.get("content"), composant -> {
+        Object contenu = session.systeme() ? ecran.get("content") : Ecrans.filtrer(ecran.get("content"), new HashSet<>(session.roles()), c -> true, c -> true);
+        parcourir(contenu, composant -> {
             Object entite = composant.get("entity") != null ? composant.get("entity") : ecran.get("entity");
             boolean tableau = composant.get("bind") instanceof List<?> && ref.equals(entite) && !Valeurs.estVrai(composant.get("relation"));
             if (tableau) {

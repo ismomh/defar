@@ -244,7 +244,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
 
 ### DA-19 — Rapports : le tableau d'un écran est le rapport
-- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception) :
+- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)). **Étape 1 (export, R1 à R5) réalisée le 22 déc. 2026** (section 11 de la conception). Ismaël peut revenir sur chacune (section 10 de la conception) :
   - R1 à R5 : export Excel ou CSV fait par le serveur, depuis une liste ou une synthèse déjà dessinée, avec les droits et les filtres de l'écran ; 20 000 lignes au plus, refus au-delà, jamais un fichier coupé ; aucune formule ; écrivain fait maison, moteurs comparés sur les valeurs ;
   - R6 : délais par étape par un tableau agrégé sur les étapes décidées, jamais par personne en première version ;
   - R7 : lignes répétées d'un gabarit en nombre fixe, composition bornée à la saisie par `maxItems` ;

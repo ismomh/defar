@@ -114,6 +114,20 @@ export function tableauPrincipal(ecran: Ecran, entite: Reference, contenu?: Noeu
   return tableauxDe(ecran, contenu).find((t) => t.entite === entite && !texteDe(t.composant.attributs.relation))?.composant ?? null;
 }
 
+/**
+ * Le tableau qu'exporte un bouton « export » : celui que son attribut target désigne, sinon la première
+ * liste, à défaut la première synthèse, hors tableaux d'une relation. C'est la règle du serveur
+ * (docs/contrat-api.md, « Export d'un tableau »).
+ */
+export function tableauAExporter(contenu: Noeud[], cible?: string): Composant | null {
+  const tableaux: Composant[] = [];
+  parcourir(contenu, (composant) => {
+    if (composant.nom === 'table' && !Object.hasOwn(composant.attributs, 'relation') && (Object.hasOwn(composant.attributs, 'measure') || Array.isArray(composant.attributs.bind))) tableaux.push(composant);
+  });
+  if (cible) return tableaux.find((t) => String(t.attributs.id ?? '') === cible) ?? null;
+  return tableaux.find((t) => !Object.hasOwn(t.attributs, 'measure')) ?? tableaux[0] ?? null;
+}
+
 /** Règles citées par les attributs when d'un écran. */
 export function reglesDAffichage(contenu: Noeud[]): string[] {
   const regles = new Set<string>();

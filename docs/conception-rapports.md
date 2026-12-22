@@ -1,6 +1,6 @@
 # Rapports : export Excel, synthèses et délais par étape
 
-> **Statut :** rédigée le 22 décembre 2026 et **retenue par délégation** le même jour. Ismaël a demandé que les recommandations de ce document soient retenues sans attendre sa réponse ([registre](decisions/registre.md), section 3.4 et DA-19). Il peut revenir sur chacune des décisions ci-dessous. **Aucun code n'est écrit.**
+> **Statut :** rédigée le 22 décembre 2026 et **retenue par délégation** le même jour. Ismaël a demandé que les recommandations de ce document soient retenues sans attendre sa réponse ([registre](decisions/registre.md), section 3.4 et DA-19). Il peut revenir sur chacune des décisions ci-dessous. **L'étape 1 (export, R1 à R5) est réalisée le 22 décembre 2026** (section 11) ; les étapes 2 et 3 ne sont pas commencées.
 > **Origine :** troisième document du chantier 2, annoncé par la décision 12 de [`conception-documents.md`](conception-documents.md). Besoins : E9 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), et la section 13 de `conception-documents.md`.
 > **Place :** fin du lot L1 de la [feuille de route](feuille-de-route.md). Le pilote n'en dépend pas : son analyse range « les synthèses et l'export Excel » parmi ce qu'il ne faut pas attendre.
 
@@ -95,7 +95,7 @@ L'analyste dessine déjà une liste ou une synthèse, avec ses colonnes, son fil
 | mois, année d'une synthèse | texte, comme à l'écran (« février 2027 ») |
 
 - **Texte trop long :** Excel n'admet que 32 767 caractères par cellule. Un texte plus long est coupé et finit par « … [coupé] », et « À propos » compte les cellules touchées.
-- **Nombre trop long :** au-delà de 15 chiffres significatifs, Excel arrondit. La valeur est alors écrite en texte.
+- **Nombre trop long :** au-delà de 15 chiffres significatifs, Excel arrondit. La valeur est alors écrite en texte. Seuls comptent les chiffres que la colonne montre : un taux calculé (36,1111…, deux décimales) reste un nombre.
 - **Feuille « À propos » :** application, écran, date et heure, personne, filtres en clair, nombre de lignes, et la phrase « Ce fichier contient ce que cette personne pouvait voir à cet instant ». Un fichier transmis reste ainsi lisible hors de son contexte.
 - **Aucune formule, aucun lien, aucune macro.** Un texte qui commence par `=` est écrit comme texte (`t="inlineStr"`). L'essai le confirme : `=HYPERLINK(…)` se relit comme un texte. L'apostrophe de protection ne sert donc qu'au CSV.
 - **CSV :** même contenu que « Données », avec le format d'aujourd'hui (point-virgule, marque d'ordre des octets, formules neutralisées). Il n'a pas de feuille « À propos ».
@@ -208,3 +208,17 @@ Les choix qui engagent le plus, avec leur retour en arrière :
 2. **Pas de `.docx`** (R9). Rien n'empêche de l'ajouter.
 3. **Pas de droit « exporter »** (R2). L'ajouter ensuite retirerait un bouton à des utilisateurs qui l'ont.
 4. **20 000 lignes** (R3). Une constante, relevable après mesure.
+
+## 11. Notes de réalisation de l'étape 1
+
+Réalisée le 22 décembre 2026 dans la référence, dans `spring-react` et dans le client web. Documents à jour : [`contrat-api.md`](contrat-api.md), [`execution.md`](execution.md), [`client-web.md`](client-web.md), [`fabrication.md`](fabrication.md), [`cibles/spring-react.md`](cibles/spring-react.md).
+
+Précisions prises en route :
+
+- **Entiers sans séparateur de milliers.** Le format Excel d'un entier est `0` : une année écrite « 2 027 » serait fausse.
+- **Quinze chiffres montrés.** La règle des nombres trop longs compte les chiffres que la colonne montre. Sans cela, un taux calculé (36,1111…) devenait un texte, inutilisable dans un calcul.
+- **`when` est sans effet sur l'export.** C'est une aide de présentation, pas un droit.
+- **Synthèse vérifiée sur `conges`** et non sur `suivi-achats`, qui n'a pas de bouton d'export sur une synthèse. Le bouton de `tableau-absences` cite désormais son tableau par `target`.
+- **Onglets par rôle.** La famille `exports` a révélé un défaut plus ancien des listes, corrigé dans les deux moteurs : le paramètre `screen` prenait le premier tableau du modèle, même réservé à un autre rôle. Dans un écran à onglets par rôle (« Mes demandes », « À valider »), une personne qui ne recevait pas le premier onglet voyait donc sa liste filtrée par la règle de cet onglet, le plus souvent vide.
+
+Restent à faire : l'ouverture d'un classeur dans Excel lui-même (faite dans LibreOffice seulement), et la confirmation de la borne de 20 000 lignes au rang de charge (L4).

@@ -131,6 +131,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `list: <Entité>` | `screen`, `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` | aucune |
 | `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
 | `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
+| `export: { screen, table, filter, search }` | — | `GET /api/screens/{module}/{écran}/export?format=values` avec `table`, `q`, `filter={"rule":…}` | aucune |
 | `validate: { screen, step }` | `with`, `on` (enregistrement en modification) | `POST /api/screens/{module}/{écran}/validate?step=n` corps `with` (plus `id` de `on`) | l'instance de `on` |
 | `setting: <paramètre>` | `value`, `version` | `GET /api/settings` (pour lire la `_version` courante, sauf si l'étape donne `version`) puis `PUT /api/settings/{module}/{nom}` `{ "value", "_version" }` | aucune |
 | `import: <reprise>` | `file`, `apply` | `POST /api/imports/{module}/{nom}/check` (multipart, champ `file`) ; avec `apply: true`, puis `POST …/runs/{id}/apply` (même fichier, `plan` rendu par le contrôle) | aucune (le lot) |
@@ -152,6 +153,14 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
   ```json
   { "as": "fatou", "calendar": { "screen": "planning-salles", "component": "planning", "period": "2027-01-04/2027-01-10" },
     "expect": { "count": 2, "contains": ["point-projet", "comite-direction"], "lanes": ["Baobab", "Teranga"] } }
+  ```
+
+- `export` : exporte un tableau d'un écran (nom court ou `module:écran`) au nom du persona et juge ses valeurs canoniques ([`contrat-api.md`](contrat-api.md), « Export d'un tableau »). `table` est l'`id` du tableau (facultatif), `filter` une règle `filter`, `search` un texte. Les colonnes se nomment par leur titre, celui du fichier :
+
+  ```json
+  { "as": "khady", "export": { "screen": "tableau-absences", "table": "absences-par-service" },
+    "expect": { "count": 2, "columns": ["Service", "Demandes", "Agents absents", "Jours ouvrés"],
+                "lines": [{ "Service": "Service des études", "Demandes": 1 }] } }
   ```
 
 - `validate` : valide à blanc l'étape `step` d'un écran `wizard` (du module du scénario) ; rien n'est enregistré. Les relations de `with` sont traduites comme pour `create`. La réponse est `{ "errors": [...] }`, comparée par `errors`.
@@ -184,7 +193,9 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `document` | document de l'instance observée ([`execution.md`](execution.md), « Documents »), lu sans contrôle de droits (`POST /api/essai/observer` avec `document: { name, produced }`) : `{ "name", "produced"?, "fields" }`. `name` est le nom du document (du module de l'entité, ou `module:nom`) ; sans `produced`, les valeurs du document à la demande calculées comme le système ; avec `"produced": true`, celles jointes au dernier document figé (`valeurs.json`), et le constat échoue s'il n'y en a pas. `definitive` est comparé d'office (vrai seulement avec `produced`). Seuls les champs cités sont comparés, sur les **valeurs canoniques**, jamais sur les octets : un texte, un booléen, `null` tels quels ; le `by` d'une étape ou d'une transition par persona, `{ "persona": "moussa" }` (son nom, tel que le sert `/api/meta/session`) ; une signature `{ "image": "<sha256>" \| null, "by": { "persona": … } }` (le login du persona ; `image` comparée si elle est citée) ; un code de vérification `{ "resolves": true }` (la route de vérification le résout vers ce document) |
 | `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
-| `count` | avec `list` ou `calendar` : `total` de la liste |
+| `count` | avec `list` ou `calendar` : `total` de la liste ; avec `export` : nombre de lignes exportées |
+| `columns` | avec `export` : titres des colonnes, tous, dans l'ordre |
+| `lines` | avec `export` : lignes contenues dans le fichier, chacune par quelques valeurs (`{ titre: valeur }`) |
 | `contains`, `excludes` | avec `list` ou `calendar` : instances présentes (absentes) dans la page rendue (taille 200) |
 | `lanes` | avec `calendar` : lignes du planning, **dans l'ordre**, en même nombre : les valeurs de `lane` présentes dans la liste lue, rangées comme les groupes d'un agrégat (`ordonnerLignes`), la ligne « Non renseigné » en dernier ; chacune s'écrit par la clé métier (ou `{ "ref": nom }`) d'une relation, le code d'une énumération, la valeur, ou `null` pour « Non renseigné » |
 | `errors` | avec `validate` : ensemble exact des erreurs rendues, ordre indifférent ; chaque erreur attendue ne compare que ce qu'elle cite : `path`, `code`, `rule` (avec ou sans module), `step` (`null` : étape inconnue) ; `[]` : aucune erreur |

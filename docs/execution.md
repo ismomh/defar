@@ -146,7 +146,7 @@ Forme d'un enregistrement : [contrat, « Enregistrement »](contrat-api.md#enreg
 Ordre des traitements de `GET /api/data/{module}/{Entité}` :
 
 1. Accès à l'entité (`403`).
-2. Avec `screen` : l'écran doit exister (`404`) et appartenir à une fonctionnalité de l'utilisateur (`403`) ; on prend le premier nœud de son contenu qui a un `bind` tableau, n'a pas de `relation` et affiche l'entité (son `entity`, sinon celle de l'écran) : son `filter` (règle), son `sort` (si la requête n'en donne pas) et son `search`.
+2. Avec `screen` : l'écran doit exister (`404`) et appartenir à une fonctionnalité de l'utilisateur (`403`) ; on prend, dans l'écran tel que l'utilisateur le reçoit (sans les composants réservés à d'autres rôles, corrigé le 22 décembre 2026 : l'onglet d'un autre rôle imposait son filtre), le premier nœud qui a un `bind` tableau, n'a pas de `relation` et affiche l'entité (son `entity`, sinon celle de l'écran) : son `filter` (règle), son `sort` (si la requête n'en donne pas) et son `search`.
 3. Enregistrements non supprimés et visibles, dans l'ordre de création.
 4. Règle de filtre de l'écran.
 5. `filter` de la requête : chaque attribut cité (premier segment) doit exister (`400`) et être lisible (`403`) ; l'expression doit être traduisible en requête (`400`, [`expressions.md`](expressions.md)) ; enfin les règles qu'elle appelle, de proche en proche (`moteur.controlerReglesDuFiltre`) : inconnue, ou à implémenter d'un autre usage que `filter`, `400`. Il se combine par ET avec les droits.
@@ -169,6 +169,19 @@ Contrat et comportement garanti : [`contrat-api.md`, « Agrégat »](contrat-api
 7. Tri (textes par `localeCompare` en `fr`, sensibilité `base`, puis par code ; énumérations dans l'ordre de déclaration ; relations par `_display` puis identifiant ; vides à la fin), limite, colonnes et libellés (`colonneDeReponse`, `libelleColonne`).
 
 `calculable(session, ref, corps)` dit si un composant agrégé est calculable pour une session ; `meta.js` retire de `/api/meta/app` ceux qui ne le sont pas, `openapi.js` décrit `…/aggregate` pour chaque entité servie.
+
+### Export d'un tableau — `GET /api/screens/{module}/{écran}/export`
+
+Contrat : [`contrat-api.md`, « Export d'un tableau »](contrat-api.md#export-dun-tableau). Mise en œuvre (`src/execution/exports.js`, `src/tableaux-exportes.js`, `src/tableur/ecrire-xlsx.js`) :
+
+1. `format` (`400`), puis l'écran (`404`) et sa fonctionnalité (`403`).
+2. Le tableau, choisi dans le contenu que reçoit l'utilisateur : sans les composants réservés à d'autres rôles ni les synthèses qu'il ne peut pas calculer. Aucun : `404`.
+3. Une liste passe par `moteur.lister` sans pagination, une synthèse par `moteur.agreger` : mêmes droits, portée, filtre, tri et recherche qu'à l'écran. La règle de filtre du tableau vient du modèle : elle n'est pas soumise au contrôle des règles qu'envoie un client.
+4. La borne de 20 000 lignes se juge avant de présenter les lignes, celle de 100 colonnes ensuite (`422`, `export-too-large`).
+5. Les colonnes illisibles sont retirées comme par le client : membre à `none` qu'aucune ligne ne porte (l'approbateur désigné lit l'enregistrement entier), chemin illisible au-delà d'une relation.
+6. Les valeurs deviennent canoniques (`defar-tableau/1`, garanti par `tests/vecteurs/tableau.json`), puis un classeur ou un CSV. Dans le classeur, un entier a le format `0`, sans séparateur de milliers (une année, un matricule), un décimal et un montant le leur ; un nombre dont la colonne montre plus de quinze chiffres significatifs s'écrit en texte, parce qu'un tableur l'arrondirait.
+
+Un export ne modifie rien et n'est pas un acte : ni historique, ni événement.
 
 ## Écriture
 
@@ -656,6 +669,7 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Enregistrement | Lecture | `moteur.js` (`presenter`) |
 | Données, paramètres d'une liste | Lecture, Listes | `moteur.js` (`lister`, `lire`, `tableauDe`) |
 | Agrégat | Agrégats | `agregats.js` (`agreger`, `calculable`), `moteur.js` (`agreger`) |
+| Export d'un tableau | Export d'un tableau | `exports.js` (`tableauExporte`, `exporter`), `src/tableaux-exportes.js`, `src/tableur/ecrire-xlsx.js` |
 | Ordre des contrôles en écriture | Écriture, Validation | `moteur.js` (`creer`, `modifier`, `supprimer`, `valider`) |
 | Workflow, tâches | Workflow | `workflow.js` |
 | Notifications et fichiers | Notifications, Fichiers | `evenements.js`, `moteur.js` (`deposerFichier`, `lireFichier`) |

@@ -318,6 +318,40 @@
       }
     },
     {
+      "nom": "quotient calculé, décimal sans nombre de décimales : nombre, même au-delà de quinze chiffres",
+      "colonne": {
+        "type": "decimal"
+      },
+      "valeur": 36.11111111111111,
+      "cellule": {
+        "nombre": 36.11111111111111,
+        "style": "general"
+      }
+    },
+    {
+      "nom": "quotient calculé, à deux décimales montrées : nombre, même au-delà de quinze chiffres",
+      "colonne": {
+        "type": "decimal",
+        "scale": 2
+      },
+      "valeur": 36.11111111111111,
+      "cellule": {
+        "nombre": 36.11111111111111,
+        "style": "scale:2"
+      }
+    },
+    {
+      "nom": "décimal à nombre de décimales déclaré, au-delà de quinze chiffres : texte",
+      "colonne": {
+        "type": "decimal",
+        "scale": 3
+      },
+      "valeur": 1234567890123.456,
+      "cellule": {
+        "texte": "1234567890123,456"
+      }
+    },
+    {
       "nom": "zéros de fin non significatifs",
       "colonne": {
         "type": "integer"

@@ -6,6 +6,7 @@ import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -112,9 +113,13 @@ public final class Classeur {
         return texte.substring(0, fin) + COUPE;
     }
 
-    /** Au-delà de quinze chiffres significatifs, un tableur arrondirait le nombre en silence. */
-    private static boolean tropPrecis(BigDecimal n) {
-        return n.signum() != 0 && n.stripTrailingZeros().precision() > CHIFFRES_MAX;
+    /**
+     * Au-delà de quinze chiffres significatifs, un tableur arrondirait le nombre en silence : il s'écrit en texte. Seuls
+     * comptent les chiffres que la colonne montre : les décimales de trop d'un quotient calculé (un taux) ne disent rien.
+     */
+    private static boolean tropPrecis(Colonne colonne, BigDecimal n) {
+        BigDecimal montre = n.setScale(colonne.echelle() == null ? 0 : colonne.echelle(), RoundingMode.DOWN);
+        return montre.signum() != 0 && montre.stripTrailingZeros().precision() > CHIFFRES_MAX;
     }
 
     /** Numéro de jour d'une date dans un tableur, ou {@code null} si elle est trop ancienne. */
@@ -134,7 +139,7 @@ public final class Classeur {
         }
         if (colonne.nombre()) {
             BigDecimal n = Nombres.decimal(valeur);
-            if (tropPrecis(n)) {
+            if (tropPrecis(colonne, n)) {
                 return Cellule.de(nombreEnClair(n));
             }
             return Cellule.de(n, colonne.type().equals("integer") ? "integer" : colonne.echelle() == null ? "general" : "scale:" + colonne.echelle());

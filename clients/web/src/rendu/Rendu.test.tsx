@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { Enregistrement } from '../api/types';
 import { dessiner } from '../tests/banc';
@@ -334,5 +334,41 @@ describe('ajouts de la plateforme', () => {
     await waitFor(() => expect(container.querySelector('.df-indicateur')?.textContent).toContain('7'));
     // Compté par le serveur, sans lire de ligne.
     expect(appels.some((a) => a.includes('/aggregate') && a.includes('measure=count') && a.includes('filter={"rule":"atelier:enCours"}'))).toBe(true);
+  });
+});
+
+describe("export d'un tableau", () => {
+  const liste = { table: { bind: ['objet'], entity: 'atelier:Commande', filter: 'atelier:enCours', sort: ['-objet'] } };
+  const synthese = { table: { id: 'par-client', entity: 'atelier:Commande', group: 'client', measure: ['count'], filter: 'atelier:enCours' } };
+  const bouton = (plus: object = {}) => ({ button: { content: 'Exporter', operation: 'export', ...plus } });
+  const demandes = (appels: string[]) => appels.filter((a) => a.includes('/export'));
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('propose Excel puis CSV, et laisse au serveur la règle et le tri du tableau', async () => {
+    const { appels } = dessiner([liste, bouton()], { exports: ['xlsx', 'csv'] });
+    fireEvent.click(screen.getByRole('button', { name: /Exporter/ }));
+    expect((await screen.findAllByRole('menuitem')).map((e) => e.textContent)).toEqual(['Excel (.xlsx)', 'CSV (.csv)']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await waitFor(() => expect(demandes(appels)).toEqual(['GET /api/screens/atelier/banc/export?format=xlsx']));
+  });
+
+  it('désigne la synthèse que cite le bouton', async () => {
+    const { appels } = dessiner([liste, synthese, bouton({ target: 'par-client' })], { exports: ['xlsx', 'csv'] });
+    fireEvent.click(screen.getByRole('button', { name: /Exporter/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV (.csv)' }));
+    await waitFor(() => expect(demandes(appels)).toEqual(['GET /api/screens/atelier/banc/export?format=csv&table=par-client']));
+  });
+
+  it("écrit le CSV dans le navigateur quand le serveur n'annonce aucun format", async () => {
+    const { appels } = dessiner([liste, bouton()]);
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+    expect(demandes(appels)).toEqual([]);
+    expect(screen.queryByRole('menuitem')).toBeNull();
   });
 });
