@@ -1,4 +1,4 @@
-== accueil 7464ee24690321e0 (368 éléments)
+== accueil 28d4510484400be9 (368 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -86,10 +86,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -273,7 +273,7 @@ body [class="studio-app"]
              td
               wf-badge
                span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « — »
+             td « 1 usage »
             tr
              td « Fichiers »
               span [class="studio-petit"] « files »
@@ -367,7 +367,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin be455d87ec0ca59c (149 éléments)
+== besoin e911cf4ac8e3bda6 (149 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -457,10 +457,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -515,9 +515,9 @@ body [class="studio-app"]
         div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
          strong « Scénarios non joués »
       p
-       a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 45 scénarios »
+       a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 46 scénarios »
  noscript
-== anomalies 155b8ef3a9e0102c (155 éléments)
+== anomalies 433eedb627ea945b (155 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -607,10 +607,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -673,7 +673,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 862be4f339b51172 (280 éléments)
+== objets 7634d8ab86477931 (280 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -763,10 +763,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -954,7 +954,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles cf629be96065a03a (177 éléments)
+== cycles ca3324b0a04bac0f (177 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1044,10 +1044,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1132,7 +1132,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 71321fb31e8c343c (252 éléments)
+== ecrans 43c78ea2e0f8e37c (252 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1222,10 +1222,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1385,7 +1385,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 90a995314211e25b (331 éléments)
+== droits 784911dd2fdebcc0 (331 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1475,10 +1475,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1717,7 +1717,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 454363ac568dbe21 (149 éléments)
+== automatismes d5d5207e7d85e79c (149 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1807,10 +1807,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1867,7 +1867,7 @@ body [class="studio-app"]
          li [data-reaction="achats:signaler-fournisseur-inactif"] « Quand « Activité d'un fournisseur modifiée » survient : signaler aux acheteurs qu'un fournisseur n'est plus actif (sous condition). »
           a [href="#/modele/automatismes/achats/traiter-commandes/@reaction/signaler-fournisseur-inactif"] « Ouvrir »
  noscript
-== parametres 58dc5bd10eab67cd (160 éléments)
+== parametres 17aa61ac800b3009 (160 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1957,10 +1957,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2028,7 +2028,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 2de0eeb4e1e9240d (139 éléments)
+== structures 5a4b835fd27bb3e4 (139 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2118,10 +2118,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2168,7 +2168,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 67365be0876e14de (154 éléments)
+== assistant 5033b4d368eb8aae (154 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2258,10 +2258,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2323,7 +2323,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 4a31061b1663d640 (137 éléments)
+== propositions 705feb3d492b1c6e (137 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2413,10 +2413,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2461,7 +2461,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon c4847d8fe0273bf3 (137 éléments)
+== brouillon 6864872f94bbd2d3 (137 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2551,10 +2551,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2599,7 +2599,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle a657f794f152292f (165 éléments)
+== nouvelle 701cd7f8b2bded27 (165 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2691,10 +2691,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2765,7 +2765,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 52bb77ac23534e1b (334 éléments)
+== ecran-choisi f64b937187c53bdc (334 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2857,10 +2857,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3100,7 +3100,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
             span [class="studio-petit"] « par entrée de menu · Achats »
  noscript
-== propositions-en-attente 80ecceff5fdbbf3c (152 éléments)
+== propositions-en-attente 89e2c25de213f186 (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3190,10 +3190,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3253,7 +3253,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue d0d54778fa3bfa49 (227 éléments)
+== revue 510b432553bb4460 (227 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3348,10 +3348,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3444,7 +3444,7 @@ body [class="studio-app"]
            div [class="studio-rejeu" data-rejeu-zone=""]
             p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
             div [class="studio-rejeu-bilan est-valide" data-rejeu-bilan="" role="status"]
-             strong « 45 réussis sur 45 »
+             strong « 46 réussis sur 46 »
              span « Vos choix ne contredisent aucun scénario. »
          wf-tab [aria-labelledby="wf-42-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
@@ -3481,7 +3481,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 7afa2f189c16227d (196 éléments)
+== brouillon-ouvert a7b615d9cd157e06 (196 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3571,10 +3571,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3678,7 +3678,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 8e38e7f6bfb70ef8 (220 éléments)
+== relecture-brouillon 132f247ed092626a (220 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3773,10 +3773,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
-         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+         a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
