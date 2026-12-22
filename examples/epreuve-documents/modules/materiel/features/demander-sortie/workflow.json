@@ -23,6 +23,7 @@
       "onReject": "refuser",
       "onNoApprover": "skip",
       "excludeApprovers": ["beneficiaire"],
+      "delegation": true,
       "steps": [
         { "name": "chef", "label": "Visa du chef de service", "approver": { "role": "chef" } },
         { "name": "magasin", "label": "Visa du magasin", "approver": { "role": "magasinier" } }

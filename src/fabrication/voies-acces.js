@@ -9,7 +9,7 @@
  *    elle ou public), « droits » (rôles, portée et filtres de l'entité ou de l'élément visé) ;
  *  - controles : familles de src/fabrication/controles.js qui exercent la voie, refus compris (« anonyme » s'y ajoute
  *    d'office pour toute voie qui n'est pas anonyme : 401 sans authentification) ;
- *  - si : rubrique du modèle sans laquelle la voie n'est pas servie.
+ *  - si : rubrique du modèle sans laquelle la voie n'est pas servie ; « delegation » : un circuit qui admet un remplaçant.
  */
 export const VOIES = [
   { methode: 'GET', motif: 'meta/public', acces: 'anonyme', controles: ['anonyme'] },
@@ -52,6 +52,10 @@ export const VOIES = [
   { methode: 'GET', motif: 'imports/:module/:nom/runs/:id', acces: 'droits', controles: ['reprise'], si: 'imports' },
   { methode: 'POST', motif: 'imports/:module/:nom/runs/:id/apply', acces: 'droits', controles: ['reprise'], si: 'imports' },
   { methode: 'GET', motif: 'imports/:module/:nom/runs/:id/report', acces: 'droits', controles: ['reprise'], si: 'imports' },
+  { methode: 'GET', motif: 'replacements', acces: 'connecte', controles: ['remplacements'], si: 'delegation' },
+  { methode: 'POST', motif: 'replacements', acces: 'connecte', controles: ['remplacements'], si: 'delegation' },
+  { methode: 'GET', motif: 'replacements/candidates', acces: 'connecte', controles: ['remplacements'], si: 'delegation' },
+  { methode: 'POST', motif: 'replacements/:id/stop', acces: 'connecte', controles: ['remplacements'], si: 'delegation' },
   { methode: '*', motif: 'services/:module/:api', acces: 'droits', controles: ['voies', 'portee'] },
   { methode: '*', motif: 'services/:module/:api/:id', acces: 'droits', controles: ['voies'] },
   { methode: '*', motif: 'external/:version/:module/:api', acces: 'droits', controles: ['voies'] },
@@ -59,4 +63,6 @@ export const VOIES = [
 ];
 
 /** La voie est-elle servie pour ce modèle (rubrique si présente et non vide) ? */
-export const voieServie = (voie, modele) => !voie.si || Object.keys(modele[voie.si] ?? {}).length > 0;
+export const voieServie = (voie, modele) => (voie.si === 'delegation'
+  ? (modele.workflows ?? []).some((w) => Object.values(w.approvals ?? {}).some((c) => c.delegation))
+  : !voie.si || Object.keys(modele[voie.si] ?? {}).length > 0);

@@ -11,10 +11,12 @@ const guillemets = (t) => `« ${t} »`;
 /** Ce que montre un champ lié à une étape ou à une transition, en clair. */
 const MONTRE_ETAPE = {
   by: (x) => `nom de la personne qui a décidé l'étape ${x}`, at: (x) => `date de la décision à l'étape ${x}`,
+  onBehalfOf: (x) => `nom de la personne remplacée à l'étape ${x} (vide si personne ne l'était)`,
   outcome: (x) => `issue de l'étape ${x}`, signature: (x) => `signature (spécimen) de la personne qui a décidé l'étape ${x}`,
 };
 const MONTRE_TRANSITION = {
   by: (x) => `nom de la personne qui a déclenché la transition ${x}`, at: (x) => `date de la transition ${x}`,
+  onBehalfOf: (x) => `nom de la personne remplacée à la transition ${x} (vide si personne ne l'était)`,
   signature: (x) => `signature (spécimen) de la personne qui a déclenché la transition ${x}`,
 };
 

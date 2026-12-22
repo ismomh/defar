@@ -1,0 +1,18 @@
+{
+  "scenarios": [
+    {
+      "id": "remplacement",
+      "label": "Un approbateur absent est remplacé",
+      "steps": [
+        {
+          "as": "ibrahima",
+          "replace": {
+            "by": "mariama",
+            "from": "04/01/2027",
+            "to": "2027-01-08"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -364,9 +364,13 @@
         "attribute": "image"
       },
       "fields": {
-        "image": {
+        "multiligne": {
           "transition": "soumettre",
-          "show": "signature"
+          "show": "by"
+        },
+        "nom_ŋ": {
+          "transition": "soumettre",
+          "show": "onBehalfOf"
         }
       },
       "blank": []

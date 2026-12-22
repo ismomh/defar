@@ -66,6 +66,11 @@
           "items": { "$ref": "../imports/v1.json#/$defs/importName" },
           "uniqueItems": true,
           "minItems": 1
+        },
+        "replacements": {
+          "description": "Le rôle nomme un remplaçant pour une autre personne et arrête tout remplacement, dans les circuits de son module qui l'admettent (delegation ; docs/conception-remplacements.md, D5). Chacun nomme son propre remplaçant sans ce droit. Le rôle est sans for et, s'il porte une portée, de portée all.",
+          "const": "write",
+          "message": "seul le droit write s'accorde sur les remplacements : chacun lit et déclare les siens sans droit"
         }
       },
       "required": ["label"],

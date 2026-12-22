@@ -32,6 +32,24 @@ export const NOTIFICATIONS_INTEGREES = {
   },
 };
 
+/** Modèles intégrés de plus pour un modèle qui admet des remplaçants (docs/conception-remplacements.md, D12). */
+export const NOTIFICATIONS_DES_REMPLACEMENTS = {
+  'replacement-started': {
+    label: 'Début d\'un remplacement',
+    channels: ['inApp', 'email'],
+    subject: 'Vous remplacez {{_absent}}',
+    body: 'Du {{_from}} au {{_to}}, vous pouvez décider à la place de {{_absent}}. Demandes déjà en attente : {{_pending}}.',
+  },
+  'replacement-changed': {
+    label: 'Remplacement déclaré ou arrêté',
+    channels: ['inApp', 'email'],
+    subject: 'Remplacement de {{_absent}} par {{_replacement}}',
+    body: '{{_change}} par {{_by}}. Période prévue : du {{_from}} au {{_to}}.',
+  },
+};
+
+const modeleIntegre = (nom) => Object.hasOwn(NOTIFICATIONS_INTEGREES, nom) || Object.hasOwn(NOTIFICATIONS_DES_REMPLACEMENTS, nom);
+
 const A_UN = new Set(['manyToOne', 'oneToOne']);
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const sansVide = (objet) => Object.fromEntries(Object.entries(objet).filter(([, v]) => v !== undefined));
@@ -294,6 +312,8 @@ export function resoudreProjet(projet) {
         documents: role.documents ? role.documents.map((d) => `${M}:${d}`) : undefined,
         // Reprises que le rôle peut contrôler et appliquer (seulement s'il en cite).
         imports: role.imports ? role.imports.map((r) => `${M}:${r}`) : undefined,
+        // Remplacements d'autrui que le rôle déclare et arrête (retiré plus bas si aucun circuit du module n'en admet).
+        replacements: role.replacements,
       });
     }
 
@@ -523,6 +543,7 @@ export function resoudreProjet(projet) {
   }
 
   const essai = jeuDEssai(projet, modele, { qualifierRegle, ressources });
+  completerLesRemplacements(modele);
   return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents, reprises), essai, ressources };
 }
 
@@ -560,6 +581,23 @@ function organisation(modules) {
     module: m.nom, entity: q(o.entity), parent: o.parent, level: o.level,
     members: { entity: q(o.members.entity), structure: o.members.structure },
   });
+}
+
+/**
+ * Remplacements (docs/conception-remplacements.md, D5 et D12) : les modèles de notification qui les annoncent n'existent
+ * que si un circuit en admet, et un rôle ne garde la rubrique replacements que si un circuit de son module en admet ; un
+ * modèle qui n'emploie pas l'option reste identique.
+ */
+function completerLesRemplacements(modele) {
+  const modules = new Set(modele.workflows.filter((w) => Object.values(w.approvals).some((c) => c.delegation)).map((w) => w.module));
+  for (const role of Object.values(modele.moduleRoles)) if (role.replacements && !modules.has(role.module)) delete role.replacements;
+  if (modules.size) Object.assign(modele.notifications, notificationsDesRemplacements());
+}
+
+/** Les deux modèles de notification des remplacements, sous leur forme résolue. */
+export function notificationsDesRemplacements() {
+  return Object.fromEntries(Object.entries(NOTIFICATIONS_DES_REMPLACEMENTS)
+    .map(([id, def]) => [id, { id, builtin: true, entity: null, event: null, screen: null, ...def }]));
 }
 
 /**
@@ -677,6 +715,8 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
       allowSelfApproval: Boolean(c.allowSelfApproval),
       // Personnes écartées (business-lifecycle 2.6.0) : présent seulement si le circuit en déclare ; requiert excludedApprovers/1.
       excludeApprovers: c.excludeApprovers,
+      // Remplacement d'un approbateur absent (2.7.0) : { role } si un rôle est exigé du remplaçant ; requiert delegation/1.
+      delegation: !c.delegation ? undefined : c.delegation === true ? {} : { role: `${M}:${c.delegation.role}` },
       steps: c.steps.map((s) => sansVide({
         name: s.name,
         label: s.label,
@@ -718,7 +758,7 @@ export function resoudreEtape(M, e, { qualifierRegle, citerFichierDImport }) {
     if (x.emitted) x.emitted = x.emitted.map(q);
     if (x.called) x.called = x.called.map((c) => (c.service ? { ...c, service: q(c.service) } : c));
     for (const cle of ['notified', 'emailed']) {
-      if (x[cle]) x[cle] = x[cle].map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
+      if (x[cle]) x[cle] = x[cle].map((n) => ({ to: n.to, template: modeleIntegre(n.template) ? n.template : `${M}:${n.template}` }));
     }
     etape.expect = x;
   }

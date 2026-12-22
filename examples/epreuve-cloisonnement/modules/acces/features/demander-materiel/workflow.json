@@ -24,6 +24,7 @@
       "mode": "sequential",
       "onReject": "refuser",
       "onNoApprover": "block",
+      "delegation": { "role": "responsable-materiel" },
       "steps": [
         {
           "label": "Gestionnaire des moyens du site du demandeur", "approver": { "role": "gestionnaire-materiel" },

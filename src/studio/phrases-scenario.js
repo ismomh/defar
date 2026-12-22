@@ -19,7 +19,7 @@ export const nomLisible = (nom) => `“${String(nom).replace(/-/g, ' ')}”`;
 
 /** Gestes que le studio sait écrire (section 6.2) ; les autres se lisent et se suppriment. */
 export const GESTES_ECRITS = ['transition', 'create', 'update', 'delete', 'read', 'list', 'wait'];
-const GESTES = [...GESTES_ECRITS, 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'emit'];
+const GESTES = [...GESTES_ECRITS, 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'replace', 'emit'];
 /** Constats que le studio sait écrire (section 6.3). */
 export const ATTENTES_ECRITES = ['values', 'refused', 'awaiting', 'count', 'notified', 'can', 'cannot'];
 
@@ -50,6 +50,7 @@ const REFUS = {
   min: 'une valeur est trop petite', max: 'une valeur est trop grande', minLength: 'un texte est trop court', maxLength: 'un texte est trop long', pattern: 'un texte n\'a pas la forme demandée', format: 'une valeur n\'a pas la forme demandée',
   after: 'une date vient trop tôt par rapport à une autre', before: 'une date vient trop tard par rapport à une autre', notInPast: 'une date est passée', between: 'une valeur est hors des limites', greaterThan: 'une valeur est trop petite par rapport à une autre',
   expr: 'un contrôle de l\'objet n\'est pas respecté', rule: 'une règle n\'est pas respectée', cycle: 'l\'enregistrement dépendrait de lui-même', range: 'la valeur est hors des bornes', conflict: 'quelqu\'un d\'autre l\'a modifié entre-temps',
+  self: 'une personne ne se remplace pas elle-même', noEffect: 'le remplaçant n\'est admis par aucun circuit',
   'import-closed': 'la fenêtre de reprise est fermée', 'import-has-rejections': 'le fichier a des lignes refusées',
 };
 /** Raisons proposées à la saisie : { valeur, libelle }, dans l'ordre de la section 6.3. */
@@ -195,6 +196,7 @@ function phraseDuGeste(x, etape, e) {
     case 'validate': return `vérifie l'étape ${etape.validate.step} de l'écran ${g(x.ecran(etape.validate.screen))}, sans enregistrer${deuxPoints(valeursEnClair(x, e, etape.with))}`;
     case 'setting': { const r = resoudre(etape.setting, x.module); const p = x.lire(`modules/${r.module}/settings.json`)?.settings?.[r.nom]; return `${verbe('règle', 'régler')} le paramètre ${g(x.L.parametre(r.module, r.nom))} à ${p?.enum ? x.L.codeEnumeration(r.module, p.enum, etape.value) : x.valeur(null, '', etape.value)}`; }
     case 'import': { const r = resoudre(etape.import, x.module); return `${etape.apply ? verbe('contrôle puis applique', 'appliquer') : verbe('contrôle', 'contrôler')} la reprise ${g(x.lire(`modules/${r.module}/imports.json`)?.imports?.[r.nom]?.label ?? r.nom)} avec le fichier ${g(etape.file)}`; }
+    case 'replace': { const r = etape.replace; const pour = r.for ? ` de ${x.persona(r.for)}` : ''; return r.stop ? `${verbe('met fin', 'mettre fin')} au remplacement${pour} par ${x.persona(r.by)}` : `${verbe('nomme', 'nommer')} ${x.persona(r.by)} remplaçant${pour}, du ${dateLisible(r.from)} au ${dateLisible(r.to)}`; }
     case 'emit': { const r = resoudre(etape.emit, x.module); return `L'événement ${g(x.L.evenement(r.module, r.nom))} arrive de l'extérieur${etape.on ? `, à propos de ${x.designe(etape.on)}` : ''}${etape.with ? deuxPoints(Object.entries(etape.with).map(([k, v]) => `${k} = ${x.valeur(null, '', v)}`).join(', ')) : ''}`; }
     default: return 'fait un geste que cette version ne connaît pas';
   }
@@ -227,7 +229,7 @@ function phrasesDesAttentes(x, etape, e) {
   if (a.called) dire('called', a.called.length ? `appel sortant : ${enListe(a.called.map((c) => [c.service ?? 'service', c.operation, c.timeout ? 'sans réponse' : c.status && `réponse ${c.status}`, ISSUES_D_APPEL[c.outcome]].filter(Boolean).join(', ')))}` : 'aucun appel sortant');
   if (a.history) {
     const entrees = Array.isArray(a.history) ? a.history : a.history.last ?? [];
-    dire('history', `historique${Array.isArray(a.history) ? '' : ', en dernier'} : ${enListe(entrees.map((h) => [h.transition ? g(h.transitionLabel ?? x.transition(e, h.transition)) : h.stepLabel ? `décision ${g(h.stepLabel)}` : ACTES[h.kind] ?? h.kind, h.by?.persona ? `par ${x.persona(h.by.persona)}` : h.by?.system ? 'par le système' : ''].filter(Boolean).join(' '))) || 'aucun acte'}`);
+    dire('history', `historique${Array.isArray(a.history) ? '' : ', en dernier'} : ${enListe(entrees.map((h) => [h.transition ? g(h.transitionLabel ?? x.transition(e, h.transition)) : h.stepLabel ? `décision ${g(h.stepLabel)}` : ACTES[h.kind] ?? h.kind, h.by?.persona ? `par ${x.persona(h.by.persona)}` : h.by?.system ? 'par le système' : '', h.onBehalfOf?.persona ? `en remplacement de ${x.persona(h.onBehalfOf.persona)}` : ''].filter(Boolean).join(' '))) || 'aucun acte'}`);
   }
   if (a.document) {
     const r = resoudre(String(a.document.name), e?.module ?? x.module);

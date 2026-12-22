@@ -62,8 +62,9 @@
     },
     "controleur-materiel": {
       "label": "Contrôleur des moyens",
-      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire.",
+      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire ; nomme le remplaçant d'un gestionnaire absent.",
       "scope": "all",
+      "replacements": "write",
       "features": ["demander-materiel", "gerer-equipements"],
       "entities": { "DemandeMateriel": "read", "Equipement": "read" }
     }

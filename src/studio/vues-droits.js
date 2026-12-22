@@ -112,6 +112,8 @@ function matrice(avant, apres, module, La, Lb) {
   // lancer (rubrique imports de roles.json), seulement quand un rôle du module, avant ou après, en a.
   const reprisesDe = (x) => (Array.isArray(x?.imports) ? x.imports : []);
   const avecReprises = [...Object.values(ra), ...Object.values(rb)].some((x) => reprisesDe(x).length);
+  // Gestion des remplacements d'approbateurs (rubrique replacements), de même.
+  const avecRemplacements = [...Object.values(ra), ...Object.values(rb)].some((x) => x?.replacements);
   const libelleReprise = (esp, n) => esp.fichiers.get(`modules/${module}/imports.json`)?.imports?.[n]?.label ?? n;
   const [lireA, lireB] = avecPortee ? [lecteurAvecCatalogue(avant), lecteurAvecCatalogue(apres)] : [];
   // Libellés des structures du jeu d'essai : « réservé à « Site Nord » » plutôt que la clé (la clé reste en info-bulle).
@@ -142,9 +144,13 @@ function matrice(avant, apres, module, La, Lb) {
       const texte = (x, esp) => (x ? reprisesDe(x).map((n) => libelleReprise(esp, n)).join(', ') || null : null);
       ligne.reprises = { avant: texte(a, avant), apres: texte(b, apres), marque: a === undefined || b === undefined || egal([...reprisesDe(a)].sort(), [...reprisesDe(b)].sort()) ? null : 'modification' };
     }
+    if (avecRemplacements) {
+      const texte = (x) => (x?.replacements ? 'Oui' : null);
+      ligne.remplacements = { avant: texte(a), apres: texte(b), marque: a === undefined || b === undefined || texte(a) === texte(b) ? null : 'modification' };
+    }
     return ligne;
   });
-  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}), ...(avecReprises ? { avecReprises } : {}) };
+  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}), ...(avecReprises ? { avecReprises } : {}), ...(avecRemplacements ? { avecRemplacements } : {}) };
 }
 
 /** Lignes rôle × entité, avant et après, pour une entité dont les droits changent. */

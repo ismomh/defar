@@ -25,6 +25,8 @@
         "visa_magasin": { "step": "visas.magasin", "show": "by" },
         "issue_magasin": { "step": "visas.magasin", "show": "outcome" },
         "visa_magasin_signature": { "step": "visas.magasin", "show": "signature" },
+        "visa_chef_pour": { "step": "visas.chef", "show": "onBehalfOf" },
+        "visa_magasin_pour": { "step": "visas.magasin", "show": "onBehalfOf" },
         "statut_document": { "status": true },
         "code": { "verification": true }
       },

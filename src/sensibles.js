@@ -172,6 +172,11 @@ function roles(c, module, a, b, depart, sortir) {
       const verbe = !q.lire ? 'ne voit plus' : !p.lire && !(q.create || q.update || q.delete) ? 'peut voir' : sens === 'plus' && ['create', 'update', 'delete'].some((k) => q[k] && !p[k]) ? 'peut modifier' : !egal(p.filtre, q.filtre) && sens !== 'autre' ? (sens === 'plus' ? 'voit davantage de' : 'voit moins de') : sens === 'plus' ? 'peut faire plus sur' : sens === 'moins' ? 'peut faire moins sur' : 'n\'a plus les mêmes droits sur';
       sortir({ nature: 'droit', sens, titre: `${quel} ${verbe} ${objetDit}`, avant: dire(ea[e], c.avant), apres: dire(eb[e], c.apres), pourquoi: sens === 'plus' ? 'Des personnes pourront faire ce qu\'elles ne pouvaient pas.' : sens === 'moins' ? 'Des personnes ne pourront plus faire ce qu\'elles faisaient.' : 'Ce que ces personnes peuvent faire change dans les deux sens.', ref });
     }
+    if (Boolean(ra.replacements) !== Boolean(rb.replacements)) {
+      const plus = Boolean(rb.replacements);
+      const [sans, avec] = ['Ne nomme de remplaçant que pour sa propre absence.', 'Peut nommer un remplaçant pour tout approbateur du module.'];
+      sortir({ nature: 'droit', sens: plus ? 'plus' : 'moins', titre: `${quel} ${plus ? 'peut' : 'ne peut plus'} nommer un remplaçant à la place d'une personne absente`, avant: plus ? sans : avec, apres: plus ? avec : sans, pourquoi: plus ? 'Ces personnes pourront choisir qui décide à la place d\'une autre.' : 'Des personnes ne pourront plus faire ce qu\'elles faisaient.', ref });
+    }
     const LISTES = [
       ['features', 'fonctionnalite', (x, n) => `la fonctionnalité ${guillemets(x.L.fonctionnalite(module, n))}`, 'ouvrir'],
       ['settings', 'parametre', (x, n) => `le paramètre ${guillemets(x.L.parametre(module, n))}`, 'modifier'],
@@ -370,6 +375,11 @@ function circuit(c, module, entite, _a, _b, pa, pb, quel, ref, sortir) {
   if ((pa.quorum ?? 'all') === 'all' && pb.quorum === 'any') dit(`${quel} se contente d'une seule décision`, 'toutes les personnes désignées décident', 'une seule suffit', 'Une demande pourra passer sans l\'accord de tous.');
   if (pa.onNoApprover !== 'skip' && pb.onNoApprover === 'skip') dit(`${quel} saute une étape sans approbateur`, 'l\'étape attend', 'l\'étape est sautée', 'Une demande pourra passer sans décision.');
   if (!pa.allowSelfApproval && pb.allowSelfApproval) dit(`${quel} permet de décider de sa propre demande`, 'l\'auteur d\'une demande ne la décide pas', 'l\'auteur peut la décider lui-même', 'Une personne pourra approuver ce qu\'elle a demandé.');
+  if (!egal(pa.delegation || false, pb.delegation || false)) {
+    const qui = (x, d) => (!d ? 'personne d\'autre ne décide à la place d\'un approbateur absent' : d === true ? 'tout utilisateur qu\'il choisit' : `un porteur du rôle ${guillemets(x.L.role(module, d.role))} qu\'il choisit`);
+    if (pb.delegation === true || (pb.delegation && !pa.delegation)) dit(`${quel} admet ${pa.delegation ? 'n\'importe quel remplaçant' : 'qu\'un approbateur absent soit remplacé'}`, qui(c.avant, pa.delegation), qui(c.apres, pb.delegation), 'Une personne que le circuit ne désigne pas pourra décider.');
+    else if (pb.delegation && pa.delegation !== true) dit(`${quel} n'admet plus les mêmes remplaçants`, qui(c.avant, pa.delegation), qui(c.apres, pb.delegation), 'Les personnes qui peuvent remplacer ne seront plus les mêmes.', 'autre');
+  }
   const leves = liste(pa.excludeApprovers).filter((x) => !liste(pb.excludeApprovers).includes(x));
   if (leves.length) dit(`${quel} n'écarte plus une personne concernée`, `ne décide jamais : ${enumerer(leves.map((m) => c.avant.L.membre(module, entite, m)))}`, 'peut décider si le circuit la désigne', 'Une personne pourra décider d\'une demande qui la concerne.');
 }

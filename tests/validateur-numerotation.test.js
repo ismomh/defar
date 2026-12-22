@@ -186,7 +186,7 @@ describe('validation des références séquentielles', () => {
       }
     });
 
-    test('contrainte ~2.4.0 de business-lifecycle : le catalogue n\'offre que 2.6.0, la dépendance est refusée (version-incompatible)', () => {
+    test('contrainte ~2.4.0 de business-lifecycle : le catalogue n\'offre que 2.7.0, la dépendance est refusée (version-incompatible)', () => {
       const r = verifier((p) => { for (const d of [p.app.modules.catalog, mat(p).module.dependencies]) for (const c of d ?? []) if (c.name === 'business-lifecycle') c.version = '~2.4.0'; });
       assert.equal(r.valide, false, formaterAnomalies(r.anomalies));
       assert.ok(r.anomalies.some((x) => x.code === 'version-incompatible'), formaterAnomalies(r.anomalies));
