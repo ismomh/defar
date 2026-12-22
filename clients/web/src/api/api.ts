@@ -2,7 +2,7 @@
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
   Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, FichierRecu, MetaApplication, MetaPublique, MetaSession, Notification, Page,
-  ListeDesReprises, LotDeReprise, Parametre, ParametresDeListe, ParametresDAgregat, ParametresDExport, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
+  Acteur, ListeDesReprises, LotDeReprise, NouveauRemplacement, Parametre, ParametresDeListe, ParametresDAgregat, ParametresDExport, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Remplacement, Tache, Valeurs,
 } from './types';
 
 /** « module:Nom » → { module, nom }. */
@@ -185,6 +185,26 @@ export class Api {
 
   async nombreDeTaches(signal?: AbortSignal): Promise<number> {
     return (await this.http.get<{ count: number }>('/tasks/count', undefined, signal)).count;
+  }
+
+  // ---- remplacements (routes servies seulement si un circuit admet un remplaçant)
+  /** Remplacements donnés et reçus par l'utilisateur ; geres : ceux des modules dont il gère les remplacements. */
+  remplacements(parametres: { page?: number; size?: number; geres?: boolean } = {}, signal?: AbortSignal): Promise<Page<Remplacement>> {
+    return this.http.get('/replacements', { page: parametres.page, size: parametres.size, scope: parametres.geres ? 'managed' : undefined }, signal);
+  }
+
+  nommerUnRemplacant(corps: NouveauRemplacement): Promise<Remplacement> {
+    return this.http.post('/replacements', corps);
+  }
+
+  arreterUnRemplacement(id: string): Promise<Remplacement> {
+    return this.http.post(`/replacements/${segment(id)}/stop`);
+  }
+
+  /** Personnes de l'annuaire dont le nom contient le texte (deux lettres au moins) ; absente : la personne à remplacer. */
+  async candidatsAuRemplacement(q: string, parametres: { absente?: boolean; modules?: string[] } = {}, signal?: AbortSignal): Promise<Acteur[]> {
+    const requete = { q, role: parametres.absente ? 'absent' : undefined, modules: parametres.modules?.length ? parametres.modules.join(',') : undefined };
+    return (await this.http.get<{ items: Acteur[] }>('/replacements/candidates', requete, signal)).items;
   }
 
   // ---- paramètres applicatifs (routes servies seulement si le modèle en déclare)
