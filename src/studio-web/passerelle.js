@@ -23,6 +23,7 @@ import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, PO
 import { pageEssai, POLITIQUE_ESSAI } from './page-essai.js';
 import { copierModele, MODELES } from './modeles.js';
 import { ancreSure, creerPositions } from './positions.js';
+import { creerPublications, lirePhrase } from './publications.js';
 import { creerProcessus, environnementDUnProjet } from './processus.js';
 import { creerRelais } from './relais-ia.js';
 import { creerResumes } from './resumes.js';
@@ -38,7 +39,7 @@ const COOKIE_ESSAI = 'defar-essai';
 const FICHIERS_ESSAI = ['/pages.css', '/theme.js', '/entree.js', '/essai.js'];
 const EXTRAIRE = fileURLToPath(new URL('./extraire.js', import.meta.url));
 const CORPS_MAX = 64 * 1024;
-const PHRASE_MAX = 200;
+const NOM_MAX = 200;
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8' };
 const SURS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
 /** En-têtes propres à une liaison, ou que la passerelle est seule à poser : jamais transmis. */
@@ -78,14 +79,6 @@ async function lireJson(req) {
   return corps;
 }
 
-/** Phrase d'une version : une ligne. */
-function lirePhrase(v) {
-  const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
-  if (!t) throw new Refus(400, 'dites en une phrase ce que cette version change', 'phrase-attendue');
-  if (t.length > PHRASE_MAX) throw new Refus(400, `phrase trop longue (${PHRASE_MAX} caractères au plus)`);
-  return t.replace(/[\u0000-\u001f\u007f]/g, '');
-}
-
 export function creerPasserelle(config) {
   const { limites } = config;
   const registre = ouvrirRegistre(config);
@@ -95,12 +88,14 @@ export function creerPasserelle(config) {
   const sessionsEssai = creerMagasin({ duree: limites.session, inactivite: limites.sessionInactive });
   const billets = creerMagasin({ duree: 60 * 1000 });
   // Les pages ouvertes sur le projet apprennent aussitôt que la main a changé.
-  const mains = creerMains({ ...config, surChangement: (projet, e) => { for (const f of flux) if (f.projet === projet) f.pousser('main', e); } });
+  const pousser = (projet, type, donnees) => { for (const f of flux) if (f.projet === projet) f.pousser(type, donnees); };
+  const mains = creerMains({ ...config, surChangement: (projet, e) => pousser(projet, 'main', { ...e, demande: registre.demande(projet) }) });
   const libWf = libWfLocale(config.wf);
   if (config.wf && !libWf) throw new Error('DEFAR_WF : wf.js et wf.css introuvables');
   const relais = config.ia ? creerRelais(config) : null;
   const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, relais });
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
+  const publications = creerPublications({ registre, revisions, mains, processus, appeler, prevenir: (projet) => pousser(projet, 'contexte', {}) });
   const resumes = creerResumes({ donnees: config.donnees, calculer: resumer });
   const positions = creerPositions(config);
   const flux = new Set(); // flux ouverts : { projet, valide, couper, pousser }
@@ -138,7 +133,7 @@ export function creerPasserelle(config) {
   async function projetsVus(personne) {
     const siens = registre.projetsDe(personne.id);
     await resumes.aJour(siens.map((p) => p.id));
-    return siens.map((p) => ({ ...p, main: mains.lire(p.id), resume: resumes.lire(p.id) }));
+    return siens.map((p) => ({ ...p, main: mains.lire(p.id), resume: resumes.lire(p.id), demande: registre.demande(p.id) }));
   }
 
   /** Crée un projet vide ou à partir d'un modèle de départ : jamais publié, un premier brouillon ouvert, et la main à son auteur. */
@@ -258,12 +253,12 @@ export function creerPasserelle(config) {
         ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible, version })) } : {}),
       });
     }
-    if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
-    const corps = regle.acte === 'publier' ? await lireJson(req) : null;
+    const phrase = regle.acte === 'publier' ? lirePhrase((await lireJson(req)).phrase) : null;
+    prendreLaMain(projet, personne, { garderLaDemande: regle.acte === 'publier' });
     return ecrireDans(projet, personne, regle.acte, async () => {
       const cible = await processus.ouvrir(projet);
       if (regle.acte === 'assistant') { relais.noterLanceur(projet, personne.id); registre.journaliser('conversation', { par: personne, projet }); }
-      if (regle.acte === 'publier') return publier(res, { cible, projet, personne, corps });
+      if (regle.acte === 'publier') { const r = await publications.publier(projet, personne, phrase, cible); return json(res, r.status, r.corps); }
       if (regle.brouillon) {
         const etat = await appeler(cible, 'GET', '/api/brouillon');
         if (!etat.corps.ouvert) await appeler(cible, 'POST', '/api/brouillon/ouvrir', { nom: 'Brouillon ouvert depuis le studio' }, personne);
@@ -280,6 +275,12 @@ export function creerPasserelle(config) {
   }
   const moteurVu = (corps, projet, personne) => { const raison = assistantEmpeche(projet, personne); return { ...corps, ...(raison ? { disponible: false, raison } : {}) }; };
 
+  /** Prend ou garde la main pour une écriture ; ce qui était demandé à la publication n'est plus ce que l'on relirait. */
+  function prendreLaMain(projet, personne, { garderLaDemande = false } = {}) {
+    if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
+    if (!garderLaDemande) publications.annuler(projet);
+  }
+
   /** Écriture d'une personne, à son tour : le droit et la main sont revus, une publication interrompue est terminée. */
   const ecrireDans = (projet, personne, acte, f) => enFile(projet, async () => {
     if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), acte)) throw new Refus(404, 'projet introuvable');
@@ -287,24 +288,6 @@ export function creerPasserelle(config) {
     await revisions.terminer(projet);
     try { return await f(); } finally { resumes.prevoir(projet); }
   });
-
-  /** Publication : le brouillon est écrit dans le projet, puis une version est faite au nom de la personne. */
-  async function publier(res, { cible, projet, personne, corps }) {
-    const ouvert = (await appeler(cible, 'GET', '/api/brouillon')).corps.ouvert;
-    const phrase = corps.phrase === undefined ? (ouvert?.nom ?? 'Publication').slice(0, PHRASE_MAX) : lirePhrase(corps.phrase);
-    const liberer = processus.occuper(cible.projet);
-    try {
-      let r = null;
-      const faite = await revisions.publier(projet, { par: personne, phrase }, async () => {
-        // Interrompu ici, le projet peut être écrit ou non : l'intention reste, et la prochaine écriture tranche.
-        try { r = await appeler(cible, 'POST', '/api/brouillon/publier', {}, personne); } catch { throw new Refus(503, 'la publication a été interrompue : rechargez la page pour voir où elle en est', 'projet-indisponible'); }
-      });
-      if (r.status >= 300) return json(res, r.status, r.corps);
-      registre.journaliser('publication', { par: personne, projet });
-      const [version] = faite ? await revisions.lister(projet, { limite: 1 }) : [null];
-      return json(res, 200, { ...r.corps, version });
-    } finally { liberer(); }
-  }
 
   /** Réponse de « Essayer » ou des maquettes : l'adresse locale devient un billet à usage unique vers l'adresse d'essai. */
   function adresseDEssai(corps, { sorte, personne, projet, cible, version }) {
@@ -388,7 +371,7 @@ export function creerPasserelle(config) {
     const droit = registre.droit(projet, personne.id);
     if (!droit) throw new Refus(404, 'projet introuvable');
     if (!permet(droit, 'importer')) throw new Refus(403, 'seul un responsable peut importer dans ce projet', 'droit-insuffisant');
-    if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
+    prendreLaMain(projet, personne);
     return avecArchive(req, (source, { fichiers, ignores, anomalies }) => ecrireDans(projet, personne, 'importer', async () => {
       const cible = await processus.ouvrir(projet);
       const nom = 'Import d\'une archive';
@@ -406,6 +389,12 @@ export function creerPasserelle(config) {
       return { corps: { versions: await revisions.lister(projet) } };
     }
     if (quoi === 'changements' && req.method === 'GET') {
+      if (recherche.get('depuis') === 'brouillon') {
+        return revisions.avecContenu(projet, id, async (apres) => {
+          const cible = await processus.ouvrir(projet);
+          return { corps: { depuis: 'brouillon', ...await processus.demander(cible.projet, 'comparer', { apres }) } };
+        });
+      }
       const depuis = recherche.get('depuis') ?? await revisions.precedente(projet, id);
       if (!depuis) return { corps: { depuis: null, changements: [] } };
       return revisions.avecContenu(projet, depuis, (avant) => revisions.avecContenu(projet, id, async (apres) => {
@@ -416,16 +405,40 @@ export function creerPasserelle(config) {
     if (quoi === 'repartir' && req.method === 'POST') {
       if (!permet(droit, 'publier')) throw new Refus(403, 'seul un responsable peut repartir d\'une version', 'droit-insuffisant');
       await lireJson(req);
+      prendreLaMain(projet, personne);
       return ecrireDans(projet, personne, 'publier', () => revisions.avecContenu(projet, id, async (source) => {
         const cible = await processus.ouvrir(projet);
         const version = (await revisions.lister(projet, { limite: 10000 })).find((v) => v.id === id);
         const demande = `Reprise de la version ${version.numero} : ${version.phrase}`;
-        const r = await processus.demander(cible.projet, 'repartir', { source, nom: demande.slice(0, PHRASE_MAX), demande, acteur: personne });
+        const r = await processus.demander(cible.projet, 'repartir', { source, nom: demande.slice(0, NOM_MAX), demande, acteur: personne });
         registre.journaliser('version-reprise', { par: personne, projet, version: id });
         return { status: 201, corps: r };
       }));
     }
     throw new Refus(404, 'introuvable');
+  }
+
+  /** Page « Publier », demande de publication, et règle « une autre personne publie ». */
+  async function servirPublication(req, [, projet, quoi], personne) {
+    const droit = registre.droit(projet, personne.id);
+    if (!droit) throw new Refus(404, 'projet introuvable');
+    const exiger = (acte, message) => { if (!permet(droit, acte)) throw new Refus(403, message, 'droit-insuffisant'); };
+    const geste = `${req.method} ${quoi}`;
+    if (geste === 'GET publication') return { corps: await publications.etat(projet, personne) };
+    if (geste === 'POST demande') {
+      const phrase = lirePhrase((await lireJson(req)).phrase);
+      exiger('modifier', 'votre droit sur ce projet ne permet pas de demander sa publication');
+      return ecrireDans(projet, personne, 'modifier', async () => ({ status: 201, corps: { demande: await publications.demander(projet, personne, phrase) } }));
+    }
+    if (geste === 'DELETE demande') { publications.retirer(projet, personne, droit); return { corps: { retiree: true } }; }
+    if (geste === 'POST reglages') {
+      const corps = await lireJson(req);
+      exiger('gerer', 'seul un responsable règle la publication du projet');
+      registre.definirReglages(projet, corps, personne);
+      pousser(projet, 'contexte', {});
+      return { corps: registre.reglages(projet) };
+    }
+    throw new Refus(405, 'méthode non permise');
   }
 
   /** Lien à transmettre à la personne ; il n'est montré qu'ici, une fois. */
@@ -478,7 +491,8 @@ export function creerPasserelle(config) {
       if (!droit) throw new Refus(404, 'projet introuvable');
       if (m[2]) { positions.noter(personne.id, m[1], await lireJson(req)); return { corps: { note: true } }; }
       const [version] = await revisions.lister(m[1], { limite: 1 });
-      return { corps: { ...registre.projet(m[1]), droit, assistant: Boolean(relais) && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
+      const { autrePersonne } = registre.reglages(m[1]);
+      return { corps: { ...registre.projet(m[1]), droit, autrePersonne, demande: registre.demande(m[1]), assistant: Boolean(relais) && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
@@ -503,11 +517,13 @@ export function creerPasserelle(config) {
       else if (corps.action === 'prendre' || corps.action === 'reprendre') {
         const exige = corps.action === 'prendre' ? 'modifier' : 'publier';
         if (!permet(droit, exige)) throw new Refus(403, corps.action === 'prendre' ? 'votre droit sur ce projet ne permet pas de le modifier' : 'seul un responsable peut reprendre la main', 'droit-insuffisant');
-        if (corps.action === 'prendre') mains.prendre(projet, personne);
-        else { const avant = mains.reprendre(projet, personne); registre.journaliser('main-reprise', { par: personne, projet, ...(avant ? { a: avant } : {}) }); }
+        if (corps.action === 'prendre') prendreLaMain(projet, personne);
+        else { publications.annuler(projet); const avant = mains.reprendre(projet, personne); registre.journaliser('main-reprise', { par: personne, projet, ...(avant ? { a: avant } : {}) }); }
       } else throw new Refus(400, 'action attendue : prendre, rendre ou reprendre');
       return { corps: { main: mains.lire(projet) } };
     }
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(publication|demande|reglages)$/.exec(chemin);
+    if (m) return servirPublication(req, m, personne);
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/versions(?:\/([0-9a-f]{40})\/(changements|repartir))?$/.exec(chemin);
     if (m) return servirVersions(req, m, { personne, recherche });
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/membres\/(u[0-9a-f]{12})$/.exec(chemin);

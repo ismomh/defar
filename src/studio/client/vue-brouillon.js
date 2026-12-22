@@ -1,6 +1,7 @@
 // Studio, client : brouillon (étapes et retours en arrière, changements par rapport au projet, publier, abandonner).
 import * as S from '../interface.js';
 import { cellule, date, echapper, entete, page, pluriel } from './commun.js';
+import { boutonPublier, noteDeDemande } from './contexte.js';
 import { etat } from './etat.js';
 
 // ---- Brouillon ----------------------------------------------------------------------------------
@@ -123,14 +124,14 @@ ${historique}`);
     <wf-button ghost icon="list-check" href="#/besoin">Jouer les scénarios</wf-button>
   </div>
   <hr>
-  <wf-button primary icon="upload" data-action="brouillon-publier"${v.erreurs ? ' disabled' : ''}>Publier dans le projet</wf-button>
+  ${boutonPublier(v.erreurs)}
   <wf-input data-motif="brouillon" label="Motif (en cas d'abandon, facultatif)" value="${echapper(etat.motifs.brouillon ?? '')}"></wf-input>
   <wf-button danger icon="trash" data-action="brouillon-abandonner">Abandonner le brouillon</wf-button>
   <p class="studio-petit">Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique.</p>
 </aside>`;
   return page(`${entete(`Brouillon « ${f.nom} »`, `Brouillon ${f.id} · ouvert le ${date(f.ouvert)} · le projet n'est pas touché tant que vous ne publiez pas`)}
 <div class="studio-deux-colonnes">
-  <div class="studio-page-principale">${alerteHorsEtapes(b.horsEtapes)}${carteEtapes(b)}${historique}</div>
+  <div class="studio-page-principale">${noteDeDemande()}${alerteHorsEtapes(b.horsEtapes)}${carteEtapes(b)}${historique}</div>
   ${aside}
 </div>`);
 }

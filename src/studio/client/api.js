@@ -29,6 +29,18 @@ async function demanderA(adresse, options = {}) {
 
 /** Route propre au Studio Web (/studio/…), hors du projet : jamais appelée en local. */
 export const appelerStudio = (methode, adresse, corps) => appelerA(methode, adresse, corps);
+/** Fichier d'une route du Studio Web, enregistré par le navigateur ; rend son nom. */
+export async function telechargerStudio(adresse) {
+  const r = await demanderA(adresse);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`);
+  const nom = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'projet.zip';
+  const lien = document.createElement('a');
+  lien.href = URL.createObjectURL(await r.blob());
+  lien.download = nom;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 60000);
+  return nom;
+}
 export const appeler = (methode, chemin, corps) => appelerA(methode, adresseApi(chemin), corps);
 async function appelerA(methode, adresse, corps) {
   const r = await demanderA(adresse, {

@@ -52,6 +52,8 @@
 
 ### Publication et versions
 
+> **Étape faite le 22 décembre 2026** (captures 26 à 33). Différences avec la maquette : la barre du haut ne dit pas « 1 scénario en échec » (la page Publier et la liste des versions le disent) ; le fichier exporté porte le numéro de la version (`<projet>-v3.zip`) ; l'icône du menu « Versions » est une horloge ; deux versions du même jour se distinguent par leur heure ; la phrase « Version publiée » s'affiche en bandeau au-dessus du titre. La case « Faire publier par une autre personne » viendra avec l'écran « Membres » : sa route et son refus sont faits. « Importer dans ce projet » viendra avec l'import.
+
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
 | Demande de publication | Absent | demander avec une phrase, retirer, voir. Demander rend la main ; une saisie ou une reprise de la main annule la demande |
@@ -106,7 +108,7 @@
 
 ## 3. Suite du lot L3 à reprendre
 
-« Repartir de cette version » ramène aussi l'ancienne liste des renommages (`renames.json`). À la mise à jour d'une application en service, des données pourraient ne plus suivre leur nouveau nom. Le brouillon le signale déjà en clair. À corriger avec l'étape « Publication et versions ».
+« Repartir de cette version » ramène aussi l'ancienne liste des renommages (`renames.json`). À la mise à jour d'une application en service, des données pourraient ne plus suivre leur nouveau nom. Le brouillon le signalait déjà en clair. **Corrigé le 22 décembre 2026** : la reprise garde les renommages déjà faits et ajoute les renommages inverses.
 
 ## 4. Remplissage, pas des écarts
 

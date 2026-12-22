@@ -13,7 +13,9 @@ export function vueAccueil() {
   const tous = (f) => p.modules.flatMap(f);
   const enAttente = etat.propositions.filter((x) => x.statut === 'en attente');
   const v = p.validation;
+  const demande = etat.projetWeb?.droit === 'responsable' ? etat.projetWeb.demande : null;
   const aTraiter = [
+    ...(demande ? [lienLigne('#/publier', 'inbox', `${demande.par.nom} demande la publication`, `« ${demande.phrase} »`, true)] : []),
     ...enAttente.map((x) => lienLigne(`#/propositions/${x.id}`, 'inbox', `Relire la proposition ${x.id}`, [x.demande, x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à trancher` : 'aucun point à trancher', x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : ''].filter(Boolean).join(' · '), true)),
     ...(v.erreurs ? [lienLigne('#/anomalies', 'warning', `Corriger ${pluriel(v.erreurs, 'erreur')}`, 'Le modèle ne peut pas être publié tant qu\'il en reste.')] : []),
     ...(p.brouillon ? [lienLigne('#/brouillon', 'git-branch', `Brouillon « ${p.brouillon.nom} »`, `${pluriel(p.brouillon.etapes ?? 0, 'étape')} · à essayer, puis publier ou abandonner`)] : []),

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/renames/v1.json",
   "title": "Renommages",
-  "description": "Renommages faits sur le projet par l'outillage (fichier renames.json, à la racine du projet, versionné ; docs/conception-mise-a-jour.md, M2). Une cible y lit qu'une entité, un membre, un paramètre applicatif ou un document a changé de nom, pour garder ses données à la mise à jour d'une application en service. Les lignes sont dans l'ordre où les renommages ont été faits ; une ligne ne se retire pas. Le fichier n'est écrit que par l'opération renommer.",
+  "description": "Renommages faits sur le projet par l'outillage (fichier renames.json, à la racine du projet, versionné ; docs/conception-mise-a-jour.md, M2). Une cible y lit qu'une entité, un membre, un paramètre applicatif ou un document a changé de nom, pour garder ses données à la mise à jour d'une application en service. Les lignes sont dans l'ordre où les renommages ont été faits ; une ligne ne se retire pas. Le fichier n'est écrit que par l'opération renommer et, dans le Studio Web, par la reprise d'une version antérieure, qui ajoute les renommages inverses.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },

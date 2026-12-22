@@ -16,8 +16,8 @@ const TRACES = {
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01', jouer: 'M7 4.5v15l12-7.5z',
 };
 const trace = (nom, taille = 18) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[nom]}"></path></svg>`;
-const heure = (iso) => { const d = new Date(iso); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
-const jour = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+export const heure = (iso) => { const d = new Date(iso); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
+export const jour = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const prenom = (nom) => nom.split(' ')[0];
 const initiales = (nom) => nom.split(/[\s.@-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
 const adresse = () => `/studio/projets/${etat.projetWeb.id}`;
@@ -60,7 +60,7 @@ function panneauContexte(q) {
   const texte = aMoi ? 'Les autres membres lisent et essaient pendant ce temps. La main se rend d\'elle-même après 30 minutes sans saisie.'
     : droit === 'lecteur' ? 'Votre droit sur ce projet est Lecteur : vous lisez et vous essayez.'
       : main ? (droit === 'responsable' ? `Dernière saisie à ${heure(main.derniere)}. En tant que responsable, vous pouvez reprendre la main.` : 'Vous lisez et vous essayez. Un avis vous le dira dès que la main se libérera.')
-        : `${b ? 'Votre première saisie prend la main.' : 'Votre première saisie ouvre un brouillon et prend la main.'}${b ? ' Vous pouvez aussi la prendre maintenant.' : ''}`;
+        : `${b ? 'Votre première saisie prend la main.' : 'Votre première saisie ouvre un brouillon et prend la main.'}${b ? ' Vous pouvez aussi la prendre maintenant.' : ''}${etat.projetWeb.demande ? ' Cela annule la demande de publication en attente.' : ''}`;
   const geste = aMoi ? ['rendre', 'Rendre la main'] : main && droit === 'responsable' ? ['confirmer', 'Reprendre la main…'] : !main && droit !== 'lecteur' && b ? ['prendre', 'Prendre la main'] : null;
   return `<section class="studio-bulle" aria-label="Version et prise en main">
 <div><h2 class="studio-bulle-sur">Ce que vous voyez</h2><p><strong>${echapper(q.nom)}</strong></p><p class="studio-petit">${echapper(q.origine)}</p>${b ? '<p><a href="#/brouillon" data-web-lien>Voir les étapes du brouillon</a></p>' : ''}</div>
@@ -105,6 +105,16 @@ ${suite}
 <div class="studio-menu-web">${bouton('compte', menu === 'compte', `<span class="studio-avatar" aria-hidden="true">${echapper(initiales(moi.nom))}</span>`, `class="studio-ctl" aria-label="Compte de ${echapper(moi.nom)}"`)}${menu === 'compte' ? menuCompte() : ''}</div>`;
 }
 
+/** Publier le brouillon : d'un geste dans le studio local ; par la page « Publier » dans le Studio Web. */
+export function boutonPublier(erreurs) {
+  const w = etat.projetWeb;
+  if (!w) return `<wf-button primary icon="upload" data-action="brouillon-publier"${erreurs ? ' disabled' : ''}>Publier dans le projet</wf-button>`;
+  if (w.droit === 'lecteur') return '';
+  const libelle = w.droit === 'responsable' ? (w.demande ? 'Relire et publier' : 'Publier…') : w.demande ? 'Voir la demande' : 'Demander la publication…';
+  return `<wf-button primary icon="upload" href="#/publier">${libelle}</wf-button>`;
+}
+export const noteDeDemande = () => { const d = etat.projetWeb?.demande; return d ? `<p class="studio-note est-info">${echapper(d.par.nom)} demande la publication : « ${echapper(d.phrase)} ».</p>` : ''; };
+
 /** Raison de la lecture, en tête d'une fiche. */
 export function raisonLecture() {
   const { main, droit } = etat.projetWeb;
@@ -116,19 +126,18 @@ export function raisonLecture() {
 // ---- Après chaque dessin -----------------------------------------------------------------------------------------
 
 /** Gestes qui écrivent, hors des surfaces de saisie (celles-ci suivent enLecture d'elles-mêmes). */
-const ECRITURES = ['accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'refaire-assistant', 'annuler-saisie', 'refaire-saisie', 'approuver-rendu', 'brouillon-abandonner', 'brouillon-ouvrir', 'brouillon-publier', 'brouillon-revenir', 'brouillon-revenir-confirmer', 'conv-envoyer', 'conv-arreter', 'hypothese-confirmer', 'hypothese-rejet-saisir', 'hypothese-rejeter', 'preparer', 'proposer', 'revue-brouillon-demander', 'revue-demander', 'revue-retour', 'revue-retour-saisir', 'deposer-fichier-import', 'deposer-gabarit'];
-const DE_RESPONSABLE = ['brouillon-publier'];
+const ECRITURES = ['accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'refaire-assistant', 'annuler-saisie', 'refaire-saisie', 'approuver-rendu', 'brouillon-abandonner', 'brouillon-ouvrir', 'brouillon-revenir', 'brouillon-revenir-confirmer', 'conv-envoyer', 'conv-arreter', 'hypothese-confirmer', 'hypothese-rejet-saisir', 'hypothese-rejeter', 'preparer', 'proposer', 'revue-brouillon-demander', 'revue-demander', 'revue-retour', 'revue-retour-saisir', 'deposer-fichier-import', 'deposer-gabarit'];
 
 export function apresDessin() {
   if (!etat.projetWeb) return;
   const lecture = lectureWeb();
   for (const b of racine.querySelectorAll('[data-action]')) {
     const a = b.dataset.action;
-    const ferme = ECRITURES.includes(a) && (lecture || (DE_RESPONSABLE.includes(a) && etat.projetWeb.droit !== 'responsable'));
+    const ferme = ECRITURES.includes(a) && lecture;
     if (ferme && !b.hasAttribute('disabled')) {
       b.setAttribute('disabled', '');
       b.setAttribute('data-verrou', '');
-      b.title = lecture === 'main' ? `${etat.projetWeb.main.nom} modifie ce projet` : lecture ? 'Votre droit sur ce projet est Lecteur' : 'Seul un responsable du projet peut publier';
+      b.title = lecture === 'main' ? `${etat.projetWeb.main.nom} modifie ce projet` : 'Votre droit sur ce projet est Lecteur';
     } else if (!ferme && b.hasAttribute('data-verrou')) for (const x of ['disabled', 'data-verrou', 'title']) b.removeAttribute(x);
   }
   remettreAvis();
@@ -167,18 +176,20 @@ function avertir() {
   } else retirerAvis('main');
 }
 
-/** Événement « main » du flux : { cause, main, de }. */
-export function surMain({ cause, main, de }) {
+/** Événement « main » du flux : { cause, main, de, demande }. */
+export function surMain({ cause, main, de, demande }) {
   const w = etat.projetWeb;
   if (!w) return;
   const jeLAvais = de?.id === w.moi.id;
   if (cause === 'reprise' && jeLAvais) { garderSaisie(); avisReprise = { le: main.depuis }; } else if (!main || main.id === w.moi.id) avisReprise = null;
   const n = etat.projet?.brouillon?.etapes ?? 0;
-  avisLibre = !main && !jeLAvais && de ? {
+  // Une demande de publication en attente ne s'accompagne pas d'une offre de prendre la main : cela l'annulerait.
+  avisLibre = !main && !demande && !jeLAvais && de ? {
     titre: cause === 'liberee' ? 'La main est libre' : `${de.nom} a rendu la main`,
     texte: `${cause === 'liberee' ? `${de.nom} n'a rien saisi depuis 30 minutes. ` : ''}${n > 1 ? `Le brouillon garde ses ${pluriel(n, 'étape')}. ` : ''}Vous pouvez continuer à partir de là.`,
   } : null;
   w.main = main;
+  w.demande = demande;
   if (menu === 'confirmation') menu = null;
   // Le champ interrompu est rendu en lecture, avec la valeur du brouillon.
   if (cause === 'reprise' && jeLAvais) { contenuPerime(); dessiner(); } else redessiner();

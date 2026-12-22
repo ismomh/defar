@@ -17,6 +17,8 @@ const STUDIO = { id: 'studio', nom: 'Studio defar' };
 const DOMAINE = 'studio.invalid';
 const REGLAGES = ['core.hooksPath=/dev/null', 'core.fsmonitor=false', 'core.autocrlf=false', 'core.symlinks=false', 'commit.gpgsign=false', 'core.quotePath=false'].flatMap((r) => ['-c', r]);
 const SHA = /^[0-9a-f]{40}$/;
+/** Ligne de fin du message d'une version : ce que la publication n'a pas pu vérifier, sans l'empêcher. */
+const MENTION = 'Scenarios-en-echec';
 const signature = (nom) => nom.replace(/[<>\u0000-\u001f\u007f]/g, ' ').trim() || 'Inconnu';
 
 export function creerRevisions({ donnees, dossierDuProjet }) {
@@ -36,10 +38,10 @@ export function creerRevisions({ donnees, dossierDuProjet }) {
 
   const existeDepot = (projet) => existsSync(join(dossierDuProjet(projet), '.git', 'HEAD'));
   /** Révision de l'état du projet, s'il a changé ; rend vrai si elle est faite. */
-  async function reviser(projet, { par, phrase, date }) {
+  async function reviser(projet, { par, phrase, echecs = 0, date }) {
     await git(projet, ['add', '--all', '--', '.']);
     if (!(await git(projet, ['status', '--porcelain', '--untracked-files=no'])).trim()) return false;
-    await git(projet, ['commit', '--quiet', '--no-verify', '--cleanup=verbatim', '-m', phrase], { par, date });
+    await git(projet, ['commit', '--quiet', '--no-verify', '--cleanup=verbatim', '-m', phrase, ...(echecs ? ['-m', `${MENTION}: ${echecs}`] : [])], { par, date });
     return true;
   }
 
@@ -59,16 +61,16 @@ export function creerRevisions({ donnees, dossierDuProjet }) {
   async function terminer(projet) {
     const fichier = intentionDe(projet);
     if (!existsSync(fichier)) return null;
-    const { par, phrase, date } = JSON.parse(readFileSync(fichier, 'utf8'));
+    const { par, phrase, echecs, date } = JSON.parse(readFileSync(fichier, 'utf8'));
     // Le verrou termine d'abord une écriture du projet laissée en plan.
-    const fait = await sousVerrou(dossierDuProjet(projet), { ecrivain: 'studio web' }, () => reviser(projet, { par, phrase, date }));
+    const fait = await sousVerrou(dossierDuProjet(projet), { ecrivain: 'studio web' }, () => reviser(projet, { par, phrase, echecs, date }));
     rmSync(fichier, { force: true });
     return fait;
   }
 
   const analyser = (sortie) => sortie.split('\0').filter(Boolean).map((l) => {
-    const [id, nom, courriel, date, ...phrase] = l.replace(/^\n/, '').split('\u001f');
-    return { id, par: { id: courriel.replace(`@${DOMAINE}`, ''), nom }, date: new Date(date).toISOString(), phrase: phrase.join('\u001f') };
+    const [id, nom, courriel, date, echecs, ...phrase] = l.replace(/^\n/, '').split('\u001f');
+    return { id, par: { id: courriel.replace(`@${DOMAINE}`, ''), nom }, date: new Date(date).toISOString(), phrase: phrase.join('\u001f'), ...(Number(echecs) ? { echecs: Number(echecs) } : {}) };
   });
 
   async function connue(projet, id) {
@@ -99,11 +101,11 @@ export function creerRevisions({ donnees, dossierDuProjet }) {
      * Publie : `ecrire()` écrit le projet et rend vrai si c'est fait. Un changement fait hors du studio depuis la
      * dernière version (atelier d'un développeur) a d'abord la sienne, pour ne pas être attribué à la personne.
      */
-    async publier(projet, { par, phrase }, ecrire) {
+    async publier(projet, { par, phrase, echecs = 0 }, ecrire) {
       await terminer(projet);
       await preparer(projet, STUDIO);
       if (await publie(projet)) await sousVerrou(dossierDuProjet(projet), { ecrivain: 'studio web' }, () => reviser(projet, { par: STUDIO, phrase: 'Modifications faites hors du studio', date: new Date().toISOString() }));
-      transaction(join(donnees, 'studio'), (tx) => tx.ecrireJson(intentionDe(projet), { par: { id: par.id, nom: par.nom }, phrase, date: new Date().toISOString() }), { ecrivain: 'studio web' });
+      transaction(join(donnees, 'studio'), (tx) => tx.ecrireJson(intentionDe(projet), { par: { id: par.id, nom: par.nom }, phrase, ...(echecs ? { echecs } : {}), date: new Date().toISOString() }), { ecrivain: 'studio web' });
       await ecrire();
       return terminer(projet);
     },
@@ -111,7 +113,7 @@ export function creerRevisions({ donnees, dossierDuProjet }) {
     async lister(projet, { limite = 200 } = {}) {
       if (!existeDepot(projet) || !await publie(projet)) return [];
       const total = Number(await git(projet, ['rev-list', '--count', 'HEAD']));
-      const lues = analyser(await git(projet, ['log', '-z', `--max-count=${limite}`, '--format=%H%x1f%an%x1f%ae%x1f%aI%x1f%s']));
+      const lues = analyser(await git(projet, ['log', '-z', `--max-count=${limite}`, `--format=%H%x1f%an%x1f%ae%x1f%aI%x1f%(trailers:key=${MENTION},valueonly,separator=%x2C)%x1f%s`]));
       return lues.map((v, i) => ({ numero: total - i, ...v }));
     },
     connue,

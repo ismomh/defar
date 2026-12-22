@@ -88,6 +88,8 @@ export const sansAssistant = () => Boolean(etat.projetWeb && !etat.projetWeb.ass
  */
 export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles'];
 const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
+/** Pages du Studio Web seulement (publication.js) : dans le studio local, leur adresse ouvre la vue d'ensemble. */
+const PAGES_WEB = { '/publier': 'publier', '/versions': 'versions' };
 
 /**
  * Route de l'ancre : { vue, … }. Groupe « Modèle » : { vue, element } où element est l'élément de l'adresse (null
@@ -144,5 +146,5 @@ export const route = () => {
     const element = elementDeLAdresse(`#${h}`);
     return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };
   }
-  return { vue: PAGES_SIMPLES[h] ?? 'accueil' };
+  return { vue: PAGES_SIMPLES[h] ?? (etat.projetWeb ? PAGES_WEB[h] : null) ?? 'accueil' };
 };

@@ -93,7 +93,10 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `GET /studio/projets/<p>/archive[?version=<id>]` | membre |
 | `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
 | `POST /studio/projets/<p>/importer` (corps `application/zip`) | responsable ; brouillon à relire, refusé si un brouillon est ouvert |
-| `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
+| `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, obligatoire, 120 caractères au plus) | responsable |
+| `GET /studio/projets/<p>/publication` | membre |
+| `POST`, `DELETE /studio/projets/<p>/demande` (`{ phrase }`) | demander : concepteur ; retirer : son auteur ou un responsable |
+| `POST /studio/projets/<p>/reglages` (`{ autrePersonne }`) | responsable ; inscrit au journal |
 | `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) ; page `/mot-de-passe` | toute personne admise |
 | `POST /studio/reconnexion` (`{ identifiant, motDePasse }`) : session expirée, sans quitter la page ouverte ; `429` avec `attente` (secondes) après trop d'essais | sans session, depuis une page du studio |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
@@ -113,6 +116,15 @@ Dans un projet, la barre du haut (`src/studio/client/contexte.js`) dit quel brou
 - Une saisie en cours au moment d'une reprise est gardée dans l'onglet (`sessionStorage`), jamais envoyée. Elle peut être copiée, puis remise d'un clic quand la main est libre, à condition que son champ n'ait pas changé.
 - Un lecteur, ou toute personne qui n'a pas la main, voit les fiches en lecture avec la raison ; publier est réservé au responsable. Ce sont des aides : la passerelle refuse de toute façon (table de `droits.js`).
 - L'assistant n'apparaît que pour une personne autorisée. Le thème choisi (`src/studio-web/client/theme.js`) reste dans le navigateur.
+
+## Publier et versions
+
+Dans le Studio Web, « Publier » est une page (`src/studio/client/publication.js`) : ce qui change depuis la version de référence, l'état du modèle et des scénarios, puis la phrase de la version. Une erreur du modèle bloque ; un scénario en échec ne bloque pas, mais la version en garde la mention.
+
+- **Demander.** Un concepteur demande la publication avec une phrase, et rend la main. Le responsable voit la demande sur l'accueil et dans le projet. Une saisie ou une prise de main l'annule.
+- **Publier** rend aussi la main et clôt la demande.
+- **Faire publier par une autre personne** : réglage du projet, éteint au départ. Allumé, qui a modifié le brouillon ne peut pas le publier, responsable compris ; il demande.
+- **Versions** compare une version à une autre ou au brouillon, l'exporte, ou en repart. Les renommages faits depuis ne sont pas oubliés : leurs inverses s'ajoutent à `renames.json`.
 
 ## Versions et Git
 
@@ -144,4 +156,4 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 `src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-essai.test.js` la page d'essai dans un navigateur (demande `clients/web/dist`) ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-essai.test.js` la page d'essai dans un navigateur (demande `clients/web/dist`) ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web-publication.test.js` la demande, la publication, la règle de l'autre personne, les versions et leur parcours à deux navigateurs ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

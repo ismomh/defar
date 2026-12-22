@@ -107,7 +107,8 @@ test('dans deux navigateurs : la main reprise pendant une saisie, la saisie gard
 
     // Rendue par Awa : Moussa en est averti et la prend d'un clic. Publier reste au responsable.
     await a.goto(`${banc.config.adresse}/p/gestion-salles/#/brouillon`);
-    await a.locator('wf-button[data-action="brouillon-publier"][data-verrou]').waitFor();
+    await a.getByRole('link', { name: 'Demander la publication…' }).waitFor();
+    assert.equal(await a.locator('wf-button[data-action="brouillon-publier"]').count(), 0);
     await contexte(a).click();
     await a.getByRole('button', { name: 'Rendre la main' }).click();
     await m.getByRole('heading', { name: 'Awa Exemple a rendu la main' }).waitFor();

@@ -2,9 +2,10 @@
 // Captures du Studio Web pour la documentation et la comparaison à la maquette UX-E, en thème clair et sombre :
 //   node scripts/capturer-studio-web.mjs [--wf <clone de wf>] [--sortie docs/captures/studio-web]
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
-// Playwright. Étapes 1 à 3 bis du travail P7 : connexion et mots de passe, accueil et création, barre de
-// contexte et prise en main, essai (`3bis`, demande clients/web/dist). `--etape 3` : cette étape seule.
-import { mkdirSync } from 'node:fs';
+// Playwright. Étapes 1 à 4 du travail P7 : connexion et mots de passe, accueil et création, barre de
+// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4). `--etape 3` : cette
+// étape seule.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -190,6 +191,70 @@ try {
       await essayer();
       await prendre('25-essai-vide');
       await contexte.close();
+    }
+  }
+
+  // Étape 4 : demander, publier, versions ; un projet par thème.
+  if (themes('4').length) {
+    for (const [n, nom] of [['moussa', 'Moussa Exemple'], ['fatou', 'Fatou Exemple']]) if (!banc.registre.personnes().some((p) => p.identifiant.startsWith(n))) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom });
+    for (const [theme, colorScheme] of themes('4')) {
+      const id = await banc.installer('conges', { moussa: 'responsable', awa: 'concepteur', fatou: 'lecteur' }, theme === 'clair' ? 'Congés de la direction' : 'Congés de l\'agence');
+      const [{ page: awa, contexte: c1 }, { page: moussa, contexte: c2 }] = [await session('awa', { colorScheme }), await session('moussa', { colorScheme })];
+      const prendre = async (n, page, options = {}) => { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80, ...options }); };
+      const ouvrir = async (page, ancre) => { await page.goto(`${adresse}/p/${id}/${ancre}`); await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert'); };
+      const decrire = async (page, texte) => {
+        await ouvrir(page, '#/modele/objets/conges/DemandeConge');
+        const champ = page.locator('[data-modele-detail] textarea').first();
+        await champ.fill(texte);
+        const enregistree = page.waitForResponse((r) => r.url().endsWith('/api/saisies'));
+        await champ.blur();
+        await enregistree;
+      };
+      const publier = async (page) => { await page.getByRole('button', { name: 'Publier…' }).click(); await page.getByRole('button', { name: 'Publier la version' }).click(); await page.getByText('Version publiée').waitFor(); };
+
+      await awa.request.get(`${adresse}/studio/projets/${id}/versions`); // première version : l'état installé
+      await decrire(awa, 'Absence demandée par un agent.');
+      await ouvrir(awa, '#/publier');
+      await awa.locator('.studio-controles').waitFor();
+      await awa.locator('#publier-phrase').fill('Décrit la demande de congé');
+      await prendre('26-demander', awa);
+      await awa.getByRole('button', { name: 'Demander la publication' }).click();
+      await awa.getByText('Publication demandée').waitFor();
+      await prendre('27-demandee', awa);
+      await ouvrir(moussa, '#/');
+      await moussa.getByRole('link', { name: /demande la publication/ }).waitFor();
+      await prendre('28-demande-recue', moussa);
+      await ouvrir(moussa, '#/publier');
+      await moussa.locator('.studio-controles').waitFor();
+      await prendre('29-publier', moussa);
+      await publier(moussa);
+
+      // Un scénario change d'attente : la version portera son échec.
+      await decrire(moussa, 'Absence demandée par un agent. Un justificatif est demandé au-delà de trois jours.');
+      const scenarios = join(banc.donnees, 'projets', id, '.defar/brouillon/projet/modules/conges/features/saisir-demandes/scenarios.json');
+      writeFileSync(scenarios, readFileSync(scenarios, 'utf8').replace('"joursOuvres": 5', '"joursOuvres": 9'));
+      await ouvrir(moussa, '#/publier');
+      await moussa.locator('.studio-controles').waitFor();
+      await moussa.locator('#publier-phrase').fill('Demande un justificatif au-delà de trois jours');
+      await moussa.getByRole('button', { name: 'Publier…' }).click();
+      await moussa.setViewportSize({ width: 1440, height: 960 });
+      await prendre('30-publier-confirmation', moussa);
+      await moussa.setViewportSize({ width: 1440, height: 820 });
+      await moussa.getByRole('button', { name: 'Publier la version' }).click();
+      await moussa.locator('.studio-versions .studio-puces li').first().waitFor();
+      await prendre('31-versions', moussa);
+      await moussa.getByRole('button', { name: /Version de départ/ }).click();
+      await moussa.getByRole('button', { name: 'Repartir de cette version…' }).click();
+      await moussa.getByText('Comparaison…').waitFor({ state: 'detached' });
+      await prendre('32-repartir', moussa);
+
+      await decrire(moussa, 'Absence demandée par un agent, avec son justificatif.');
+      await moussa.evaluate((p) => fetch(`/studio/projets/${p}/reglages`, { method: 'POST', headers: { 'x-defar-jeton': '', 'content-type': 'application/json' }, body: '{"autrePersonne":true}' }), id);
+      await ouvrir(moussa, '#/publier');
+      await moussa.getByText('un autre responsable publiera').waitFor();
+      await moussa.setViewportSize({ width: 390, height: 844 });
+      await prendre('33-autre-personne-telephone', moussa, { fullPage: true });
+      await Promise.all([c1.close(), c2.close()]);
     }
   }
 } finally { await navigateur.close(); await banc.fermer(); }

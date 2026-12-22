@@ -14,6 +14,7 @@ import { ecrirePersonaDansLAdresse, etat, racine, route } from './etat.js';
 import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
 import { choisirPremierePersona, filtrerPersonas } from './personne.js';
+import { quitterLaPage } from './publication.js';
 import { fermerRecherche } from './recherche.js';
 import { demarrerSeance } from './seance.js';
 import { filtrerChoix, lireChamp, rechargerFormulaire, saisirChamp } from './saisie.js';
@@ -218,6 +219,7 @@ document.addEventListener('input', (ev) => {
 window.addEventListener('hashchange', () => {
   const garderMessage = etat.garderMessage;
   etat.garderMessage = false;
+  quitterLaPage();
   etat.retourDemande = null;
   etat.rejet = null;
   etat.saisieRetour = false;

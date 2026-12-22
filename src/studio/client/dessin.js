@@ -8,6 +8,7 @@ import { PAGES, conteneursDesZones, gabarit, nommerReperes, zones } from './cadr
 import { VUES_MODELE, etat, racine, route } from './etat.js';
 import { demarrerHorloge, majConversation, saisieEnCours } from './flux.js';
 import { ficheDe, lireFiches } from './modele.js';
+import { lireLaPage, vuePublier, vueVersions } from './publication.js';
 import { vueAccueil } from './vue-accueil.js';
 import { vueAnomalies } from './vue-anomalies.js';
 import { vueAssistant } from './vue-assistant.js';
@@ -31,7 +32,7 @@ import { vueStructures } from './vue-structures.js';
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
-  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin,
+  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, publier: vuePublier, versions: vueVersions,
   objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
@@ -326,4 +327,5 @@ export async function charger({ garderMessage = false, siChange = false, differe
   chargerApercuModele();
   chargerApercuDocument();
   chargerEssaiReprise();
+  lireLaPage();
 }

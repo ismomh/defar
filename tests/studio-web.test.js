@@ -186,7 +186,7 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal((await qui.moussa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'reprendre' })).corps.main.nom, 'Moussa Exemple');
     assert.equal((await saisie(qui.awa)).status, 409, 'Awa a perdu la main');
     assert.ok((await qui.moussa.appeler('GET', `${P}/api/brouillon`)).corps.etapes.length, 'son travail est gardé');
-    const publie = await qui.moussa.appeler('POST', `${P}/api/brouillon/publier`);
+    const publie = await qui.moussa.appeler('POST', `${P}/api/brouillon/publier`, { phrase: 'Ajoute une note à la salle' });
     assert.equal(publie.status, 200, publie.texte);
     assert.notEqual(source('gestion-salles', 'modules/reservations/domain.json'), avant);
     await qui.moussa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
@@ -196,7 +196,7 @@ describe('Studio Web : projets, membres et travail', () => {
   test('la publication est une version, au nom de qui publie, et chaque acte dit sa personne', async () => {
     const V = '/studio/projets/gestion-salles/versions';
     const { versions } = (await qui.fatou.appeler('GET', V)).corps;
-    assert.deepEqual(versions.map((v) => [v.numero, v.par.nom, v.phrase]), [[2, 'Moussa Exemple', 'Modifications de « Salle »'], [1, 'Studio defar', 'Version de départ']]);
+    assert.deepEqual(versions.map((v) => [v.numero, v.par.nom, v.phrase]), [[2, 'Moussa Exemple', 'Ajoute une note à la salle'], [1, 'Studio defar', 'Version de départ']]);
     const changements = (await qui.fatou.appeler('GET', `${V}/${versions[0].id}/changements`)).corps;
     assert.equal(changements.depuis, versions[1].id);
     assert.match(changements.changements[0].resume, /Note/);

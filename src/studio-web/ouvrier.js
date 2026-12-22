@@ -3,8 +3,9 @@
 // versions, que le studio local n'a pas, sont demandés par message : ils n'occupent que le processus de leur projet.
 import { avecActeur } from '../acteur.js';
 import { moteurApi } from '../assistant/moteurs/api.js';
-import { repartirDUneVersion } from '../assistant/brouillon.js';
+import { brouillonOuvert, dossierBrouillon, repartirDUneVersion } from '../assistant/brouillon.js';
 import { comparer } from '../comparaison.js';
+import { ErreurEdition } from '../edition.js';
 import { ouvrirEspace } from '../espace.js';
 import { demarrerStudio } from '../studio/serveur.js';
 
@@ -22,9 +23,11 @@ const moteur = assistant ? { ...moteurApi({ cle: assistant.cle, base: assistant.
 const studio = await demarrerStudio(dossier, { catalogue, wf, moteur, acteurs: true });
 const lire = (d) => ouvrirEspace(d, { catalogue, tolerant: true });
 
+const brouillon = () => { if (!brouillonOuvert(dossier)) throw new ErreurEdition('aucun brouillon ouvert'); return dossierBrouillon(dossier); };
+
 const COMMANDES = {
-  /** Changements d'une version à l'autre, en phrases. */
-  comparer: ({ avant, apres }) => ({ changements: comparer(lire(avant), lire(apres)).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),
+  /** Changements d'une version à l'autre, en phrases ; sans `avant`, depuis le brouillon ouvert. */
+  comparer: ({ avant = brouillon(), apres }) => ({ changements: comparer(lire(avant), lire(apres)).filter((c) => c.fichier !== 'renames.json').map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),
   /** Fin de l'essai d'une personne. */
   quitterEssai: ({ personne }) => studio.quitterEssai(personne),
   /** Brouillon ouvert avec le contenu d'une version antérieure ou d'une archive. */

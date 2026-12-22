@@ -11,7 +11,7 @@ import { ficheDe, libelleDansIndex } from './modele.js';
 // ---- Cadre : barre du haut, menu latéral -------------------------------------------------------
 
 export const PAGES = {
-  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', besoin: 'Besoin',
+  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', besoin: 'Besoin', publier: 'Publier', versions: 'Versions',
   objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles',
 };
 export { VUES_MODELE };
@@ -49,7 +49,7 @@ function etatModele() {
 
 /** Menu latéral : icônes, groupes, compteurs réels ; repliable, état mémorisé (wf-sidebar remember). */
 function menu(r, slot = ' slot="sidebar"') {
-  const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue }).filter((x) => !sansAssistant() || !x.includes('@#/assistant'));
+  const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue, web: Boolean(etat.projetWeb) }).filter((x) => !sansAssistant() || !x.includes('@#/assistant'));
   const etat_ = estEtroit() ? (etat.menuEtroitDeplie ? '' : ' collapsed') : ' remember="studio"';
   return `<wf-sidebar${slot} collapsible${etat_} items="${echapper(items.join('|'))}"></wf-sidebar>`;
 }

@@ -134,6 +134,24 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
       .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr')),
     /** Nom du projet et son point de départ (« vide », un modèle de départ, ou null). */
     projet(id) { const p = projetOuRefus(lire(), id); return { id, libelle: p.libelle, depart: p.depart ?? null }; },
+    /** Réglages du projet. `autrePersonne` : qui a modifié le brouillon ne le publie pas. */
+    reglages: (id) => ({ autrePersonne: projetOuRefus(lire(), id).autrePersonne === true }),
+    definirReglages(id, { autrePersonne }, par = null) {
+      if (typeof autrePersonne !== 'boolean') throw new Refus(400, 'autrePersonne : vrai ou faux est attendu');
+      const change = changer((r) => {
+        const p = projetOuRefus(r, id);
+        const avant = p.autrePersonne === true;
+        if (autrePersonne) p.autrePersonne = true; else delete p.autrePersonne;
+        return avant !== autrePersonne;
+      });
+      if (change) journaliser('regle-de-publication', { par, projet: id, autrePersonne });
+    },
+    /** Demande de publication en attente : { par, phrase, date }, ou null. */
+    demande: (id) => projetOuRefus(lire(), id).demande ?? null,
+    poserDemande(id, demande) {
+      if (!demande && !this.demande(id)) return;
+      changer((r) => { const p = projetOuRefus(r, id); if (demande) p.demande = demande; else delete p.demande; });
+    },
     membres(projet) {
       const r = lire();
       return Object.entries(projetOuRefus(r, projet).membres).map(([id, m]) => ({ ...vue(id, r.personnes[id]), droit: m.droit, assistant: m.assistant === true })).map(({ administrateur, ...m }) => m);

@@ -29,7 +29,7 @@ ${corps}`, 'studio');
 
 /** Ce que l'accueil dit d'un projet, en mots ; `resume` manque tant que le serveur ne l'a pas calculé. */
 function decrire(p, personne) {
-  const { resume: r, main } = p;
+  const { resume: r, main, demande } = p;
   const de = (qui) => (qui.id === personne.id ? 'par vous' : `par ${qui.nom}`);
   const auteurs = (liste) => liste.map(de).join(', ');
   const b = r?.brouillon;
@@ -39,7 +39,7 @@ function decrire(p, personne) {
   return {
     droit: LIBELLES_DROITS[p.droit],
     brouillon: !r ? inconnu : !b ? ['Aucun', 'det'] : b.reprise ? ['Repris d\'une version'] : v ? [pluriel(b.etapes, 'étape')] : ['Premier brouillon'],
-    brouillonSous: !b ? '' : aMoi ? 'vous modifiez' : main ? `${echapper(main.nom.split(' ')[0])} modifie depuis ${heure(main.depuis)}` : 'personne ne modifie',
+    brouillonSous: !b ? '' : demande ? `publication demandée ${echapper(de(demande.par))}` : aMoi ? 'vous modifiez' : main ? `${echapper(main.nom.split(' ')[0])} modifie depuis ${heure(main.depuis)}` : 'personne ne modifie',
     brouillonPar: b ? auteurs(b.par) : '',
     brouillonCourt: !r ? 'Brouillon : calcul en cours' : !b ? 'Pas de brouillon' : `${v ? `Brouillon, ${pluriel(b.etapes, 'étape')}` : 'Premier brouillon'}${b.par.length ? `, ${auteurs(b.par)}` : ''}`,
     version: !r ? inconnu : v ? [`${jour(v.date)}, ${de(v.par)}`] : ['Jamais publié', 'det'],
@@ -48,6 +48,8 @@ function decrire(p, personne) {
     etat: !r ? inconnu : r.erreurs ? [`${pluriel(r.erreurs, 'erreur')} du modèle`, 'err'] : ['Rien', 'det'],
     // Première ligne de la carte « Reprendre où vous en étiez ».
     enCours: `${!r ? 'Calcul en cours' : b ? (v ? `Brouillon, ${pluriel(b.etapes, 'étape')}` : 'Premier brouillon') : v ? `Version du ${jour(v.date)}` : 'Jamais publié'}. ${aMoi ? 'Vous avez la main.' : main ? `${echapper(main.nom)} modifie depuis ${heure(main.depuis)} : vous pouvez lire et essayer.` : 'Personne ne modifie.'}`,
+    // Ce que la carte et les lignes signalent à qui peut publier.
+    demande: demande && p.droit === 'responsable' ? `${demande.par.nom} demande la publication : « ${demande.phrase} »` : null,
     editeur: p.droit !== 'lecteur' && (aMoi || !main),
   };
 }
@@ -57,7 +59,7 @@ function carteReprise(p, personne, { unique, position }) {
   const verbe = d.editeur ? 'Reprendre' : 'Ouvrir';
   const faits = [['Mon droit', [d.droit], FAITS_DU_DROIT[p.droit]], ['Brouillon', d.brouillon, echapper(d.brouillonPar)], ['Dernière version', d.version, d.versionSous], ['À corriger', d.etat, '']];
   return `<section aria-labelledby="titre-reprise" class="groupe"><h2 class="lab" id="titre-reprise">${unique ? 'Votre projet' : 'Reprendre où vous en étiez'}</h2>
-<div class="boite reprise"><div class="reprise-texte"><h3>${echapper(p.libelle)}</h3><p>${echapper(position?.ou || 'Vue d\'ensemble')}</p><p class="det">${d.enCours}</p></div>
+<div class="boite reprise"><div class="reprise-texte"><h3>${echapper(p.libelle)}</h3><p>${echapper(position?.ou || 'Vue d\'ensemble')}</p><p class="det">${d.enCours}</p>${d.demande ? `<p>${echapper(d.demande)}. <a href="/p/${p.id}/#/publier">Relire et publier</a></p>` : ''}</div>
 <a class="b est-accent" href="/p/${p.id}/${echapper(position?.ancre ?? '')}" aria-label="${echapper(`${verbe} ${p.libelle}`)}">${verbe}</a>
 ${unique ? `<dl>${faits.map(([nom, val, s]) => `<div><dt>${nom}</dt><dd>${dit(val)}${sous(s)}</dd></div>`).join('')}</dl>` : ''}</div></section>`;
 }

@@ -6,6 +6,7 @@ import { adresseApi, appeler, ecrituresEnVol, seance } from './api.js';
 import { charger, contenuPerime, dessiner } from './dessin.js';
 import { lireContexte, surMain } from './contexte.js';
 import { etat, racine } from './etat.js';
+import { surContexte } from './publication.js';
 import { zoneConversation } from './vue-assistant.js';
 
 // ---- Flux poussé (GET /api/flux, Server-Sent Events) -------------------------------------------
@@ -125,6 +126,7 @@ export async function ouvrirFlux() {
     if (liaison.source === source) marquerFlux('ouvert');
   });
   ecouter('main', surMain);
+  ecouter('contexte', () => surContexte().catch(() => {}));
   ecouter('battement', () => {});
   ecouter('conversation', surConversation);
   ecouter('propositions', () => actualiser());
