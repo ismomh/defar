@@ -64,7 +64,17 @@ Les tables du système passent en **version 10**. La migration n'ajoute que des 
 
 Le contrat de l'API ne change pas.
 
-@@EXPORT@@
+## 5. Export d'un tableau
+
+L'export Excel ou CSV fait par le serveur (`conception-rapports.md`, étape 1) a été essayé sur la même base, avec les corrections de ce document :
+
+| Essai | Résultat |
+|---|---|
+| Liste entière du service du personnel, 125 998 demandes | refusée en 0,1 s, avec les deux nombres et le conseil d'ajouter une période |
+| 19 940 demandes, cinq mois et demi | Excel ou CSV en 0,7 à 1,7 s, fichier de 0,6 Mo (Excel) ou 1,7 Mo (CSV) |
+| Trois de ces exports en même temps | 1,2 s |
+
+**La borne de 20 000 lignes est confirmée** : l'application la tient avec 512 Mo de mémoire comme avec 1 Go. À 100 000 demandes par an, elle couvre un peu plus de cinq mois du formulaire le plus demandé (45 000 par an).
 
 ## 6. Ce que la mesure ne dit pas
 
