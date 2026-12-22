@@ -144,6 +144,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Contexte :** le second pilote porte un besoin réel (dépôt privé) ; IA-02 est P0 dès que l'IA touche des données institutionnelles.
 - **Recommandation :** une page courte avant le temps 2 : quelles données peuvent aller au fournisseur (modèle, pas de données de production), fournisseur et contrat utilisés, ce qui est conservé, qui peut lancer l'assistant. Le reste d'IA-02 à IA-04 au L11.
 - **Principes :** P-05, P-06, P-15.
+- **Suite (22 déc. 2026), par délégation d'Ismaël :** la page est écrite, [`usage-ia.md`](../usage-ia.md). Anthropic est le seul fournisseur activé ; le modèle réel d'un projet demande un compte commercial et l'accord écrit de la structure propriétaire ; aucune donnée de production, personne réelle ni secret, quel que soit le compte ; l'analyste et le porteur nommés au journal lancent l'assistant. Options écartées : un compte personnel pour un projet réel (entraînement selon un réglage, conditions grand public) ; attendre un second fournisseur qualifié (le pilote n'en a pas besoin). Limite : règles d'usage, defar ne détecte pas une donnée interdite. Le temps 2 reste bloqué tant que la liste de la section 5 n'est pas cochée pour le projet.
 
 ### DA-11 — Livraison des événements
 - **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
