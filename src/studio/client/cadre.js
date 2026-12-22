@@ -3,14 +3,15 @@
 // Le cadre se dessine par zone (barre, menu, contenu) : voir dessin.js.
 import * as S from '../interface.js';
 import { echapper, elementFil, estEtroit, pluriel } from './commun.js';
-import { VUES_MODELE, etat, racine } from './etat.js';
+import { apresDessin, barreWeb } from './contexte.js';
+import { VUES_MODELE, etat, racine, sansAssistant } from './etat.js';
 import { REPLI, liaison } from './flux.js';
 import { ficheDe, libelleDansIndex } from './modele.js';
 
 // ---- Cadre : barre du haut, menu latéral -------------------------------------------------------
 
 export const PAGES = {
-  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', versions: 'Versions', effet: 'Effet sur les données', besoin: 'Besoin', bon: 'Bon de livraison',
+  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', livrees: 'Versions livrées', effet: 'Effet sur les données', besoin: 'Besoin', bon: 'Bon de livraison', publier: 'Publier', versions: 'Versions', membres: 'Membres',
   objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles', application: 'Application', essai: 'Jeu d\'essai', scenarios: 'Scénarios',
 };
 export { VUES_MODELE };
@@ -29,7 +30,7 @@ function filAriane(r) {
   if (r.vue === 'revue') return [`${app}@#/`, 'Propositions@#/propositions', elementFil(r.id)].join('|');
   if (r.vue === 'nouvelle') return [`${app}@#/`, 'Propositions@#/propositions', PAGES.nouvelle].join('|');
   if (r.vue === 'relecture') return [`${app}@#/`, 'Brouillon@#/brouillon', 'Relecture'].join('|');
-  if (r.vue === 'effet') return [`${app}@#/`, 'Versions@#/versions', PAGES.effet].join('|');
+  if (r.vue === 'effet') return [`${app}@#/`, 'Versions livrées@#/livrees', PAGES.effet].join('|');
   if (VUES_MODELE.includes(r.vue) && r.element) {
     const e = r.element;
     const libelle = e.sorte === 'module' ? `Module ${libelleDansIndex(e)}` : e.sorte === 'membre' ? `${libelleDansIndex(e)} › ${libelleMembre(e)}` : e.sorte === 'droits' ? `Module ${libelleDansIndex(e)}` : libelleDansIndex(e);
@@ -50,18 +51,29 @@ function etatModele() {
 
 /** Menu latéral : icônes, groupes, compteurs réels ; repliable, état mémorisé (wf-sidebar remember). */
 function menu(r, slot = ' slot="sidebar"') {
-  const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue });
+  const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue, web: Boolean(etat.projetWeb) }).filter((x) => !sansAssistant() || !x.includes('@#/assistant'));
   const etat_ = estEtroit() ? (etat.menuEtroitDeplie ? '' : ' collapsed') : ' remember="studio"';
   return `<wf-sidebar${slot} collapsible${etat_} items="${echapper(items.join('|'))}"></wf-sidebar>`;
 }
 
+const champRecherche = (invite) => `<div class="studio-recherche" role="search"><wf-input type="search" data-recherche label="Rechercher dans le modèle" placeholder="${invite}" value="${echapper(etat.recherche ?? '')}"></wf-input></div>`;
+
 /** Contenu de la barre du haut : fil d'Ariane, état de la liaison, de l'assistant et du modèle, actions. */
 function barre(r) {
+  if (etat.projetWeb) {
+    const e = etat.projet.validation.erreurs;
+    return barreWeb({
+      page: r.vue === 'accueil' ? null : r.vue === 'revue' ? { nom: 'Propositions', lien: '#/propositions' } : { nom: PAGES[r.vue], lien: VUES_MODELE.includes(r.vue) ? `#/modele/${r.vue}` : location.hash },
+      recherche: champRecherche('Rechercher (touche /)'),
+      etatModele: `${liaison.etat === 'repli' ? '<span class="studio-etat est-neutre" data-flux-repli>Liaison interrompue</span>' : ''}${etat.conversation?.statut === 'en cours' ? '<a class="studio-etat est-neutre" href="#/assistant">Assistant au travail…</a>' : ''}${e ? `<a class="studio-etat est-erreur" href="#/anomalies">${pluriel(e, 'erreur')}</a>` : '<span class="studio-etat">Modèle valide</span>'}`,
+      suite: boutonDemanderRevue(r),
+    });
+  }
   return `
     <div class="studio-barre-fil"><wf-icon name="grid"></wf-icon><wf-breadcrumb items="${echapper(filAriane(r))}"></wf-breadcrumb></div>
     ${liaison.etat === 'repli' ? `<wf-badge variant="neutral" data-flux-repli>Liaison interrompue : actualisation toutes les ${REPLI / 1000} s</wf-badge>` : ''}
     ${etat.conversation?.statut === 'en cours' ? '<a class="studio-etat est-neutre" href="#/assistant">Assistant au travail…</a>' : ''}
-    <div class="studio-recherche" role="search"><wf-input type="search" data-recherche label="Rechercher dans le modèle" placeholder="Rechercher dans le modèle (touche /)" value="${echapper(etat.recherche ?? '')}"></wf-input></div>
+    ${champRecherche('Rechercher dans le modèle (touche /)')}
     ${etatModele()}
     <div class="studio-barre-actions">
       <wf-button ghost icon="image" data-action="maquettes">Maquettes</wf-button>
@@ -73,7 +85,7 @@ function barre(r) {
 
 export function gabarit(r, contenu) {
   return `<wf-layout full-header>
-  <div slot="header" class="studio-barre">${barre(r)}</div>
+  <div slot="header" class="studio-barre${etat.projetWeb ? ' est-web' : ''}">${barre(r)}</div>
   ${menu(r)}
   ${contenu}
 </wf-layout>`;
@@ -87,7 +99,7 @@ export function gabarit(r, contenu) {
  */
 export function zones(r, contenu) {
   return {
-    barre: `<div class="studio-barre">${barre(r)}</div>`,
+    barre: `<div class="studio-barre${etat.projetWeb ? ' est-web' : ''}">${barre(r)}</div>`,
     menu: menu(r, ''),
     contenu,
   };
@@ -116,6 +128,7 @@ function boutonDemanderRevue(r) {
 
 /** Noms des repères de navigation que wf ne nomme pas (menu sans marque, fil d'Ariane). */
 export function nommerReperes() {
+  apresDessin();
   for (const n of racine.querySelectorAll('wf-sidebar > nav:not([aria-label])')) n.setAttribute('aria-label', 'Studio');
   for (const n of racine.querySelectorAll('wf-breadcrumb > nav:not([aria-label])')) n.setAttribute('aria-label', 'Fil d\'Ariane');
   // Recherche (décision 4) : raccourci « / », résultats dans un panneau à part (recherche.js).

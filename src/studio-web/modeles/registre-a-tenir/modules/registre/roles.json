@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "gestionnaire": {
+      "label": "Gestionnaire",
+      "description": "Tient le registre à jour.",
+      "features": [
+        "tenir-registre"
+      ],
+      "entities": {
+        "Element": "write"
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur",
+      "description": "Consulte le registre.",
+      "features": [
+        "tenir-registre"
+      ],
+      "entities": {
+        "Element": "read"
+      }
+    }
+  }
+}

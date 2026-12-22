@@ -12,7 +12,7 @@ const etatDeLaPage = () => (route().vue === 'relecture' ? 'brouillon' : 'projet'
 
 /** État de la mise à jour pour les vues qui le montrent, null pour les autres ; { erreur } si le modèle ne permet pas de le calculer. */
 export async function effetDeLaVue(r, brouillon) {
-  if (!['relecture', 'versions', 'effet'].includes(r.vue) || (r.vue === 'relecture' && !brouillon)) return null;
+  if (!['relecture', 'livrees', 'effet'].includes(r.vue) || (r.vue === 'relecture' && !brouillon)) return null;
   return appeler('GET', `/api/mise-a-jour?etat=${r.vue === 'relecture' ? 'brouillon' : 'projet'}`).catch((e) => ({ erreur: e.message }));
 }
 

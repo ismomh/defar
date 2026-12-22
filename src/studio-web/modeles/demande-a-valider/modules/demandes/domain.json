@@ -1,0 +1,77 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "À valider"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "Demande": {
+      "label": {
+        "singular": "Demande",
+        "plural": "Demandes"
+      },
+      "description": "Ce qu'un agent demande, et la réponse du responsable.",
+      "display": "objet",
+      "attributes": {
+        "objet": {
+          "type": "text",
+          "required": true,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000
+        },
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true
+        },
+        "motif": {
+          "label": "Motif du refus",
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        }
+      },
+      "behaviors": {
+        "audit": true,
+        "optimisticLock": true
+      }
+    }
+  }
+}

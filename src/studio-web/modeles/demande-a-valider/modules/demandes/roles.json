@@ -1,0 +1,32 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui fait une demande et suit sa réponse.",
+      "features": [
+        "traiter-demandes"
+      ],
+      "entities": {
+        "Demande": {
+          "access": "write",
+          "filter": {
+            "rule": "currentUser",
+            "field": "demandeur",
+            "description": "Un agent ne voit que ses demandes"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Valideur",
+      "description": "Responsable qui valide ou refuse les demandes.",
+      "features": [
+        "traiter-demandes"
+      ],
+      "entities": {
+        "Demande": "write"
+      }
+    }
+  }
+}

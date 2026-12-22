@@ -8,12 +8,15 @@
 import { agir } from './actions.js';
 import { nommerReperes } from './cadre.js';
 import { echapper, estEtroit, etroit, telephone } from './commun.js';
+import { premierAvis } from './contexte.js';
 import { charger, dessiner } from './dessin.js';
 import { ecrirePersonaDansLAdresse, etat, racine, route } from './etat.js';
 import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
 import { choisirPremierePersona, filtrerPersonas } from './personne.js';
+import { quitterLaPage } from './publication.js';
 import { fermerRecherche } from './recherche.js';
+import { demarrerSeance } from './seance.js';
 import { filtrerChoix, lireChamp, rechargerFormulaire, saisirChamp } from './saisie.js';
 import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
@@ -247,6 +250,7 @@ document.addEventListener('input', (ev) => {
 window.addEventListener('hashchange', () => {
   const garderMessage = etat.garderMessage;
   etat.garderMessage = false;
+  quitterLaPage();
   etat.retourDemande = null;
   etat.rejet = null;
   etat.saisieRetour = false;
@@ -276,4 +280,4 @@ function afficherErreur(e) {
   etat.signature = null;
   racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible" data-studio-indisponible>${echapper(`Le studio n'a pas pu lire l'état du modèle (${e.message}). La page se rétablira d'elle-même dès qu'il sera de nouveau lisible.`)}</wf-alert>`;
 }
-charger().then(ouvrirFlux, (e) => { afficherErreur(e); ouvrirFlux(); });
+demarrerSeance().then(() => charger()).then(() => { premierAvis(); return ouvrirFlux(); }, (e) => { afficherErreur(e); ouvrirFlux(); });

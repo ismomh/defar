@@ -48,6 +48,7 @@ describe('Studio Web : règles des comptes', () => {
       assert.deepEqual([r.filter((x) => x.value === false).length, r.filter((x) => x.reason?.code === 'trop-d-essais').length], [5, 3]);
     }
     await assert.rejects(c.verifier('MOUSSA ', 'u2', PHRASE), { status: 429 });
+    assert.deepEqual([c.attente(' Moussa'), c.attente('inconnu'), c.attente('autre')], [60000, 60000, 0]);
     t += 60 * 1000;
     assert.equal(await c.verifier('moussa', 'u2', 'faux'), false);
     await assert.rejects(c.verifier('moussa', 'u2', PHRASE), /2 min/);
@@ -61,7 +62,7 @@ describe('Studio Web : règles des comptes', () => {
     const [clair, sombre] = readFileSync(join(RACINE, 'src/studio-web/pages.css'), 'utf8').split('@media (prefers-color-scheme: dark)');
     for (const [css, theme] of [[clair, 'light'], [sombre, 'dark']]) {
       const lues = [...css.matchAll(/--([a-z-]+): (#[0-9a-f]{6})/g)];
-      assert.equal(lues.length, 11);
+      assert.equal(lues.length, 14);
       for (const [, nom, valeur] of lues) assert.equal(valeur, tokens.find((x) => x.name === nom).value[theme], `${nom} (${theme})`);
     }
   });
@@ -112,6 +113,62 @@ describe('Studio Web : sa propre page de connexion', () => {
     assert.equal(a.texte.replaceAll('khady', 'personne'), b.texte);
     assert.doesNotMatch(a.texte, /faux/);
     assert.doesNotMatch((await n.envoyer('/connexion', { identifiant: '"><script>x</script>', motDePasse: 'faux' })).texte, /<script>/);
+  });
+
+  test('trop d\'essais : la durée est donnée, les champs sont inactifs, l\'identifiant est gardé', async () => {
+    await inviter('fatou');
+    const n = banc.navigateur();
+    assert.match((await n.envoyer('/connexion', { identifiant: 'fatou@exemple.test', motDePasse: '' })).texte, /Écrivez votre identifiant et votre mot de passe\./, 'un champ vide ne compte pas comme un essai');
+    for (let i = 0; i < 4; i += 1) assert.equal((await n.envoyer('/connexion', { identifiant: 'fatou@exemple.test', motDePasse: 'faux' })).status, 401);
+    const r = await n.envoyer('/connexion', { identifiant: 'fatou@exemple.test', motDePasse: 'faux' });
+    assert.equal(r.status, 429);
+    assert.match(r.texte, /réessayer dans 1 minute\./);
+    assert.match(r.texte, /data-attente="\d+"/);
+    assert.match(r.texte, /value="fatou@exemple\.test"[^>]* readonly/);
+    assert.match(r.texte, /<button type="submit" disabled>/);
+    assert.deepEqual((await n.appeler('POST', '/studio/reconnexion', { identifiant: 'fatou@exemple.test', motDePasse: PHRASE })).corps.code, 'trop-d-essais', 'les essais se comptent ensemble');
+  });
+
+  test('session expirée : la page le dit et revient à la page interne ; la reconnexion sur place rend une session', async () => {
+    const p = await inviter('ndeye');
+    const n = banc.navigateur();
+    await choisir(n, p.invitation);
+    assert.deepEqual([(await n.appeler('GET', '/studio/moi')).corps].map((m) => [m.motDePasse, m.organisation]), [[true, false]]);
+    n.cookies.get(new URL(banc.config.adresse).host).set('defar-studio', 'perime');
+    const page = await n.aller('/connexion?suite=/p/x/');
+    assert.match(page.texte, /<h1>Votre session a expiré/);
+    assert.match(page.texte, /vous reviendrez à la page que vous aviez ouverte/);
+    assert.doesNotMatch((await banc.navigateur().aller('/connexion?suite=/p/x/')).texte, /expiré/);
+    const suite = '/p/x/#/modele/objets/reservations/Salle';
+    assert.equal((await n.envoyer('/connexion', { identifiant: p.identifiant, motDePasse: PHRASE, suite, expiree: '1' })).entetes.get('location'), suite);
+    for (const ancre of ['#autre', '#/a\r\nSet-Cookie: x=1', `#/${'a'.repeat(600)}`]) assert.doesNotMatch((await banc.navigateur().envoyer('/connexion', { identifiant: p.identifiant, motDePasse: PHRASE, suite: `/p/x/${ancre}` })).entetes.get('location'), /autre|\s|aaa/);
+
+    n.cookies.get(new URL(banc.config.adresse).host).set('defar-studio', 'perime');
+    const reprendre = (identifiant, motDePasse) => n.appeler('POST', '/studio/reconnexion', { identifiant, motDePasse });
+    const refus = await reprendre(p.identifiant, 'faux');
+    assert.deepEqual([refus.status, refus.corps.code], [401, 'mot-de-passe-refuse']);
+    assert.deepEqual((await reprendre('personne-ici@exemple.test', 'faux')).corps, refus.corps, 'même réponse pour un inconnu');
+    assert.equal((await n.aller('/studio/reconnexion', { methode: 'POST', corps: { identifiant: p.identifiant, motDePasse: PHRASE } })).status, 403, 'une page d\'ailleurs ne connecte personne');
+    assert.equal((await reprendre(p.identifiant, PHRASE)).corps.id, p.id);
+    assert.equal((await n.appeler('GET', '/studio/moi')).corps.id, p.id);
+  });
+
+  test('l\'écran de changement du mot de passe', async () => {
+    const p = await inviter('aissatou');
+    const [n, ailleurs] = [banc.navigateur(), banc.navigateur()];
+    assert.equal((await n.aller('/mot-de-passe')).status, 302, 'il faut être connecté');
+    await choisir(n, p.invitation);
+    await ailleurs.envoyer('/connexion', { identifiant: p.identifiant, motDePasse: PHRASE });
+    assert.match((await n.aller('/mot-de-passe?retour=/p/x/')).texte, /href="\/p\/x\/">Annuler/);
+    const changer = (actuel, motDePasse, confirmation = motDePasse) => n.envoyer('/mot-de-passe', { actuel, motDePasse, confirmation, retour: 'https://ailleurs.exemple/' });
+    for (const [r, attendu] of [[await changer('', AUTRE), /Écrivez votre mot de passe actuel/], [await changer(PHRASE, 'court'), /id="motDePasse"[^>]*aria-invalid/], [await changer(PHRASE, AUTRE, PHRASE), /id="confirmation"[^>]*aria-invalid/], [await changer('faux', AUTRE), /Le mot de passe actuel n&#39;est pas le bon/]]) {
+      assert.ok([400, 403].includes(r.status));
+      assert.match(r.texte, attendu);
+    }
+    const fait = await changer(PHRASE, AUTRE);
+    assert.match(fait.texte, /Votre mot de passe est changé/);
+    assert.match(fait.texte, /href="\/">Revenir au studio/);
+    assert.deepEqual([(await n.appeler('GET', '/studio/moi')).status, (await ailleurs.appeler('GET', '/studio/moi')).status], [200, 401]);
   });
 
   test('un formulaire venu d\'un autre site est refusé', async () => {

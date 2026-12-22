@@ -2,6 +2,15 @@
 # essai sur un poste. Pas de journal d'accès : une adresse d'invitation porte un secret.
 (certificat-acme) {
 }
+# Studio arrêté ou qui ne répond pas : une page qui réessaie. Le client du studio la reconnaît à son statut.
+(indisponible) {
+	handle_errors 502 503 504 {
+		header Cache-Control no-store
+		root * /etc/caddy
+		rewrite * /indisponible.html
+		file_server
+	}
+}
 (certificat-interne) {
 	tls internal
 }
@@ -11,6 +20,7 @@
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip
 	reverse_proxy studio:8780
+	import indisponible
 }
 
 {$DEFAR_NOM_ESSAI} {
@@ -18,4 +28,5 @@
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip
 	reverse_proxy studio:8781
+	import indisponible
 }
