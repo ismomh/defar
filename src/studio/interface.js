@@ -11,7 +11,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
-  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'check', essai: 'users',
+  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', bon: 'check', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'play', essai: 'users',
   assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
 };
 
@@ -86,6 +86,8 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     entree('accueil', 'Vue d\'ensemble', '#/'),
     entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
     entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
+    // Bon de livraison (maquette UX-A) : les réserves qui restent à lire avant de signer.
+    entree('bon', 'Bon de livraison', '#/bon', projet?.bon?.conforme && !projet.bon.perime && !projet.bon.enCours && projet.bon.lues < projet.bon.total ? projet.bon.total - projet.bon.lues : ''),
     '# Modèle',
     // Page « Application » : ses modules, son menu, sa connexion et ses capacités, d'où part un projet vide.
     entree('application', 'Application', '#/modele/application'),

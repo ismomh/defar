@@ -19,9 +19,10 @@ export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXI
 export const ROUTES = [
   ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|moteur|saisies|besoin)$/, 'lire'],
   ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu))?$/, 'lire'],
-  ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu)$/, 'lire'],
+  ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu|explication)$/, 'lire'],
   ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
+  ['GET', /^\/api\/bon(\/(page|detail))?$/, 'lire'],
   ['GET', /^\/api\/revues\/[^/]+$/, 'lire'],
   ['GET', /^\/api\/flux$/, 'lire', { flux: true }],
   ['POST', /^\/api\/flux\/ticket$/, 'lire'],
@@ -39,6 +40,7 @@ export const ROUTES = [
   ['POST', /^\/api\/hypotheses\/[A-Za-z][A-Za-z0-9-]*\/(confirmer|rejeter)$/, 'modifier', { brouillon: true }],
   ['POST', /^\/api\/documents\/approuver$/, 'modifier', { brouillon: true }],
   ['POST', /^\/api\/brouillon\/(ouvrir|revenir|revue|abandonner)$/, 'modifier'],
+  ['POST', /^\/api\/bon\/(fabriquer|reserves|signer)$/, 'modifier'],
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
   ['POST', /^\/api\/conversation(\/arreter)?$/, 'assistant'],
 ];

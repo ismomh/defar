@@ -239,6 +239,18 @@ describe('Studio Web : projets, membres et travail', () => {
     await qui.awa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
   });
 
+  test('le bon de livraison se signe au nom de la personne connectée, jamais d\'un nom saisi', async () => {
+    assert.equal((await qui.awa.appeler('POST', `${P}/api/bon/fabriquer`, {})).status, 202);
+    let etat;
+    do { await new Promise((f) => { setTimeout(f, 200); }); etat = (await qui.awa.appeler('GET', `${P}/api/bon`)).corps; } while (etat.enCours);
+    for (const r of etat.bon.groupes.flatMap((g) => g.reserves)) assert.equal((await qui.awa.appeler('POST', `${P}/api/bon/reserves`, { bon: etat.bon.id, reserve: r.id, lue: true })).status, 200);
+    const r = await qui.awa.appeler('POST', `${P}/api/bon/signer`, { bon: etat.bon.id, role: 'analyste', nom: 'Une Autre Personne' });
+    assert.equal(r.status, 200, r.texte);
+    const { signe } = r.corps.bon.signatures.find((s) => s.role === 'analyste');
+    assert.ok(signe.nom && signe.nom !== 'Une Autre Personne');
+    await qui.awa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
+  });
+
   test('créer un projet : vide, à soi, et invisible des autres', async () => {
     const r = await qui.awa.appeler('POST', '/studio/projets', { libelle: 'Congés annuels' });
     assert.equal(r.status, 201, r.texte);
