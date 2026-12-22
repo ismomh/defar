@@ -43,7 +43,7 @@ Restent admis le contrat du socle (`defar.socle.ilots`), les collections, les no
 | Autre partie sans scénario tenu à l'écart | toujours |
 | Autre partie vérifiée par un scénario tenu à l'écart | à la demande |
 
-La relecture se note dans `provenance.json` (`relecture`), et le bon l'affiche. Elle répond à trois questions : que renvoie la partie à quelqu'un qui n'aurait pas dû le voir ? Qu'écrit-elle, et que se passe-t-il si elle est appelée deux fois ? Combien d'enregistrements lit-elle quand l'application est pleine ?
+La relecture se note dans `provenance.json` (`relecture` : `par`, `date`, et `empreinte` du fichier relu si elle diffère de celle de la provenance), et le bon l'affiche. Elle ne vaut que pour la version relue. Tant qu'une `api`, une `reaction` ou un filtre de rôle n'est pas relu, ou a changé depuis, le bon porte une réserve qui nomme la partie. La relecture répond à trois questions : que renvoie la partie à quelqu'un qui n'aurait pas dû le voir ? Qu'écrit-elle, et que se passe-t-il si elle est appelée deux fois ? Combien d'enregistrements lit-elle quand l'application est pleine ?
 
 Tenir des scénarios à l'écart prouve qu'une partie fait ce qui est décrit, pas qu'elle ne fait rien d'autre.
 
@@ -51,5 +51,4 @@ Tenir des scénarios à l'écart prouve qu'une partie fait ce qui est décrit, p
 
 - La lecture du texte attrape l'erreur et l'imprudence. Un auteur malveillant peut la tromper : c'est la relecture qui compte contre lui.
 - Aucune limite de temps ni de mémoire n'est imposée à une partie : une boucle sans fin occupe une requête.
-- Le bon de livraison ne porte pas encore de réserve pour une `api`, une `reaction` ou un filtre de rôle non relus. À ajouter après la mise à jour d'une application (L3), qui modifie les mêmes fichiers.
 - `dotnet-react`, en pause, n'est pas contrôlée.

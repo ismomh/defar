@@ -365,16 +365,12 @@
       },
       "fields": {
         "texte": {
-          "transition": "soumettre",
-          "show": "by"
-        },
-        "nom_ŋ": {
-          "transition": "soumettre",
-          "show": "at"
+          "step": "visas.chef",
+          "show": "outcome"
         },
         "multiligne": {
-          "transition": "reprendre",
-          "show": "by"
+          "step": "visas.magasin",
+          "show": "outcome"
         }
       },
       "blank": []

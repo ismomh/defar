@@ -108,7 +108,7 @@ describe('relevé des projets de référence', () => {
     assert.deepEqual(par.files.usages, [{ fichier: DOMAINE, chemin: '/entities/Salle/attributes/photo' }]);
     assert.deepEqual(par.externalApi.usages, [{ fichier: 'modules/reservations/features/valider-reservation/feature.json', chemin: '/api/0' }]);
     assert.deepEqual(par['business-lifecycle'].usages, [{ fichier: 'modules/reservations/features/reserver-salle/workflow.json', chemin: '' }]);
-    assert.deepEqual(par['business-lifecycle'], { ...par['business-lifecycle'], label: 'Cycle de vie et approbations', level: 'default', origine: 'catalogue', execution: ['excludedApprovers/1', 'systemTransitions/1'] });
+    assert.deepEqual(par['business-lifecycle'], { ...par['business-lifecycle'], label: 'Cycle de vie et approbations', level: 'default', origine: 'catalogue', execution: ['delegation/1', 'excludedApprovers/1', 'systemTransitions/1'] });
     assert.equal(releve.capacites.some((c) => c.capacite === 'rh-socle'), false, 'rh-socle est un module de contenu');
   });
 
@@ -153,7 +153,7 @@ describe('relevé des projets de référence', () => {
   test('npm run valider : le relevé s\'affiche comme information', () => {
     const texte = formaterReleve(verifierProjet(reference).releve);
     assert.match(texte, /^INFORMATION {2}Capacité Notifications \(notifications\), par défaut, du noyau\n {2}activée par son niveau, 4 usage\(s\)/);
-    assert.match(texte, /Cycle de vie et approbations \(business-lifecycle\), par défaut, du catalogue\n {2}activée par modules\.catalog d'app\.json, 1 usage\(s\) ; capacités d'exécution possibles : excludedApprovers\/1, systemTransitions\/1/);
+    assert.match(texte, /Cycle de vie et approbations \(business-lifecycle\), par défaut, du catalogue\n {2}activée par modules\.catalog d'app\.json, 1 usage\(s\) ; capacités d'exécution possibles : delegation\/1, excludedApprovers\/1, systemTransitions\/1/);
     assert.equal(formaterReleve({ capacites: [], differees: [] }), '');
   });
 });
@@ -266,7 +266,7 @@ describe('relecture des étapes 1 à 3', () => {
       p.app.modules.catalog = p.app.modules.catalog.filter((d) => d.name !== 'business-lifecycle');
       p.modules.delete('business-lifecycle');
     }), { code: 'dependance-absente-du-manifeste', fichier: MODULE, chemin: '/dependsOn/1/module' });
-    assert.match(message, /^« business-lifecycle » n'est pas déclaré dans le manifeste du projet ; il vient de la capacité « Cycle de vie et approbations » \(business-lifecycle\), disponible au catalogue mais non activée : activez-la \(activerCapacite, capacité « business-lifecycle », version « \^2\.6 »\)$/);
+    assert.match(message, /^« business-lifecycle » n'est pas déclaré dans le manifeste du projet ; il vient de la capacité « Cycle de vie et approbations » \(business-lifecycle\), disponible au catalogue mais non activée : activez-la \(activerCapacite, capacité « business-lifecycle », version « \^2\.7 »\)$/);
   });
 
   test('conges sans integrations dans modules.catalog : une seule anomalie, qui nomme « Appels sortants »', () => {

@@ -340,6 +340,10 @@ final class Meta {
         if (moteur.parametres().presents()) {
             sortie.put("settings", moteur.parametres().modifiables(session));
         }
+        // Remplacements (page /remplacements du client) : clé absente si aucun circuit n'admet de remplaçant.
+        if (moteur.processus().avecRemplacements()) {
+            sortie.put("replacements", moteur.processus().metaRemplacements(session));
+        }
         return sortie;
     }
 }

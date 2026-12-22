@@ -1123,6 +1123,219 @@
       "feature": "materiel:viser-sorties"
     },
     {
+      "id": "materiel:chef-absent-remplace",
+      "label": "Moussa, absent, est remplacé par Mariama : elle vise la demande qui attendait déjà, et le bon dit à la place de qui",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef",
+        "materiel:roles.magasinier"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0041",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-20",
+            "motif": "Atelier fictif"
+          }
+        },
+        {
+          "label": "Mariama ne lit que ses propres demandes",
+          "as": "mariama",
+          "read": "sortie",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "moussa",
+          "replace": {
+            "by": "mariama",
+            "from": "2027-01-11",
+            "to": "2027-01-15"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ],
+            "history": {
+              "last": [
+                {
+                  "kind": "step",
+                  "step": "chef",
+                  "outcome": "approved",
+                  "by": {
+                    "persona": "mariama"
+                  },
+                  "onBehalfOf": {
+                    "persona": "moussa"
+                  }
+                }
+              ]
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "visa_chef": {
+                  "persona": "mariama"
+                },
+                "visa_chef_pour": {
+                  "persona": "moussa"
+                },
+                "visa_chef_signature": {
+                  "image": null,
+                  "by": {
+                    "persona": "mariama"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "produced": true,
+              "fields": {
+                "visa_chef": {
+                  "persona": "mariama"
+                },
+                "visa_chef_pour": {
+                  "persona": "moussa"
+                },
+                "visa_magasin": {
+                  "persona": "fatou"
+                },
+                "visa_magasin_pour": null
+              }
+            }
+          }
+        },
+        {
+          "label": "L'absence finie, Mariama lit encore la demande qu'elle a visée",
+          "as": "moussa",
+          "replace": {
+            "by": "mariama",
+            "stop": true
+          }
+        },
+        {
+          "as": "mariama",
+          "read": "sortie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:remplacant-et-separation-des-taches",
+      "label": "Un remplaçant ne vise pas sa propre demande, et ne donne qu'un visa par demande",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef",
+        "materiel:roles.magasinier"
+      ],
+      "steps": [
+        {
+          "as": "moussa",
+          "replace": {
+            "by": "awa",
+            "from": "2027-01-11",
+            "to": "2027-01-15"
+          }
+        },
+        {
+          "as": "moussa",
+          "replace": {
+            "by": "mariama",
+            "from": "2027-01-11",
+            "to": "2027-01-15"
+          }
+        },
+        {
+          "as": "fatou",
+          "replace": {
+            "by": "mariama",
+            "from": "2027-01-11",
+            "to": "2027-01-15"
+          }
+        },
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0042",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-20",
+            "motif": "Atelier fictif"
+          }
+        },
+        {
+          "label": "Awa remplace Moussa, mais la demande est la sienne",
+          "as": "awa",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        },
+        {
+          "label": "Mariama remplace aussi Fatou, mais elle a déjà visé cette demande",
+          "as": "mariama",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
       "id": "materiel:equipement-renomme-dans-l-apercu",
       "label": "Un équipement renommé paraît sous son nouveau libellé dans l'aperçu, lu au moment du rendu",
       "covers": [

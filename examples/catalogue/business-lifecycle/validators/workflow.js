@@ -133,6 +133,8 @@ export default function verifierWorkflow(workflow, ctx) {
       if (ctx.verifierPersonne) ctx.verifierPersonne(workflow.entity, nom, chemin, { code: 'exclusion-invalide', usage: `le circuit « ${id} » ne peut pas l'écarter des approbateurs` });
       else ctx.erreur('type-non-supporte', chemin, 'cette version de defar ne sait pas écarter une personne des approbateurs (excludeApprovers)');
     });
+    // Remplacement (2.7.0) : rôle du module exigé du remplaçant.
+    if (circuit.delegation?.role) ctx.verifierRole(circuit.delegation.role, ['approvals', id, 'delegation', 'role']);
     const noms = new Set(); // noms d'étape (2.3.0) : uniques dans le circuit, l'étape se désignant par <circuit>.<nom>
     circuit.steps.forEach((etape, i) => {
       const base = ['approvals', id, 'steps', i];

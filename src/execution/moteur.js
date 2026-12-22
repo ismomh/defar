@@ -23,6 +23,7 @@ import { designeUnTableauAExporter } from '../tableaux-exportes.js';
 import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
 import * as reprise from './reprise.js';
+import * as remplacements from './remplacements.js';
 import { dansLaPortee } from '../portee.js';
 import { refusDeFichier } from '../fichiers-admis.js';
 
@@ -99,6 +100,15 @@ export function controlerModele(modele) {
   if (!(modele.capabilities ?? []).includes('excludedApprovers/1')) {
     const usages = (modele.workflows ?? []).flatMap((w) => Object.entries(w.approvals ?? {}).filter(([, c]) => c?.excludeApprovers !== undefined).map(([id]) => `circuit ${w.id}/${id}`));
     if (usages.length) throw new Error(`personnes écartées des approbateurs (excludeApprovers) sans la capacité excludedApprovers/1 : ${usages.join(', ')}`);
+  }
+  // Remplacement d'un approbateur (docs/conception-remplacements.md, D14) : refusé sans la capacité, un socle qui
+  // l'ignorerait n'ouvrant la demande à personne d'autre.
+  if (!(modele.capabilities ?? []).includes('delegation/1')) {
+    const usages = [
+      ...(modele.workflows ?? []).flatMap((w) => Object.entries(w.approvals ?? {}).filter(([, c]) => c?.delegation !== undefined).map(([id]) => `circuit ${w.id}/${id}`)),
+      ...Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r?.replacements !== undefined).map(([ref]) => `remplacements du rôle ${ref}`),
+    ];
+    if (usages.length) throw new Error(`remplacement d'un approbateur (delegation) sans la capacité delegation/1 : ${usages.join(', ')}`);
   }
   for (const [ref, e] of Object.entries(modele.entities ?? {})) {
     for (const [nom, m] of Object.entries(e?.members ?? {})) {
@@ -2109,6 +2119,7 @@ Object.assign(Moteur.prototype, {
   },
 
   passage() {
+    remplacements.annoncerLesDebuts(this);
     flux.echeances(this, { livrer: false });
     minuteurs.recalerMinuteurs(this);
     minuteurs.passerMinuteurs(this);

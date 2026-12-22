@@ -15,7 +15,7 @@ const TEXTES = new Set(['text', 'string', 'longText']);
 const NOMBRES = new Set(['integer', 'decimal', 'amount', 'percent']);
 
 /** Une ligne de l'entité dans l'état donné, d'après une ligne du jeu d'essai, sinon remplie d'office ; ou null. */
-function ligneDeBase(modele, jeu, ref, champEtat, etat) {
+export function ligneDeBase(modele, jeu, ref, champEtat, etat, nomDeLigne = NOM) {
   const { members, key } = modele.entities[ref];
   const modeleDeLigne = jeu.lignes(ref)[0];
   const ligne = structuredClone(modeleDeLigne ?? {});
@@ -35,7 +35,7 @@ function ligneDeBase(modele, jeu, ref, champEtat, etat) {
     else if (m.type === 'boolean') ligne[nom] = false;
     else return null;
   }
-  return { ...ligne, _ref: NOM, [champEtat]: etat };
+  return { ...ligne, _ref: nomDeLigne, [champEtat]: etat };
 }
 
 export async function controlerExclusions({ modele, essai, personas, appel, noter, reinitialiser }) {

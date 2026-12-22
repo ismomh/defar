@@ -88,7 +88,7 @@ describe('capacités activables : chaîne et bon', () => {
     for (const attendu of [
       '| Capacité | Niveau | Origine | État | Usages | Capacités d\'exécution |',
       '| **Fichiers** (`files`) | par défaut | noyau | activée par son niveau | 1 : `modules/reservations/domain.json /entities/Salle/attributes/photo` | — |',
-      '| **Cycle de vie et approbations** (`business-lifecycle`) | par défaut | catalogue | activée par modules.catalog d\'app.json | 1 : `modules/reservations/features/reserver-salle/workflow.json` | `excludedApprovers/1` (non requise)<br>`systemTransitions/1` (non requise) |',
+      '| **Cycle de vie et approbations** (`business-lifecycle`) | par défaut | catalogue | activée par modules.catalog d\'app.json | 1 : `modules/reservations/features/reserver-salle/workflow.json` | `delegation/1` (non requise)<br>`excludedApprovers/1` (non requise)<br>`systemTransitions/1` (non requise) |',
       '… et 1 autre(s)',
       `- **Fichiers** : ${CAPACITES_DU_NOYAU.files.exploitation[0]}`,
       `- **API externes** : ${CAPACITES_DU_NOYAU.externalApi.exploitation[0]}`,

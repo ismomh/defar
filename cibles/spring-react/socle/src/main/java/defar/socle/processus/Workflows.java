@@ -16,7 +16,7 @@ import defar.socle.modele.Modele;
 final class Workflows {
 
     /** Workflow d'une entité. */
-    record Workflow(String id, String entite, String champEtat, String initial, List<Transition> transitions, Map<String, Circuit> circuits) {
+    record Workflow(String id, String module, String entite, String champEtat, String initial, List<Transition> transitions, Map<String, Circuit> circuits) {
     }
 
     /**
@@ -42,9 +42,15 @@ final class Workflows {
      * @param autoApprobation l'auteur de la demande peut l'approuver ({@code allowSelfApproval})
      * @param ecartees    relations vers les personnes écartées des approbateurs ({@code excludeApprovers},
      *                    docs/conception-exclusion-approbateurs.md)
+     * @param remplacants qui peut décider à la place d'un approbateur absent ({@code delegation},
+     *                    docs/conception-remplacements.md), ou {@code null} : personne
      */
     record Circuit(String id, String libelle, boolean parallele, boolean unSuffit, String refus, boolean passerSansApprobateur,
-            boolean autoApprobation, List<String> ecartees, List<Etape> etapes) {
+            boolean autoApprobation, List<String> ecartees, Remplacants remplacants, List<Etape> etapes) {
+    }
+
+    /** Remplaçants admis par un circuit : {@code role}, rôle de module exigé, ou {@code null} pour tout utilisateur. */
+    record Remplacants(String role) {
     }
 
     /**
@@ -85,11 +91,30 @@ final class Workflows {
             Map<String, Circuit> circuits = new LinkedHashMap<>();
             objet(w.get("approvals")).forEach((id, c) -> circuits.put(id, circuit(objet(c))));
             List<Transition> liste = liste(w.get("transitions")).stream().map(t -> transition(objet(t))).toList();
-            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("entity")), texte(w.get("stateField")), texte(w.get("initial")), liste, circuits);
+            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("module")), texte(w.get("entity")), texte(w.get("stateField")), texte(w.get("initial")), liste, circuits);
             parEntite.computeIfAbsent(workflow.entite(), ref -> new ArrayList<>()).add(workflow);
             Map<String, TransitionDe> deLEntite = transitions.computeIfAbsent(workflow.entite(), ref -> new LinkedHashMap<>());
             liste.forEach(t -> deLEntite.put(t.id(), new TransitionDe(workflow, t)));
         }
+    }
+
+    /**
+     * Circuits qui admettent un remplaçant, gardés d'une version précédente compris : module → rôle exigé par chacun
+     * ({@code null} : tout utilisateur), dans l'ordre du modèle.
+     */
+    Map<String, List<String>> remplacantsAdmis() {
+        Map<String, List<String>> admis = new LinkedHashMap<>();
+        for (Workflow w : parEntite.values().stream().flatMap(List::stream).toList()) {
+            List<Circuit> circuits = new ArrayList<>(w.circuits().values());
+            gardes.forEach((cle, g) -> {
+                if (cle.get(1).equals(w.id())) {
+                    circuits.add(g.circuit());
+                }
+            });
+            circuits.stream().filter(c -> c.remplacants() != null)
+                    .forEach(c -> admis.computeIfAbsent(w.module(), m -> new ArrayList<>()).add(c.remplacants().role()));
+        }
+        return admis;
     }
 
     List<Workflow> de(String entite) {
@@ -141,7 +166,7 @@ final class Workflows {
             circuits.put(g.circuit().id(), g.circuit());
             List<Transition> transitions = vu.transitions().stream()
                     .map(t -> t.id().equals(g.transition().id()) ? g.transition() : g.refus() != null && t.id().equals(g.refus().id()) ? g.refus() : t).toList();
-            vu = new Workflow(w.id(), w.entite(), w.champEtat(), w.initial(), transitions, circuits);
+            vu = new Workflow(w.id(), w.module(), w.entite(), w.champEtat(), w.initial(), transitions, circuits);
         }
         return vu;
     }
@@ -159,7 +184,7 @@ final class Workflows {
                 .toList();
         return new Circuit(texte(c.get("id")), texte(c.get("label")), "parallel".equals(c.get("mode")), "any".equals(c.get("quorum")),
                 texte(c.get("onReject")), "skip".equals(c.get("onNoApprover")), Boolean.TRUE.equals(c.get("allowSelfApproval")),
-                textes(c.get("excludeApprovers")), etapes);
+                textes(c.get("excludeApprovers")), c.get("delegation") instanceof Map<?, ?> d ? new Remplacants(texte(d.get("role"))) : null, etapes);
     }
 
     /** Expression d'une propriété ; {@code null} si la propriété est absente (l'expression {@code null} reste une expression). */

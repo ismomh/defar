@@ -247,8 +247,17 @@ ${def.for?.structure ? champ({ cle: `${k}:includeDescendants`, type: 'case', lab
     cle: `${k}:param:${x.nom}`, type: 'case', label: x.label, valeur: Object.hasOwn(def.settings ?? {}, x.nom),
     saisie: { element, siCoche: { op: 'accorderParametre', module: f.module, role: f.nom, parametre: x.nom }, siDecoche: { op: 'retirerParametre', module: f.module, role: f.nom, parametre: x.nom } },
   })).join('\n');
+  // Remplacements : la case ne se propose que si un circuit du module en admet, à un rôle qui vaut pour tout le module.
+  const restreint = Boolean(def.for) || (def.scope !== undefined && def.scope !== 'all');
+  const remplacements = !f.remplacementsAdmis && !def.replacements ? ''
+    : restreint && !def.replacements ? '<p class="studio-petit" data-remplacements-role>Ce rôle ne vaut que pour une partie des structures : il ne peut pas nommer un remplaçant pour les autres.</p>'
+      : `<div data-remplacements-role>${champ({
+        cle: `${k}:replacements`, type: 'case', label: 'Peut nommer un remplaçant pour un approbateur absent du module', valeur: Boolean(def.replacements),
+        saisie: { element, siCoche: { op: 'confierRemplacements', module: f.module, role: f.nom }, siDecoche: { op: 'retirerRemplacements', module: f.module, role: f.nom } },
+      })}</div>`;
   return {
     menu,
+    remplacements,
     tete: `${bandeauGarde()}${statutSaisie(cle)}${confirmation(`role:${f.nom}`)}${panneaux.join('\n')}`,
     proprietes: `<details class="studio-proprietes" data-proprietes-role open><summary>Propriétés du rôle</summary>
 <div class="studio-formulaire-champs">

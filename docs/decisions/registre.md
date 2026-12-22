@@ -131,11 +131,21 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-13, P-20. **Lot :** L2.
 
 ### DA-05 — Journal probant des mutations
-- **Statut :** validée le 15 déc. 2026 : niveau de preuve écrit (ajout seul applicatif, pas d'inviolabilité face à un administrateur de base), mutualisé avec le lot de reprise ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
+- **Statut :** validée le 15 déc. 2026 : niveau de preuve écrit (ajout seul applicatif, pas d'inviolabilité face à un administrateur de base), mutualisé avec le lot de reprise ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)). Conçu le 22 déc. 2026 : DA-33.
 - **Contexte :** SEC-04 ; aujourd'hui `_audit` (dernier auteur), historique du cycle de vie, journal des paramètres.
 - **Options :** (a) une table en ajout seul écrite dans la transaction de la mutation, attributs journalisés choisis par le modèle, refus journalisés hors transaction ; (b) déléguer à la base (journalisation PostgreSQL) ; (c) événements vers un système externe.
 - **Recommandation :** concevoir (a) au L4 pour les opérations critiques du pilote, avec la conservation du chantier 23. Ne pas confondre avec la télémétrie.
 - **Principes :** P-15, P-13.
+
+### DA-33 — Journal des modifications et rôle exercé
+- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)), sans code. Ismaël peut revenir sur chacune (section 9 de la conception).
+- **Contexte :** suite de DA-05 et de D-H4 (DA-17). L'historique dit les actes, pas les valeurs changées ni le rôle exercé.
+- **Options :** (a) un journal par objet, activé par `behaviors.history`, déjà au schéma ; (b) tout suivre d'office ; (c) la journalisation de PostgreSQL.
+- **Recommandation et raison :** (a). (b) garderait des données personnelles sans raison ; (c) ne connaît ni la personne ni son rôle.
+- **Autres choix :** valeurs avant et après des seuls attributs changés ; certaines valeurs jamais copiées ; lecture par un droit à part ; rôles exercés en liste, dans l'historique et le journal ; refus au journal technique ; export inscrit en base.
+- **Conséquences :** capacité `changes/1`, une table du système, deux routes, une propriété et un droit facultatifs ; aucun modèle existant ne change.
+- **Principes :** P-13, P-14, P-15, P-18, P-20 ; aucun n'est modifié.
+- **Preuves attendues :** section 7 de la conception ; maquette validée avant les écrans.
 
 ### DA-06 — Chemin vers le Studio Web
 - **Statut :** validée le 15 déc. 2026, amendée : stratégie de migration, pas obligation de garder la pile ; serveur local jamais exposé tel quel ; un seul écrivain par projet au départ ; pas d'édition simultanée promise ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
@@ -172,7 +182,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Suite (22 déc. 2026), par délégation d'Ismaël :** la page est écrite, [`usage-ia.md`](../usage-ia.md). Anthropic est le seul fournisseur activé ; le modèle réel d'un projet demande un compte commercial et l'accord écrit de la structure propriétaire ; aucune donnée de production, personne réelle ni secret, quel que soit le compte ; l'analyste et le porteur nommés au journal lancent l'assistant. Options écartées : un compte personnel pour un projet réel (entraînement selon un réglage, conditions grand public) ; attendre un second fournisseur qualifié (le pilote n'en a pas besoin). Limite : règles d'usage, defar ne détecte pas une donnée interdite. Le temps 2 reste bloqué tant que la liste de la section 5 n'est pas cochée pour le projet.
 
 ### DA-11 — Livraison des événements
-- **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
+- **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)). **Tests de panne réalisés le 22 déc. 2026** : la garantie de `docs/execution.md`, « Événements », est qualifiée pour `spring-react`.
 - **Recommandation :** constater que `defar_evenement` est une boîte d'envoi transactionnelle et l'écrire (au moins une fois, ordre par enregistrement, profondeur bornée) ; aucun broker.
 - **Principes :** P-11, P-20.
 
@@ -223,7 +233,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Recommandation et raison :** (b), précisée par V2 : thèmes définis par l'organisation, un thème par défaut, choix possible d'un thème par application. Les valeurs des thèmes restent hors du modèle ; les jetons minimaux du projet (décision 10 des documents) ne changent pas.
 - **Conséquences :** lecture d'un thème d'exploitation par le socle, servi par `/api/meta/public` ; contrastes vérifiés (deux ajustements de la palette de travail) ; aucune bibliothèque nouvelle ; logo neutre tant qu'aucun asset n'est autorisé.
 - **Principes :** modèle indépendant de la cible et de l'exploitation ; accessibilité (WCAG 2.2 AA, état jamais à la couleur seule) ; grille EXT-02 : mécanisme existant examiné (jetons du thème, décision 10), insuffisant pour un niveau organisation.
-- **Réalisée le 22 déc. 2026**, hors choix dans le studio ([conception](../conception-themes-organisation.md)) : fichier `defar-themes/1` nommé par `DEFAR_THEMES`, commande `npm run themes` pour les contrastes ; V4 est réalisée par DA-33.
+- **Réalisée le 22 déc. 2026**, choix dans le studio compris ([conception](../conception-themes-organisation.md)) : fichier `defar-themes/1` nommé par `DEFAR_THEMES`, commande `npm run themes` pour les contrastes ; V4 est réalisée par DA-34.
 - **Preuves attendues :** maquette UX-RT étape 7 (comparaison à composition identique, 21 captures) ; au lot, contrôle des contrastes en CI sur les deux thèmes.
 
 ### DA-17 — Habilitations contextualisées et expérience multi-rôles
@@ -412,7 +422,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-13, P-14, P-15, P-20 ; aucun n'est modifié ; grille EXT-02 en section 10 de la conception.
 - **Preuves :** essais du 22 déc. 2026 sur une copie jetable de la référence (section 8) ; attendues : section 11.
 
-### DA-33 — En-tête déclaré d'une fiche
+### DA-34 — En-tête déclaré d'une fiche
 - **Statut :** principe **validé par Ismaël le 21 déc. 2026** (V4 de la [conception du thème](../design/ux-rt/conception-theme-bceao.md)), détail par délégation le 22 déc. 2026 ([conception](../conception-en-tete-de-fiche.md)), réalisée le même jour hors saisie dans le studio. Ismaël peut revenir dessus.
 - **Contexte :** principal écart restant avec la maquette UX-RT, validée (`docs/design/ux-rt/comparaison-l5-2.md`) ; suite de DA-16, plan de la conception du thème, point 3.
 - **Options :** (a) déduire les valeurs importantes de leur type ; (b) un composant de plus dans le contenu ; (c) une propriété `header` de l'écran `form`, écrite par l'analyste.

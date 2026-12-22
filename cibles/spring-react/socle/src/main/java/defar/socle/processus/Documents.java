@@ -227,6 +227,7 @@ final class Documents {
         }
         return switch (String.valueOf(source.get("show"))) {
             case "by" -> texte(acte.parLibelle());
+            case "onBehalfOf" -> texte(acte.pourLibelle());
             case "at" -> texte(miseEnForme.formater(acte.instant(), null));
             case "outcome" -> texte(acte.issue() == null ? null : ISSUES.getOrDefault(acte.issue(), acte.issue()));
             case "signature" -> {
