@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
-import { MoreOutlined, RightOutlined, SlidersOutlined } from '@ant-design/icons';
+import { DownOutlined, MoreOutlined, RightOutlined, SlidersOutlined, UserOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
 import type { Enregistrement, Lien, Membre, MetaApplication, ParametresDAgregat, ParametresDeListe, Reference } from '../api/types';
@@ -12,16 +12,20 @@ import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
+import { expressionAvancee, type FiltreAvance } from '../modele/filtreAvance';
 import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
+import { useAffichageDEcran } from '../theme/affichage';
 import type { Densite } from '../theme/jetons';
 import { useAujourdhui } from './aujourdhui';
 import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
 import { useAssistant, useEcran, useExportable, type TableauExportable } from './contexte';
 import { estUnRetour, ligneQuittee, retenirLaListe, useEtatDeListe, useRecherche, type Tri } from './etatDeListe';
 import { BarreDeListe } from './Filtres';
+import { AUCUNE_VUE, EtatDeLaVue, useVuesPersonnelles, type VuesPersonnelles } from './VuesPersonnelles';
+import { estGroupable, useRegroupement, type Groupe, type Regroupement } from './groupes';
 import { icone } from './icones';
 import { appelDepuis, MenuDeLigne, type Appel } from './MenuDeLigne';
 import { booleen, liste, nombre, texte, type Composant } from './noeuds';
@@ -31,6 +35,7 @@ import { SelectLien } from './Saisie';
 import { ouvertureChoisie, useOuverture, vuesDe, type VueDeListe } from './vues';
 
 const EXPORT_MAXIMAL = 5000;
+const AUCUNE_LIGNE: Enregistrement[] = [];
 
 /** Filtre JSON Logic d'un critère choisi par l'utilisateur, dans le sous-ensemble traduisible en requête. */
 export function expressionDeFiltre(chemin: string, membre: Membre | null, valeur: unknown, fuseau: string): unknown {
@@ -116,7 +121,13 @@ interface Donnees {
   /** Vues de la liste, celle qui est montrée, et la règle du tableau que leurs comptes reprennent. */
   vues: VueDeListe[];
   vue: VueDeListe | null;
-  voir(vue: VueDeListe): void;
+  voir(vue: VueDeListe | null): void;
+  perso: VuesPersonnelles;
+  /** Liste groupée ; null : une seule suite de lignes. */
+  regroupement: Regroupement | null;
+  groupables: { chemin: string; libelle: string }[];
+  groupe: string | null;
+  grouper(chemin: string | null): void;
   regle: string | undefined;
   entite: Reference | null;
   /** Liste principale de l'écran : son état vit dans l'adresse, ses lignes ont un menu. */
@@ -140,8 +151,11 @@ interface Donnees {
   rechercheProposee: boolean;
   filtres: Filtre[];
   filtrer(filtres: Filtre[]): void;
+  avance: FiltreAvance | null;
+  filtrerPlus(avance: FiltreAvance | null): void;
   cheminsDeFiltre: string[];
   critereActif: boolean;
+  retirerLesFiltres(): void;
   /** Retire recherche et filtres. */
   toutEffacer(): void;
   /** Adresse qu'ouvre une ligne en pleine page, ou null. */
@@ -203,8 +217,11 @@ function useDonnees(c: Composant): Donnees {
   const principale = principal && listePrincipale(ecran.ecran, ecran.contenu) === c && !ecran.panneau && !estFormulaire(ecran.ecran);
   const vues = useMemo(() => vuesDe(c), [c]);
   const autresVues = useMemo(() => vues.slice(1).map((v) => v.name), [vues]);
-  const [etat, changer] = useEtatDeListe({ vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
-  const { page, taille, tri, filtres, recherche: q, ouvert } = etat;
+  const cheminsGroupables = useMemo(() => (principale ? [...new Set([...colonnes.map((col) => col.chemin), ...cheminsDeFiltre])].filter((chemin) => estGroupable(meta, resoudreChemin(meta, entite, chemin).membre)) : []), [cheminsDeFiltre, colonnes, entite, meta, principale]);
+  const { vues: gardees = AUCUNE_VUE } = useAffichageDEcran(ecran.ref);
+  const persos = useMemo(() => gardees.map((v) => v.id), [gardees]);
+  const [etat, changer] = useEtatDeListe({ persos, groupables: cheminsGroupables, vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
+  const { page, taille, tri, filtres, avance, groupe, recherche: q, ouvert } = etat;
   const [recherche, chercher] = useRecherche(q, (t) => changer({ recherche: t, page: 1 }));
   const aujourdhui = useAujourdhui();
 
@@ -214,10 +231,15 @@ function useDonnees(c: Composant): Donnees {
   const premier = triDuModele[0];
   const triParDefaut: Tri | null = premier ? { chemin: premier.replace(/^-/, ''), ordre: premier.startsWith('-') ? 'descend' : 'ascend' } : null;
 
-  const criteres = useMemo(() => conjonction(filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, { fuseau: region.fuseau, aujourdhui }))), [aujourdhui, entite, filtres, meta, region.fuseau]);
+  const criteres = useMemo(() => {
+    const contexte = { fuseau: region.fuseau, aujourdhui };
+    return conjonction([...filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, contexte)), expressionAvancee(meta, entite, avance, contexte)]);
+  }, [aujourdhui, avance, entite, filtres, meta, region.fuseau]);
   // La règle de la vue s'ajoute aux critères choisis : elle restreint ce que la personne lit déjà.
   const regleDeLaVue = vue?.filter;
   const restriction = useMemo(() => conjonction([regleDeLaVue ? { rule: regleDeLaVue } : null, criteres]), [criteres, regleDeLaVue]);
+  // L'agrégat ne sait pas chercher : pendant une recherche, le regroupement est en pause.
+  const groupee = groupe !== null && q === '' ? groupe : null;
   const parametres = useMemo<ParametresDeListe>(() => {
     const regle = texte(c, 'filter');
     const p: ParametresDeListe = { page, size: taille, q: q || undefined };
@@ -232,10 +254,16 @@ function useDonnees(c: Composant): Donnees {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c, colonnes, restriction, ecran.ref, page, principal, q, taille, tri, triDuModele.join(',')]);
 
+  const montants = colonnes.filter((col) => col.resolu.membre?.type === 'amount' && !col.resolu.aTravers);
+  const regleDuTableau = texte(c, 'filter');
+  const filtreEntier = useMemo(() => conjonction([regleDuTableau ? { rule: regleDuTableau } : null, restriction]), [regleDuTableau, restriction]);
+  const regroupement = useRegroupement({ entite, chemin: groupee, montant: montants.length === 1 ? montants[0]!.chemin : null, filtre: filtreEntier, parametres });
+  // Groupée, la liste ne lit plus de page : elle garde son compte et ses erreurs.
+  const parametresLus = useMemo(() => (groupee ? { ...parametres, page: 1, size: 1 } : parametres), [groupee, parametres]);
   const lisible = entite !== null && definition !== undefined && (!relation || (idParent !== null && parent !== null));
   const lecture = useQuery({
-    queryKey: relation ? cles.lies(cle, parent ?? '', idParent ?? '', relation, parametres) : cles.liste(cle, entite ?? '', parametres),
-    queryFn: ({ signal }) => (relation ? api.lies(parent!, idParent!, relation, parametres, signal) : api.lister(entite!, parametres, signal)),
+    queryKey: relation ? cles.lies(cle, parent ?? '', idParent ?? '', relation, parametresLus) : cles.liste(cle, entite ?? '', parametresLus),
+    queryFn: ({ signal }) => (relation ? api.lies(parent!, idParent!, relation, parametresLus, signal) : api.lister(entite!, parametresLus, signal)),
     enabled: lisible,
     placeholderData: keepPreviousData,
     retry: false,
@@ -288,7 +316,8 @@ function useDonnees(c: Composant): Donnees {
   useEffect(() => { if (principale) compter(compte); }, [compte, compter, principale]);
 
   // Voisine d'une ligne ouverte ; au bout de la page, on tourne la page puis on ouvre la première (ou la dernière).
-  const lignes = useMemo(() => lecture.data?.items ?? [], [lecture.data]);
+  const lignesDesGroupes = regroupement?.groupes.flatMap((g) => g.lignes);
+  const lignes = lignesDesGroupes ?? lecture.data?.items ?? AUCUNE_LIGNE;
   const pageLue = lecture.data?.page ?? page;
   const total = lecture.data?.total ?? 0;
   const [enPassant, setEnPassant] = useState<{ page: number; bout: 'premiere' | 'derniere' } | null>(null);
@@ -303,30 +332,37 @@ function useDonnees(c: Composant): Donnees {
     if (rang < 0) return null;
     const suivante = lignes[rang + pas];
     if (suivante) return () => ouvrirACote(suivante.id);
+    if (regroupement) return null;
     const autrePage = pageLue + pas;
     if (autrePage < 1 || autrePage > Math.ceil(total / taille)) return null;
     return () => { setEnPassant({ page: autrePage, bout: pas === 1 ? 'premiere' : 'derniere' }); changer({ page: autrePage }); };
   };
+  // Le focus revient sur la ligne une fois la fiche retirée de la page, quelle que soit la durée du dessin ; rien si la
+  // garde a retenu la fiche, ou si le focus est déjà ailleurs.
+  const aReprendre = useRef<string | null>(null);
   const fermer = useCallback(() => {
-    const id = derniere.current;
+    aReprendre.current = derniere.current;
     ouvrirACote(null);
-    window.setTimeout(() => {
-      // Le focus revient sur la ligne, sauf si la garde a retenu la fiche ou s'il est déjà ailleurs dans la page.
-      if (id && (document.activeElement === document.body || document.activeElement === null)) document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(id)}"]`)?.focus();
-    }, 50);
   }, [ouvrirACote]);
+  useEffect(() => {
+    const id = aReprendre.current;
+    aReprendre.current = null;
+    if (ouverte !== null || !id || (document.activeElement !== document.body && document.activeElement !== null)) return;
+    document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(id)}"]`)?.focus();
+  }, [ouverte]);
   // Vue partagée : on traite les dossiers à la suite. Quand une action fait sortir la ligne ouverte de la liste, celle
   // qui la suivait s'ouvre ; la dernière laisse place à celle d'avant, et une liste vidée ferme la fiche.
   const partagee = useOuverture(ecran.ref) === 'partage' && large && ouverte !== null;
   const [traitee, setTraitee] = useState<{ id: string; rang: number; suivantes: string[]; depuis: number } | null>(null);
-  const luLe = lecture.dataUpdatedAt;
+  const luLe = regroupement?.lecture.dataUpdatedAt ?? lecture.dataUpdatedAt;
+  const enLecture = regroupement?.lecture.isFetching ?? lecture.isFetching;
   const noterTraitee = (): boolean => {
     if (ouverte === null || rang < 0) return false;
     setTraitee({ id: ouverte, rang, suivantes: lignes.slice(rang + 1).map((l) => l.id), depuis: luLe });
     return true;
   };
   useEffect(() => {
-    if (!traitee || lecture.isFetching || lecture.isPlaceholderData || luLe <= traitee.depuis) return;
+    if (!traitee || enLecture || lecture.isPlaceholderData || luLe <= traitee.depuis) return;
     setTraitee(null);
     if (ouverte !== traitee.id || lignes.some((l) => l.id === traitee.id)) return;
     const suivante = traitee.suivantes.find((id) => lignes.some((l) => l.id === id)) ?? lignes[Math.min(traitee.rang, lignes.length - 1)]?.id ?? null;
@@ -334,12 +370,12 @@ function useDonnees(c: Composant): Donnees {
     // Le bouton de l'action a disparu avec sa fiche : le clavier repart de la ligne qui vient de s'ouvrir.
     if (suivante) document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(suivante)}"]`)?.focus({ preventScroll: true });
     message.info(suivante ? 'Élément suivant ouvert' : 'Plus rien à traiter dans cette liste');
-  }, [lecture.isFetching, lecture.isPlaceholderData, lignes, luLe, message, ouverte, ouvrirACote, traitee]);
+  }, [enLecture, lecture.isPlaceholderData, lignes, luLe, message, ouverte, ouvrirACote, traitee]);
   const etatDeCible = useMemo(() => (principale ? { depuis: ecran.ref } : undefined), [ecran.ref, principale]);
   const fiche = ouverte !== null && definitionDeFiche && !selectionnable ? (
     <Panneau
       nom={lignes[rang]?._display ?? ''}
-      rang={rang < 0 ? null : (pageLue - 1) * taille + rang + 1}
+      rang={rang < 0 || regroupement ? null : (pageLue - 1) * taille + rang + 1}
       total={total}
       precedent={voisine(-1)}
       suivant={voisine(1)}
@@ -358,7 +394,16 @@ function useDonnees(c: Composant): Donnees {
     if (selectionnable && selection && selection.id === null && !ecran.formulaire?.creation && premiere) selection.choisir(premiere);
   }, [ecran.formulaire?.creation, premiere, selection, selectionnable]);
 
-  const critereActif = q !== '' || filtres.length > 0;
+  // Un attribut que cette personne ne lit pas partout, ou une règle que l'agrégat ne traduit pas : la liste reste, entière.
+  const refus = regroupement?.refus ?? false;
+  const libelleDuGroupe = groupe ? libelleDeChemin(meta, resoudreChemin(meta, entite, groupe)) : '';
+  useEffect(() => {
+    if (!refus) return;
+    message.warning(`Cette liste ne peut pas être regroupée par ${libelleDuGroupe.toLowerCase()}`);
+    changer({ groupe: null });
+  }, [changer, libelleDuGroupe, message, refus]);
+
+  const critereActif = q !== '' || filtres.length > 0 || avance !== null;
 
   // Export écrit par le navigateur, pour un serveur qui n'exporte pas lui-même (meta.exports absent).
   const exporter = useCallback(async () => {
@@ -384,10 +429,18 @@ function useDonnees(c: Composant): Donnees {
   }), [exporter, q, relation, restriction, triChoisi, triDeLaVue]);
   useExportable(c, exportable);
 
+  const perso = useVuesPersonnelles({ ref: ecran.ref, gardees: principale ? gardees : AUCUNE_VUE, etat, changer, admis: { meta, entite, chemins: cheminsDeFiltre, triables, groupables: cheminsGroupables, vues: autresVues }, vues, principale });
+
   return {
     vues,
     vue,
-    voir: (v) => changer({ vue: v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null }),
+    perso,
+    regroupement: refus ? null : regroupement,
+    groupables: cheminsGroupables.map((chemin) => ({ chemin, libelle: libelleDeChemin(meta, resoudreChemin(meta, entite, chemin)) })),
+    groupe,
+    grouper: (chemin) => changer({ groupe: chemin, page: 1 }),
+    // D'une vue personnelle, ses filtres ne suivent pas ; d'une vue de l'écran à l'autre, ceux de la personne restent.
+    voir: (v) => changer((avant) => ({ vue: v === null || v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null, ...(avant.perso !== null ? { perso: null, filtres: [], avance: null, groupe: null } : {}) })),
     regle: texte(c, 'filter'),
     entite,
     principale,
@@ -397,10 +450,10 @@ function useDonnees(c: Composant): Donnees {
     taille,
     total,
     lignes,
-    chargement: lisible && lecture.isPending,
-    rafraichissement: lecture.isFetching,
-    erreur: lisible ? lecture.error : null,
-    relire: () => { void lecture.refetch(); },
+    chargement: lisible && (lecture.isPending || (regroupement?.chargement ?? false)),
+    rafraichissement: lecture.isFetching || (regroupement?.lecture.isFetching ?? false),
+    erreur: lisible ? lecture.error ?? (refus ? null : regroupement?.erreur ?? null) : null,
+    relire: () => { void lecture.refetch(); regroupement?.relire(); },
     changerDePage: (p, t) => changer({ page: t !== taille ? 1 : p, taille: t }),
     tri,
     triParDefaut,
@@ -410,9 +463,12 @@ function useDonnees(c: Composant): Donnees {
     rechercheProposee: Object.hasOwn(c.attributs, 'search'),
     filtres,
     filtrer: (f) => changer({ filtres: f, page: 1 }),
+    avance,
+    filtrerPlus: (a) => changer({ avance: a, page: 1 }),
     cheminsDeFiltre,
     critereActif,
-    toutEffacer: () => { chercher(''); changer({ filtres: [], recherche: '', page: 1 }); },
+    retirerLesFiltres: () => changer({ filtres: [], avance: null, page: 1 }),
+    toutEffacer: () => { chercher(''); changer({ filtres: [], avance: null, recherche: '', page: 1 }); },
     cible,
     etatDeCible,
     aCote,
@@ -526,6 +582,10 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
       cheminsDeFiltre={d.cheminsDeFiltre}
       filtres={d.filtres}
       filtrer={d.filtrer}
+      avance={d.avance}
+      filtrerPlus={d.filtrerPlus}
+      toutRetirer={d.retirerLesFiltres}
+      total={d.total}
       actualisation={d.rafraichissement && !d.chargement}
       affichage={d.principale ? <Affichage d={d} reglage={reglage} /> : undefined}
     />
@@ -535,21 +595,35 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
 
 /** Vues de la liste, en onglets. Des boutons à deux états plutôt que des onglets ARIA : la liste reste la même, restreinte. */
 function Onglets({ d }: { d: Donnees }) {
-  if (d.vues.length === 0) return null;
+  const { active, gardees } = d.perso;
+  const aDire = d.perso.modifiee || active !== null;
+  if (d.vues.length === 0 && gardees.length === 0 && !aDire) return null;
   return (
-    <div className="df-vues" role="group" aria-label="Vues de la liste">
+    <div className="df-vues">
+      <div className="df-vues-onglets" role="group" aria-label="Vues de la liste">
+      {d.vues.length === 0 ? <button type="button" className="df-vue" aria-pressed={!active} onClick={() => { if (active) d.voir(null); }}>Liste entière<CompteDeVue entite={d.entite} filtres={[regleDe(d.regle)]} /></button> : null}
       {d.vues.map((v) => (
-        <button key={v.name} type="button" className="df-vue" aria-pressed={v === d.vue} onClick={() => { if (v !== d.vue) d.voir(v); }}>
+        <button key={v.name} type="button" className="df-vue" aria-pressed={!active && v === d.vue} onClick={() => { if (active || v !== d.vue) d.voir(v); }}>
           {v.label}
-          <CompteDeVue entite={d.entite} regles={[d.regle, v.filter]} />
+          <CompteDeVue entite={d.entite} filtres={[regleDe(d.regle), regleDe(v.filter)]} />
         </button>
       ))}
+      {gardees.map((v) => (
+        <button key={v.id} type="button" className="df-vue" aria-pressed={v === active} onClick={() => { if (v !== active) d.perso.ouvrir(v); }}>
+          <UserOutlined aria-label="Vue personnelle" /> {v.nom}
+          <CompteDeVue entite={d.entite} filtres={[regleDe(d.regle), regleDe(d.vues.find((x) => x.name === v.base)?.filter ?? d.vues[0]?.filter), d.perso.expressionDe(v)]} />
+        </button>
+      ))}
+      </div>
+      {aDire ? <EtatDeLaVue perso={d.perso} base={d.vue?.label ?? null} /> : null}
     </div>
   );
 }
 
-function CompteDeVue({ entite, regles }: { entite: Reference | null; regles: (string | undefined)[] }) {
-  const { total } = useDecompte(entite, ...regles);
+const regleDe = (rule: string | undefined): unknown => (rule ? { rule } : null);
+
+function CompteDeVue({ entite, filtres }: { entite: Reference | null; filtres: unknown[] }) {
+  const { total } = useDecompteFiltre(entite, conjonction(filtres));
   return total === null ? null : <span className="df-vue-compte">{total}</span>;
 }
 
@@ -577,6 +651,12 @@ function Affichage({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes })
               </div>
             </>
           ) : null}
+          {d.groupables.length ? (
+            <label className="df-reglage">
+              <span>Regrouper par</span>
+              <Select className="df-affichage-tri" aria-label="Regrouper par" allowClear placeholder="Aucun regroupement" value={d.groupe ?? undefined} options={d.groupables.map((g) => ({ value: g.chemin, label: g.libelle }))} onChange={(chemin?: string) => d.grouper(chemin ?? null)} />
+            </label>
+          ) : null}
           <div className="df-reglage">
             <span>Densité</span>
             <Segmented<Densite> size="small" aria-label="Densité" value={densite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} onChange={(v) => apparence.changer({ densite: v })} />
@@ -585,7 +665,7 @@ function Affichage({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes })
         </div>
       )}
     >
-      <Button className="df-bouton-affichage" icon={<SlidersOutlined aria-hidden />}>Affichage</Button>
+      <Button className="df-bouton-affichage" icon={<SlidersOutlined aria-hidden />}>Affichage{d.groupe ? ' · groupé' : ''}</Button>
     </Popover>
   );
 }
@@ -633,7 +713,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   const enCartes = useMedia('(max-width: 719px)');
   const zone = useRef<HTMLDivElement>(null);
   const [appel, setAppel] = useState<Appel | null>(null);
-  const reglage = useColonnesReglees(d.colonnes, d.principale);
+  const reglage = useColonnesReglees(d.colonnes, d.principale, d.perso.active);
   // Le tableau cède la place à des lignes serrées, ou l'inverse : le lien qui avait le focus est remplacé, on le lui rend.
   const { partagee, ouverte } = d;
   useLayoutEffect(() => {
@@ -730,22 +810,25 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
     showTotal: (total: number) => `${total} résultat${total > 1 ? 's' : ''}`,
   };
 
+  const groupes = d.regroupement?.groupes ?? null;
+  const enTeteDeGroupe = (g: Groupe) => <EnTeteDeGroupe g={g} regroupement={d.regroupement!} entite={d.entite} montant={d.colonnes.find((col) => col.resolu.membre?.type === 'amount')} />;
+
   let corps: ReactNode;
   if (d.erreur) corps = <Panne d={d} />;
   else if (d.chargement) corps = <Squelette lignes={d.taille} />;
   else if (d.partagee || enCartes) {
-    corps = <LignesSerrees d={d} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} />;
+    corps = <LignesSerrees d={d} groupes={groupes} enTeteDeGroupe={enTeteDeGroupe} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} />;
   } else {
     corps = (
-      <Table<Enregistrement>
+      <Table<LigneDeTableau>
         size="middle"
         rowKey="id"
-        dataSource={d.lignes}
+        dataSource={groupes ? groupes.flatMap(lignesDuGroupe) : d.lignes}
         components={COMPOSANTS_DU_TABLEAU}
         scroll={{ x: 'max-content' }}
         sticky={d.principale ? { getContainer: conteneurDefilant } : undefined}
         locale={{ emptyText: <ListeVide d={d} />, triggerAsc: 'Trier par ordre croissant', triggerDesc: 'Trier par ordre décroissant', cancelSort: 'Revenir au tri initial' }}
-        pagination={pagination}
+        pagination={groupes ? false : pagination}
         onChange={(pages, _filtres, tri, extra) => {
           if (extra.action === 'paginate') d.changerDePage(pages.current ?? 1, pages.pageSize ?? d.taille);
           if (extra.action === 'sort') {
@@ -754,6 +837,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
           }
         }}
         onRow={(ligne) => {
+          if (estDeGroupe(ligne)) return { className: 'df-ligne-de-groupe' };
           const ouvrable = d.cible(ligne.id) !== null;
           return {
             className: classeDeLigne(ligne.id),
@@ -768,24 +852,26 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
             key: col.chemin,
             title: col.libelle,
             onHeaderCell: (): ProprietesDEnTete => ({ 'aria-label': col.libelle, bord: d.principale ? <BordDeColonne col={col} reglage={reglage} /> : undefined }),
-            onCell: () => ({ style: reglage.styleDe(col.chemin) }),
+            onCell: (ligne: LigneDeTableau) => (estDeGroupe(ligne) ? { colSpan: rang === 0 ? reglage.visibles.length + (avecMenu ? 1 : 0) : 0 } : { style: reglage.styleDe(col.chemin) }),
             align: col.numerique ? 'right' as const : undefined,
             className: col.numerique ? 'df-num' : undefined,
             sorter: col.triable,
             sortOrder: triAffiche?.chemin === col.chemin ? triAffiche.ordre : null,
             showSorterTooltip: false,
-            render: (_: unknown, ligne: Enregistrement) => {
+            render: (_: unknown, ligne: LigneDeTableau) => {
+              if (estDeGroupe(ligne)) return rang > 0 ? null : ligne.suite ? <SuiteDeGroupe g={ligne.groupe} /> : enTeteDeGroupe(ligne.groupe);
               const contenu = <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
               return rang === 0 ? lienDeLigne(ligne, contenu) : contenu;
             },
           })),
-          ...(avecMenu && d.lignes.length ? [{
+          ...(avecMenu && (d.lignes.length || groupes) ? [{
             key: '_actions',
             title: <span className="df-masque">Actions</span>,
             width: 44,
             fixed: 'right' as const,
             className: 'df-colonne-d-actions',
-            render: (_: unknown, ligne: Enregistrement) => boutonDActions(ligne),
+            onCell: (ligne: LigneDeTableau) => (estDeGroupe(ligne) ? { colSpan: 0 } : {}),
+            render: (_: unknown, ligne: LigneDeTableau) => (estDeGroupe(ligne) ? null : boutonDActions(ligne)),
           }] : []),
         ]}
       />
@@ -797,6 +883,8 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
       <div className="df-tableau" ref={zone} aria-busy={d.chargement || d.rafraichissement || undefined} onKeyDown={auClavier} aria-label={d.entite ? meta.entities[d.entite]?.label.plural : undefined} role="group">
         <Barre d={d} reglage={reglage} />
         <div className={d.rafraichissement && !d.chargement ? 'df-lignes df-lignes-relues' : 'df-lignes'}>{corps}</div>
+        {d.regroupement?.surNombre ? <p className="df-note-de-liste">Les {d.regroupement.groupes.length} premiers groupes sur {d.regroupement.surNombre}. Filtrez la liste pour voir les autres.</p> : null}
+        {d.groupe && !d.regroupement && d.recherche ? <p className="df-note-de-liste">Le regroupement reprendra à la fin de la recherche.</p> : null}
       </div>
       {avecMenu ? <MenuDeLigne entite={d.entite!} appel={appel} fermer={() => setAppel(null)} ouvrir={ouvrir} adresse={d.cible} aCote={d.aCote} pleinePage={enPleinePage} /> : null}
       {d.fiche}
@@ -804,8 +892,48 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   );
 }
 
+/** Dans un tableau groupé, l'en-tête d'un groupe et sa suite (« Afficher plus », lecture, échec) sont des lignes à part. */
+interface LigneDeGroupe { id: string; groupe: Groupe; suite: boolean }
+type LigneDeTableau = Enregistrement | LigneDeGroupe;
+const estDeGroupe = (l: LigneDeTableau): l is LigneDeGroupe => 'groupe' in l && 'suite' in l && l.id.startsWith('groupe:');
+const aUneSuite = (g: Groupe) => g.ouvert && (g.chargement || g.erreur || g.lignes.length < g.nombre);
+const lignesDuGroupe = (g: Groupe): LigneDeTableau[] => [
+  { id: `groupe:${g.cle}`, groupe: g, suite: false },
+  ...g.lignes,
+  ...(aUneSuite(g) ? [{ id: `groupe:${g.cle}:suite`, groupe: g, suite: true }] : []),
+];
+
+function EnTeteDeGroupe({ g, regroupement, entite, montant }: { g: Groupe; regroupement: Regroupement; entite: Reference | null; montant: Colonne | undefined }) {
+  const { meta } = useApplication();
+  const { region } = useSocle();
+  const { membre, chemin } = regroupement;
+  const resolu = resoudreChemin(meta, entite, chemin);
+  const booleenne = membre?.type === 'boolean';
+  return (
+    <div className="df-groupe">
+      <button type="button" className="df-groupe-bascule" aria-expanded={g.ouvert} onClick={g.basculer}>
+        {g.ouvert ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
+        {g.valeur === null ? <span>Non renseigné</span> : <>{booleenne ? <span>{libelleDeChemin(meta, resolu)} : </span> : null}{membre?.kind === 'relation' ? <span>{(g.valeur as Lien)._display || 'Élément sans nom'}</span> : <ValeurLue membre={membre} entite={resolu.entite} valeur={g.valeur} />}</>}
+        <span className="df-vue-compte">{g.nombre}</span>
+      </button>
+      {montant && g.somme !== null && g.somme !== undefined ? <span className="df-groupe-somme">Total {texteDeValeur(meta, montant.resolu.membre, g.somme, region)}</span> : null}
+    </div>
+  );
+}
+
+function SuiteDeGroupe({ g }: { g: Groupe }) {
+  if (g.chargement) return <span className="df-discret" role="status">Lecture…</span>;
+  if (g.erreur) return <span>Ce groupe n'a pas pu être lu. <Button type="link" size="small" onClick={g.relire}>Réessayer</Button></span>;
+  const reste = g.nombre - g.lignes.length;
+  return g.suite
+    ? <span><Button type="link" size="small" onClick={g.afficherPlus}>Afficher {g.suite} de plus</Button> <span className="df-discret">{reste} non affiché{reste > 1 ? 's' : ''}</span></span>
+    : <span className="df-discret">{reste} non affiché{reste > 1 ? 's' : ''} : filtrez la liste pour les voir.</span>;
+}
+
 interface ProprietesDeLignesSerrees {
   d: Donnees;
+  groupes: Groupe[] | null;
+  enTeteDeGroupe(g: Groupe): ReactNode;
   colonnes: Colonne[];
   classeDeLigne(id: string): string;
   auClic(id: string): (e: MouseEvent<HTMLElement>) => void;
@@ -816,8 +944,8 @@ interface ProprietesDeLignesSerrees {
 }
 
 /** Vue partagée et téléphone : deux lignes par élément, la première colonne et le premier nombre en tête, le reste dessous. */
-function LignesSerrees({ d, colonnes, classeDeLigne, auClic, auClicDroit, lien, actions, pages }: ProprietesDeLignesSerrees) {
-  if (d.lignes.length === 0) return <ListeVide d={d} />;
+function LignesSerrees({ d, groupes, enTeteDeGroupe, colonnes, classeDeLigne, auClic, auClicDroit, lien, actions, pages }: ProprietesDeLignesSerrees) {
+  if (groupes ? groupes.length === 0 : d.lignes.length === 0) return <ListeVide d={d} />;
   const [titre, ...autres] = colonnes;
   const chiffre = autres.find((col) => col.numerique);
   // L'état d'abord : c'est lui qu'on cherche en parcourant la liste.
@@ -826,24 +954,36 @@ function LignesSerrees({ d, colonnes, classeDeLigne, auClic, auClicDroit, lien, 
   const valeur = (col: Colonne, ligne: Enregistrement) => <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
   // Une date, un oui ou un non ne se comprend pas seul : son libellé reste visible.
   const muette = (col: Colonne) => ['date', 'datetime', 'time', 'boolean', 'integer', 'decimal', 'amount'].includes(col.resolu.membre?.type ?? '');
+  const element = (ligne: Enregistrement) => (
+    <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined} onContextMenu={auClicDroit(ligne)}>
+      <div className="df-serree-tete">
+        {titre ? lien(ligne, valeur(titre, ligne)) : null}
+        {chiffre ? <span className="df-serree-chiffre"><span className="df-masque">{chiffre.libelle} : </span>{valeur(chiffre, ligne)}</span> : null}
+        {actions?.(ligne)}
+      </div>
+      <dl>
+        {dessous.filter((col) => { const v = valeurAuChemin(ligne, col.chemin); return v !== null && v !== undefined && v !== ''; }).map((col) => (
+          <div key={col.chemin}><dt className={muette(col) ? undefined : 'df-masque'}>{col.libelle}</dt><dd>{valeur(col, ligne)}</dd></div>
+        ))}
+      </dl>
+    </li>
+  );
+  if (groupes) {
+    return (
+      <>
+        {groupes.map((g) => (
+          <section key={g.cle} className="df-groupe-serre">
+            {enTeteDeGroupe(g)}
+            {g.lignes.length ? <ul className="df-serrees">{g.lignes.map(element)}</ul> : null}
+            {aUneSuite(g) ? <div className="df-groupe-suite"><SuiteDeGroupe g={g} /></div> : null}
+          </section>
+        ))}
+      </>
+    );
+  }
   return (
     <>
-      <ul className="df-serrees">
-        {d.lignes.map((ligne) => (
-          <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined} onContextMenu={auClicDroit(ligne)}>
-            <div className="df-serree-tete">
-              {titre ? lien(ligne, valeur(titre, ligne)) : null}
-              {chiffre ? <span className="df-serree-chiffre"><span className="df-masque">{chiffre.libelle} : </span>{valeur(chiffre, ligne)}</span> : null}
-              {actions?.(ligne)}
-            </div>
-            <dl>
-              {dessous.filter((col) => { const v = valeurAuChemin(ligne, col.chemin); return v !== null && v !== undefined && v !== ''; }).map((col) => (
-                <div key={col.chemin}><dt className={muette(col) ? undefined : 'df-masque'}>{col.libelle}</dt><dd>{valeur(col, ligne)}</dd></div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ul>
+      <ul className="df-serrees">{d.lignes.map(element)}</ul>
       {pages}
     </>
   );
@@ -911,11 +1051,16 @@ export { initiales };
  * Nombre d'enregistrements d'une entité, restreint par une règle de filtre : la valeur d'un indicateur
  * compté sans measure. Calculé par le serveur (GET …/aggregate?measure=count), sans lire de ligne.
  */
-export function useDecompte(entite: Reference | null, ...regles: (string | undefined)[]): { total: number | null; chargement: boolean; erreur: boolean } {
+export function useDecompte(entite: Reference | null, ...regles: (string | undefined)[]): Decompte {
+  return useDecompteFiltre(entite, conjonction(regles.map((rule) => (rule ? { rule } : null))));
+}
+interface Decompte { total: number | null; chargement: boolean; erreur: boolean }
+
+function useDecompteFiltre(entite: Reference | null, filtre: unknown): Decompte {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
-  const ecrites = regles.filter(Boolean).join('|');
-  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: conjonction(ecrites ? ecrites.split('|').map((rule) => ({ rule })) : []) }), [ecrites]);
+  const ecrit = filtre === undefined ? '' : JSON.stringify(filtre);
+  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: ecrit ? JSON.parse(ecrit) as unknown : undefined }), [ecrit]);
   const lisible = entite !== null && meta.entities[entite] !== undefined;
   const lecture = useQuery({
     queryKey: cles.agregat(cle, entite ?? '', parametres),

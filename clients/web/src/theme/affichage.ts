@@ -1,7 +1,9 @@
 // Préférences d'affichage des listes : où s'ouvre une fiche, à quelle largeur, et les colonnes du tableau. Gardées dans le navigateur, par
-// application, par utilisateur et par écran ; jamais une valeur de donnée (décision DT-5).
+// application, par utilisateur et par écran (décision DT-5). Seule une vue personnelle, que la personne enregistre
+// elle-même, porte des valeurs : celles de ses filtres.
 import { useSyncExternalStore } from 'react';
 import type { Reference } from '../api/types';
+import { relireVues, type VuePersonnelle } from '../modele/vuesPersonnelles';
 
 /** Où s'ouvre la fiche d'une ligne. La pleine page n'en est pas un : c'est l'adresse propre de l'enregistrement. */
 export type Conteneur = 'cote' | 'partage' | 'centre';
@@ -16,8 +18,10 @@ export interface ColonnesReglees {
   /** Largeur en pixels des colonnes tirées. */
   largeurs: Record<string, number>;
 }
+/** Vue personnelle, avec ses colonnes : elle a les siennes. */
+export type VueGardee = VuePersonnelle & { colonnes?: ColonnesReglees };
 /** `conteneur` absent : la personne n'a rien choisi, l'écran propose (attribut open du modèle). */
-export interface AffichageDEcran { conteneur?: Conteneur; colonnes?: ColonnesReglees }
+export interface AffichageDEcran { conteneur?: Conteneur; colonnes?: ColonnesReglees; vues?: VueGardee[] }
 export interface Affichage {
   /** Largeur du panneau latéral, en pixels ; null : celle que la page propose. */
   largeurDuPanneau: number | null;
@@ -51,7 +55,12 @@ export function relireAffichage(brut: string | null): Affichage {
   for (const [ref, v] of Object.entries(objet(lu.ecrans))) {
     const conteneur = CONTENEURS.find((c) => c === objet(v).conteneur);
     const colonnes = relireColonnes(objet(v).colonnes);
-    if (conteneur || colonnes) ecrans[ref] = { ...(conteneur ? { conteneur } : {}), ...(colonnes ? { colonnes } : {}) };
+    const gardees = objet(v).vues;
+    const vues = relireVues(gardees).map((vue): VueGardee => {
+      const siennes = relireColonnes(objet((gardees as unknown[]).find((x) => objet(x).id === vue.id)).colonnes);
+      return siennes ? { ...vue, colonnes: siennes } : vue;
+    });
+    if (conteneur || colonnes || vues.length) ecrans[ref] = { ...(conteneur ? { conteneur } : {}), ...(colonnes ? { colonnes } : {}), ...(vues.length ? { vues } : {}) };
   }
   return { largeurDuPanneau: largeur(lu.largeurDuPanneau), largeurPartagee: largeur(lu.largeurPartagee), ecrans };
 }
@@ -77,6 +86,14 @@ export const affichage = {
   },
   changerLEcran(ref: Reference, changement: Partial<AffichageDEcran>): void {
     garder({ ...courant, ecrans: { ...courant.ecrans, [ref]: { ...courant.ecrans[ref], ...changement } } });
+  },
+  /** Ajoute une vue personnelle, ou change celle qui porte cet identifiant. */
+  garderLaVue(ref: Reference, vue: VueGardee): void {
+    const vues = courant.ecrans[ref]?.vues ?? [];
+    affichage.changerLEcran(ref, { vues: vues.some((v) => v.id === vue.id) ? vues.map((v) => (v.id === vue.id ? vue : v)) : [...vues, vue] });
+  },
+  retirerLaVue(ref: Reference, id: string): void {
+    affichage.changerLEcran(ref, { vues: courant.ecrans[ref]?.vues?.filter((v) => v.id !== id) });
   },
   changerLaLargeur(sorte: LargeurReglee, largeur: number): void {
     garder({ ...courant, [sorte]: Math.round(largeur) });

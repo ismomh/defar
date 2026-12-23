@@ -17,7 +17,7 @@
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel, délais par étape et lignes répétées d'un PDF faits** | saisie des lignes répétées dans le studio (maquette à valider) ; xlsx et compositions de la reprise restent différés |
 | **L3** Évolution en service | **Fait le 22 décembre 2026** (DA-23, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), étapes 1 à 6) : décisions dans le studio, demandes en cours, répétition sur une copie, scénarios de mise à jour, montée d'un module du catalogue | l'étape 7 attend un cas : gabarit d'un document changé avec des demandes en cours, renommage d'un `job`, d'un `service` ou d'un événement |
 | **L4** Maturité pour la production | En cours ; installation, sauvegarde, supervision et livraison d'une version **faites** (DA-27, [`livraison.md`](livraison.md)) ; charge **faite** (DA-31, [`tenue-en-charge.md`](tenue-en-charge.md)) ; trois vues du studio **faites** (UX-A, UX-B, UX-C) ; matrice des voies d'accès **faite** ([`matrice-acces.md`](matrice-acces.md)) ; contrôles plus larges **faits** ; modèle de menace, audit des dépendances et règles du code écrit à la main **faits** ([`modele-de-menace.md`](modele-de-menace.md), [`code-specifique.md`](code-specifique.md)) ; tests de panne des événements **faits** (DA-11) ; journal probant **fait** dans les deux moteurs (DA-33, [`conception-journal-probant.md`](conception-journal-probant.md)) | écrans du journal probant, dont la maquette est à valider par Ismaël ; mesure de son coût au banc de charge |
-| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait** : conteneurs de la fiche, vue partagée, colonnes réglables, vues d'une liste (DA-29) et leur saisie dans le studio, comparé à la maquette et corrigé ([`comparaison-l5-2.md`](design/ux-rt/comparaison-l5-2.md)) ; **studio utilisable sans IA fait** (DA-26, DA-28) ; automatismes et numérotation dans le studio **faits** (UX-L5) | L5-3, thème d'organisation (DA-16) |
+| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait** : conteneurs de la fiche, vue partagée, colonnes réglables, vues d'une liste (DA-29) et leur saisie dans le studio, comparé à la maquette et corrigé ([`comparaison-l5-2.md`](design/ux-rt/comparaison-l5-2.md)) ; **studio utilisable sans IA fait** (DA-26, DA-28) ; automatismes et numérotation dans le studio **faits** (UX-L5) ; thème d'organisation et valeurs mises en avant dans l'en-tête d'une fiche **faits** (DA-16, DA-34) ; L5-3 : filtre ET / OU, vues personnelles et regroupement **faits** (DA-35) | L5-3 : fenêtre « Rechercher ou aller à… » (maquette UX-K à valider) |
 | **L6** Compléments | En cours ; **envoi des courriels (17) fait** (DA-30), sans compte d'envoi réel ; **remplacement d'un approbateur absent (20) fait** (DA-32) | retenu : actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), **étapes 1 et 2 faites** : connexion et comptes du studio, plusieurs projets, droits de conception, versions Git, export et import, écrans de la maquette UX-E, installation par Docker éprouvée en CI ([`studio-web.md`](studio-web.md)) | la mise en ligne, qui attend le serveur ; la connexion par Keycloak n'est éprouvée que contre un fournisseur simulé ; étapes 3 et 4 après le pilote |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
@@ -31,7 +31,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 |---|---|---|
 | **A. Mise à jour** | L3, étapes 1 à 6 (**fait**) | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3, **fait**) → délais par étape (**fait**) → lignes répétées (**fait** ; leur saisie dans le studio reste à faire) | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
-| **C. Écrans des applications** | L5-2 (**fait**) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
+| **C. Écrans des applications** | L5-2 (**fait**) → thème d'organisation (**fait**) → L5-3 (reste la fenêtre « aller à ») → sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
 | **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | **fait** : versions du socle et du client, manifeste, Compose et HTTPS, restauration, supervision (DA-27) → tests de panne des événements (DA-11), **après A** | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | **fait** (DA-31) | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
@@ -45,7 +45,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 
 Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus de maquette à produire, seulement à regarder.
 
-**Une maquette attend sa validation : UX-J**, les écrans du journal des modifications ([`design/maquettes/UX-J/`](design/maquettes/UX-J/README.md)). Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
+**Deux maquettes attendent leur validation :** **UX-J**, les écrans du journal des modifications ([`design/maquettes/UX-J/`](design/maquettes/UX-J/README.md)), et **UX-K**, la fenêtre « Rechercher ou aller à… » des applications ([`design/maquettes/UX-K/`](design/maquettes/UX-K/README.md)). Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
 
 | Sujet | Attendu | Bloque |
 |---|---|---|
@@ -191,7 +191,7 @@ L0, L1 (reprise), L5-1 et conception de L3 : faits
       │
       ├─ A. L3 (fait) ► G. journal probant (moteurs faits) ► ses écrans
       ├─ B. export Excel (fait) ► tâches ► reste des rapports
-      ├─ C. L5-2 (fait) ► thème ► L5-3 et sélection de lignes
+      ├─ C. L5-2 et thème (faits) ► fin de L5-3 ► sélection de lignes
       ├─ D. studio sans IA (fait)
       ├─ I. Studio Web (L7), étapes 1 et 2
       ├─ E. exploitation et livraison (L4, fait)

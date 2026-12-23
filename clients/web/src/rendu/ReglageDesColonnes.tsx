@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type CSSProperties, type ReactNode, type ThHTMLAttributes } from 'react';
 import { Button, Checkbox } from 'antd';
 import { DownOutlined, UpOutlined } from '@ant-design/icons';
-import { affichage, COLONNES_DE_L_ECRAN, LARGEUR_DE_COLONNE, useAffichageDEcran, type ColonnesReglees } from '../theme/affichage';
+import { affichage, COLONNES_DE_L_ECRAN, LARGEUR_DE_COLONNE, useAffichageDEcran, type ColonnesReglees, type VueGardee } from '../theme/affichage';
 import { useEcran } from './contexte';
 import { Separateur } from './Separateur';
 
@@ -35,12 +35,15 @@ export interface ReglageDesColonnes<C extends ColonneReglable = ColonneReglable>
   retablir: (() => void) | null;
 }
 
-export function useColonnesReglees<C extends ColonneReglable>(colonnes: C[], actif: boolean): ReglageDesColonnes<C> {
+export function useColonnesReglees<C extends ColonneReglable>(colonnes: C[], actif: boolean, vue: VueGardee | null = null): ReglageDesColonnes<C> {
   const { ref } = useEcran();
-  const gardees = useAffichageDEcran(ref).colonnes;
+  // Une vue personnelle a ses propres colonnes ; les régler ne touche pas celles de l'écran.
+  const deLEcran = useAffichageDEcran(ref).colonnes;
+  const gardees = vue ? vue.colonnes : deLEcran;
   const reglees = actif && gardees ? gardees : COLONNES_DE_L_ECRAN;
   const [enReglage, setEnReglage] = useState<{ chemin: string; largeur: number } | null>(null);
-  const changer = useCallback((changement: Partial<ColonnesReglees>) => affichage.changerLEcran(ref, { colonnes: { ...reglees, ...changement } }), [ref, reglees]);
+  const garder = useCallback((c: ColonnesReglees | undefined) => (vue ? affichage.garderLaVue(ref, { ...vue, colonnes: c }) : affichage.changerLEcran(ref, { colonnes: c })), [ref, vue]);
+  const changer = useCallback((changement: Partial<ColonnesReglees>) => garder({ ...reglees, ...changement }), [garder, reglees]);
 
   return useMemo(() => {
     const ordonnees = ordonner(colonnes, reglees.ordre);
@@ -72,9 +75,9 @@ export function useColonnesReglees<C extends ColonneReglable>(colonnes: C[], act
         const l = largeurDe(chemin);
         return l === null ? undefined : { width: l, minWidth: l, maxWidth: l, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
       },
-      retablir: reglees.ordre.length || reglees.masquees.length || Object.keys(reglees.largeurs).length ? () => affichage.changerLEcran(ref, { colonnes: undefined }) : null,
+      retablir: reglees.ordre.length || reglees.masquees.length || Object.keys(reglees.largeurs).length ? () => garder(undefined) : null,
     };
-  }, [actif, changer, colonnes, enReglage, ref, reglees]);
+  }, [actif, changer, colonnes, enReglage, garder, reglees]);
 }
 
 /** Bord à tirer d'une colonne. Sans largeur choisie, le geste part de la largeur affichée. */

@@ -165,7 +165,9 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     writeFileSync(fichier, `${JSON.stringify(change, null, 2)}\n`);
     await page.locator('wf-button[data-action="plan-deplacer"][data-sens="descendre"]').click();
     await page.waitForFunction(() => /Non enregistré/.test(document.querySelector('[data-statut-saisie]')?.textContent ?? ''));
-    // Une lecture encore retenue finit d'abord : sans cela, elle est poursuivie deux fois.
+    // Les lectures en route finissent d'abord : retirer l'interception pendant l'une d'elles peut faire perdre à Playwright
+    // l'annonce de sa fin, et `calme` l'attendrait toujours ; une lecture encore retenue serait, elle, poursuivie deux fois.
+    await calme();
     await page.unrouteAll({ behavior: 'wait' });
     assert.deepEqual(statuts, [409]);
     assert.equal(liens(onglets()[0].content)[0], 'objet');
