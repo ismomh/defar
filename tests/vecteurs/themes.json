@@ -1,0 +1,166 @@
+{
+  "description": "Thèmes d'une organisation (docs/conception-themes-organisation.md) : lecture d'un fichier defar-themes/1 et choix du thème d'une application, que toute cible rejoue.",
+  "lectures": [
+    {
+      "nom": "JSON illisible",
+      "texte": "{",
+      "fautes": [
+        "le fichier n'est pas du JSON"
+      ]
+    },
+    {
+      "nom": "autre format",
+      "texte": "{\"format\":\"x\",\"themes\":{}}",
+      "fautes": [
+        "le format attendu est defar-themes/1"
+      ]
+    },
+    {
+      "nom": "tableau au lieu d'un objet",
+      "texte": "[]",
+      "fautes": [
+        "le format attendu est defar-themes/1"
+      ]
+    },
+    {
+      "nom": "sans themes",
+      "texte": "{\"format\":\"defar-themes/1\"}",
+      "fautes": [
+        "themes manque"
+      ]
+    },
+    {
+      "nom": "aucun thème",
+      "texte": "{\"format\":\"defar-themes/1\",\"themes\":{}}",
+      "fautes": []
+    },
+    {
+      "nom": "thème complet",
+      "texte": "{\"format\":\"defar-themes/1\",\"default\":\"a\",\"themes\":{\"a\":{\"label\":\"A\",\"band\":\"#E8AD19\",\"light\":{\"accent\":\"#654331\",\"accentSoft\":\"#F5EEE8\",\"onAccent\":\"#FFFFFF\",\"text\":\"#1d2939\"},\"dark\":{\"accent\":\"#D2AE96\"}}}}",
+      "fautes": []
+    },
+    {
+      "nom": "nom, clés et couleurs fautifs",
+      "texte": "{\"format\":\"defar-themes/1\",\"default\":\"z\",\"autre\":1,\"themes\":{\"Mon thème\":{},\"b\":3,\"c\":{\"police\":\"x\",\"label\":1,\"band\":\"doré\",\"light\":{\"texte\":\"#000000\",\"text\":\"#000\",\"warning\":null},\"dark\":[]}}}",
+      "fautes": [
+        "autre : clé inconnue",
+        "themes.Mon thème : un nom s'écrit en minuscules, chiffres et tirets",
+        "themes.b : objet attendu",
+        "themes.c.police : clé inconnue",
+        "themes.c.label : texte attendu",
+        "themes.c.band : couleur #RRGGBB attendue",
+        "themes.c.light.texte : clé inconnue",
+        "themes.c.light.text : couleur #RRGGBB attendue",
+        "themes.c.light.warning : couleur #RRGGBB attendue",
+        "themes.c.dark : objet attendu",
+        "default : ce thème n'est pas dans le fichier"
+      ]
+    },
+    {
+      "nom": "couleur qui porterait du CSS",
+      "texte": "{\"format\":\"defar-themes/1\",\"themes\":{\"a\":{\"light\":{\"background\":\"#FFFFFF;x:y\"}}}}",
+      "fautes": [
+        "themes.a.light.background : couleur #RRGGBB attendue"
+      ]
+    },
+    {
+      "nom": "compagnons sans accent",
+      "texte": "{\"format\":\"defar-themes/1\",\"themes\":{\"a\":{\"light\":{\"onAccent\":\"#FFFFFF\"}}}}",
+      "fautes": [
+        "themes.a.light : accentSoft et onAccent accompagnent accent"
+      ]
+    },
+    {
+      "nom": "marque sombre sans marque claire",
+      "texte": "{\"format\":\"defar-themes/1\",\"themes\":{\"a\":{\"dark\":{\"accent\":\"#D2AE96\"}}}}",
+      "fautes": [
+        "themes.a.dark.accent : light.accent manque"
+      ]
+    },
+    {
+      "nom": "défaut nul",
+      "texte": "{\"format\":\"defar-themes/1\",\"default\":null,\"themes\":{\"a\":{}}}",
+      "fautes": [
+        "default : ce thème n'est pas dans le fichier"
+      ]
+    }
+  ],
+  "choix": [
+    {
+      "nom": "ni fichier ni demande",
+      "fichier": null,
+      "demande": null,
+      "theme": null,
+      "remarque": null
+    },
+    {
+      "nom": "demande sans fichier",
+      "fichier": null,
+      "demande": "a",
+      "theme": null,
+      "remarque": "le thème « a » demandé par l'application n'est pas fourni par l'installation : thème standard appliqué"
+    },
+    {
+      "nom": "thème demandé",
+      "fichier": "{\"format\":\"defar-themes/1\",\"default\":\"a\",\"themes\":{\"a\":{\"label\":\"A\",\"light\":{\"text\":\"#000000\"}},\"b\":{\"band\":\"#E8AD19\"}}}",
+      "demande": "b",
+      "theme": {
+        "name": "b",
+        "band": "#E8AD19"
+      },
+      "remarque": null
+    },
+    {
+      "nom": "sans demande, thème par défaut",
+      "fichier": "{\"format\":\"defar-themes/1\",\"default\":\"a\",\"themes\":{\"a\":{\"label\":\"A\",\"light\":{\"text\":\"#000000\"}},\"b\":{\"band\":\"#E8AD19\"}}}",
+      "demande": null,
+      "theme": {
+        "name": "a",
+        "light": {
+          "text": "#000000"
+        }
+      },
+      "remarque": null
+    },
+    {
+      "nom": "demande inconnue, thème par défaut",
+      "fichier": "{\"format\":\"defar-themes/1\",\"default\":\"a\",\"themes\":{\"a\":{\"label\":\"A\",\"light\":{\"text\":\"#000000\"}},\"b\":{\"band\":\"#E8AD19\"}}}",
+      "demande": "z",
+      "theme": {
+        "name": "a",
+        "light": {
+          "text": "#000000"
+        }
+      },
+      "remarque": "le thème « z » demandé par l'application n'est pas dans le fichier de thèmes : thème par défaut « a » appliqué"
+    },
+    {
+      "nom": "demande inconnue, sans défaut",
+      "fichier": "{\"format\":\"defar-themes/1\",\"themes\":{\"a\":{}}}",
+      "demande": "z",
+      "theme": null,
+      "remarque": "le thème « z » demandé par l'application n'est pas dans le fichier de thèmes : thème standard appliqué"
+    },
+    {
+      "nom": "sans demande ni défaut",
+      "fichier": "{\"format\":\"defar-themes/1\",\"themes\":{\"a\":{}}}",
+      "demande": null,
+      "theme": null,
+      "remarque": null
+    },
+    {
+      "nom": "fichier refusé",
+      "fichier": "{\"format\":\"x\"}",
+      "demande": "a",
+      "theme": null,
+      "remarque": "fichier de thèmes refusé, thème standard appliqué : le format attendu est defar-themes/1"
+    },
+    {
+      "nom": "nom d'une propriété héritée",
+      "fichier": "{\"format\":\"defar-themes/1\",\"themes\":{\"a\":{}}}",
+      "demande": "constructor",
+      "theme": null,
+      "remarque": "le thème « constructor » demandé par l'application n'est pas dans le fichier de thèmes : thème standard appliqué"
+    }
+  ]
+}

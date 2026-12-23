@@ -181,7 +181,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi 98c8dcaadf72bdd6 (356 éléments)
+== ecran-choisi 32b956d9d723a049 (395 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -382,6 +382,45 @@ body [class="studio-app"]
             label [class="wf-label"]
             span [class="wf-input-wrap is-area"]
              textarea [class="wf-control"]
+         div [aria-label="En-tête de la fiche" data-en-tete-ecran="" role="group"]
+          h5
+          p [class="studio-petit"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:reference:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"reference\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"nom\",\"type\",\"capacite\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:marks:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"marks\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"active\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+             span [class="wf-msg"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:subtitle:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"subtitle\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"nom\",\"type\",\"capacite\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:values:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"values\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"nom\",\"type\",\"capacite\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+             span [class="wf-msg"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code

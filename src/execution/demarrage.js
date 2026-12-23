@@ -1,11 +1,13 @@
 // Mise en route du moteur de référence sur un dossier de projet : chargement, validation, résolution,
 // implémentations, moteur et API. Partagé par les commandes (essayer, scenarios) et par les tests.
+import { readFileSync } from 'node:fs';
 import { chargerProjet } from '../projet.js';
 import { verifierProjet } from '../validateur.js';
 import { resoudreProjet } from '../resolution.js';
 import { creerMoteur } from './moteur.js';
 import { creerApi } from './api.js';
 import { chargerImplementations } from './implementations.js';
+import { choisirTheme, lireThemes } from '../themes.js';
 import { rolesSansStructure } from './organisation.js';
 
 export class ProjetInvalide extends Error {
@@ -44,7 +46,20 @@ export async function demarrer(dossier, { catalogue, essai: modeEssai = true, ho
     if (horlogeReelle) moteur.libererHorloge();
   } else moteur.installer();
   const avertissements = rolesSansStructure(moteur).map(({ role, structure }) => `le rôle ${role} est réservé à la structure « ${structure} », absente des données : le rôle ne vaut pour personne`);
+  const { theme, remarque } = themeDeLOrganisation(modele, environnement);
+  moteur.theme = theme;
+  if (remarque) avertissements.push(remarque);
   return { projet, modele, essai, ressources, moteur, api: creerApi(moteur), absentes, anomalies, avertissements };
+}
+
+/** Thème de l'organisation (DEFAR_THEMES : chemin d'un fichier defar-themes/1), lu au démarrage ; jamais un échec. */
+export function themeDeLOrganisation(modele, environnement = process.env) {
+  const chemin = environnement?.DEFAR_THEMES ?? '';
+  const demande = modele.app.designSystem?.theme;
+  if (chemin === '') return choisirTheme(null, demande);
+  let themes;
+  try { themes = lireThemes(readFileSync(chemin, 'utf8')); } catch { themes = { defaut: null, themes: {}, fautes: ['fichier illisible (DEFAR_THEMES)'] }; }
+  return choisirTheme(themes, demande);
 }
 
 /**

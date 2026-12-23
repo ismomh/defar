@@ -110,6 +110,7 @@ public final class Moteur {
     private final Ecriture ecriture = new Ecriture(this, validation);
     private final Lecture lecture = new Lecture(this);
     private volatile Ressources ressources;
+    private volatile Map<String, Object> theme;
     private final Agregation agregation = new Agregation(this);
     private final Chargement chargement = new Chargement(this, ecriture);
     private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
@@ -209,6 +210,16 @@ public final class Moteur {
     /** Règle les ressources transportées avec le modèle (configuration du socle). */
     public void reglerRessources(Ressources ressources) {
         this.ressources = ressources;
+    }
+
+    /** Thème de l'organisation, tel que servi par {@code /api/meta/public} ; {@code null} : thème standard. */
+    public Map<String, Object> theme() {
+        return theme;
+    }
+
+    /** Règle le thème de l'organisation (configuration du socle). */
+    public void reglerTheme(Map<String, Object> theme) {
+        this.theme = theme;
     }
 
     /**

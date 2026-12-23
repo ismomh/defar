@@ -2830,7 +2830,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 9272d794d44bfd5a (417 éléments)
+== ecran-choisi 62aa66af4445a46d (454 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3038,6 +3038,43 @@ body [class="studio-app"]
             label [class="wf-label"]
             span [class="wf-input-wrap is-area"]
              textarea [class="wf-control"]
+         div [aria-label="En-tête de la fiche" data-en-tete-ecran="" role="group"]
+          h5
+          p [class="studio-petit"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:acces:demande-detail:entete:reference:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"reference\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"objet\",\"zone\",\"dateAcces\",\"statut\",\"demandeur\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:acces:demande-detail:entete:subtitle:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"subtitle\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"objet\",\"zone\",\"dateAcces\",\"statut\",\"demandeur\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:acces:demande-detail:entete:values:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"acces\",\"fonctionnalite\":\"demander-acces\",\"nom\":\"demande-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"values\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"objet\",\"zone\",\"dateAcces\",\"statut\",\"demandeur\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+              option
+             span [class="wf-msg"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code

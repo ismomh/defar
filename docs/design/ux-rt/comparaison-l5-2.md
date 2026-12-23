@@ -35,6 +35,11 @@ Défaut trouvé au passage : un message flottant de maquette (« Commande passé
 | « Mes tâches » groupées par acte, « Traiter à la suite » | la liste est paginée par le serveur, la plus ancienne d'abord ; colonnes retenues par D-H3. « Traiter à la suite » : à reprendre avec L5-3 |
 | Frise des états dans la fiche | posée par l'écran de `suivi-achats`, elle n'est pas dans la maquette |
 
-## 3. Pour rejouer
+## 3. Depuis la clôture de L5-2
 
-`clients/web` construit, puis `node bin/essayer.js examples/suivi-achats -c examples/catalogue --interface clients/web/dist`. Les écrans sont ceux des planches.
+- **En-tête de fiche** (DA-34) : référence, sous-titre et valeurs mises en avant, comme sur la maquette.
+- **Thème de l'organisation** (DA-16) : couleurs de travail de la BCEAO, filet d'en-tête, clair et sombre, fournis par l'installation ([`fiche-theme-bceao.jpg`](../../captures/client-web/comparaison-ux-rt/fiche-theme-bceao.jpg)). La palette est non officielle.
+
+## 4. Pour rejouer
+
+`clients/web` construit, puis `node bin/essayer.js examples/suivi-achats -c examples/catalogue --interface clients/web/dist`. Les écrans sont ceux des planches. Avec le thème : ajouter `--themes deploiement/themes/themes.json`.

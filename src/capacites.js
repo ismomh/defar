@@ -538,6 +538,8 @@ export function releverCapacites(projet, { examinable } = {}) {
       verifiee: true, execution: [...(activation.execution ?? [])], usages: usagesCatalogue.get(name) ?? [],
     });
   }
+  // Thème d'organisation et couleur du projet : le premier l'emporte s'il fixe une marque, ce que le modèle ignore.
+  if (app.designSystem?.theme && app.designSystem.primaryColor) releve.accentDuTheme = app.designSystem.theme;
   return releve;
 }
 
@@ -576,6 +578,7 @@ export function formaterReleve(releve) {
     const portee = typeof p.scope === 'object' ? `level ${p.scope.level}` : p.scope;
     lignes.push(`INFORMATION  Portée sans effet : rôle ${p.role} (${portee})\n  ${p.fichier} ${p.chemin} : il ne lit, n'écrit ni n'est désigné sur aucune entité cloisonnée ; sa portée demande pourtant la capacité d'exécution dataScope/1`);
   }
+  if (releve?.accentDuTheme) lignes.push(`INFORMATION  Couleur principale et thème d'organisation « ${releve.accentDuTheme} »\n  app.json /designSystem : si ce thème fixe une marque, elle l'emporte sur primaryColor`);
   return lignes.join('\n');
 }
 

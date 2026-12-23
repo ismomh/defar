@@ -43,6 +43,8 @@ export function metaPublique(moteur) {
     version: app.version,
     locale: app.locale,
     designSystem: apparence(app),
+    // Thème de l'organisation : réglage de l'installation, pas du modèle ; absent avec le thème standard.
+    theme: moteur.theme ?? undefined,
     // En production, l'émetteur et le client OIDC viennent de la configuration du serveur, pas du modèle.
     auth: moteur.modeEssai ? { mode: 'essai' } : { mode: 'oidc', issuer: moteur.oidc?.issuer ?? null, clientId: moteur.oidc?.clientId ?? null, scope: moteur.oidc?.scope ?? 'openid profile' },
     trial: Boolean(moteur.modeEssai),

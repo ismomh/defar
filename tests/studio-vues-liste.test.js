@@ -144,3 +144,58 @@ test('navigateur : des vues sur la liste des demandes, puis son ouverture', { sk
     assert.deepEqual(problemes, []);
   } finally { await nav?.close(); await studio.fermer(); rmSync(dossier, { recursive: true, force: true }); }
 });
+
+test('navigateur : l\'en-tête d\'une fiche et l\'apparence de l\'application', { skip: raison, timeout: 240000 }, async (t) => {
+  const FICHE = 'modules/achats/features/demander-achat/screens/demande-detail.json';
+  const dossier = mkdtempSync(join(tmpdir(), 'defar-en-tete-'));
+  cpSync(PROJET, dossier, { recursive: true, filter: (s) => !s.includes('.defar') });
+  process.env.DEFAR_THEMES = join(racine, 'deploiement/themes/themes.json');
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
+  let nav = null;
+  try {
+    try { nav = await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
+    const page = await nav.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(8000);
+    const problemes = [];
+    page.on('pageerror', (e) => problemes.push(e.message));
+    const lire = (f) => { const b = join(dossier, '.defar/brouillon/projet', f); return lireJson(existsSync(b) ? b : join(dossier, f)); };
+    const saisie = async (f) => {
+      const reponse = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.request().method() === 'POST');
+      await f();
+      assert.equal((await reponse).status(), 200, await (await reponse).text());
+      await page.waitForTimeout(300);
+    };
+    await page.goto(`${studio.adresse}#/modele/ecrans/achats/demander-achat/demande-detail`);
+    const proprietes = page.locator('[data-proprietes-ecran]');
+    await proprietes.waitFor();
+    const deplier = async () => { if (!await proprietes.evaluate((d) => d.open)) await proprietes.locator('summary').first().click(); };
+    const place = (partie, rang) => page.locator(`[data-cle-champ$=":entete:${partie}:${rang}"] select`);
+    await deplier();
+    // Un fichier et un texte long ne se proposent pas ; l'objet n'a aucun « oui ou non » : pas de marque.
+    const proposes = await place('values', 3).locator('option').allTextContents();
+    assert.ok(proposes.includes('Objet') && !proposes.includes('Devis') && !proposes.includes('Justification'), proposes.join());
+    await saisie(() => place('values', 3).selectOption({ label: 'Date de soumission' }));
+    assert.deepEqual(lire(FICHE).header.values, ['total', 'dateBesoin', 'fournisseur', 'dateSoumission']);
+    await deplier();
+    if (process.env.CAPTURE_EN_TETE) await page.screenshot({ path: process.env.CAPTURE_EN_TETE });
+    await saisie(() => place('subtitle', 1).selectOption({ label: 'Retirer' }));
+    assert.deepEqual(lire(FICHE).header.subtitle, ['demandeur', 'categorie']);
+    await deplier();
+    await saisie(() => place('reference', 0).selectOption({ label: 'N° du bon de commande' }));
+    assert.equal(lire(FICHE).header.reference, 'referenceCommande');
+    // Une liste n'a pas d'en-tête de fiche.
+    await page.goto(`${studio.adresse}#/modele/ecrans/achats/demander-achat/demande-list`);
+    await page.getByRole('heading', { name: 'Écran « Mes demandes d\'achat »' }).waitFor();
+    assert.equal(await page.locator('[data-en-tete-ecran]').count(), 0);
+
+    await page.goto(`${studio.adresse}#/modele/application`);
+    const theme = page.locator('[data-cle-champ="apparence:theme"] select');
+    await theme.waitFor();
+    assert.match((await theme.locator('option').allTextContents()).join('|'), /Celui par défaut : BCEAO.*institutionnel \(absent de l'installation\).*BCEAO/);
+    await saisie(() => theme.selectOption({ label: 'BCEAO (palette de travail, non officielle)' }));
+    assert.equal(lire('app.json').designSystem.theme, 'bceao');
+    if (process.env.CAPTURE_APPARENCE) { await page.locator('[data-section-application="apparence"]').scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.CAPTURE_APPARENCE }); }
+    assert.deepEqual((await validerProjet(join(dossier, '.defar/brouillon/projet'), { catalogue: CATALOGUE })).anomalies.filter((a) => a.gravite === 'erreur'), []);
+    assert.deepEqual(problemes, []);
+  } finally { delete process.env.DEFAR_THEMES; await nav?.close(); await studio.fermer(); rmSync(dossier, { recursive: true, force: true }); }
+});

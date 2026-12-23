@@ -116,7 +116,7 @@ export function App() {
 
   const couleur = etat.phase === 'pret' ? couleurPrimaire(etat.socle.publique) : couleurPrimaire({});
   const police = etat.phase === 'pret' ? familleDePolice(etat.socle.publique) : POLICE;
-  const theme = useThemeApplique(couleur, police);
+  const theme = useThemeApplique(couleur, police, etat.phase === 'pret' ? etat.socle.publique.theme : null);
 
   useEffect(() => {
     if (etat.phase !== 'pret') return;

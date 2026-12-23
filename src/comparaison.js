@@ -1420,6 +1420,7 @@ function phrasesManifeste(avant, apres) {
   // Jetons minimaux du thème (designSystem, docs/conception-documents.md, décision 16) : un par un.
   const JETONS = { primaryColor: ['couleur principale', 'e'], secondaryColor: ['couleur secondaire', 'e'], logo: ['logo', ''], font: ['police', 'e'] };
   const [da, db] = [objet(avant.designSystem), objet(apres.designSystem)];
+  if (!egal(da.theme, db.theme)) phrases.push(db.theme === undefined ? 'thème d\'organisation retiré : celui de l\'installation par défaut' : `thème d'organisation : ${da.theme === undefined ? '' : `${guillemets(da.theme)} → `}${guillemets(db.theme)}`);
   for (const [cle, [nom, e]] of Object.entries(JETONS)) {
     if (egal(da[cle], db[cle])) continue;
     phrases.push(db[cle] === undefined ? `${nom} du thème retiré${e}`

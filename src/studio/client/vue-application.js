@@ -4,7 +4,7 @@
 import { cellule, echapper, entete, page } from './commun.js';
 import { etat } from './etat.js';
 import { lienElement, selonFiche } from './modele.js';
-import { APPLICATION, gestesCapacite, surfaceCapacite, surfaceConnexion, surfaceModuleDuCatalogue, surfaceNouveauModule, surfacesMenu, teteApplication } from './surfaces-application.js';
+import { APPLICATION, gestesCapacite, surfaceApparence, surfaceCapacite, surfaceConnexion, surfaceModuleDuCatalogue, surfaceNouveauModule, surfacesMenu, teteApplication } from './surfaces-application.js';
 
 export const fichesApplication = () => [APPLICATION];
 
@@ -28,6 +28,7 @@ function contenu(f) {
 ${section('modules', 'Modules', `${modules ? `<ul class="studio-liens">${modules}</ul>` : '<p class="studio-petit">Aucun module : créez le premier, tout le reste s\'y range.</p>'}${surfaceNouveauModule(f)}${surfaceModuleDuCatalogue(f)}`)}
 ${section('menu', 'Menu de l\'application', surfacesMenu(f))}
 ${section('connexion', 'Qui se connecte', `<p class="studio-petit">${echapper(f.connexion?.entite ? personne?.label ?? `${f.connexion.entite}, par « ${f.connexion.login} »` : 'Pas encore dit : sans cela, aucune personne ne peut ouvrir l\'application.')}</p>${surfaceConnexion(f)}`)}
+${section('apparence', 'Apparence', surfaceApparence(f))}
 ${section('capacites', 'Capacités', tableCapacites(f))}</div>`;
 }
 
@@ -39,7 +40,7 @@ function tableCapacites(f) {
   });
   return `<p class="studio-petit">Ce que l'application sait faire de plus. Une capacité activée peut demander quelque chose à l'exploitation : le bon de livraison le dit.</p>
 ${surfaceCapacite(f, capacites)}
-<wf-table columns="Capacité|État||Usages|Origine" data-table-capacites>
+<wf-table columns="Capacité|État|Action|Usages|Origine" data-table-capacites>
 ${lignes.join('\n')}
 </wf-table>`;
 }

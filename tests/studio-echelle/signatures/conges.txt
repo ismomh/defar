@@ -4195,7 +4195,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 70c5a245d4e40a19 (304 éléments)
+== ecran-choisi 9873197c4aa09677 (332 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4406,6 +4406,34 @@ body [class="studio-app"]
             label [class="wf-label"]
             span [class="wf-input-wrap is-area"]
              textarea [class="wf-control"]
+         div [aria-label="En-tête de la fiche" data-en-tete-ecran="" role="group"]
+          h5
+          p [class="studio-petit"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:entete:reference:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"reference\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"date\",\"libelle\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:entete:subtitle:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"subtitle\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"date\",\"libelle\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:entete:values:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"values\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"date\",\"libelle\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+             span [class="wf-msg"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code

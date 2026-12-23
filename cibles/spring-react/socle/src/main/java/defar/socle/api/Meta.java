@@ -85,6 +85,8 @@ final class Meta {
     /** Anonyme : de quoi afficher la page de connexion. */
     Map<String, Object> publique() {
         Map<String, Object> sortie = application();
+        // Thème de l'organisation : réglage de l'installation, pas du modèle.
+        mettre(sortie, "theme", moteur.theme());
         if (moteur.modeEssai()) {
             sortie.put("auth", Map.of("mode", "essai"));
             sortie.put("trial", true);

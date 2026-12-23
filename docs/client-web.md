@@ -31,6 +31,10 @@ Routes : `/e/{module}/{écran}`, `/e/{module}/{écran}/nouveau`, `/e/{module}/{�
 
 ### Thème
 
+Un thème d'organisation servi par `/api/meta/public` (`theme`) remplace les jetons standard un à un (`couleursDuTheme` et `accentApplique`,
+`theme/jetons.ts`) avant le seul `ConfigProvider` ; sa marque l'emporte sur `designSystem.primaryColor`, son filet (`band`) se pose en haut de
+la coquille ([`conception-themes-organisation.md`](conception-themes-organisation.md)).
+
 Jetons du système de design servis par `meta/public` ([`metamodele.md`](metamodele.md), « Système de design » ;
 [`conception-documents.md`](conception-documents.md), décision 10) :
 

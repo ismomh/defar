@@ -1,7 +1,7 @@
 # En-tête d'une fiche
 
 > **Statut :** principe validé par Ismaël le 21 décembre 2026 (V4 de [`conception-theme-bceao.md`](design/ux-rt/conception-theme-bceao.md), section 5, et maquette UX-RT) ; détail retenu par délégation le 22 décembre 2026 (DA-34).
-> **Réalisée** le même jour pour le modèle, les maquettes, l'outillage et le client. La saisie dans le studio suit.
+> **Réalisée** le même jour pour le modèle, les maquettes, l'outillage et le client. L'en-tête se règle aussi dans le studio, dans les propriétés de l'écran.
 
 ## 1. Le besoin
 

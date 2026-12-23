@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Essayer une application sans la fabriquer : npm run essayer -- <dossier> [--catalogue <dossier>]
-//   [--port 8080] [--hote 127.0.0.1] [--interface <dossier d'une interface construite>]
+//   [--themes <themes.json>] [--port 8080] [--hote 127.0.0.1] [--interface <dossier d'une interface construite>]
 // Le modèle est exécuté tel quel par le moteur de référence, avec le jeu d'essai du projet ; l'API est
 // celle de docs/contrat-api.md, en mode essai (les personas de trial.json servent d'utilisateurs).
 import { parseArgs } from 'node:util';
@@ -17,16 +17,17 @@ const { values, positionals } = parseArgs({
     port: { type: 'string', short: 'p', default: '8080' },
     hote: { type: 'string', default: '127.0.0.1' },
     interface: { type: 'string', short: 'i' },
+    themes: { type: 'string' },
     'horloge-reelle': { type: 'boolean' },
   },
 });
 if (positionals.length !== 1) {
-  console.error('Usage : npm run essayer -- <dossier-du-projet> [--catalogue <dossier>] [--port 8080] [--interface <dossier>] [--horloge-reelle]');
+  console.error('Usage : npm run essayer -- <dossier-du-projet> [--catalogue <dossier>] [--port 8080] [--interface <dossier>] [--themes <themes.json>] [--horloge-reelle]');
   process.exit(2);
 }
 try {
   // Avec --horloge-reelle, l'horloge est libérée et les minuteurs initialisés à l'heure réelle.
-  const { moteur, api, essai, absentes, modele, avertissements } = await demarrer(positionals[0], { catalogue: values.catalogue, horlogeReelle: Boolean(values['horloge-reelle']) });
+  const { moteur, api, essai, absentes, modele, avertissements } = await demarrer(positionals[0], { catalogue: values.catalogue, horlogeReelle: Boolean(values['horloge-reelle']), environnement: values.themes ? { ...process.env, DEFAR_THEMES: values.themes } : process.env });
   const parDefaut = fileURLToPath(new URL('../clients/web/dist', import.meta.url));
   const statique = values.interface ?? (existsSync(parDefaut) ? parDefaut : null);
   const { adresse } = await ecouter(creerServeur(api, { statique }), { port: Number(values.port), hote: values.hote });

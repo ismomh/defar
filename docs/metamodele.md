@@ -857,7 +857,7 @@ Contenu :
 
 `email` (facultatif) règle ce que disent les **courriels**, copies des notifications qui portent le canal `email` ([`conception-courriels.md`](conception-courriels.md)) : `{ "content": "full" }`, par défaut, reprend l'objet et le texte de la notification ; `{ "content": "notice" }` dit seulement qu'une notification attend, avec le lien, pour une application dont les demandes sont sensibles.
 
-`designSystem` porte les **jetons minimaux du thème** ([`conception-documents.md`](conception-documents.md), décision 10 et section 7) : deux couleurs, un logo et une police, tous facultatifs.
+`designSystem` porte les **jetons minimaux du thème** ([`conception-documents.md`](conception-documents.md), décision 10 et section 7) : deux couleurs, un logo et une police, tous facultatifs. `theme` nomme en plus un thème de l'organisation, dont les couleurs vivent hors du modèle, dans l'installation ([`conception-themes-organisation.md`](conception-themes-organisation.md)) ; s'il fixe une marque, elle l'emporte sur `primaryColor`.
 
 ```json
 "designSystem": { "theme": "institutionnel", "primaryColor": "#0B3D6E", "secondaryColor": "#5A6B7D", "logo": "assets/logo.png", "font": "assets/polices/texte.ttf" }

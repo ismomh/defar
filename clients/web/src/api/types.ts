@@ -21,6 +21,15 @@ export interface SystemeDeDesign {
   font?: string;
 }
 
+/** Thème de l'organisation (docs/conception-themes-organisation.md) : couleurs #RRGGBB par jeton, en clair et en sombre. */
+export interface ThemeDOrganisation {
+  name: string;
+  /** Filet décoratif en haut de la coquille. */
+  band?: string;
+  light?: Record<string, string>;
+  dark?: Record<string, string>;
+}
+
 export type AuthPublique =
   | { mode: 'essai' }
   | { mode: 'oidc'; issuer: string | null; clientId: string | null; scope?: string };
@@ -31,6 +40,8 @@ export interface MetaPublique {
   version?: string;
   locale?: Locale;
   designSystem?: SystemeDeDesign;
+  /** Absent avec le thème standard. */
+  theme?: ThemeDOrganisation;
   auth: AuthPublique;
   trial: boolean;
 }

@@ -37,6 +37,10 @@ les sert sans jeton (`SecuriteAutoConfiguration` l'ouvre, comme `/api/meta/publi
 `Cache-Control: public, max-age=31536000, immutable` ; `Meta` les cite sous ce chemin dans `/api/meta/public` et
 `/api/meta/app`, et `OpenApi` décrit la route si le modèle en cite.
 
+Le thème de l'organisation est lu au démarrage dans le fichier que nomme `DEFAR_THEMES` (`defar.socle.modele.Themes`,
+portage de `src/themes.js` ; `docs/conception-themes-organisation.md`) et servi par `/api/meta/public`. Un fichier fautif ou
+un nom inconnu laisse le thème par défaut ou le thème standard, avec un avertissement au journal.
+
 ## Ce que fait le socle aujourd'hui
 
 | Paquetage | Rôle |

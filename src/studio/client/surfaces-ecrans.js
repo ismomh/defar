@@ -6,6 +6,7 @@
 // l'éditeur de wf, dont la fiche donne les commandes. Chaque geste est une opération existante, avec le composant et le
 // conteneur attendus (décision 14), construite dans la file sur la fiche que la page tient alors (constructeurs de
 // saisie.js). Calcul du plan et des places : plan-ecran.js.
+import { reglagesDeLEnTete } from './surfaces-en-tete.js';
 import { echapper, pluriel } from './commun.js';
 import { contenuPerime } from './dessin.js';
 import { etat, racine, route } from './etat.js';
@@ -526,6 +527,7 @@ export function surfacesEcran(e) {
 ${champ({ cle: `${k}:title`, label: 'Titre', valeur: e.titreEcrit ?? '', vide: 'refus', saisie: op({ title: '$' }) })}
 ${champ({ cle: `${k}:description`, type: 'zone', label: 'Description', valeur: e.description ?? '', saisie: op({ description: '$' }) })}
 </div>
+${reglagesDeLEnTete(e, k, element)}
 <p class="studio-petit" data-editeur-wf>${echapper(pluriel(e.composants.length, 'composant'))}. La mise en page fine (colonnes, largeurs) se fait dans l'éditeur de wf : exporter les écrans par <code>npm run ecrans-wf -- &lt;projet&gt; --catalogue … --sortie …</code>, les retoucher dans l'éditeur, puis les reprendre par <code>npm run ecrans-wf -- &lt;projet&gt; --catalogue … --importer &lt;app.json&gt;</code> : la reprise passe par le validateur, comme une saisie.</p>
 </details>`,
     plan: planEcran(e),

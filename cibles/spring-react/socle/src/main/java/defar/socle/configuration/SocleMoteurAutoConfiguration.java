@@ -54,6 +54,7 @@ import defar.socle.migrations.DonneesDeReferenceAuDemarrage;
 import defar.socle.migrations.VerificationAuDemarrage;
 import defar.socle.modele.Modele;
 import defar.socle.modele.Ressources;
+import defar.socle.modele.Themes;
 import defar.socle.moteur.Annuaire;
 import defar.socle.moteur.AnnuaireEnMemoire;
 import defar.socle.moteur.AnnuairePersistant;
@@ -143,6 +144,12 @@ public class SocleMoteurAutoConfiguration {
         Ressources transportees = ressources.getIfAvailable();
         if (transportees != null) {
             moteur.reglerRessources(transportees);
+        }
+        // Thème de l'organisation (DEFAR_THEMES) : un fichier fautif ou un nom inconnu n'empêche jamais de démarrer.
+        Themes.Choix choix = Themes.auDemarrage(environnement.getProperty(Themes.VARIABLE), modele.app().designSystem().get("theme") instanceof String nom ? nom : null);
+        moteur.reglerTheme(choix.theme());
+        if (choix.remarque() != null) {
+            JOURNAL.warn("Thème : {}", choix.remarque());
         }
         // Gabarits des documents, logo et police du système de design : sans eux, l'application ne démarre pas.
         moteur.verifierGabarits();

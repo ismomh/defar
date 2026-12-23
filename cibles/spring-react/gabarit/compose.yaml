@@ -90,6 +90,7 @@ services:
       DEFAR_COURRIEL_EXPEDITEUR: ${DEFAR_COURRIEL_EXPEDITEUR:-}
       DEFAR_COURRIEL_DEBIT: ${DEFAR_COURRIEL_DEBIT:-}
       DEFAR_COURRIEL_DETOURNER_VERS: ${DEFAR_COURRIEL_DETOURNER_VERS:-}
+      DEFAR_THEMES: ${DEFAR_THEMES:-}
       DEFAR_FICHIERS_STOCKAGE: disque
       DEFAR_FICHIERS_DOSSIER: /fichiers
       DEFAR_ENVIRONNEMENT: ${DEFAR_ENVIRONNEMENT:-production}
@@ -98,6 +99,7 @@ services:
     volumes:
       - fichiers:/fichiers
       - ./local/certificats:/certificats:ro
+      - ./local/themes:/themes:ro
     ports:
       - "${DEFAR_ADRESSE_ECOUTE:-127.0.0.1}:${DEFAR_PORT_PUBLIC:-8080}:8080"
     # Aucun privilège du noyau n'est nécessaire à l'application.
