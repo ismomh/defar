@@ -183,6 +183,12 @@ capacité, le chargeur du modèle refuse la rubrique `documents`, la rubrique `d
   ne s'écrit pas (option absente, longueur maximale dépassée, image illisible) fait échouer le rendu : `422`,
   `{ path: attachTo (ou le nom du document à la demande), code: "document", message: "« libellé » ne peut pas
   être produit : …" }`, et rien n'est gardé.
+- **Lignes répétées** (`rows`, `documentRows/1`) et **nombre de lignes au plus** (`maxItems/1`) : mêmes valeurs et
+  mêmes refus que la référence (`Documents.lignesDesRangees`, `Validation.lignesAuPlus`), vecteurs « lignes
+  répétées » de `tests/vecteurs/documents.json`. Sans la capacité, le chargeur refuse le modèle. Deux lignes
+  ajoutées au même instant par l'API de leur propre entité peuvent dépasser la borne d'une ligne : la liste
+  suivante le refuse, et le document aussi. À la migration, une borne nouvelle ou abaissée donne une remarque
+  « À SAVOIR » avec la requête qui compte les enregistrements au-dessus (`Migration.listesBornees`).
 - **Police par défaut** : DejaVu Sans, celle de la référence (`src/pdf/polices/`), embarquée dans le socle sous
   `defar/socle/polices/` avec sa licence (`LICENCE-DejaVu.txt` : licence des polices Bitstream Vera, avec les
   ajouts de DejaVu dans le domaine public ; reproduction et redistribution libres, y compris dans un logiciel

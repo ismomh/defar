@@ -1,7 +1,9 @@
 {
   "format": "defar-modele/2",
   "capabilities": [
-    "documents/1"
+    "documentRows/1",
+    "documents/1",
+    "maxItems/1"
   ],
   "app": {
     "name": "vecteurs",
@@ -224,6 +226,70 @@
           "type": "image",
           "name": "piece",
           "label": "piece"
+        },
+        "lignes": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "vecteurs:Ligne",
+          "name": "lignes",
+          "label": "Lignes",
+          "composition": true,
+          "inverse": "demande",
+          "maxItems": 3
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vecteurs:Ligne": {
+      "module": "vecteurs",
+      "name": "Ligne",
+      "label": {
+        "singular": "Ligne",
+        "plural": "Lignes"
+      },
+      "display": "designation",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "designation": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "designation",
+          "label": "designation"
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "quantite"
+        },
+        "fragile": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "fragile",
+          "label": "fragile"
+        },
+        "service": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vecteurs:Service",
+          "name": "service",
+          "label": "service"
+        },
+        "demande": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vecteurs:Demande",
+          "name": "demande",
+          "label": "demande"
         }
       },
       "constraints": [],

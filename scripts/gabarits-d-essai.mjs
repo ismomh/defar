@@ -50,6 +50,15 @@ export const BON_DE_SORTIE = {
       { libelle: 'Visa du magasin, à la place de', champ: { name: 'visa_magasin_pour', type: 'text' } },
       { libelle: 'Statut du document', champ: { name: 'statut_document', type: 'text' } },
       { libelle: 'Code de vérification', champ: { name: 'code', type: 'text', largeur: 160 } },
+      // Lignes répétées (docs/conception-rapports.md, décision R7) : dix rangées numérotées, trois colonnes.
+      ...Array.from({ length: 10 }, (_, i) => ({
+        libelle: `Équipement complémentaire ${i + 1}`,
+        champs: [
+          { name: `complements.${i + 1}.equipement`, type: 'text', largeur: 220 },
+          { name: `complements.${i + 1}.quantite`, type: 'text', x: 440, largeur: 50 },
+          { name: `complements.${i + 1}.fragile`, type: 'checkbox', x: 500 },
+        ],
+      })),
     ],
   }],
 };

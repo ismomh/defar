@@ -217,7 +217,7 @@ const A_RELIRE = 'Ce qui est accepté ou refusé ne sera plus la même chose.';
 /** Contrôles d'un attribut : [propriété, sens d'un relâchement, phrase]. */
 const CONTROLES = [
   ['required', 'retrait', () => 'obligatoire'], ['unique', 'retrait', () => 'valeur unique'], ['notInPast', 'retrait', () => 'pas dans le passé'], ['pattern', 'change', () => 'motif de saisie imposé'],
-  ['min', 'baisse', (v) => `au moins ${v}`], ['max', 'hausse', (v) => `au plus ${v}`], ['maxLength', 'hausse', (v) => `au plus ${v} caractères`], ['maxSize', 'change', () => 'taille du fichier limitée'], ['accept', 'change', () => 'types de fichiers limités'],
+  ['min', 'baisse', (v) => `au moins ${v}`], ['max', 'hausse', (v) => `au plus ${v}`], ['maxLength', 'hausse', (v) => `au plus ${v} caractères`], ['maxItems', 'hausse', (v) => `au plus ${v} ligne${v > 1 ? 's' : ''}`], ['maxSize', 'change', () => 'taille du fichier limitée'], ['accept', 'change', () => 'types de fichiers limités'],
 ];
 
 function domaine(c, module, a, b, depart, sortir) {

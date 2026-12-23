@@ -99,6 +99,7 @@ public final class Reprises {
     private static final Map<String, String> MESSAGES = Map.ofEntries(Map.entry("required", "est obligatoire"),
             Map.entry("reference", "désigne un enregistrement introuvable"), Map.entry("unique", "reprend une valeur déjà utilisée"),
             Map.entry("format", "n'a pas une forme admise"), Map.entry("maxLength", "dépasse la longueur admise"),
+            Map.entry("maxItems", "dépasse le nombre de lignes admis"),
             Map.entry("pattern", "n'a pas la forme attendue"), Map.entry("min", "est sous le minimum admis"), Map.entry("max", "dépasse le maximum admis"),
             Map.entry("notInPast", "ne peut pas être dans le passé"), Map.entry("cycle", "formerait une boucle de structures"),
             Map.entry("doublon", "désigne le même enregistrement qu'une autre ligne du fichier"),

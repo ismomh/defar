@@ -48,4 +48,18 @@ describe('références des documents', () => {
     renommerDansEspace(e, { genre: 'membre', module: 'materiel', entite: 'Equipement', ancien: 'libelle', nouveau: 'designation' });
     assert.deepEqual(e.fichiers.get('modules/materiel/documents.json').documents['bon-de-sortie'].fields.equipement, { value: 'equipement.designation' });
   });
+
+  test('lignes répétées : la composition, l\'attribut de la ligne et celui qu\'elle atteint suivent leur renommage', () => {
+    const rangees = (e) => e.fichiers.get('modules/materiel/documents.json').documents['bon-de-sortie'].rows.complements;
+    const e = ouvrir();
+    renommerDansEspace(e, { genre: 'membre', module: 'materiel', entite: 'DemandeSortie', ancien: 'complements', nouveau: 'annexes' });
+    assert.equal(rangees(e).relation, 'annexes', 'le préfixe des champs du gabarit, lui, ne bouge pas');
+    renommerDansEspace(e, { genre: 'membre', module: 'materiel', entite: 'LigneComplement', ancien: 'quantite', nouveau: 'nombre' });
+    renommerDansEspace(e, { genre: 'membre', module: 'materiel', entite: 'Equipement', ancien: 'libelle', nouveau: 'designation' });
+    assert.deepEqual(rangees(e), { relation: 'annexes', count: 10, fields: { equipement: { value: 'equipement.designation' }, quantite: { value: 'nombre' }, fragile: { value: 'fragile' } } });
+    // L'attribut homonyme de la demande n'est pas celui de la ligne.
+    const f = ouvrir();
+    renommerDansEspace(f, { genre: 'membre', module: 'materiel', entite: 'DemandeSortie', ancien: 'quantite', nouveau: 'nombre' });
+    assert.deepEqual([rangees(f).fields.quantite, f.fichiers.get('modules/materiel/documents.json').documents['bon-de-sortie'].fields.quantite], [{ value: 'quantite' }, { value: 'nombre' }]);
+  });
 });

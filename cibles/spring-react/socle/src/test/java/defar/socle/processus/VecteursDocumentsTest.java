@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -61,6 +62,7 @@ import defar.socle.modele.ChargeurModele;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Modele;
 import defar.socle.moteur.Moteur;
+import defar.socle.moteur.Probleme;
 import defar.socle.moteur.Session;
 
 /**
@@ -164,12 +166,19 @@ class VecteursDocumentsTest {
                 return null;
             });
             Map<String, Object> options = (Map<String, Object>) v.get("options");
-            Map<String, Object> valeurs = moteur.transaction(() -> {
+            Supplier<Map<String, Object>> calculer = () -> moteur.transaction(() -> {
                 Documents documents = new Documents(moteur, new Historique(moteur, new Workflows(modele), jdbc));
                 Map<String, Object> enr = magasin.lire(modele.entite(ref), uuid((String) v.get("enregistrement")));
                 return documents.valeursCanoniques("vecteurs:fiche", modele.entite(ref), enr, Session.SYSTEME, List.of(),
                         Boolean.TRUE.equals(options.get("definitive")), (String) options.get("code"), (String) options.get("producedAt")).valeurs();
             });
+            if (v.get("refus") != null) {
+                Probleme refus = org.junit.jupiter.api.Assertions.assertThrows(Probleme.class, calculer::get);
+                assertEquals(Json.ecrire(List.of(new TreeMap<>((Map<String, Object>) v.get("refus")))),
+                        Json.ecrire(refus.erreurs().stream().map(TreeMap::new).toList()));
+                return;
+            }
+            Map<String, Object> valeurs = calculer.get();
             assertEquals(Documents.FORMAT, valeurs.get("format"));
             assertEquals(options.get("definitive"), valeurs.get("definitive"));
             assertEquals(options.get("producedAt"), valeurs.get("producedAt"));

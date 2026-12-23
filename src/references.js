@@ -126,6 +126,10 @@ export const REFERENCES_NOYAU = {
     ref('/documents/*', 'cle-document'),
     ref('/documents/*/entity', 'entite'),
     ref('/documents/{d}/fields/*/value', 'chemin', { entite: '@/documents/{d}/entity' }),
+    // Lignes répétées (docs/conception-rapports.md, décision R7) : la composition, puis des chemins depuis la ligne. Le
+    // préfixe et les colonnes sont des noms de champs du gabarit, jamais renommés.
+    ref('/documents/{d}/rows/*/relation', 'membre', { entite: '@/documents/{d}/entity' }),
+    ref('/documents/{d}/rows/{r}/fields/*/value', 'chemin', { entite: '~ligne' }),
     ref('/documents/*/specimens', 'membre-qualifie'),
     ref('/documents/{d}/fields/*/step', 'etape', { entite: '@/documents/{d}/entity' }),
     ref('/documents/{d}/fields/*/transition', 'transition', { entite: '@/documents/{d}/entity' }),
@@ -520,7 +524,13 @@ export function outilsDesReferences(espace) {
     if (typeof corps?.relation === 'string') return ecran ? cibleDe(ecran, corps.relation) : null;
     return ecran;
   };
-  return { domaine, champsDe, cibleDe, entiteDuComposant };
+  /** Entité des lignes d'une composition montrée par des lignes répétées (documents/<d>/rows/<r>/…) d'un document. */
+  const entiteDeLaLigne = (document, { chemin }, moduleFichier) => {
+    const d = lire(document, chemin.slice(0, 2));
+    const relation = lire(document, [...chemin.slice(0, 4), 'relation']);
+    return typeof d?.entity === 'string' && typeof relation === 'string' ? cibleDe(resoudre(d.entity, moduleFichier), relation) : null;
+  };
+  return { domaine, champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne };
 }
 
 /**
@@ -532,7 +542,7 @@ export function outilsDesReferences(espace) {
  * Les structures (relations entre entités) sont lues avant toute modification.
  */
 export function renommerDansEspace(espace, cible) {
-  const { domaine, champsDe, cibleDe, entiteDuComposant } = outilsDesReferences(espace);
+  const { domaine, champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne } = outilsDesReferences(espace);
   const estCible = (r) => r.module === cible.module && r.nom === cible.ancien;
   const entiteCible = (r) => cible.genre === 'membre' && r && r.module === cible.module && r.nom === cible.entite;
   const nouvelleRef = (valeur) => (valeur.includes(':') ? `${valeur.slice(0, valeur.indexOf(':'))}:${cible.nouveau}` : cible.nouveau);
@@ -652,7 +662,7 @@ export function renommerDansEspace(espace, cible) {
 
     for (const d of descripteurs) {
       for (const c of correspondances(document, d.motif)) {
-        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : contexte(d.entite, document, c);
+        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : d.entite === '~ligne' ? entiteDeLaLigne(document, c, moduleFichier) : contexte(d.entite, document, c);
         const entite = typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : (ctx ?? null);
         const cle = c.chemin.at(-1);
         const v = c.valeur;

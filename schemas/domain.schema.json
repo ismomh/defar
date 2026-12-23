@@ -377,6 +377,12 @@
           "description": "Les éléments liés sont créés, modifiés et supprimés avec le parent.",
           "type": "boolean"
         },
+        "maxItems": {
+          "description": "Nombre de lignes au plus d'une composition, contrôlé quand la liste est écrite (docs/conception-rapports.md, décision R7).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
         "inverse": {
           "description": "Nom de la relation inverse sur l'entité cible.",
           "$ref": "#/$defs/memberName"
@@ -399,6 +405,11 @@
           "description": "Une composition ne peut se faire que vers des entités du module.",
           "if": { "properties": { "composition": { "const": true } }, "required": ["composition"] },
           "then": { "properties": { "target": { "type": "string", "pattern": "^[A-Z]" } } }
+        },
+        {
+          "description": "Un nombre de lignes au plus ne se fixe que sur une composition vers plusieurs éléments.",
+          "if": { "required": ["maxItems"] },
+          "then": { "properties": { "composition": { "const": true }, "kind": { "const": "oneToMany" } }, "required": ["composition"] }
         }
       ]
     },

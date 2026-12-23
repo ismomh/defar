@@ -25,6 +25,7 @@ export async function controlerValidation({ modele, personas, entites, appel, no
     const saisissable = (nom, m) => !m.hidden && !m.readOnly && !m.state && !(m.kind === 'attribute' && m.computed) && niveauMaximal(droits, nom) === 'write';
     const fautes = [];
     for (const [nom, m] of Object.entries(e.members)) {
+      if (m.maxItems !== undefined && saisissable(nom, m)) fautes.push([nom, Array.from({ length: m.maxItems + 1 }, () => ({})), 'maxItems', `plus de ${m.maxItems} lignes`]);
       if (!saisissable(nom, m) || m.kind !== 'attribute') continue;
       if (m.pattern) {
         const hors = texteHorsForme(m);

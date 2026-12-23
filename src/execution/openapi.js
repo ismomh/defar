@@ -52,7 +52,7 @@ function schemaMembre(meta, m, ecriture) {
   let s;
   if (m.kind === 'relation') {
     const lien = ecriture ? REF('LienEcrit') : REF('Lien');
-    if (m.composition) s = { type: 'array', items: REF(nomDe(m.target) + (ecriture ? '.ecriture' : '')) };
+    if (m.composition) s = { type: 'array', items: REF(nomDe(m.target) + (ecriture ? '.ecriture' : '')), ...(ecriture && typeof m.maxItems === 'number' ? { maxItems: m.maxItems } : {}) };
     else if (m.relation === 'manyToOne' || m.relation === 'oneToOne') s = nullable(lien);
     else if (m.relation === 'manyToMany') s = { type: 'array', items: lien };
     else return null;

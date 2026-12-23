@@ -257,5 +257,9 @@
   "scenarios/remplacement-date-mal-forme.json": { "chemin": "/scenarios/0/steps/0/replace/from", "motCle": "pattern" },
   "scenarios/remplacement-sans-fin.json": { "chemin": "/scenarios/0/steps/0/replace", "motCle": "required" },
   "workflow/remplacement-par-une-personne.json": { "chemin": "/approvals/circuit/delegation", "motCle": "additionalProperties" },
-  "workflow/remplacement-sans-role.json": { "chemin": "/approvals/circuit/delegation", "motCle": "required" }
+  "workflow/remplacement-sans-role.json": { "chemin": "/approvals/circuit/delegation", "motCle": "required" },
+  "documents/rangees-sans-nombre.json": { "chemin": "/documents/fiche/rows/lignes", "motCle": "required" },
+  "documents/rangees-etape.json": { "chemin": "/documents/fiche/rows/lignes/fields/visa", "motCle": "required" },
+  "domain/borne-hors-composition.json": { "chemin": "/entities/Demande/relations/lignes", "motCle": "required" },
+  "domain/borne-nulle.json": { "chemin": "/entities/Demande/relations/lignes/maxItems", "motCle": "minimum" }
 }

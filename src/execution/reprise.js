@@ -48,6 +48,7 @@ const MESSAGES = {
   unique: 'reprend une valeur déjà utilisée',
   format: "n'a pas une forme admise",
   maxLength: 'dépasse la longueur admise',
+  maxItems: 'dépasse le nombre de lignes admis',
   pattern: "n'a pas la forme attendue",
   min: 'est sous le minimum admis',
   max: 'dépasse le maximum admis',

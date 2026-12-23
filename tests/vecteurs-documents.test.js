@@ -35,7 +35,12 @@ describe('vecteurs des documents : valeurs canoniques', () => {
       chargerLeVecteur(moteur.magasin, documents, v, fichiers);
       const ref = `vecteurs:${documents.document.entity}`;
       const enr = moteur.magasin.lire(ref, v.enregistrement);
-      const { valeurs } = valeursCanoniques(moteur, 'vecteurs:fiche', ref, enr, { definitif: v.options.definitive, code: v.options.code, producedAt: v.options.producedAt });
+      const calculer = () => valeursCanoniques(moteur, 'vecteurs:fiche', ref, enr, { definitif: v.options.definitive, code: v.options.code, producedAt: v.options.producedAt });
+      if (v.refus) {
+        assert.throws(calculer, (e) => { assert.deepEqual(e.errors, [v.refus]); return true; });
+        return;
+      }
+      const { valeurs } = calculer();
       assert.equal(valeurs.format, FORMAT_DES_VALEURS);
       assert.equal(valeurs.definitive, v.options.definitive);
       assert.equal(valeurs.producedAt, v.options.producedAt);

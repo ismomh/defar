@@ -103,6 +103,7 @@ async function agent(m, qui) {
   await ouvrirUneFiche(m, qui, (await lister(m, qui, 'les siennes')).items);
   await m('choisir un équipement', 'lecture', qui, 'GET', requete('/data/acces/Equipement', { page: 1, size: 20, q: 'fictif' }));
   const creee = await m('créer une demande', 'ecriture', qui, 'POST', DEMANDE, valeurs());
+  await m('modifier une demande', 'ecriture', qui, 'PATCH', `${DEMANDE}/${creee.id}`, { quantite: 2, _version: creee._version });
   await m('soumettre', 'ecriture', qui, 'POST', `${DEMANDE}/${creee.id}/transitions/soumettre`, {});
 }
 async function gestionnaire(m, qui) {
@@ -117,6 +118,8 @@ async function gestionnaire(m, qui) {
 }
 /** Délais par étape sur toutes les années : le tableau de bord le plus lourd, demandé par --delais. */
 const DELAIS = process.argv.includes('--delais');
+/** --sans-journal : le même modèle sans journal des modifications, pour mesurer ce qu'il coûte. */
+const JOURNAL = !process.argv.includes('--sans-journal');
 const lecteur = (portee) => async function lecture(m, qui) {
   await ouvrir(m, qui);
   const premiere = await lister(m, qui, portee);
@@ -124,7 +127,11 @@ const lecteur = (portee) => async function lecture(m, qui) {
   await lister(m, qui, `${portee}, recherche`, { q: `Matériel ${Math.floor(Math.random() * 500)}` });
   await m(`nombre par statut, ${portee}`, 'lecture', qui, 'GET', requete(`${DEMANDE}/aggregate`, { group: 'statut', measure: 'count' }));
   if (DELAIS) await m(`délais par étape, ${portee}`, 'lecture', qui, 'GET', requete(`${DEMANDE}/aggregate`, { source: 'steps', group: 'circuit,step', measure: 'count,avg:duration,max:duration' }));
-  await ouvrirUneFiche(m, qui, premiere.items);
+  const fiche = await ouvrirUneFiche(m, qui, premiere.items);
+  if (!JOURNAL || portee !== 'toutes') return; // seul le contrôleur a le droit de lire le journal
+  const { total } = await m('modifications d\'une demande', 'lecture', qui, 'GET', `${DEMANDE}/${fiche.id}/_changes`);
+  if (!total) throw new Error('Une demande sans entrée au journal : la mesure ne porterait sur rien.');
+  await m('suppressions et exports', 'lecture', qui, 'GET', `${DEMANDE}/_changes?kind=deleted,exported`);
 };
 
 /** Quatre agents, deux gestionnaires de site, quatre lecteurs : un par forme de portée, plus un second à sa structure. */

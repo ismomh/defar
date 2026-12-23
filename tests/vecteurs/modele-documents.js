@@ -17,7 +17,7 @@ export function fichiersDesVecteurs(doc, dossier) {
 
 /**
  * Modèle résolu du vecteur v : module « vecteurs », ses entités, ses énumérations, l'entité des utilisateurs, et le
- * document « fiche » sur doc.document.entity dont la correspondance (fields, blank) est celle du vecteur.
+ * document « fiche » sur doc.document.entity dont la correspondance (fields, blank) est celle du vecteur, avec ses lignes répétées (rows).
  */
 export function modeleDuVecteur(doc, v, fichiers) {
   const Q = (n) => `vecteurs:${n}`;
@@ -26,7 +26,7 @@ export function modeleDuVecteur(doc, v, fichiers) {
     const members = {};
     for (const [m, d] of Object.entries(e.membres)) {
       members[m] = d.relation
-        ? { kind: 'relation', relation: d.relation, target: Q(d.target), name: m, label: d.label ?? m }
+        ? { kind: 'relation', relation: d.relation, target: Q(d.target), name: m, label: d.label ?? m, ...(d.composition ? { composition: true, inverse: d.inverse } : {}), ...(d.maxItems ? { maxItems: d.maxItems } : {}) }
         : { kind: 'attribute', ...d, ...(d.enum ? { enum: Q(d.enum) } : {}), name: m, label: d.label ?? m };
     }
     entities[Q(nom)] = {
@@ -39,7 +39,7 @@ export function modeleDuVecteur(doc, v, fichiers) {
   const [entiteSpecimens, attributSpecimens] = doc.document.specimens.split('.');
   return {
     format: 'defar-modele/2',
-    capabilities: ['documents/1'],
+    capabilities: ['documentRows/1', 'documents/1', 'maxItems/1'],
     app: {
       name: 'vecteurs', label: 'Vecteurs des documents', version: '1.0.0', locale: { language: 'fr', timezone: doc.fuseau, currency: 'XOF' },
       auth: { user: { entity: Q(doc.utilisateurs.entity), login: doc.utilisateurs.login } },
@@ -52,7 +52,7 @@ export function modeleDuVecteur(doc, v, fichiers) {
         module: 'vecteurs', name: 'fiche', label: 'Fiche des vecteurs', entity: Q(doc.document.entity),
         template: { resource: gabarit.empreinte, name: doc.fichiers[doc.document.gabarit].split('/').at(-1), inventory: doc.document.inventaire },
         specimens: { entity: Q(entiteSpecimens), attribute: attributSpecimens },
-        fields: structuredClone(v.fields), blank: [...(v.blank ?? [])],
+        ...(v.rows ? { rows: structuredClone(v.rows) } : {}), fields: structuredClone(v.fields), blank: [...(v.blank ?? [])],
       },
     },
   };

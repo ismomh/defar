@@ -88,6 +88,23 @@ Le tableau des délais par étape (`conception-rapports.md`, étape 2) lit toute
 
 Un cas dépasse donc le seuil de 500 ms des lectures, sur six appels mesurés. Les seuils n'ont pas été relevés, et cette mesure est à part (`--delais`) : un tableau de bord s'ouvre bien moins souvent que ces lecteurs ne le demandent. Un index couvrant a été essayé : il ne gagne que 14 % (320 ms contre 278 pour la requête seule) et pèse 70 Mo, il n'est pas retenu. Sans `--delais`, le parcours habituel tient tous ses seuils avec cette version du socle.
 
+## 5 ter. Journal des modifications
+
+Un objet suivi écrit une ligne de plus à chaque création, modification et suppression (`conception-journal-probant.md`). Mesuré le 22 décembre 2026 sur les demandes cloisonnées et leurs lignes, avec le journal puis sans lui (`--sans-journal`, le même projet dont rien n'est suivi), trois ans de demandes dans les deux cas, soit 588 000 entrées au journal :
+
+| Médiane | Avec le journal | Sans |
+|---|---|---|
+| Créer une demande, 1 s de pause | 16 ms | 15 ms |
+| La modifier, 1 s de pause | 14 ms | 13 ms |
+| La soumettre, 1 s de pause | 20 ms | 19 ms |
+| Créer une demande, sans aucune pause (deux passages) | 68 ms | 59 et 64 ms |
+| Débit sans pause (deux passages) | 186 et 188 appels par seconde | 203 et 196 |
+| Taille de la base | 1 433 Mo | 1 117 Mo |
+
+**Une écriture suivie coûte environ 1 ms de plus**, et la pleine charge perd de l'ordre de 6 % de débit, à peine plus que l'écart entre deux passages. Aucun seuil n'est franchi à cause du journal : la seule opération au-dessus, la liste d'un gestionnaire de site, l'est avec ou sans lui. Un premier passage de 45 s, sur une base juste remplie, a donné un seul appel à 710 ms parmi les 13 d'une autre liste (dernière page des demandes d'une structure) ; les cinq passages suivants ne l'ont pas revu. Lire les modifications d'une demande prend 7 ms (28 sans pause), la page des suppressions et des exports 5 ms (22 sans pause), sur un journal qui n'en compte presque aucune.
+
+**Le journal pèse surtout sur le disque** : environ 105 Mo par an pour 100 000 demandes d'une ligne chacune, plus ce que pèsent les corrections. Il n'est jamais purgé : à compter dans la place du serveur et des sauvegardes.
+
 ## 6. Ce que la mesure ne dit pas
 
 - Les pièces jointes, les documents PDF et les appels à d'autres systèmes ne sont pas dans les parcours.

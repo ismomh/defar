@@ -398,3 +398,28 @@ describe("export d'un tableau", () => {
     expect(screen.queryByRole('menuitem')).toBeNull();
   });
 });
+
+describe("lignes d'une composition", () => {
+  const lignes = META.entities['atelier:Commande']!.members.lignes!;
+  const dessinerLesLignes = (nombre: number) => dessiner([{ table: { relation: 'lignes', columns: 'Désignation', bind: ['designation'] } }], {
+    enregistrement: { ...COMMANDE, lignes: Array.from({ length: nombre }, (_, i) => ({ id: `l${i}` })) },
+  });
+  afterEach(() => { delete lignes.maxItems; });
+
+  it("n'ajoute plus de ligne au nombre admis, et le dit", () => {
+    lignes.maxItems = 2;
+    const pleine = dessinerLesLignes(2);
+    const bouton = screen.getByRole('button', { name: 'Ajouter une ligne' }) as HTMLButtonElement;
+    expect(bouton.disabled).toBe(true);
+    expect(document.getElementById(bouton.getAttribute('aria-describedby') ?? '')?.textContent).toBe('2 lignes au plus.');
+    pleine.unmount();
+    const { container } = dessinerLesLignes(1);
+    expect((screen.getByRole('button', { name: 'Ajouter une ligne' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(container.textContent).not.toContain('au plus');
+  });
+
+  it('sans nombre admis, on ajoute toujours', () => {
+    dessinerLesLignes(30);
+    expect((screen.getByRole('button', { name: 'Ajouter une ligne' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
