@@ -555,7 +555,7 @@ class DemarrageApresMigrationTest {
                 "reject", ((List<Map<String, Object>>) workflow(m).get("transitions")).stream().filter(t -> "rejeter".equals(t.get("id"))).findFirst().orElseThrow(),
                 "approval", Versions.objet(Versions.objet(workflow(m), "approvals"), "circuit-validation"))));
         m.put("format", "defar-modele/2");
-        m.put("capabilities", List.of("formerCircuits/1"));
+        m.put("capabilities", List.of("changes/1", "formerCircuits/1"));
         m.put("formerCircuits", List.of(copie));
     }
 

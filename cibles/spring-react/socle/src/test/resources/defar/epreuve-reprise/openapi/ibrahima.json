@@ -1709,6 +1709,144 @@
         }
       }
     },
+    "/api/data/rh-socle/Structure/{id}/_changes": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "operationId": "modifications.rh-socle.Structure",
+        "summary": "Modifications : Structures",
+        "tags": [
+          "rh-socle"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/tailleHistorique"
+          },
+          {
+            "$ref": "#/components/parameters/ordreHistorique"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Sortes retenues, séparées par des virgules : created, updated, deleted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrées du journal de l'enregistrement et de ceux qu'il contient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EntreeModification"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/data/rh-socle/Structure/_changes": {
+      "get": {
+        "operationId": "suppressions.rh-socle.Structure",
+        "summary": "Suppressions et exports : Structures",
+        "tags": [
+          "rh-socle"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/tailleHistorique"
+          },
+          {
+            "$ref": "#/components/parameters/ordreHistorique"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "deleted, exported, ou les deux séparées par une virgule"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrées du journal de l'entité",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EntreeModification"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
     "/api/data/rh-socle/Agent": {
       "get": {
         "operationId": "lister.rh-socle.Agent",
@@ -2011,6 +2149,144 @@
         "responses": {
           "204": {
             "description": "Supprimé"
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/data/rh-socle/Agent/{id}/_changes": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "operationId": "modifications.rh-socle.Agent",
+        "summary": "Modifications : Agents",
+        "tags": [
+          "rh-socle"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/tailleHistorique"
+          },
+          {
+            "$ref": "#/components/parameters/ordreHistorique"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Sortes retenues, séparées par des virgules : created, updated, deleted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrées du journal de l'enregistrement et de ceux qu'il contient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EntreeModification"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/data/rh-socle/Agent/_changes": {
+      "get": {
+        "operationId": "suppressions.rh-socle.Agent",
+        "summary": "Suppressions et exports : Agents",
+        "tags": [
+          "rh-socle"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/tailleHistorique"
+          },
+          {
+            "$ref": "#/components/parameters/ordreHistorique"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "deleted, exported, ou les deux séparées par une virgule"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrées du journal de l'entité",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EntreeModification"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Probleme"

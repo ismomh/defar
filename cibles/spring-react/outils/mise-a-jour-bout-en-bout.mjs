@@ -127,7 +127,7 @@ try {
     remplacer(join(catalogue, 'rh-socle'), 'datePriseService', 'entreeEnFonction');
     remplacer(projet, 'datePriseService', 'entreeEnFonction');
     writeFileSync(join(catalogue, 'rh-socle/renames.json'), `${JSON.stringify({ renames: [{ kind: 'member', module: 'rh-socle', entity: 'Agent', from: 'datePriseService', to: 'entreeEnFonction' }] }, null, 2)}\n`);
-    remplacer(join(catalogue, 'rh-socle'), '"version": "1.6.0"', '"version": "1.7.0"');
+    remplacer(join(catalogue, 'rh-socle'), '"version": "1.7.0"', '"version": "1.8.0"');
     modifier('app.json', (a) => { a.version = '0.2.0'; });
     modifier(`modules/${module}/features/${fonctionnalite}/workflow.json`, (w) => { w.approvals[circuit].steps.unshift(visa); });
 
@@ -140,7 +140,7 @@ try {
     writeFileSync(join(projet, 'releases/scenarios.json'), `${JSON.stringify({ from: '0.1.0', scenarios: [{ id: 'demande-en-cours', module, label: 'Une demande en cours finit après la montée de rh-socle', covers: [questions[0].element], before, after }] }, null, 2)}\n`);
     const resultat = await jouer();
     assert.ok(resultat.ok, JSON.stringify(resultat, null, 2));
-    console.log(`✔ ${exemple} : rh-socle passe en 1.7.0, le champ renommé garde ses valeurs et la demande en cours finit`);
+    console.log(`✔ ${exemple} : rh-socle passe en 1.8.0, le champ renommé garde ses valeurs et la demande en cours finit`);
   }
 } finally {
   rmSync(temporaire, { recursive: true, force: true });

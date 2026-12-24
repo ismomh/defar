@@ -124,7 +124,7 @@ class ParametresApplicatifsTest {
     @Test
     void leSocleConnaitLaCapaciteEtLitLesDefinitionsEtLesDroits() {
         Modele modele = socle.moteur.modele();
-        assertEquals(List.of("settings/1"), modele.capacites());
+        assertEquals(List.of("changes/1", "settings/1"), modele.capacites());
         assertEquals(List.of("reservations:seuilGrandeReunion", "reservations:plafondParticipants", "reservations:participantsMinPlanning",
                 "reservations:validationRenforcee", "reservations:statutMisEnAvant", "reservations:seuilPreparation", "reservations:ouverturePlanning",
                 "reservations:tarifParticipant", "reservations:niveauDAlerte"), List.copyOf(modele.parametres().keySet()));

@@ -487,7 +487,7 @@ class RemplacementsTest {
         socle.close();
         demarrer(d -> {
             circuit(d).remove("delegation");
-            d.put("capabilities", List.of("excludedApprovers/1"));
+            d.put("capabilities", List.of("changes/1", "excludedApprovers/1"));
         });
         assertEquals(404, socle.lire("/api/replacements", "awa").statut());
         assertFalse(objet(ok(socle.lire("/api/meta/app", "awa")).corps()).containsKey("replacements"));
@@ -525,7 +525,7 @@ class RemplacementsTest {
             Object garde = Json.lire(Json.ecrire(Map.of("version", "0.0.9", "workflow", workflow.get("id"), "transition", transitions.get("valider"),
                     "reject", transitions.get("rejeter"), "approval", circuit(d))));
             d.put("formerCircuits", new ArrayList<>(List.of(garde)));
-            d.put("capabilities", List.of("delegation/1", "excludedApprovers/1", "formerCircuits/1"));
+            d.put("capabilities", List.of("changes/1", "delegation/1", "excludedApprovers/1", "formerCircuits/1"));
             circuit(d).remove("delegation");
         });
         String ancienne = demander();

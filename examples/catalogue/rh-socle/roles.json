@@ -9,7 +9,7 @@
     "administrateur": {
       "label": "Administrateur RH",
       "features": ["consulter-agents", "structures", "agent-carriere"],
-      "entities": { "Agent": "write", "Structure": "write" }
+      "entities": { "Agent": { "access": "write", "history": true }, "Structure": { "access": "write", "history": true } }
     }
   }
 }

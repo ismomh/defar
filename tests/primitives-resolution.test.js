@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
 import { verifierProjet } from '../src/validateur.js';
 import { resoudreProjet, ErreurResolution, FORMAT_MODELE, FORMAT_MODELE_2 } from '../src/resolution.js';
+import { sansSuivi } from './projets/sans-suivi.js';
 import { ajvPartage, valider } from '../src/schemas.js';
 import { empreinte, nomDeConfig, capacitesRequises, canonique } from '../src/primitives.js';
 import { formaterAnomalies } from '../src/anomalies.js';
@@ -184,15 +185,18 @@ describe('nom des variables de configuration (section 8.4)', () => {
 });
 
 describe('applications de référence', () => {
-  // suivi-achats est en defar-modele/2 depuis ses délais par étape ; gestion-salles reste le témoin de /1.
+  // Depuis que rh-socle suit ses objets (1.7.0), gestion-salles requiert changes/1 et rien d'autre ; sans ce suivi, il
+  // reste le témoin de /1.
   for (const app of ['gestion-salles']) {
-    test(`${app} : defar-modele/1, identique octet pour octet au modèle livré à spring-react`, async () => {
+    test(`${app} : defar-modele/2 pour le seul journal des modifications, identique octet pour octet au modèle livré à spring-react`, async () => {
       const projet = await chargerProjet(join(racine, 'examples', app), { catalogue: CATALOGUE });
       const { anomalies } = verifierProjet(projet);
       assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
       const resolu = resoudreProjet(projet).modele;
-      assert.equal(resolu.format, FORMAT_MODELE);
-      for (const cle of ['capabilities', 'timers', 'services']) assert.equal(Object.hasOwn(resolu, cle), false, cle);
+      assert.deepEqual([resolu.format, resolu.capabilities], ['defar-modele/2', ['changes/1']]);
+      const temoin = resoudreProjet(sansSuivi(projet)).modele;
+      assert.equal(temoin.format, FORMAT_MODELE);
+      for (const cle of ['capabilities', 'timers', 'services']) assert.equal(Object.hasOwn(temoin, cle), false, cle);
       // Le modèle embarqué par l'application spring-react est la résolution d'avant les primitives (écrit par
       // la fabrication) : la résolution ne l'a pas changé. À régénérer si l'exemple change.
       const livre = readFileSync(join(racine, 'cibles/spring-react/applications', app, 'src/main/resources/defar/modele.json'), 'utf8');
@@ -202,7 +206,7 @@ describe('applications de référence', () => {
   test('suivi-achats : defar-modele/2 pour ses délais par étape et leur export, identique octet pour octet au modèle livré à spring-react', async () => {
     const resolu = resoudreProjet(await chargerProjet(join(racine, 'examples', 'suivi-achats'), { catalogue: CATALOGUE })).modele;
     assert.equal(resolu.format, 'defar-modele/2');
-    assert.deepEqual([resolu.capabilities, resolu.timers, resolu.services], [['exports/1', 'stepDurations/1'], [], {}]);
+    assert.deepEqual([resolu.capabilities, resolu.timers, resolu.services], [['changes/1', 'exports/1', 'stepDurations/1'], [], {}]);
     for (const dossier of ['cibles/spring-react/applications/suivi-achats/src/main/resources/defar', 'cibles/spring-react/socle/src/test/resources/defar/suivi-achats']) {
       assert.equal(`${JSON.stringify(resolu, null, 2)}\n`, readFileSync(join(racine, dossier, 'modele.json'), 'utf8'), dossier);
     }
@@ -210,13 +214,13 @@ describe('applications de référence', () => {
   // Étape 7 : conges reçoit le classement nocturne et la déclaration au SIRH (section 9) et passe en
   // defar-modele/2 ; le modèle livré à spring-react a été régénéré (outils/modeles-de-test.sh). Étape 4 des
   // paramètres applicatifs : le seuil de la DRH devient un paramètre, d'où settings/1 et la rubrique settings.
-  test('conges : defar-modele/2 et ses cinq capacités, identique octet pour octet au modèle livré à spring-react', async () => {
+  test('conges : defar-modele/2 et ses six capacités, identique octet pour octet au modèle livré à spring-react', async () => {
     const projet = await chargerProjet(join(racine, 'examples', 'conges'), { catalogue: CATALOGUE });
     const { anomalies } = verifierProjet(projet);
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
     const resolu = resoudreProjet(projet).modele;
     assert.equal(resolu.format, 'defar-modele/2');
-    assert.deepEqual(resolu.capabilities, ['exports/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(resolu.capabilities, ['changes/1', 'exports/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(resolu.timers.map((t) => t.id), ['conges:saisir-demandes/classement']);
     assert.deepEqual(Object.keys(resolu.services), ['conges:sirh']);
     assert.deepEqual(Object.keys(resolu.settings), ['conges:seuilValidationDrh']);
