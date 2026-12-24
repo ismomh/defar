@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette UX-M : agir sur plusieurs lignes</title>
+<meta name="claude:search" content="Maquette utilisable d'une application de gestion interne où l'on coche plusieurs demandes d'une liste pour les approuver ou les refuser ensemble : barre d'actions, confirmation, avancement avec arrêt, compte rendu, coupure du réseau, page « Mes tâches » et réglage par l'analyste. Données fictives, thèmes clair et sombre, format téléphone.">
+<meta name="viewport" content="width=device-width">
+<style>
+
+:root{color-scheme:light;--fond:#F6F7F9;--pan:#fff;--surv:#F1F3F5;--t:#1A1D23;--d:#5B6270;--b:#E3E6EA;--bc:#868E9B;--foc:#2563EB;--ac:#14532D;--acd:#E8EFEA;--act:#fff;--er:#C42B1C;--at:#8A5A00;--atd:#FDF3DC;--in:#0B5CAD;--ind:#E6F0FA;--ok:#16752F;--okd:#E8F5EC;--voile:rgba(16,24,40,.32);--omb:0 8px 24px rgba(16,24,40,.12),0 2px 6px rgba(16,24,40,.08)}
+:root[data-theme=dark]{color-scheme:dark;--fond:#0F1115;--pan:#16181D;--surv:#1F2228;--t:#E7E9EC;--d:#A2A9B4;--b:#2A2E35;--bc:#737B88;--foc:#7AA7FF;--ac:#7CC096;--acd:#1B2A21;--act:#0F1115;--er:#F2837A;--at:#E5B454;--atd:#2B2312;--in:#7DB4F0;--ind:#142235;--ok:#5CC27A;--okd:#15271B;--voile:rgba(0,0,0,.6);--omb:0 12px 32px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--t);font:14px/1.5 Inter,system-ui,'Segoe UI',Roboto,sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--foc);outline-offset:2px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;flex:none}
+.barre{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 16px;background:var(--surv);border-bottom:1px solid var(--b)}
+.barre b{margin-right:4px}.barre button{border:0;background:none;padding:5px 10px;border-radius:6px;min-height:32px}
+.barre button[aria-pressed=true]{background:var(--pan);font-weight:600;box-shadow:0 0 0 1px var(--b)}.barre .fin{margin-left:auto}
+.cadre{position:relative;height:760px;overflow:hidden;background:var(--fond)}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);height:100%}
+aside{background:var(--pan);border-right:1px solid var(--b)}
+.marque{height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:600;border-bottom:1px solid var(--b)}
+.marque i{width:24px;height:24px;border-radius:5px;background:var(--ac);color:var(--act);display:grid;place-items:center;font-style:normal;font-size:12px}
+aside p{margin:16px 20px 4px;color:var(--d);font-size:13px}aside a{display:flex;gap:10px;align-items:center;margin:0 12px;padding:5px 8px 5px 22px;border-radius:6px}
+aside .ici{background:var(--acd);color:var(--ac);font-weight:500}
+.haut{height:48px;display:flex;gap:8px;align-items:center;padding:0 16px;background:var(--pan);border-bottom:1px solid var(--b)}
+.fil{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--d)}.fil b{font-weight:400;color:var(--t)}
+.aller{display:inline-flex;align-items:center;gap:8px;height:32px;width:300px;padding:0 8px;border:1px solid var(--bc);border-radius:6px;background:var(--pan);color:var(--d);text-align:left}
+.aller span{flex:1;white-space:nowrap}.aller:hover{background:var(--surv)}
+kbd{font:inherit;font-size:12px;line-height:18px;min-width:20px;padding:0 5px;border:1px solid var(--b);border-bottom-width:2px;border-radius:4px;background:var(--pan);color:var(--d);display:inline-block;text-align:center}
+.plat{display:flex;gap:8px;align-items:center;padding:0 8px;white-space:nowrap}.cpt{background:var(--er);color:var(--pan);border-radius:9px;padding:0 6px;font-size:12px}
+.av{width:24px;height:24px;border-radius:50%;background:var(--ac);color:var(--act);display:grid;place-items:center;font-size:11px;flex:none}
+main{padding:20px 24px}h1{font-size:20px;line-height:1.3;margin:0 0 14px}
+.carte{background:var(--pan);border:1px solid var(--b);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--b);white-space:nowrap}th{font-weight:600;color:var(--d);background:var(--fond)}tr:last-child td{border:0}
+.tg{border-radius:10px;padding:1px 8px;font-size:12.5px;white-space:nowrap}.tg.at{background:var(--atd);color:var(--at)}.tg.in{background:var(--ind);color:var(--in)}.tg.ok{background:var(--okd);color:var(--ok)}
+
+aside a{cursor:pointer}.g{color:var(--d)}.num{text-align:right}
+main{height:calc(100% - 48px);overflow:auto;padding-bottom:96px}
+.sous{color:var(--d);margin:-10px 0 14px}
+.outils{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}.outils .d{margin-left:auto}
+.b{border:1px solid var(--bc);background:var(--pan);border-radius:6px;padding:0 12px;min-height:32px;white-space:nowrap}.b:hover{background:var(--surv)}
+.b.p{background:var(--ac);border-color:var(--ac);color:var(--act)}.b.x{border-color:var(--er);color:var(--er)}.b.px{background:var(--er);border-color:var(--er);color:var(--pan)}
+.b:disabled{opacity:.55;cursor:default}.lien{border:0;background:none;color:var(--in);padding:4px 6px;text-decoration:underline;text-underline-offset:3px}
+.ruban{background:var(--ind);border-radius:8px;padding:6px 12px;margin-bottom:12px;text-align:center}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--ac);margin:0;vertical-align:-2px;cursor:pointer}input:disabled{cursor:default}
+.c{width:40px;padding-right:0}tr.oui td{background:var(--acd)}tr.oui td:first-child{box-shadow:inset 3px 0 0 var(--ac)}tbody tr:hover td{background:var(--surv)}tbody tr.oui:hover td{background:var(--acd)}
+.masse{position:absolute;left:calc(50% + 124px);bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--pan);border:1px solid var(--b);box-shadow:var(--omb);border-radius:10px;padding:8px 8px 8px 16px;white-space:nowrap;max-width:calc(100% - 280px)}
+.masse .s{width:1px;height:20px;background:var(--b);margin:0 4px}.masse progress{width:150px;height:6px;accent-color:var(--ac)}.ferme{border:0;background:none;width:32px;height:32px;border-radius:6px;display:grid;place-items:center}
+.voile{position:absolute;inset:0;background:var(--voile);z-index:2}
+.fen{position:absolute;z-index:3;left:50%;top:96px;transform:translateX(-50%);width:min(560px,calc(100% - 32px));max-height:calc(100% - 128px);overflow:auto;background:var(--pan);border:1px solid var(--b);border-radius:10px;box-shadow:var(--omb);padding:20px 24px}
+.fen h2{font-size:17px;margin:0 0 8px}.fen p{margin:0 0 10px}.fen h3{font-size:14px;margin:14px 0 4px}.fen ul{margin:0;padding-left:18px}.fen li{margin:3px 0}.fen li span{color:var(--d)}
+.fen label{display:block;font-weight:500;margin:14px 0 4px}.fen textarea{width:100%;min-height:76px;font:inherit;color:inherit;background:var(--pan);border:1px solid var(--bc);border-radius:6px;padding:8px 10px}
+.fen .fin{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.fait{position:absolute;z-index:3;left:50%;bottom:20px;transform:translateX(-50%);background:var(--pan);border:1px solid var(--b);box-shadow:var(--omb);border-radius:8px;padding:10px 16px;width:max-content;max-width:calc(100% - 32px)}
+.outils.seltel,.seltel{display:none}
+.studio{max-width:760px}.studio .carte{padding:18px 20px}.studio dl{display:grid;grid-template-columns:160px 1fr;gap:8px 16px;margin:0 0 6px}.studio dt{color:var(--d)}.studio dd{margin:0}
+.choix{display:flex;gap:12px;border-top:1px solid var(--b);padding-top:16px;margin-top:14px;align-items:flex-start;cursor:pointer}.choix input{margin-top:3px;flex:none}.choix b{display:block;font-weight:500}.choix small{display:block;font-size:13px;color:var(--d)}
+.avert{background:var(--atd);border-radius:8px;padding:8px 12px;margin-top:14px}
+.tel .cadre{width:390px;margin:16px auto;border:1px solid var(--bc);border-radius:16px}.tel .app{grid-template-columns:minmax(0,1fr)}.tel aside,.tel .plat .n{display:none}.tel main{padding:16px 16px 140px}
+.tel .outils .n,.tel .outils .lien{display:none}.tel .seltel{display:inline-block}.tel .outils.seltel{display:flex}.tel table,.tel tbody{display:block}.tel thead{display:none}
+.tel tr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;padding:12px;border-bottom:1px solid var(--b);align-items:center}.tel tr.oui{background:var(--acd)}.tel tr td,.tel td:nth-child(n+3){display:block;border:0;padding:0;background:none!important;box-shadow:none!important;width:auto;white-space:normal}
+.tel td.c{grid-row:1/3}.tel td.c input{width:22px;height:22px}.tel tr td.o{font-weight:500}.tel tr td.dem{grid-column:2;grid-row:2;color:var(--d)}.tel tr td.num{grid-column:3;grid-row:2}.tel tr td.sec{display:none}
+.tel:not(.sel) td.c{display:none}.tel:not(.sel) tr{grid-template-columns:0 1fr auto;column-gap:0}
+.tel .b{min-height:44px}.tel .masse{left:0;right:0;bottom:0;transform:none;max-width:none;border-radius:14px 14px 0 0;border-width:1px 0 0;padding:12px 16px 16px;flex-wrap:wrap}.tel .masse .s{display:none}.tel .masse .cpte{flex:1 0 calc(100% - 60px)}.tel .masse .b{flex:1 0 auto}.tel .ferme{order:-1;margin-left:auto;width:44px;height:44px}.tel .masse .cpte{order:-2}.tel .masse progress{flex:1}
+.tel .fen{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:85%;border-radius:14px 14px 0 0;border-width:1px 0 0;padding:20px 16px}.tel .fen .fin .b{flex:1}.tel .studio dl{grid-template-columns:1fr;gap:2px}.tel .studio dd{margin-bottom:8px}
+@media(max-width:760px){body:not(.tel) .app{grid-template-columns:minmax(0,1fr)}aside,.plat .n{display:none}main{padding-inline:16px}body:not(.tel) .carte{overflow-x:auto}.fil{display:none}.haut{justify-content:flex-end}.masse{left:50%;max-width:calc(100% - 24px);flex-wrap:wrap}}
+</style></head><body>
+<div class="barre"><b>UX-M</b><span id="etats"></span><button class="fin" id="theme" aria-pressed="false">Sombre</button><button id="tel" aria-pressed="false">Téléphone</button></div>
+<div class="cadre" id="cadre"></div>
+<div class="note"><h2>Ce qu'il faut regarder</h2><ul>
+<li>Une case à cocher n'apparaît que si l'analyste a permis l'action sur plusieurs dossiers (dernier écran). « Commander » n'y est pas : une référence de commande ne vaut que pour une commande.</li>
+<li>Chaque bouton dit combien de dossiers cochés il peut traiter. Les autres sont nommés avant de confirmer.</li>
+<li>Chaque dossier est décidé séparément, à votre nom, avec les mêmes contrôles que s'il était ouvert. Un refus du serveur n'arrête pas les autres.</li>
+<li>« Arrêter » laisse finir le dossier en cours. Après une coupure, rien ne repart tout seul.</li>
+<li>« Traiter à la suite » sert à lire chaque dossier : il s'ouvre à côté de la liste, puis le suivant prend sa place.</li></ul><p>Tout répond : cochez, confirmez, arrêtez. Données fictives.</p></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const D=[['Ordinateurs portables','Aïssatou Ba','at','À approuver','2 600 000','2 déc.'],['Licences de bureautique','Adama Ouédraogo','at','À approuver','2 580 000','3 déc.'],['Armoires métalliques','Koffi Mensah','at','À approuver','1 955 000','3 déc.'],['Fauteuils de bureau','Oumar Fall','at','À approuver','340 000','4 déc.'],['Ramettes de papier A4','Fatou Sow','in','Au contrôle budgétaire','44 500','7 déc.'],['Réfection de la toiture','Mariam Traoré','at','À approuver','8 330 000','8 déc.'],['Disques de sauvegarde','Yao Kouassi','at','À approuver','1 040 000','9 déc.'],['Climatisation du local serveur','Moussa Ndiaye','at','À approuver','1 860 000','10 déc.'],['Cartouches d\'encre','Cheikh Diagne','at','À approuver','138 500','11 déc.'],['Tables de réunion','Rokhaya Faye','at','À approuver','630 000','14 déc.']]
+ .map((r,i)=>({i,o:r[0],d:r[1],t:r[2],e:r[3],m:r[4],j:r[5],non:r[1]==='Moussa Ndiaye'?'vous en êtes l\'auteur':r[3]==='À approuver'?'':'une autre étape est attendue avant la vôtre'}));
+const T=[['Ordinateurs portables','Demande d\'achat','Chef de service','Approuver'],['Licences de bureautique','Demande d\'achat','Chef de service','Approuver'],['Congé du 4 au 8 janvier, Amina Diallo','Demande de congé','Chef de service','Valider'],['Armoires métalliques','Demande d\'achat','Chef de service','Approuver'],['Congé du 21 janvier, Yao Kouassi','Demande de congé','Chef de service','Valider'],['Badge de Koffi Mensah','Demande d\'accès','Responsable du site','Accorder']].map((r,i)=>({i,o:r[0],n:r[1],s:r[2],a:r[3],non:r[3]==='Accorder'?'Cette décision se prend dossier par dossier':''}));
+const X='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>',E='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></svg>';
+let v='liste',s=new Set(),fen=null,cours=null,mot='',sorties=new Set(),horl=0,permis=true,vue=false,tel=false,seltel=false;
+const S=[['Sélection',()=>depart([0,1,2,4])],['Confirmation',()=>{depart([0,1,2,4,7]);fen={k:'conf',a:'Approuver'}}],['Motif commun',()=>{depart([0,1]);fen={k:'conf',a:'Refuser'}}],['En cours',()=>{depart([0,1,2,3,5]);cours={a:'Approuver',n:2,sur:5}}],['Compte rendu',()=>{depart([1]);sorties=new Set([0,2,3]);fen={k:'bilan',ok:3,r:[D[1]],rest:[]}}],['Réseau coupé',()=>{depart([2,3,5]);sorties=new Set([0,1]);fen={k:'coupe'}}],['Mes tâches',()=>{depart([0,1,2,3]);v='taches'}],['Réglage du studio',()=>{depart([]);v='studio'}]];
+let actif=0;
+function depart(l){clearInterval(horl);v='liste';s=new Set(l);fen=null;cours=null;mot='';sorties=new Set();vue=false;seltel=l.length>0}
+const lignes=()=>D.filter(r=>!sorties.has(r.i)),pl=(n,m)=>n+' '+m+(n>1?'s':'');
+function barre(){
+ if(!s.size)return'';const n=s.size;
+ let c;
+ if(cours)c=`<progress max="${cours.sur}" value="${cours.n}"></progress><span role="status">${cours.a==='Refuser'?'Refus':'Approbation'} : ${cours.n} sur ${cours.sur}</span><button class="b" id="arret">Arrêter</button>`;
+ else if(v==='taches'){const g={};T.filter(t=>s.has(t.i)).forEach(t=>{(g[t.a+'|'+t.n]??=[]).push(t)});c=Object.entries(g).map(([k,l],i)=>{const[a,o]=k.split('|');return`<button class="b ${i?'':'p'}" data-a="Approuver">${a} · ${l.length} ${o.toLowerCase().replace(/^demande/,l.length>1?'demandes':'demande')}</button>`}).join('')}
+ else{const ok=D.filter(r=>s.has(r.i)&&!r.non).length,q=ok<n?` · ${ok}`:'';c=`<button class="b p" data-a="Approuver"${ok?'':' disabled'}>Approuver${q}</button><button class="b x" data-a="Refuser"${ok?'':' disabled'}>Refuser…${q}</button>`}
+ return`<div class="masse" role="toolbar" aria-label="Actions sur la sélection"><span class="cpte"><b>${n}</b> sélectionnée${n>1?'s':''}</span><span class="s"></span>${c}${cours?'':`<button class="ferme" id="vider" aria-label="Tout désélectionner">${X}</button>`}</div>`}
+function fenetre(){
+ if(!fen)return'';let c='';
+ if(fen.k==='conf'){const l=v==='taches'?T.filter(t=>s.has(t.i)&&t.a==='Approuver'):D.filter(r=>s.has(r.i)),ok=l.filter(r=>!r.non),non=l.filter(r=>r.non),ref=fen.a==='Refuser';
+  c=`<h2>${fen.a} ${pl(ok.length,'demande')} ?</h2><p>${ok.slice(0,4).map(r=>esc(r.o)).join(', ')}${ok.length>4?` et ${pl(ok.length-4,'autre')}`:''}. Chaque décision est enregistrée à votre nom.</p>`
+  +(non.length?`<h3>${non.length>1?`${non.length} demandes seront laissées`:'1 demande sera laissée'}</h3><ul>${non.map(r=>`<li>${esc(r.o)} <span>: ${r.non}</span></li>`).join('')}</ul>`:'')
+  +(ref?`<label for="motif">Motif du refus</label><textarea id="motif" placeholder="Le même motif sera enregistré sur ${ok.length>1?`les ${ok.length} demandes`:'la demande'}"></textarea>`:'')
+  +`<div class="fin"><button class="b" id="non">Ne rien faire</button><button class="b ${ref?'px':'p'}" id="oui"${ref?' disabled':''}>${fen.a}</button></div>`}
+ else if(fen.k==='bilan')c=`<h2>${pl(fen.ok,'demande')} ${fen.verbe||'approuvée'}${fen.ok>1?'s':''}${fen.r.length?`, ${fen.r.length} non traitée`:''}</h2>`
+  +(fen.r.length?`<h3>Refusée par l'application</h3><ul>${fen.r.map(r=>`<li>${esc(r.o)} <span>: quelqu'un l'a modifiée depuis que la liste a été lue. Relisez-la avant de décider.</span></li>`).join('')}</ul>`:'')
+  +(fen.rest.length?`<h3>Non traitées, vous avez arrêté</h3><ul>${fen.rest.map(r=>`<li>${esc(r.o)}</li>`).join('')}</ul>`:'')
+  +`<p style="margin-top:12px">${fen.r.length+fen.rest.length>1?'Elles restent cochées':'Elle reste cochée'} dans la liste.</p><div class="fin"><button class="b p" id="non">Compris</button></div>`;
+ else c=`<h2>La connexion s'est interrompue</h2><p>2 demandes approuvées avant la coupure. Rien ne sera renvoyé sans vous.</p><h3>À vérifier</h3><ul><li>${D[2].o} <span>: l'approbation est partie, la réponse n'est pas revenue.</span></li></ul><h3>Non traitées</h3><ul><li>${D[3].o}</li><li>${D[5].o}</li></ul><div class="fin"><button class="b" id="non">Fermer</button><button class="b p" id="relire">Vérifier et relire la liste</button></div>`;
+ return`<div class="voile"></div><div class="fen" role="dialog" aria-modal="true" aria-label="Confirmation">${c}</div>`}
+function page(){
+ if(v==='studio')return`<div class="studio"><h1>Commander</h1><p class="sous">Transition du cycle « Demande d'achat », vue dans le studio</p><div class="carte"><dl><dt>De l'état</dt><dd>Approuvée</dd><dt>Vers l'état</dt><dd>Commandée</dd><dt>Champs exigés</dt><dd>Fournisseur, Référence de commande, Livraison prévue</dd></dl><label class="choix"><input type="checkbox"><span><b>Peut se faire sur plusieurs dossiers à la fois</b><small>Les champs exigés sont alors saisis une seule fois et valent pour tous. Ici, la même référence irait sur chaque commande.</small></span></label></div><h1 style="margin-top:26px">Approuver</h1><p class="sous">Circuit « Décision d'achat »</p><div class="carte"><dl><dt>De l'état</dt><dd>Visée</dd><dt>Vers l'état</dt><dd>Approuvée</dd><dt>Champs exigés</dt><dd>Aucun</dd></dl><label class="choix"><input type="checkbox" id="permis"${permis?' checked':''}><span><b>Peut se faire sur plusieurs dossiers à la fois</b><small>Dans les listes et dans « Mes tâches ».</small></span></label>${permis?'<div class="avert">Un approbateur pourra décider sans ouvrir chaque dossier. Le bon de livraison le mentionnera.</div>':''}</div></div>`;
+ if(v==='taches'){const l=T.filter(t=>!t.non);return`<h1>Mes tâches</h1><p class="sous">Les demandes qui attendent votre décision, les plus anciennes d'abord</p><div class="outils seltel"><button class="b seltel" id="bsel">${seltel?'Terminer':'Sélectionner'}</button></div><div class="carte"><table><thead><tr><th class="c"><input type="checkbox" id="tous" aria-label="Tout sélectionner"${s.size===l.length?' checked':''}></th><th>Demande</th><th>Nature</th><th>Étape qui vous attend</th><th>Décision attendue</th></tr></thead><tbody>${T.map(t=>`<tr class="${s.has(t.i)?'oui':''}"><td class="c"><input type="checkbox" data-i="${t.i}" aria-label="Sélectionner ${esc(t.o)}"${s.has(t.i)?' checked':''}${t.non?` disabled title="${t.non}"`:''}></td><td class="o">${esc(t.o)}</td><td class="dem">${t.n}${t.non?`<span class="g">, à ouvrir</span>`:''}</td><td class="sec">${t.s}</td><td>${t.a}</td></tr>`).join('')}</tbody></table></div>`}
+ const l=lignes(),tout=l.length&&l.every(r=>s.has(r.i));
+ return`<h1>Demandes à approuver</h1><p class="sous">${234-sorties.size} demandes</p><div class="outils"><button class="b seltel" id="bsel">${seltel?'Terminer':'Sélectionner'}</button><button class="b n">Filtrer</button><button class="b n">Affichage</button><button class="b n d">Traiter à la suite</button></div>`
+ +(tout?`<div class="ruban" role="status">${vue?'Les 200 premières demandes de la vue sont sélectionnées, sur 234 : c\'est le maximum.':`Les ${l.length} demandes de cette page sont sélectionnées. <button class="lien" id="vuet" style="display:inline">Sélectionner les 200 premières de la vue</button>`}</div>`:'')
+ +`<div class="carte"><table><thead><tr><th class="c"><input type="checkbox" id="tous" aria-label="Sélectionner la page"${tout?' checked':''}></th><th>Objet</th><th>Demandeur</th><th>État</th><th>Reçue le</th><th class="num">Montant</th></tr></thead><tbody>${l.map(r=>`<tr class="${s.has(r.i)?'oui':''}"><td class="c"><input type="checkbox" data-i="${r.i}" aria-label="Sélectionner ${esc(r.o)}"${s.has(r.i)?' checked':''}${cours?' disabled':''}></td><td class="o">${esc(r.o)}</td><td class="dem">${esc(r.d)}</td><td><span class="tg ${r.t}">${r.e}</span></td><td class="sec">${r.j}</td><td class="num">${r.m} F CFA</td></tr>`).join('')}</tbody></table></div>`}
+function dessine(garde){
+ const st=v==='studio',pos=garde?document.querySelector('main')?.scrollTop:0,foc=garde?document.activeElement?.dataset?.i:null;
+ document.body.classList.toggle('sel',seltel);
+ $('etats').innerHTML=S.map(([l],i)=>`<button data-e="${i}" aria-pressed="${actif===i}">${l}</button>`).join('');
+ $('cadre').innerHTML=`<div class="app"><aside><div class="marque"><i>${st?'A':'S'}</i>${st?'Studio':'Suivi des achats'}</div>${(st?[['Modèle',['Objets gérés','Cycles de vie','Écrans','Droits']]]:[['Achats',['Mes demandes','Demandes à approuver','Commandes','Réceptions']],['Administration',['Fournisseurs','Agents']]]).map(([g,e])=>`<p>${g}</p>`+e.map(x=>`<a class="${x===(st?'Cycles de vie':v==='liste'?'Demandes à approuver':'')?'ici':''}">${E}${x}</a>`).join('')).join('')}</aside><div style="height:100%;overflow:hidden"><div class="haut"><div class="fil">${st?'Modèle / Cycles de vie / <b>Demande d\'achat</b>':v==='taches'?'<b>Mes tâches</b>':'Achats / <b>Demandes à approuver</b>'}</div>${st?'':'<div class="plat"><span class="n">Mes tâches</span><span class="cpt">6</span></div>'}<div class="plat"><span class="av">MN</span><span class="n">Moussa Ndiaye</span></div></div><main>${page()}</main></div></div>`+(st?'':barre())+fenetre()+(mot?`<div class="fait" role="status">${mot}</div>`:'');
+ if(garde){document.querySelector('main').scrollTop=pos;if(foc!=null)document.querySelector(`[data-i="${foc}"]`)?.focus({preventScroll:true})}
+ const t=$('tous');if(t)t.indeterminate=s.size>0&&!t.checked;
+ const m=$('motif');if(m){m.focus({preventScroll:true});m.oninput=()=>$('oui').disabled=!m.value.trim()}else if(fen)($('oui')||$('non')).focus({preventScroll:true})}
+function lance(a){const l=v==='taches'?T.filter(t=>s.has(t.i)&&t.a==='Approuver'):D.filter(r=>s.has(r.i)&&!r.non),k=[];let ok=0,stop=false;fen=null;cours={a,n:0,sur:l.length,stop:()=>stop=true};dessine(true);
+ horl=setInterval(()=>{const r=l[cours.n];if(r&&!stop){if(v==='liste'&&r.i===1)k.push(r);else{ok++;s.delete(r.i);if(v==='liste')sorties.add(r.i)}cours.n++}
+  if(stop||cours.n>=l.length){clearInterval(horl);const rest=l.slice(cours.n);cours=null;if(k.length||rest.length)fen={k:'bilan',ok,r:k,rest,verbe:a==='Refuser'?'refusée':'approuvée'};else mot=`${pl(ok,'demande')} ${a==='Refuser'?'refusée':'approuvée'}${ok>1?'s':''}`}
+  dessine(true)},900)}
+$('etats').onclick=e=>{const b=e.target.closest('button');if(b){actif=+b.dataset.e;S[actif][1]();dessine()}};
+$('cadre').onclick=e=>{const b=e.target.closest('button');if(!b)return;mot='';
+ if(b.dataset.a)fen={k:'conf',a:b.dataset.a};else if(b.id==='vider'){s.clear();vue=false}else if(b.id==='non')fen=null;else if(b.id==='oui')return lance(fen.a);else if(b.id==='arret'){if(cours.stop){cours.stop();b.disabled=true}else{cours=null;fen={k:'bilan',ok:2,r:[],rest:[D[2],D[3],D[5]]}}if(cours)return}
+ else if(b.id==='relire'){fen=null;s=new Set([3,5]);sorties=new Set([0,1,2]);mot='« Armoires métalliques » avait bien été approuvée'}else if(b.id==='vuet')vue=true;else if(b.id==='bsel'){seltel=!seltel;if(!seltel)s.clear()}else return;dessine(true)};
+$('cadre').onchange=e=>{const c=e.target;if(c.id==='permis')permis=c.checked;else if(c.id==='tous'){const l=v==='taches'?T.filter(t=>!t.non):lignes();s=new Set(c.checked?l.map(r=>r.i):[]);vue=false}else if(c.dataset.i){const i=+c.dataset.i;c.checked?s.add(i):s.delete(i);vue=false}else return;mot='';dessine(true)};
+$('theme').onclick=e=>{const n=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=n?'dark':'light';e.target.setAttribute('aria-pressed',n)};
+$('tel').onclick=e=>{tel=document.body.classList.toggle('tel');e.target.setAttribute('aria-pressed',tel)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!cours){if(fen)fen=null;else{s.clear();vue=false}dessine(true)}});
+S[0][1]();dessine();
+}</script></body></html>
