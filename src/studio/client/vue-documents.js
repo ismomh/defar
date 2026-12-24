@@ -10,7 +10,7 @@ import {
   blocUtilisePar, boutonProposer, cleFiche, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens, moduleIndex,
   modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
-import { champSource, libelleEtatChamp, surfaceModuleDocuments, surfacesDocument } from './surfaces-documents.js';
+import { blocLignesRepetees, champSource, etatDesRangees, libelleEtatChamp, surfaceModuleDocuments, surfacesDocument } from './surfaces-documents.js';
 import { moduleCourant } from './vue-objets.js';
 import { contenuPerime } from './dessin.js';
 
@@ -58,17 +58,43 @@ const ETATS_APPROBATION = {
   'version-changee': ['warning', 'Non approuvé sur sa version courante'],
 };
 
+/** Valeurs de l'aperçu, [nom, texte] ; les rangées que rien ne remplit, toujours les dernières, tiennent en une ligne. */
+function valeursDuRendu(d, valeurs) {
+  const absente = (v) => v === null || v === undefined;
+  const sautees = new Set();
+  const vides = [];
+  for (const r of (d.rangees ?? []).filter((x) => x.etat === 'lie')) {
+    const noms = (i) => r.correspondance.map((x) => `${r.prefixe}.${i}.${x.colonne}`).filter((n) => Object.hasOwn(valeurs, n));
+    let premiere = r.nombre + 1;
+    while (premiere > 1 && noms(premiere - 1).every((n) => absente(valeurs[n]))) premiere -= 1;
+    if (premiere > r.nombre) continue;
+    for (let i = premiere; i <= r.nombre; i += 1) for (const n of noms(i)) sautees.add(n);
+    vides.push([premiere === r.nombre ? `${r.prefixe}.${premiere}` : `${r.prefixe}.${premiere} à ${r.nombre}`, premiere === r.nombre ? 'rangée vide' : 'rangées vides']);
+  }
+  return [...Object.entries(valeurs).filter(([n]) => !sautees.has(n)).map(([n, v]) => [n, texteValeur(v)]), ...vides];
+}
+
 function ficheDocument(d) {
   const s = surfacesDocument(d);
   const element = { sorte: 'document', module: d.module, nom: d.nom };
   const g = d.gabarit;
+  // Champs numérotés d'un groupe de rangées : une seule entrée, à la place du premier (docs/conception-rapports.md, R7).
+  const vues = new Set();
+  const rangeesDe = (c) => {
+    const r = c.rangees && (d.rangees ?? []).find((x) => x.prefixe === c.rangees);
+    if (!r) return null;
+    if (vues.has(r.prefixe)) return '';
+    vues.add(r.prefixe);
+    const { etat: e, libelle } = etatDesRangees(d, r);
+    return `<li data-rangees="${echapper(r.prefixe)}"><code>${echapper(`${r.prefixe}.1`)}</code> à <code>${echapper(`${r.prefixe}.${r.nombre}`)}</code> <span class="studio-petit">${echapper(`${pluriel(r.nombre, 'rangée')} · ${r.colonnes.map((x) => x.nom).join(', ')}`)}</span> <wf-badge variant="${e === 'lie' ? 'success' : 'warning'}">${echapper(libelle)}</wf-badge></li>`;
+  };
   const inventaire = g?.absent ? `<wf-alert variant="error" title="Gabarit absent">${echapper(`Aucun fichier « ${g.nom} » dans le module : déposez-le d'abord.`)}</wf-alert>`
     : g?.illisible ? `<wf-alert variant="error" title="Gabarit illisible">${echapper(`« ${g.nom} » ne se lit pas comme un PDF à champs.`)}</wf-alert>`
       : `<p class="studio-petit">${echapper(`${g?.nom ?? '—'} · ${pluriel(g?.pages ?? 0, 'page')} · ${pluriel(d.inventaire.length, 'champ')}`)}</p>
-<ul class="studio-inventaire" data-inventaire>${d.inventaire.map((c) => `<li data-champ-gabarit="${echapper(c.nom)}"><code>${echapper(c.nom)}</code> <span class="studio-petit">${echapper([c.typeLabel, c.multiligne && 'plusieurs lignes', c.options && `options : ${c.options.join(', ')}`].filter(Boolean).join(' · '))}</span> <wf-badge variant="${c.etat === 'lie' ? 'success' : c.etat === 'vide' ? 'neutral' : 'warning'}">${echapper(libelleEtatChamp(c.etat))}</wf-badge></li>`).join('')}</ul>`;
+<ul class="studio-inventaire" data-inventaire>${d.inventaire.map((c) => rangeesDe(c) ?? `<li data-champ-gabarit="${echapper(c.nom)}"><code>${echapper(c.nom)}</code> <span class="studio-petit">${echapper([c.typeLabel, c.multiligne && 'plusieurs lignes', c.options && `options : ${c.options.join(', ')}`].filter(Boolean).join(' · '))}</span> <wf-badge variant="${c.etat === 'lie' ? 'success' : c.etat === 'vide' ? 'neutral' : 'warning'}">${echapper(libelleEtatChamp(c.etat))}</wf-badge></li>`).join('')}</ul>`;
   const lignes = d.correspondance.map((x) => `<li data-correspondance="${echapper(x.champ)}"><strong>${echapper(x.champ)}</strong> : ${echapper(x.phrase)}${x.horsGabarit ? ' <wf-badge variant="error">absent du gabarit</wf-badge>' : ''}</li>`).join('');
   const vides = d.vides.length ? `<p class="studio-petit" data-champs-vides>${echapper(`Laissés vides : ${d.vides.map((v) => v.champ).join(', ')}.`)}</p>` : '';
-  const libres = d.inventaire.filter((c) => c.etat === 'libre');
+  const libres = d.inventaire.filter((c) => c.etat === 'libre' && !c.rangees);
   const sources = s && d.inventaire.length ? `<details class="studio-technique" data-sources-document><summary>Changer ce que montre un champ</summary><div class="studio-formulaire-champs">${d.inventaire.filter((c) => !(c.rangees && c.etat === 'lie')).map((c) => champSource(d, c)).join('\n')}</div></details>` : '';
   const roles = d.roles.filter((r) => r.autorise).map((r) => ({ element: { sorte: 'role', module: d.module, nom: r.nom }, titre: r.label }));
   const productions = (d.productions ?? []).map((p, i) => `<li>${lienElement({ sorte: 'transition', module: d.module, fonctionnalite: p.fonctionnalite, cycle: p.cycle, nom: p.transition }, p.label)} <span class="studio-petit">${echapper(`joint à « ${p.attribut} »`)}</span> ${s?.retraits[i] ?? ''}</li>`).join('');
@@ -88,6 +114,7 @@ ${s?.proprietes ?? ''}
     ${vides}
     ${libres.length ? `<wf-alert variant="warning" title="${echapper(`${pluriel(libres.length, 'champ')} ni ${libres.length > 1 ? 'liés' : 'lié'} ni ${libres.length > 1 ? 'laissés vides' : 'laissé vide'}`)}">${echapper(libres.map((c) => c.nom).join(', '))}</wf-alert>` : ''}
     ${sources}
+    ${(d.rangees ?? []).map((r) => blocLignesRepetees(d, r)).join('\n')}
   </section>
   <section class="studio-document-colonne" aria-labelledby="titre-apercu-document" data-colonne-apercu>
     <h3 id="titre-apercu-document">Aperçu du spécimen</h3>
@@ -143,7 +170,7 @@ function zoneApercuDocument(element, d) {
     : approbation.etat === 'version-changee'
       ? `<p class="studio-petit" data-etat-approbation="version-changee"><wf-badge variant="warning">${echapper(ETATS_APPROBATION['version-changee'][1])}</wf-badge> ${echapper(`Rendu approuvé ${quand}, mais ${approbation.raison ?? 'le document a changé depuis'} : approuvez de nouveau.`)}</p>`
       : `<p class="studio-petit" data-etat-approbation="approuve">${echapper(`Rendu approuvé ${quand}. Le bon de livraison rejoue ce scénario et recompare les valeurs.`)}</p>`;
-  const valeurs = rendu.ok ? `<dl class="studio-definitions studio-valeurs-document" data-valeurs-document>${Object.entries(rendu.valeurs).map(([k, v]) => `<dt>${echapper(k)}</dt><dd>${echapper(texteValeur(v))}</dd>`).join('')}</dl>` : `<wf-alert variant="warning" title="Pas de rendu" data-rendu-impossible>${echapper(rendu.raison)}</wf-alert>`;
+  const valeurs = rendu.ok ? `<dl class="studio-definitions studio-valeurs-document" data-valeurs-document>${valeursDuRendu(d, rendu.valeurs).map(([k, v]) => `<dt>${echapper(k).replaceAll('.', '.<wbr>')}</dt><dd>${echapper(v)}</dd>`).join('')}</dl>` : `<wf-alert variant="warning" title="Pas de rendu" data-rendu-impossible>${echapper(rendu.raison)}</wf-alert>`;
   const parametres = new URLSearchParams({ module: d.module, nom: d.nom, scenario: choisi.scenario, enregistrement: choisi.enregistrement, persona: choisi.persona, format: 'pdf', jeton: JETON });
   const nom = nomRetenu();
   return `<div class="studio-vu-par studio-vu-par-document">

@@ -612,13 +612,19 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-inventaire, .studio-correspondance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .studio-inventaire code { font: var(--atelier-caption); font-family: var(--atelier-mono); color: var(--atelier-ink); overflow-wrap: anywhere; }
 .studio-correspondance > li { line-height: 1.5; overflow-wrap: anywhere; }
+.studio-lignes-repetees { margin-top: var(--atelier-space-4); padding: 0 var(--atelier-space-3); display: flex; flex-direction: column; gap: var(--atelier-space-2); }
+.studio-lignes-repetees h4 { margin: 0; font: var(--atelier-body-strong); font-weight: 600; overflow-wrap: anywhere; }
+.studio-lignes-repetees p { margin: 0; }
+.studio-lignes-repetees summary { margin-bottom: var(--atelier-space-2); }
 .studio-vu-par-document { flex-direction: column; align-items: stretch; margin-bottom: var(--atelier-space-3); }
 .studio-vu-par-document wf-select { min-width: 0; width: 100%; }
-.studio-valeurs-document { margin: var(--atelier-space-3) 0; font: var(--atelier-caption); }
-.studio-valeurs-document dt { font-family: var(--atelier-mono); }
+.studio-valeurs-document { grid-template-columns: fit-content(50%) minmax(0, 1fr); margin: var(--atelier-space-3) 0; font: var(--atelier-caption); }
+.studio-valeurs-document dt { min-width: 0; font-family: var(--atelier-mono); overflow-wrap: anywhere; }
 .studio-valeurs-document dd { overflow-wrap: anywhere; }
 .studio-approbation { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--atelier-space-2); margin-top: var(--atelier-space-3); }
 .studio-approbation wf-input { flex: 1 1 180px; margin: 0; }
+.studio-approbation wf-button { max-width: 100%; }
+.studio-approbation wf-button .wf-btn { max-width: 100%; height: auto; white-space: normal; }
 .studio-depot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); margin: var(--atelier-space-3) 0; }
 .studio-depot-libelle { font: var(--atelier-body-strong); flex: 1 0 100%; }
 .studio-depot input[type="file"] { font: var(--atelier-body); color: var(--atelier-ink); max-width: 100%; }

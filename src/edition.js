@@ -2086,6 +2086,8 @@ const OPERATIONS = {
     if (!e.relations?.[relation]) echec(`« ${nomEntite} » n'a pas de relation « ${relation} »`, 'relation-inconnue');
     verifierObjet(changements, 'changements', 'parametres-invalides');
     fusionner(e.relations[relation], structuredClone(changements));
+    // Seule une composition compte ses lignes : le nombre au plus part avec elle.
+    if (!e.relations[relation].composition && !changements.maxItems) delete e.relations[relation].maxItems;
   },
   ajouterContrainte(espace, { module, entite: nomEntite, contrainte, position }) {
     const e = entite(espace, module, nomEntite);

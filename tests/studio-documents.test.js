@@ -312,7 +312,12 @@ test('navigateur : vue « Documents », fiche en trois colonnes, aperçu, « App
     // Trois colonnes côte à côte à 1 360 px : inventaire, correspondance, aperçu.
     const boites = await Promise.all(['inventaire', 'correspondance', 'apercu'].map((c) => page.locator(`[data-colonne-${c}]`).boundingBox()));
     assert.ok(boites[0].x < boites[1].x && boites[1].x < boites[2].x, JSON.stringify(boites));
-    assert.equal(await page.locator('[data-inventaire] li').count(), 52);
+    assert.equal(await page.locator('[data-inventaire] li').count(), 23);
+    assert.match(await page.locator('[data-rangees="complements"]').textContent(), /complements\.1 à complements\.10 10 rangées · equipement, quantite, fragile\s+lié/);
+    const lignes = page.locator('[data-lignes-repetees="complements"]');
+    assert.match(await lignes.textContent(), /Une rangée du PDF par ligne de « Équipements complémentaires », 10 au plus\./);
+    assert.match(await lignes.locator('[data-colonne-lignes="quantite"]').textContent(), /quantite : valeur « Quantité »/);
+    assert.equal(await lignes.locator('details[open]').count(), 0);
     assert.match(await page.locator('[data-correspondance="visa_chef"]').textContent(), /nom de la personne qui a décidé l'étape « Visa du chef de service »/);
     assert.equal(await page.locator('[data-etat-approbation="non-approuve"]').count(), 1);
     // Aperçu d'office : le scénario de l'approbation absente, donc le premier ; on choisit celui de la validation.
@@ -324,6 +329,10 @@ test('navigateur : vue « Documents », fiche en trois colonnes, aperçu, « App
     await reponse;
     await page.locator('[data-valeurs-document]').waitFor();
     await calme(page);
+    // Les noms longs des champs numérotés laissent leur place aux valeurs.
+    const largeurs = await page.locator('[data-valeurs-document]').evaluate((dl) => [dl.clientWidth, dl.querySelector('dd').clientWidth]);
+    assert.ok(largeurs[1] >= largeurs[0] * 0.35, JSON.stringify(largeurs));
+    assert.match(await page.locator('[data-valeurs-document]').textContent(), /complements\.\d+ à 10rangées vides/);
     // Votre nom, puis « Approuver ce rendu » : signoffs.json est écrit (brouillon ouvert d'office ? non : à la racine du projet).
     await page.locator('wf-input[data-document-par] input').fill('Analyste fictif');
     const approbation = page.waitForResponse((r) => r.url().endsWith('/api/documents/approuver'));
@@ -334,6 +343,8 @@ test('navigateur : vue « Documents », fiche en trois colonnes, aperçu, « App
     const signoffs = lireJson(join(dossier, 'signoffs.json')).documents['materiel:bon-de-sortie'];
     assert.equal(signoffs.by, 'Analyste fictif');
     assert.equal(signoffs.persona, 'awa');
+    const bords = await page.locator('[data-colonne-apercu]').evaluate((c) => [c.getBoundingClientRect().right, c.querySelector('[data-action="approuver-rendu"] .wf-btn').getBoundingClientRect().right]);
+    assert.ok(bords[1] <= bords[0], `« Approuver de nouveau ce rendu » tient dans sa colonne : ${bords}`);
 
     // Saisie : un rôle obtient le document à la demande (case cochée) ; écrite dans le brouillon ouvert d'office.
     const saisie = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.request().method() === 'POST');
@@ -380,6 +391,40 @@ test('navigateur : vue « Documents », fiche en trois colonnes, aperçu, « App
     assert.equal((await lier).status(), 200);
     await calme(page);
     assert.deepEqual(lireJson(join(dossierBrouillon(dossier), 'modules/materiel/documents.json')).documents['bon-copie'].fields.reference, { value: 'reference' });
+
+    // Lignes répétées : la liste choisie, puis chaque colonne ; « Non lié » les retire toutes.
+    const enregistrer = async (geste) => {
+      const r = page.waitForResponse((x) => x.url().endsWith('/api/saisies') && x.request().method() === 'POST');
+      await geste();
+      assert.equal((await r).status(), 200);
+      await calme(page);
+      return lireJson(join(dossierBrouillon(dossier), 'modules/materiel/documents.json')).documents['bon-copie'];
+    };
+    const cle = 'document:materiel:bon-copie:lignes:complements';
+    const copieDesLignes = page.locator('[data-lignes-repetees="complements"]');
+    assert.match(await page.locator('[data-rangees="complements"]').textContent(), /non lié/);
+    assert.match(await copieDesLignes.textContent(), /Le gabarit prévoit 10 rangées de 3 champs : equipement, quantite, fragile\./);
+    const listeMontree = { label: 'Équipements complémentaires (10 lignes au plus)' };
+    let bon = await enregistrer(() => page.locator(`[data-cle-champ="${cle}:liste"] select`).selectOption(listeMontree));
+    assert.deepEqual(bon.rows, { complements: { relation: 'complements', count: 10, fields: {} } });
+    bon = await enregistrer(() => page.locator(`[data-cle-champ="${cle}:colonne:quantite"] select`).selectOption({ label: 'Valeur : Quantité' }));
+    assert.deepEqual(bon.rows.complements.fields, { quantite: { value: 'quantite' } });
+    assert.match(await page.locator('[data-rangees="complements"]').textContent(), /lié en partie/);
+    assert.match(await copieDesLignes.locator('[data-colonne-lignes="fragile"]').textContent(), /non lié/);
+    assert.equal(await debordement(page), 0);
+    bon = await enregistrer(() => page.locator(`[data-cle-champ="${cle}:colonne:quantite"] select`).selectOption({ label: 'Non lié' }));
+    assert.deepEqual(bon.rows.complements.fields, {});
+    bon = await enregistrer(() => page.locator(`[data-cle-champ="${cle}:liste"] select`).selectOption({ label: 'Non lié' }));
+    assert.equal(bon.rows, undefined);
+
+    // Le nombre de lignes au plus se règle sur la fiche de la relation.
+    await page.goto(`${studio.adresse}#/modele/objets/materiel/DemandeSortie?membre=complements`);
+    const nombre = page.locator('[data-cle-champ="membre:materiel:DemandeSortie:complements:maxItems"] input');
+    await nombre.waitFor();
+    await calme(page);
+    assert.equal(await nombre.inputValue(), '10');
+    await enregistrer(async () => { await nombre.fill('8'); await nombre.press('Tab'); });
+    assert.equal(lireJson(join(dossierBrouillon(dossier), 'modules/materiel/domain.json')).entities.DemandeSortie.relations.complements.maxItems, 8);
     assert.deepEqual(problemes, []);
   } finally {
     await nav.close();
