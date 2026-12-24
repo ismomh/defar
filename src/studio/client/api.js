@@ -18,12 +18,14 @@ export const seance = { reprendre: null, attendre: null, retirer: null, enCours:
 
 /** Requête à l'API du studio, avec le jeton de la page. Refusée faute de session, elle n'a rien fait : elle repart après la reconnexion. */
 export const demander = (chemin, options) => demanderA(adresseApi(chemin), options);
+/** Statuts d'un intermédiaire dont le serveur ne répond pas : mandataire, ou Cloudflare (520 à 530). */
+const INTERMEDIAIRE = (statut) => (statut >= 502 && statut <= 504) || (statut >= 520 && statut <= 530);
 async function demanderA(adresse, options = {}) {
   for (let pannes = 0; ;) {
     let r = null;
     try { r = await fetch(adresse, { ...options, headers: { 'x-defar-jeton': JETON, ...options.headers } }); } catch (e) { if (!seance.attendre) throw e; }
     // Aucune réponse, ou celle du mandataire à la place du studio, qui répond toujours en JSON à cette page.
-    if (!r || (seance.attendre && [502, 503, 504].includes(r.status) && !/json/.test(r.headers.get('content-type') ?? ''))) {
+    if (!r || (seance.attendre && INTERMEDIAIRE(r.status) && !/json/.test(r.headers.get('content-type') ?? ''))) {
       const retour = seance.attendre();
       pannes += 1;
       if (!sansRisque(adresse, options) || pannes > 3) throw new Error('le studio n\'a pas répondu : vérifiez si l\'action a eu lieu avant de la refaire');

@@ -73,6 +73,8 @@ jobs:
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: node deploiement/studio-web/essai.mjs
+      # La même installation derrière un tunnel, Cloudflare simulé.
+      - run: node deploiement/studio-web/essai.mjs --cloudflare
       - name: Programmes à l'écoute (un port déjà pris empêche l'essai de démarrer)
         if: failure()
         run: sudo ss -ltnp

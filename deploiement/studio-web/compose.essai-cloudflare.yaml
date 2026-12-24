@@ -1,0 +1,21 @@
+# Ajouté par « essai.mjs --cloudflare » seul : Cloudflare et son tunnel sont remplacés par un Caddy qui porte HTTPS et
+# transmet en HTTP au mandataire, avec le nom demandé, comme le tunnel. Le vrai tunnel demande un compte : il n'est pas joué.
+services:
+  tunnel:
+    image: ${DEFAR_IMAGE_MANDATAIRE:-caddy:2}
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+    environment:
+      NOMS: ${DEFAR_NOM_STUDIO}, ${DEFAR_NOM_ESSAI}
+    configs: [{ source: cloudflare-simule, target: /etc/caddy/Caddyfile }]
+    healthcheck: !reset null
+    read_only: false
+    cap_drop: !reset []
+    ports: ["127.0.0.1:80:80", "127.0.0.1:443:443"]
+
+configs:
+  cloudflare-simule:
+    content: |
+      {$$NOMS} {
+        tls internal
+        reverse_proxy mandataire:80
+      }

@@ -41,6 +41,22 @@ Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, p
 
 `deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, sauvegarde, perte des données, restauration. L'intégration continue le rejoue. Il ne publie ses ports que sur 127.0.0.1 (`compose.essai.yaml`).
 
+### Derrière Cloudflare
+
+Quand le domaine est géré par Cloudflare, un **tunnel** (`compose.cloudflare.yaml`, service `cloudflared`) relie le serveur à Cloudflare par une liaison sortante. Cloudflare porte HTTPS pour les visiteurs ; le serveur ne publie aucun port web et n'a aucun certificat à gérer.
+
+1. Dans Cloudflare, **Networking > Tunnels > Create Tunnel**, puis copier le jeton de la commande proposée. Dans `.env`, sur le serveur seulement : `COMPOSE_FILE=compose.yaml:compose.cloudflare.yaml` et `DEFAR_CLOUDFLARE_JETON=<jeton>`.
+2. Dans le tunnel, **Routes > Add route > Published application**, une fois pour chacun des deux noms, avec la même adresse de service : `http://mandataire:80`.
+3. `docker compose up -d --build --wait` : la commande échoue si le tunnel ne joint pas Cloudflare. Pour mettre le tunnel à jour : `docker compose pull tunnel mandataire`, puis la même commande.
+
+- **Noms.** Le certificat gratuit de Cloudflare couvre `studio.exemple.org`, pas `studio.interne.exemple.org` : garder les deux noms au premier niveau.
+- **Limites de Cloudflare** (offre gratuite) : 100 Mo par envoi, plus que les 60 Mo admis ici ; 125 secondes sans aucune réponse, quand le studio en admet 60 et que son flux envoie un signe toutes les 15 secondes.
+- **Pages.** Caddy interdit à Cloudflare de garder ou de réécrire quoi que ce soit (`no-transform`, `CDN-Cache-Control`) : il masquerait sinon les adresses de courriel des pages. Un studio arrêté répond 503, car Cloudflare remplace par sa propre page les réponses 502 et 504.
+- **Ce que Cloudflare voit.** Il déchiffre le trafic, mots de passe compris, comme tout frontal qui porte HTTPS. À peser avant toute donnée réelle.
+- L'adresse du visiteur n'est ni lue ni gardée par le studio.
+
+`essai.mjs --cloudflare` rejoue l'essai d'installation dans cette forme, Cloudflare simulé ; le vrai tunnel demande un compte et n'est pas joué par l'intégration continue.
+
 ## Réglages
 
 | Variable | Sens |
