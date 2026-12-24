@@ -79,7 +79,9 @@ const caseRole = (l, { renomme = false } = {}) => {
   const m = l.marque === 'modification' && !renomme ? null : l.marque;
   return `${cellule(l.label)}${m ? ` <wf-badge variant="${MARQUES[m].variant}">${BADGES_ROLE[m]}</wf-badge>` : ''}`;
 };
-export const COLONNES_DROITS = [['acces', 'Accès'], ['operations', 'Opérations'], ['filtre', 'Données visibles'], ['masques', 'Attributs masqués'], ['exceptions', 'Autres exceptions']];
+const COLONNES_DROITS = [['acces', 'Accès'], ['operations', 'Opérations'], ['filtre', 'Données visibles'], ['masques', 'Attributs masqués'], ['exceptions', 'Autres exceptions']];
+/** Colonnes d'une table d'accès : « Lit les modifications » en plus pour un objet suivi (docs/conception-journal-probant.md, J6). */
+export const colonnesDroits = (suivie) => (suivie ? [COLONNES_DROITS[0], ['modifications', 'Lit les modifications'], ...COLONNES_DROITS.slice(1)] : COLONNES_DROITS);
 
 /**
  * Cloisonnement (docs/conception-cloisonnement.md, section 9) : badge « réservé à … » du rôle et case « Portée »,
@@ -130,13 +132,13 @@ ${lignes.join('\n')}
 }
 
 function tableDroitsEntite(e) {
-  const lignes = e.lignes.map((l) => `    ${caseRole(l)} | ${COLONNES_DROITS.map(([k]) => {
+  const lignes = e.lignes.map((l) => `    ${caseRole(l)} | ${colonnesDroits(e.suivie).map(([k]) => {
       if (!l.apres) return `<span class="studio-annulee">${cellule(l.avant?.[k])}</span>`;
       if (!l.changees.includes(k)) return cellule(l.apres[k]);
       return `<span class="studio-case-changee"><strong>${cellule(l.apres[k])}</strong> <wf-badge variant="warning">modifié</wf-badge> <span class="studio-petit">avant : ${cellule(l.avant?.[k] ?? 'aucun droit')}</span></span>`;
     }).join(' | ')}`);
   return `<wf-heading level="3" title="${echapper(`Droits sur ${e.label}`)}" subtitle="${echapper(`${e.module}:${e.entite} · par rôle, après le changement ; l'état d'avant est rappelé dans les cases changées`)}"></wf-heading>
-  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)].join('|'))}" data-droits-entite="${echapper(e.entite)}">
+  <wf-table columns="${echapper(['Rôle', ...colonnesDroits(e.suivie).map(([, t]) => t)].join('|'))}" data-droits-entite="${echapper(e.entite)}">
 ${lignes.join('\n')}
   </wf-table>`;
 }

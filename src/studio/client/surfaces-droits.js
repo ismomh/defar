@@ -8,7 +8,7 @@
 import { echapper } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche, ficheDe } from './modele.js';
-import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, derivations, enLecture, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
+import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, derivations, enCellule, enLecture, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
 
 const MOTIF_ROLE = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
@@ -31,11 +31,9 @@ const boutonPanneau = (id, libelle, icone = 'plus', sujet = '') => `<wf-button g
 const boutonFermer = '<wf-button ghost icon="x" data-action="panneau-fermer">Fermer</wf-button>';
 const optionsDe = (paires) => paires.map(([valeur, libelle]) => ({ valeur, libelle }));
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-/**
- * Fragment HTML posé dans une case de wf-table, sur une ligne : le séparateur de cellule est échappé dans le texte
- * seulement (wf-table ne coupe pas dans une balise, et n'y retire pas l'échappement : une liste d'options en garderait).
- */
-export const enCellule = (html) => html.replace(/\n/g, ' ').replace(/<[^>]*>|\|/g, (m) => (m === '|' ? '\\|' : m));
+
+/** Ce que donne la lecture du journal des modifications, dit là où elle s'accorde. */
+export const AIDE_MODIFICATIONS = 'Lire les modifications, c\'est lire les anciennes valeurs, erreurs corrigées comprises. Ce droit s\'ajoute à la lecture de la fiche.';
 
 /** Options de la portée d'un rôle, avec ses niveaux ; la valeur actuelle prise parmi elles (ou ajoutée). */
 function portee(organisation, actuelle) {
@@ -101,6 +99,7 @@ ${champ({ cle: `${k}:create`, type: 'case', label: 'Créer', valeur: d.create !=
 ${champ({ cle: `${k}:update`, type: 'case', label: 'Modifier', valeur: d.update !== false, saisie: op({ modification: '$' }) })}
 ${champ({ cle: `${k}:delete`, type: 'case', label: 'Supprimer', valeur: d.delete !== false, saisie: op({ suppression: '$' }) })}
 </fieldset>` : ''}
+${entite.suivie && ['read', 'write'].includes(d.access) ? champ({ cle: `${k}:history`, type: 'case', label: 'Lit les modifications', valeur: d.history === true, defaut: false, saisie: op({ modifications: '$' }), aide: AIDE_MODIFICATIONS }) : ''}
 ${d.access ? champ({ cle: `${k}:filter`, type: 'choix', label: 'Données visibles', valeur: filtre, placeholder: 'Toutes les fiches', options: filtres, saisie: op({ filtre: '$' }), aide: filtres.length ? 'Un filtre est une règle nommée du module (usage « filtre »).' : 'Aucune règle de filtre dans le module : créez-en une ci-dessous.' }) : ''}
 ${d.access ? zoneNouvelleRegle({ id: `regle:acces:${role}:${entite.nom}`, module, usage: 'filter', entite: entite.nom, element, sujet: `les données que voit « ${roleLabel} »`, suite: { op: 'modifierDroits', module, role, entite: entite.nom, filtre: { rule: '$nomRegle' } } }) : ''}
 </div>
@@ -129,6 +128,11 @@ export function surfacesDroits(d) {
     }));
   };
   const casePortee = (l) => enCellule(champPortee({ cle: `matrice:${d.module}:${l.role}:portee`, element, module: d.module, role: l.role, definition: l, organisation: org, cache: true, label: `Portée de « ${l.label} »` }));
+  // Case « Lit les modifications » d'un objet suivi, avec ce que le rôle en lit (docs/conception-journal-probant.md, J6).
+  const caseModifications = (entite, l) => (['—', undefined].includes(l.apres?.modifications) ? '—' : `<span class="studio-case-texte">${enCellule(champ({
+    cle: `matrice:${d.module}:${l.role}:journal:${entite.entite}`, type: 'case', cache: true, label: `${l.label} lit les modifications de ${entite.label}`, valeur: l.apres.modifications !== 'Non',
+    saisie: { element, op: { op: 'modifierDroits', module: d.module, role: l.role, entite: entite.entite, modifications: '$' } }, defaut: false,
+  }))} ${echapper(l.apres.modifications)}</span>`);
   const idR = `role-nouveau:${d.module}`;
   const ajout = ouvert(idR) ? formulaire({
     id: idR, titre: 'Ajouter un rôle', element, bouton: 'Ajouter le rôle',
@@ -155,6 +159,7 @@ ${m.lignes.map((l) => `    ${l.label.replace(/\|/g, '\\|')} | ${params.map((p) =
     premierRole: ouvert(idR) ? '' : boutonPanneau(idR, 'Ajouter le premier rôle'),
     tete: `${bandeauGarde()}${statutSaisie(cle)}${ajout}`,
     caseFonctionnalite,
+    caseModifications,
     casePortee: org ? casePortee : null,
     tableParametres,
     /** Bouton « Modifier » d'une ligne d'une table d'accès, et la surface ouverte sous la table. */

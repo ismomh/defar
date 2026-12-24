@@ -173,6 +173,22 @@ describe('droits d\'un rôle existant', () => {
     refus({ op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', attributs: { surface: 'read' } }, /n'a pas d'attribut ni de relation « surface »/);
     refus({ op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', suppression: false }, /n'a de sens qu'avec l'accès write/);
   });
+  test('modifierDroits : lecture du journal des modifications, valeurs tues', async () => {
+    const suivre = { op: 'modifierEntite', module: M, entite: 'Salle', changements: { behaviors: { history: true } } };
+    const { espace, resumes } = await proposerValide([
+      suivre,
+      { op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', modifications: true },
+      { op: 'modifierAttribut', module: M, entite: 'Salle', attribut: 'capacite', changements: { historyValues: false } },
+    ]);
+    assert.equal(doc(espace, ROLES).roles.directeur.entities.Salle.history, true);
+    assert.ok(resumes.some((r) => /lecture des modifications/.test(r)), resumes.join('\n'));
+    assert.ok(resumes.some((r) => /au journal des modifications : avant et après → seulement qu'il a changé/.test(r)), resumes.join('\n'));
+    assert.ok(resumes.some((r) => /trace des modifications/.test(r)), resumes.join('\n'));
+    const retire = await proposerValide([suivre, { op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', modifications: true }, { op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', acces: 'none' }]);
+    assert.equal(doc(retire.espace, ROLES).roles.directeur.entities.Salle, 'none', 'sans accès, plus de lecture du journal');
+    refus({ op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', acces: 'none', modifications: true }, /n'a de sens qu'avec un accès à l'objet/);
+    refus({ op: 'modifierDroits', module: M, role: 'directeur', entite: 'Salle', modifications: 'oui' }, /vaut true, false ou null/);
+  });
 });
 
 describe('notifications, menus, authentification', () => {

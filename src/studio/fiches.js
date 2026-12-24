@@ -18,6 +18,7 @@ import { matriceDesRolesApplicatifs, vuesDroits } from './vues-droits.js';
 import { adresseDe } from './adresses.js';
 import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
+import { entitesSuivies } from '../validateur-execution.js';
 import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
 import { ficheDuScenario } from './fiche-scenario.js';
@@ -285,6 +286,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
         relationsEntrantes: entrantes,
         cycles,
         acces: accesALEntite(espace, module, nom),
+        ...suiviDe(espace, module, nom),
         ...cloisonnementDe(espace, module, nom),
         // Surfaces de saisie (chantier 13, étape 6, section 6) : la définition telle qu'elle est écrite, d'où les
         // formulaires tirent leurs valeurs (jamais montrée telle quelle), et les listes de valeurs du module.
@@ -360,7 +362,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ...entete(contenu.label ?? nom),
         description: contenu.description ?? null,
         fonctionnalites: (contenu.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
-        entites: entites.map((x) => { const t = detail.get(x.entite); return t ? { ...x, operations: t.operations, filtre: t.filtre, masques: t.masques, exceptions: t.exceptions } : x; }),
+        entites: entites.map((x) => { const t = detail.get(x.entite); return t ? { ...x, operations: t.operations, filtre: t.filtre, masques: t.masques, exceptions: t.exceptions, ...(t.modifications ? { modifications: t.modifications } : {}) } : x; }),
         ...(contenu.scope !== undefined ? { portee: texteCourtPortee(contenu.scope, lc) } : {}),
         ...(contenu.for !== undefined ? { reserve: texteCourtCondition(contenu.for, libellesDesStructures(espace)), reserveStructure: String(contenu.for?.structure) } : {}),
         ...(contenu.settings && Object.keys(contenu.settings).length ? { parametres: Object.keys(contenu.settings).map((p) => ({ nom: p, label: L.parametre(module, p) })) } : {}),
@@ -732,17 +734,31 @@ const parametresDuModule = (lire, module) => Object.entries(lire(`modules/${modu
 const remplacementsAdmis = (espace, module) => [...espace.fichiers].some(([f, d]) => f.startsWith(`modules/${module}/features/`)
   && d?.type === 'workflow' && Object.values(d.approvals ?? {}).some((c) => c?.delegation));
 
+/**
+ * Suivi d'un objet par le journal des modifications (docs/conception-journal-probant.md, J2) : { suivie, parent?, lecteurs? },
+ * `parent` l'objet suivi qui le contient, `lecteurs` le nombre de rôles qui ont le droit de lire ses modifications.
+ */
+function suiviDe(espace, module, nom) {
+  const domaine = espace.fichiers.get(`modules/${module}/domain.json`);
+  const suivies = entitesSuivies(domaine);
+  const lecteurs = Object.values(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}).filter((r) => r?.entities?.[nom]?.history === true).length;
+  if (!suivies.has(nom) && !lecteurs) return {};
+  const parent = Object.entries(domaine?.entities ?? {}).find(([p, e]) => p !== nom && suivies.has(p) && Object.values(e?.relations ?? {}).some((r) => r?.composition && r.target === nom));
+  return { suivi: { suivie: suivies.has(nom), ...(parent ? { parent: { nom: parent[0], label: parent[1].label?.singular ?? parent[0] } } : {}), ...(lecteurs ? { lecteurs } : {}) } };
+}
+
 /** Choix des surfaces des droits d'un module : fonctionnalités, paramètres, objets et leurs champs, filtres, organisation. */
 function choixDesDroits(espace, module) {
   const lire = lecteurEspace(espace);
   const L = libelles(lire);
   const domaine = lire(`modules/${module}/domain.json`);
+  const suivies = entitesSuivies(domaine);
   return {
     fonctionnalitesModule: (lire(`modules/${module}/module.json`)?.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
     parametresModule: parametresDuModule(lire, module),
     remplacementsAdmis: remplacementsAdmis(espace, module),
     entitesModule: Object.entries(domaine?.entities ?? {}).map(([nom, d]) => ({
-      nom, label: d?.label?.singular ?? nom,
+      nom, label: d?.label?.singular ?? nom, ...(suivies.has(nom) ? { suivie: true } : {}),
       membres: [...Object.entries(d?.attributes ?? {}), ...Object.entries(d?.relations ?? {})].map(([m, x]) => ({ nom: m, label: x?.label ?? libelleParDefaut(m) })),
     })),
     reglesFiltre: reglesDuModule(espace, module).filter((r) => r.usage === 'filter'),

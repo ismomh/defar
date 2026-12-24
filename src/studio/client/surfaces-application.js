@@ -6,8 +6,7 @@
 import { echapper } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche } from './modele.js';
-import { bandeauGarde, boutonGeste, boutonSaisie, champ, confirmation, constructeurs, derivations, enLecture, formulaire, statutSaisie, valeurDuPanneau } from './saisie.js';
-import { enCellule } from './surfaces-droits.js';
+import { bandeauGarde, boutonGeste, boutonSaisie, champ, confirmation, constructeurs, derivations, enCellule, enLecture, formulaire, statutSaisie, valeurDuPanneau } from './saisie.js';
 
 export const APPLICATION = { sorte: 'application' };
 const ouvert = (id) => etat.panneau === id;

@@ -77,6 +77,11 @@ test('fiches : choix des surfaces d\'un cycle, d\'une fonctionnalité, d\'un rô
     assert.equal(d.saisissable, true);
     assert.equal(d.definition, undefined);
     assert.equal(d.entitesModule, undefined);
+    // « Lit les modifications » : seulement pour un objet suivi ; les suppressions, à qui voit tout l'objet.
+    const lit = (e, r) => d.entites.find((x) => x.entite === e).lignes.find((l) => l.role === r).apres.modifications;
+    assert.equal(lit('Equipement', 'controleur-materiel'), 'Oui, avec les suppressions et les exports');
+    assert.equal(lit('Equipement', 'gestionnaire-materiel'), 'Oui, pour ce qu\'il voit');
+    assert.equal(d.entites.find((x) => x.entite === 'DemandeAcces').suivie, undefined);
     assert.ok(d.fonctionnalites.lignes.some((l) => l.reglages?.includes('delaiPrevenance')), 'paramètres de chaque rôle sur sa ligne');
     assert.ok(d.fonctionnalites.lignes.some((l) => l.scope !== undefined), 'portée écrite sur sa ligne');
     assert.ok(d.parametresModule.some((p) => p.nom === 'delaiPrevenance'));
@@ -474,6 +479,64 @@ test('navigateur : droits sur guichet-epreuve (matrice, rôle, accès à un obje
       await page.locator('[data-matrice-modele]').waitFor();
       await calme(page);
       assert.equal(await debordement(page), 0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await calme(page, 300);
+      assert.equal(await debordement(page), 0);
+      assert.deepEqual(problemes, []);
+    } finally { await nav.close(); }
+  }, { wf: WF });
+});
+
+test('navigateur : suivre un objet, taire un champ, donner la lecture des modifications (maquette UX-J)', { skip: raison }, async (t) => {
+  const dossier = copie('epreuve-cloisonnement');
+  await avecStudio(dossier, async ({ studio }) => {
+    const nav = await navigateur(t);
+    if (!nav) return;
+    try {
+      const { page, problemes } = await nouvellePage(nav);
+      const entites = () => lire(dossier, 'modules/acces/domain.json').entities;
+      const roles = () => lire(dossier, 'modules/acces/roles.json').roles;
+      await page.goto(`${studio.adresse}#/modele/objets/acces/DemandeMateriel`);
+      const trace = page.locator('[data-cle-champ="entite:acces:DemandeMateriel:history"] input');
+      await trace.waitFor({ state: 'attached' });
+      await calme(page);
+      assert.equal(await trace.isChecked(), true);
+      // Les lignes suivent l'objet qui les contient, et n'ont pas leur propre réglage au journal.
+      const journal = (m) => page.locator(`[data-cle-champ="journal:acces:DemandeMateriel:${m}"] select`);
+      assert.equal(await journal('lignes').count(), 0);
+      assert.equal(await saisie(page, () => journal('objet').selectOption({ label: 'Dire seulement qu\'il a changé' })), 200);
+      assert.equal(entites().DemandeMateriel.attributes.objet.historyValues, false);
+      assert.equal(await saisie(page, () => journal('objet').selectOption({ label: 'Avant et après' })), 200);
+      assert.equal(entites().DemandeMateriel.attributes.objet.historyValues, undefined);
+      assert.equal(await saisie(page, () => journal('demandeur').selectOption({ label: 'Dire seulement qu\'il a changé' })), 200);
+      assert.equal(entites().DemandeMateriel.relations.demandeur.historyValues, false);
+      if (process.env.DEFAR_CAPTURES_SUIVI) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES_SUIVI}/objet.png`, fullPage: true });
+      // Ne plus suivre : les colonnes partent, et la page dit ce que perdent les rôles.
+      const details = page.locator('details:has([data-trace-entite])');
+      if (await details.count() && !(await details.first().evaluate((x) => x.open))) await details.first().locator('> summary').click();
+      assert.equal(await saisie(page, () => trace.uncheck()), 200);
+      assert.equal(entites().DemandeMateriel.behaviors.history, undefined);
+      assert.match(await page.locator('[data-trace-perdue]').textContent(), /ne se lisent plus\. Un rôle perd cette lecture/);
+      assert.equal(await journal('objet').count(), 0);
+      assert.equal(await saisie(page, () => trace.check()), 200);
+      await page.goto(`${studio.adresse}#/modele/objets/acces/LigneMateriel`);
+      await page.locator('[data-trace-parent]').waitFor({ state: 'attached' });
+
+      // Droits : la case dans la table d'accès de l'objet, avec ce que le rôle en lit.
+      await page.goto(`${studio.adresse}#/modele/droits/acces`);
+      await page.locator('[data-matrice-modele]').waitFor();
+      await calme(page);
+      const table = page.locator('[data-modele-droits-entite="acces:Equipement"]');
+      assert.match(await table.textContent(), /Lit les modifications/);
+      assert.match(await table.textContent(), /Oui, avec les suppressions et les exports/);
+      const lit = page.locator('[data-cle-champ="matrice:acces:responsable-materiel:journal:Equipement"] input');
+      assert.equal(await lit.isChecked(), false);
+      assert.equal(await saisie(page, () => lit.check()), 200);
+      assert.equal(roles()['responsable-materiel'].entities.Equipement.history, true);
+      if (process.env.DEFAR_CAPTURES_SUIVI) await table.screenshot({ path: `${process.env.DEFAR_CAPTURES_SUIVI}/droits.png` });
+      assert.equal(await saisie(page, () => lit.uncheck()), 200);
+      assert.equal(roles()['responsable-materiel'].entities.Equipement, 'read');
+      assert.doesNotMatch(await page.locator('[data-modele-droits-entite="acces:DemandeAcces"]').textContent(), /Lit les modifications/);
       await page.setViewportSize({ width: 390, height: 844 });
       await calme(page, 300);
       assert.equal(await debordement(page), 0);

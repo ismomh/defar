@@ -468,6 +468,8 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-surface-tete h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
 .studio-surface-tete .studio-actions { margin: 0; }
 .studio-case-matrice .wf-check { justify-content: center; }
+.studio-case-texte { display: inline-flex; align-items: center; gap: var(--atelier-space-2); }
+.studio-case-texte .studio-case-matrice, .studio-case-texte .wf-check { margin: 0; }
 .studio-champ-cache .wf-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .studio-champ-cache .wf-control { min-width: 9rem; }
 .studio-contraintes, .studio-valeurs-liste { display: flex; flex-direction: column; gap: var(--atelier-space-3); margin: 0; padding: 0; list-style: none; }

@@ -4,6 +4,7 @@
 // données, attributs masqués et autres exceptions. Chaque case porte sa valeur avant et après ; les cases
 // changées sont marquées. Calculé par la plateforme à partir des deux versions des fichiers.
 import { lecteurEspace, libelles } from '../lieux.js';
+import { entitesSuivies } from '../validateur-execution.js';
 import { libelleParDefaut } from '../resolution.js';
 import { lecteurAvecCatalogue, libellesDesStructures, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
 
@@ -13,7 +14,7 @@ const canonique = (v) => (Array.isArray(v) ? v.map(canonique)
 const egal = (a, b) => JSON.stringify(canonique(a)) === JSON.stringify(canonique(b));
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const OPERATIONS = [['create', 'création'], ['update', 'modification'], ['delete', 'suppression']];
-const COLONNES = ['acces', 'operations', 'filtre', 'masques', 'exceptions'];
+const COLONNES = ['acces', 'operations', 'filtre', 'masques', 'exceptions', 'modifications'];
 
 const roles = (espace, module) => espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {};
 const fonctionnalitesDuModule = (espace, module) => espace.fichiers.get(`modules/${module}/module.json`)?.features ?? [];
@@ -63,10 +64,30 @@ function brutDe(d) {
     filtre: sans ? null : n.filter ?? null,
     masques: sans ? [] : exceptions.filter(([, v]) => v === 'none').map(([k]) => k).sort(),
     exceptions: sans ? [] : exceptions.filter(([, v]) => v !== 'none').sort(([a], [b]) => (a < b ? -1 : 1)),
+    modifications: !sans && n.history === true,
   };
 }
 
-function cases(lire, L, module, entite, d) {
+/** L'entité est-elle cloisonnée par structure, par elle-même ou par l'objet qui la contient ? */
+function estCloisonnee(domaine, entite, vues = new Set()) {
+  if (vues.has(entite)) return false;
+  vues.add(entite);
+  const entites = domaine?.entities ?? {};
+  return Boolean(entites[entite]?.behaviors?.dataScope) || Object.entries(entites)
+    .some(([nom, e]) => Object.values(e?.relations ?? {}).some((r) => r?.composition && r.target === entite) && estCloisonnee(domaine, nom, vues));
+}
+
+/**
+ * Ce que lit du journal un rôle qui en a le droit : les suppressions et les exports aussi, s'il voit tout l'objet
+ * (sans filtre, sur toutes les structures ; rolesSansLimite de src/execution/journal.js).
+ */
+function texteModifications(lire, module, entite, n, portee) {
+  if (n.access === 'none') return '—';
+  if (n.history !== true) return 'Non';
+  return !n.filter && (portee === 'all' || !estCloisonnee(lire(`modules/${module}/domain.json`), entite)) ? 'Oui, avec les suppressions et les exports' : 'Oui, pour ce qu\'il voit';
+}
+
+function cases(lire, L, module, entite, d, portee, suivie) {
   const n = normaliser(d);
   const sans = n.access === 'none';
   const brut = brutDe(d);
@@ -79,6 +100,7 @@ function cases(lire, L, module, entite, d) {
     filtre: sans ? '—' : texteFiltre(L, module, n.filter),
     masques: brut.masques.length ? brut.masques.map(membre).join(', ') : '—',
     exceptions: brut.exceptions.length ? brut.exceptions.map(([k, v]) => `${membre(k)} : ${(ACCES[v] ?? v).toLowerCase()}`).join(', ') : '—',
+    ...(suivie ? { modifications: texteModifications(lire, module, entite, n, portee) } : {}),
   };
   return { brut, texte };
 }
@@ -159,11 +181,14 @@ function droitsEntite(avant, apres, module, entite, La, Lb) {
   const rb = roles(apres, module);
   const lireA = lecteurEspace(avant);
   const lireB = lecteurEspace(apres);
+  // Colonne « Lit les modifications » : seulement pour un objet suivi, avant ou après (ou un droit écrit d'avance).
+  const suivie = [avant, apres].some((x) => entitesSuivies(x.fichiers.get(`modules/${module}/domain.json`)).has(entite))
+    || [ra, rb].some((x) => Object.values(x).some((r) => normaliser(r?.entities?.[entite]).history === true));
   const lignes = union(Object.keys(rb), Object.keys(ra)).map((r) => {
     const da = ra[r] ? ra[r].entities?.[entite] : undefined;
     const db = rb[r] ? rb[r].entities?.[entite] : undefined;
-    const ca = cases(lireA, La, module, entite, da);
-    const cb = cases(lireB, Lb, module, entite, db);
+    const ca = cases(lireA, La, module, entite, da, ra[r]?.scope, suivie);
+    const cb = cases(lireB, Lb, module, entite, db, rb[r]?.scope, suivie);
     const changees = COLONNES.filter((k) => !egal(ca.brut[k], cb.brut[k]));
     return {
       role: r,
@@ -181,6 +206,7 @@ function droitsEntite(avant, apres, module, entite, La, Lb) {
     entite,
     label: defB?.label?.singular ?? defA?.label?.singular ?? entite,
     nature: marque(defA, defB) === 'ajout' ? 'ajout' : marque(defA, defB) === 'suppression' ? 'suppression' : null,
+    ...(suivie ? { suivie } : {}),
     lignes,
   };
 }

@@ -45,7 +45,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 
 Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus de maquette à produire, seulement à regarder.
 
-**Validées le 24 décembre 2026 :** **UX-J**, les écrans du journal des modifications ([`design/maquettes/UX-J/`](design/maquettes/UX-J/README.md) ; écrans de l'application faits, studio à suivre), et **UX-K**, la fenêtre « Rechercher ou aller à… » des applications ([`design/maquettes/UX-K/`](design/maquettes/UX-K/README.md)). Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
+**Validées le 24 décembre 2026 :** **UX-J**, les écrans du journal des modifications ([`design/maquettes/UX-J/`](design/maquettes/UX-J/README.md) ; écrans de l'application et du studio faits), et **UX-K**, la fenêtre « Rechercher ou aller à… » des applications ([`design/maquettes/UX-K/`](design/maquettes/UX-K/README.md)). Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
 
 | Sujet | Attendu | Bloque |
 |---|---|---|

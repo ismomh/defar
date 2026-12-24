@@ -7,9 +7,8 @@
 import { cellule, echapper, elementListe, pluriel } from './commun.js';
 import { etat, route } from './etat.js';
 import { cleFiche, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, lienElement, ligneObjet, listeEtFiche, selonFiche } from './modele.js';
-import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, derivations, formulaire, statutSaisie } from './saisie.js';
+import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, derivations, enCellule, formulaire, statutSaisie } from './saisie.js';
 import { boutonPanneau, casesDe, nomTechnique } from './surfaces-application.js';
-import { enCellule } from './surfaces-droits.js';
 
 const ESSAI = { sorte: 'jeuEssai' };
 const ouvert = (id) => etat.panneau === id;

@@ -59,6 +59,8 @@ const PROPRIETES_RELATION = {
   ...COMMUNES, kind: ['cardinalité', 'f'], target: ['entité cible', 'f'], inverse: ['relation inverse', 'f'], composition: ['composition', 'f'],
   maxItems: ['nombre de lignes au plus', 'm'], default: ['valeur par défaut', 'f'], onDelete: ['effet d\'une suppression', 'm'],
 };
+/** Valeurs d'un membre au journal des modifications (historyValues, docs/conception-journal-probant.md, J4). */
+const phraseAuJournal = (a, b) => { const dire = (v) => (v === false ? 'seulement qu\'il a changé' : 'avant et après'); return `au journal des modifications : ${dire(a)} → ${dire(b)}`; };
 const PROPRIETES_REGLE = {
   ...COMMUNES, usage: ['usage', 'm'], entity: ['entité', 'f'], expr: ['expression', 'f'], message: ['message', 'm'],
   rule: ['règle appelée', 'f'], with: ['paramètres', 'mp'], params: ['paramètres attendus', 'mp'],
@@ -292,6 +294,7 @@ function differencesAttribut(L, module, avant, apres) {
         : apres.sequence === undefined ? "n'est plus une référence séquentielle"
           : `format de la référence séquentielle : ${guillemets(avant.sequence?.format)} → ${guillemets(apres.sequence?.format)} (les numéros déjà attribués restent tels quels)`);
     }
+    else if (cle === 'historyValues') d.push(phraseAuJournal(avant[cle], apres[cle]));
     else d.push(phrasePropriete(OPTIONS, cle, avant[cle], apres[cle]));
   }
   return [...new Set(d)];
@@ -379,7 +382,7 @@ function phrasesRoleCloisonne(lire, nom, libelle, a, b, emettre) {
 // ---------------------------------------------------------------- entité : comportements et contraintes (docs/conception-edition-directe.md, section 8)
 
 const COMPORTEMENTS = {
-  audit: ['journal des modifications', true], softDelete: ['suppression logique', true],
+  audit: ['auteur et date des modifications', true], softDelete: ['suppression logique', true],
   optimisticLock: ['verrou optimiste', true], history: ['trace des modifications', false],
 };
 
@@ -532,6 +535,7 @@ const COMPARATEURS = {
           modification: (n, x, y) => {
             const phrases = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((c) => !egal(x[c], y[c])).map((c) => {
               if (BOOLEENS[c]) return y[c] ? BOOLEENS[c][0] : BOOLEENS[c][1];
+              if (c === 'historyValues') return phraseAuJournal(x[c], y[c]);
               return phrasePropriete(PROPRIETES_RELATION, c, x[c], y[c], (k, v) => (k === 'kind' ? CARDINALITES[v] ?? v : k === 'target' ? L.entite(module, v) : v));
             });
             emettre({ nature: 'modification', chemin: pointeur('entities', nom, 'relations', n),

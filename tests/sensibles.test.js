@@ -57,6 +57,25 @@ describe('changements sensibles : portée et droits', () => {
     const entite = Object.keys(r.entities).find((e) => r.entities[e].filter);
     assert.equal(une((l) => { delete roles(l)[nom].entities[entite].filter; }).sens, 'plus');
   });
+  test('lecture du journal des modifications : accordée, retirée', () => {
+    const plus = une((l) => { roles(l)['responsable-materiel'].entities.Equipement = { access: 'read', history: true }; });
+    assert.match(plus.titre, / lit les modifications de « Équipement »$/);
+    const moins = une((l) => { roles(l)['controleur-materiel'].entities.Equipement = 'read'; });
+    assert.equal(moins.etiquette, 'Droit retiré');
+    assert.match(moins.titre, / ne lit plus les modifications de « Équipement »$/);
+  });
+  test('trace retirée : sur l\'objet et sur ses lignes, dites chacune ; une trace ajoutée n\'est pas signalée', () => {
+    const entites = (l) => l(`${M}/domain.json`).entities;
+    const r = une((l) => { delete entites(l).Equipement.behaviors.history; });
+    assert.deepEqual([r.nature, r.etiquette, r.titre], ['trace', 'Trace retirée', 'Les modifications de « Équipement » ne sont plus suivies']);
+    assert.equal(r.apres, 'Plus aucune trace. Celles déjà écrites ne se lisent plus.');
+    const lignes = apres((l) => { delete entites(l).DemandeMateriel.behaviors.history; });
+    assert.equal(lignes.length, 2, JSON.stringify(lignes));
+    assert.deepEqual(new Set(lignes.map((x) => x.ref.nom)), new Set(['DemandeMateriel', 'LigneMateriel']));
+    // Les lignes gardent leur propre trace : elles restent suivies.
+    assert.equal(apres((l) => { delete entites(l).DemandeMateriel.behaviors.history; entites(l).LigneMateriel.behaviors = { ...entites(l).LigneMateriel.behaviors, history: true }; }).length, 1);
+    assert.deepEqual(apres((l) => { entites(l).DemandeAcces.behaviors = { history: true }; }), []);
+  });
   test('rôle applicatif : un rôle réuni en plus, un autre retiré', () => {
     const r = apres((l) => { l('app.json').roles.agent.includes = ['acces:demandeur-nord', 'acces:controleur-materiel']; });
     assert.deepEqual(r.map((x) => x.sens), ['plus', 'moins']);
