@@ -1,6 +1,6 @@
 # Listes : filtre avancé, vues personnelles, regroupement, aller à (lot L5-3)
 
-> **Statut :** proposée et retenue par délégation le 22 décembre 2026 (DA-35), d'après la maquette UX-RT validée (captures 08 à 13 de l'étape 4). La palette « Aller à » n'y est pas dessinée : elle attend une maquette validée par Ismaël.
+> **Statut :** proposée et retenue par délégation le 22 décembre 2026 (DA-35), d'après la maquette UX-RT validée (captures 08 à 13 de l'étape 4). La fenêtre « Aller à » a sa propre maquette, UX-K, validée par Ismaël le 24 décembre 2026. Les cinq étapes sont réalisées.
 > **Portée :** client web générique seulement. Ni le modèle, ni le contrat, ni les serveurs ne changent.
 
 ## 1. Le besoin
@@ -38,14 +38,20 @@ Une personne qui traite des demandes cherche souvent la même chose : « en atte
 
 ## 5. Aller à (Ctrl + K)
 
-La maquette montre le champ « Rechercher ou aller à… » dans l'en-tête, sans l'écran qu'il ouvre. Proposition à dessiner puis à valider : aller à un écran du menu, à « Mes tâches », ou à un enregistrement récemment ouvert. Une recherche dans toutes les données demanderait une route au serveur : hors du lot.
+Maquette [UX-K](design/maquettes/UX-K/README.md), validée le 24 décembre 2026.
+
+- Ouverte par le champ de l'en-tête, Ctrl+K ou ⌘K. Flèches, Entrée, Échap ; le focus revient d'où il vient.
+- Elle ne montre que ce que la personne voit déjà : son menu, « Mes tâches », les vues de ses listes. La première vue d'une liste s'ouvre avec l'écran, elle n'est pas répétée. Les vues personnelles n'y sont pas : elles se choisissent dans leur liste.
+- « Ouverts récemment » : dix dossiers au plus, sans celui qu'on a sous les yeux. Leurs titres sont des données : ils restent dans l'onglet, pour une seule personne, et sont effacés à la déconnexion.
+- Le texte saisi se cherche dans une liste choisie, celle où l'on est d'abord, trois au plus. Il ne va pas dans l'adresse (DT-3). Une recherche dans toutes les données demanderait une route au serveur : hors du lot.
+- Une saisie non enregistrée demande confirmation avant de quitter la page, comme partout.
 
 ## 6. Étapes
 
 1. Filtre avancé.
 2. Vues personnelles.
 3. Regroupement.
-4. Aller à, après validation de sa maquette.
+4. Aller à.
 5. Comparaison avec la maquette, feuille de route.
 
 Chaque étape : tests unitaires, parcours et axe dans le navigateur, `docs/client-web.md`.

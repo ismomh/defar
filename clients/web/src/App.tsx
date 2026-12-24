@@ -17,6 +17,7 @@ import { PageDUneNotification, PageNotifications } from './coquille/Notification
 import { ErreurDeRoute, PageDErreur } from './ecrans/Erreurs';
 import { deviseValide } from './formats/nombres';
 import { fuseauValide } from './formats/dates';
+import { dossiersRecents } from './modele/dossiersRecents';
 import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
 import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
@@ -159,7 +160,7 @@ function Session() {
   const memoire = useQueryClient();
   const cle = useSyncExternalStore(fournisseur.abonner, () => fournisseur.cle());
   // Apparence choisie par cette personne pour cette application (sur la page de connexion : la dernière du poste).
-  useLayoutEffect(() => { apparence.pour(publique.name, cle); affichage.pour(publique.name, cle); }, [cle, publique.name]);
+  useLayoutEffect(() => { apparence.pour(publique.name, cle); affichage.pour(publique.name, cle); dossiersRecents.pour(publique.name, cle); }, [cle, publique.name]);
   // Changement d'utilisateur : rien de ce qui a été lu pour le précédent ne doit rester.
   useEffect(() => () => { memoire.removeQueries({ predicate: (q) => q.queryKey[0] !== 'essai' }); }, [cle, memoire]);
   if (cle === null) return <Connexion />;

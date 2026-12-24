@@ -432,7 +432,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** `tests/en-tete.test.js`, tests et parcours du client web.
 
 ### DA-35 — Listes : filtre avancé, vues personnelles, regroupement
-- **Statut :** **par délégation le 22 déc. 2026** ([conception](../conception-listes-avancees.md)), d'après la maquette UX-RT validée ; suite de DA-18 et DA-29. La fenêtre « Aller à » (Ctrl + K) attend sa maquette.
+- **Statut :** **par délégation le 22 déc. 2026** ([conception](../conception-listes-avancees.md)), d'après la maquette UX-RT validée ; suite de DA-18 et DA-29. Fenêtre « Aller à » (Ctrl + K) : maquette UX-K **validée par Ismaël le 24 déc. 2026**.
 - **Contexte :** lot L5-3 ; les filtres d'une liste ne se combinent que par « et », et se reposent à chaque visite.
 - **Options :** (a) langage de requête saisi ; (b) groupes imbriqués sans limite ; (c) un groupe racine et un seul niveau de sous-groupes. Vues : (a) navigateur ; (b) serveur.
 - **Recommandation et raison :** (c), qui se lit encore en une phrase ; vues dans le navigateur (DT-5), dites comme telles à la personne ; (b) viendra avec les vues partagées.

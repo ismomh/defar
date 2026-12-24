@@ -30,7 +30,7 @@ Défaut trouvé au passage : un message flottant de maquette (« Commande passé
 | Circuit détaillé (tours précédents, étape dépliable), historique en onglet avec son compte, circuit prévu « Après la soumission » | [`conception-suivi-approbations.md`](conception-suivi-approbations.md), pas encore réalisée |
 | Cases à cocher et actions sur plusieurs lignes | chantier 21 |
 | Vues enregistrées par l'utilisateur, filtre ET / OU, regroupement | **fait depuis** ([`conception-listes-avancees.md`](../../conception-listes-avancees.md)) |
-| « Rechercher ou aller à… » (Ctrl+K) | la maquette ne montre que le champ ; fenêtre à dessiner et à valider |
+| « Rechercher ou aller à… » (Ctrl+K) | **fait depuis** : maquette [UX-K](../maquettes/UX-K/README.md) |
 | Bouton « Trier » | le tri se fait par les en-têtes de colonnes et par « Affichage » |
 | Portrait coloré devant chaque personne | le modèle ne dit pas qu'une relation désigne une personne |
 | « Mes tâches » groupées par acte, « Traiter à la suite » | la liste est paginée par le serveur, la plus ancienne d'abord ; colonnes retenues par D-H3. « Traiter à la suite » : à reprendre avec L5-3 |
