@@ -189,6 +189,16 @@ ${champ({ cle: `${k}:initial`, type: 'choix', label: 'État initial', valeur: de
 </details>`;
 }
 
+/** Case « sur plusieurs dossiers » (bulk), et ce qu'elle change quand la transition est une décision d'approbation. */
+function actionGroupee(w, t, k, op) {
+  const decision = Boolean(t.approval) || Object.values(w.definition?.approvals ?? {}).some((c) => c?.onReject === t.id);
+  const portee = 'Dans les listes et « Mes tâches », on coche les dossiers, puis on les traite ensemble. Chaque dossier garde ses contrôles et son historique.';
+  return champ({
+    cle: `${k}:bulk`, type: 'case', label: 'Peut se faire sur plusieurs dossiers à la fois', valeur: t.bulk === true, defaut: false, saisie: op({ bulk: '$' }),
+    aide: decision && t.bulk ? `${portee} Un approbateur pourra décider sans ouvrir chaque dossier. Le bon de livraison le mentionnera.` : portee,
+  });
+}
+
 // ---- Transition ---------------------------------------------------------------------------------------------------
 
 /** Surface de la transition de l'adresse, dans la fiche de son cycle. */
@@ -225,6 +235,7 @@ ${cases('requires', (w.membres ?? []).map((m) => ({ valeur: m.nom, libelle: m.la
 ${champ({ cle: `${k}:when`, type: 'choix', label: 'Condition', valeur: cond.valeur, placeholder: 'Toujours possible', options: cond.options, saisie: op({ when: '$' }), aide: 'Une condition est une règle nommée du module (usage « condition »).' })}
 ${zoneNouvelleRegle({ id: `regle:transition:${w.fonctionnalite}:${id}`, module: w.module, fonctionnalite: w.fonctionnalite, usage: 'condition', entite: w.entite ?? null, element, sujet: `la condition de « ${libelle} »`, suite: { op: 'modifierTransition', ...base, transition: id, changements: { when: { rule: '$nomRegle' } } } })}
 ${champ({ cle: `${k}:approval`, type: 'choix', label: 'Circuit d\'approbation', valeur: t.approval ?? null, placeholder: 'Sans approbation', options: circuits, saisie: op({ approval: '$' }) })}
+${t.system ? '' : actionGroupee(w, t, k, op)}
 </div>
 </section>`;
 }

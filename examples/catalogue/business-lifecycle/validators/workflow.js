@@ -71,7 +71,22 @@ export default function verifierWorkflow(workflow, ctx) {
       if (!approvals[t.approval]) ctx.erreur('reference-inconnue', [...base, 'approval'], `le circuit d'approbation « ${t.approval} » n'est pas déclaré dans approvals`);
     }
     (t.onComplete ?? []).forEach((action, j) => verifierAction(action, [...base, 'onComplete', j]));
+    if (t.bulk) verifierActionGroupee(t, base);
   });
+
+  // Action sur plusieurs enregistrements (2.8.0) : les champs exigés se saisissent une fois et valent pour tous.
+  // Un fichier, des lignes ou une liste de liens appartiennent à un seul enregistrement.
+  function verifierActionGroupee(t, base) {
+    if (t.system) ctx.erreur('action-groupee-impossible', [...base, 'bulk'], `la transition « ${t.id} » est réservée au système : personne ne la déclenche, ni sur un enregistrement ni sur plusieurs`);
+    (t.requires ?? []).forEach((membre, j) => {
+      const type = entite.attributes?.[membre]?.type;
+      const relation = entite.relations?.[membre];
+      const quoi = type === 'file' ? 'un fichier' : type === 'image' ? 'une image'
+        : relation?.composition ? 'des lignes'
+          : relation?.kind === 'oneToMany' || relation?.kind === 'manyToMany' ? 'une liste de liens' : null;
+      if (quoi) ctx.erreur('action-groupee-impossible', [...base, 'requires', j], `la transition « ${t.id} » exige « ${membre} », ${quoi} propre à chaque enregistrement : elle ne peut pas se faire sur plusieurs à la fois`);
+    });
+  }
 
   function verifierAction(action, chemin) {
     if (action.notify) {

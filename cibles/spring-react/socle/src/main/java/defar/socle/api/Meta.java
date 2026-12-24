@@ -234,7 +234,7 @@ final class Meta {
             for (Object transition : liste) {
                 Map<?, ?> t = (Map<?, ?>) transition;
                 Map<String, Object> servie = new LinkedHashMap<>();
-                for (String cle : List.of("id", "label", "from", "to", "requires", "approval")) {
+                for (String cle : List.of("id", "label", "from", "to", "requires", "approval", "bulk")) {
                     mettre(servie, cle, t.get(cle));
                 }
                 if (refus.contains(t.get("id"))) {

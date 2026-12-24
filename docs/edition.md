@@ -69,7 +69,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterWorkflow` | `module`, `fonctionnalite`, `entite`, `attributEtat` (énumération), `initial`, `label`, `final`, `modifiables`, `fichier` (`workflow.json`) |
 | `ajouterEtat` | `module`, `fonctionnalite`, `code`, `label`, `final`, `modifiable` — ajoute la valeur à l'énumération de l'attribut d'état |
 | `ajouterTransition` | `module`, `fonctionnalite`, `transition` (forme du workflow), `position` — états connus exigés |
-| `modifierTransition` | `module`, `fonctionnalite`, `transition` (identifiant), `changements` (`null` retire) |
+| `modifierTransition` | `module`, `fonctionnalite`, `transition` (identifiant), `changements` (`null` retire ; `bulk: true` permet l'action sur plusieurs enregistrements, `null` la retire) |
 | `ajouterEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `etape` (`approver` exigé), `position`, `nouveauCircuit` (pour créer le circuit) |
 | `ajouterRegle` | `module`, `fonctionnalite`, `regle`, `definition` (forme de `rules.json`) — crée `rules.json` au besoin ; nom unique dans le module |
 | `modifierRegle` | `module`, `regle`, `changements` — la règle est cherchée dans toutes les fonctionnalités |

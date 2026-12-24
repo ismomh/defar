@@ -179,6 +179,15 @@ modèle ni dans le contrat : tri, page, filtre et compte restent faits par le se
 - **Menu d'une ligne** (`rendu/MenuDeLigne.tsx`) : ouvrir, ouvrir en pleine page, copier le lien, transitions permises, documents ; par le
   bouton de la ligne, le clic droit ou Maj+F10. Une transition garde les contrôles, la confirmation et la saisie exigée de la fiche. Une
   transition que seule sa condition empêche n'y paraît pas ; la fiche, elle, la montre désactivée avec son motif.
+- **Agir sur plusieurs dossiers** ([`conception-actions-groupees.md`](conception-actions-groupees.md), maquette
+  [UX-M](design/maquettes/UX-M/README.md) ; `rendu/selection.ts`, `rendu/ActionsGroupees.tsx`, calculs dans `modele/actionsGroupees.ts`) :
+  une transition `bulk` se fait sur les lignes cochées, dans la `table` principale d'un écran et dans « Mes tâches ». Les cases paraissent si
+  la personne peut faire une telle action sur une ligne déjà chargée. Maj + clic coche une plage, Espace la ligne qui a le focus ; 200 dossiers
+  au plus. La sélection suit d'une page et d'un tri à l'autre, et se vide si la vue, un filtre ou la recherche change.
+  Une requête part par dossier, l'une après l'autre, avec la version lue. Un refus n'arrête pas les suivants ; une coupure, une session expirée
+  ou une panne arrête tout, sans rien renvoyer, et le dossier dont la réponse s'est perdue est relu ou dit « À vérifier ». Quand des champs
+  sont exigés, ils sont d'abord validés à blanc sur le premier dossier. Quitter la page pendant un traitement se confirme.
+  « Traiter à la suite » ouvre la vue partagée sur le premier dossier où la personne peut agir.
 - **États** : première lecture (squelette), actualisation discrète, liste vide, aucun résultat, échec avec « Réessayer », accès refusé.
 - **Petit écran** : sous 720 px, chaque ligne devient une carte.
 
@@ -389,7 +398,8 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 - Remplacements : si aucun écran du profil du remplaçant n'affiche l'entité, il voit la tâche mais ne peut pas ouvrir la demande. L'analyste
   réserve alors le remplacement à un rôle qui a cet écran (`delegation: { role }`).
-- Listes : pas de sélection de plusieurs lignes (chantier 21) ; les vues personnelles ne suivent pas la personne sur un autre poste. L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
+- Actions sur plusieurs dossiers : ni suppression, ni export de la sélection, ni modification d'un champ ; absentes du composant `list`.
+- Listes : les vues personnelles ne suivent pas la personne sur un autre poste. L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
   nombreuses font défiler le tableau horizontalement. Une liste bornée (`maxItems`) dit « 10 lignes au plus. »
   quand elle est pleine, et « Ajouter une ligne » est alors inactif.

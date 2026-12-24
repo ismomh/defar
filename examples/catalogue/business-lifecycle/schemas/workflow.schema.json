@@ -78,6 +78,10 @@
           "uniqueItems": true
         },
         "approval": { "description": "Circuit d'approbation à franchir avant d'arriver dans l'état cible.", "$ref": "#/$defs/id" },
+        "bulk": {
+          "description": "Peut se faire sur plusieurs enregistrements à la fois (2.8.0) : les listes et « Mes tâches » proposent alors de les cocher. Règle l'écran, pas les droits : chaque enregistrement est jugé et tracé comme s'il était traité seul.",
+          "type": "boolean"
+        },
         "onComplete": {
           "description": "Actions déclenchées une fois la transition effectuée.",
           "type": "array",

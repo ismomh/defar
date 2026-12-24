@@ -243,6 +243,10 @@ Dès qu'un objet est suivi (`behaviors.history`), le bon porte `journal` (`src/f
 
 Dès qu'un circuit admet le remplacement d'un approbateur absent, le bon porte `remplacements` (`src/fabrication/bon-remplacements.js`, [`conception-remplacements.md`](conception-remplacements.md), section 7) : ces circuits, qui peut remplacer (tout utilisateur ou les porteurs d'un rôle), les scénarios où un remplaçant décide, et les rôles qui peuvent nommer un remplaçant à la place d'autrui. En réserve : un circuit où aucun scénario ne montre un remplaçant décider, c'est-à-dire une étape admise dont l'attente `history` cite `onBehalfOf`.
 
+### Décisions permises en nombre
+
+Dès qu'une décision d'approbation porte `bulk`, le bon la nomme dans cette section (`src/fabrication/bon-actions-groupees.js`, [`conception-actions-groupees.md`](conception-actions-groupees.md)) : qui signe sait qu'un approbateur peut y décider sans ouvrir chaque dossier.
+
 ### Courriels
 
 Dès qu'un message au canal `email` peut partir (cité par une action, ou intégré quand un circuit existe), le bon porte `courriels` (`src/fabrication/bon-courriels.js`, [`conception-courriels.md`](conception-courriels.md), section 7) : contenu (`full` ou `notice`), messages et s'ils sont constatés par un scénario (`emailed`), variables à fournir. En réserve : adresse des personnes non déclarée au manifeste, ou facultative ; message qu'aucun scénario ne constate. « Hors du champ » dit alors la remise dans la boîte plutôt que l'envoi, pour une cible qui envoie.

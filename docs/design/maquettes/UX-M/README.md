@@ -1,6 +1,6 @@
 # Maquette UX-M : agir sur plusieurs lignes
 
-Complète la maquette [UX-RT](../UX-RT/README.md) (étape 4, captures 01 à 07 et 14), déjà validée, qui montre la sélection dans une liste. Conception : [`conception-actions-groupees.md`](../../../conception-actions-groupees.md) (chantier 21, DA-36). **À valider par Ismaël avant le code des écrans.** Jetons des applications ([`tokens.json`](../../systeme-applications/tokens.json)), données fictives.
+Complète la maquette [UX-RT](../UX-RT/README.md) (étape 4, captures 01 à 07 et 14), déjà validée, qui montre la sélection dans une liste. Conception : [`conception-actions-groupees.md`](../../../conception-actions-groupees.md) (chantier 21, DA-36). **Validée telle quelle par Ismaël le 24 décembre 2026**, puis réalisée. Jetons des applications ([`tokens.json`](../../systeme-applications/tokens.json)), données fictives.
 
 `maquette-UX-M.html` s'ouvre dans un navigateur, sans réseau. Tout répond : cocher, confirmer, arrêter.
 

@@ -40,8 +40,8 @@ export const META_DE_GALERIE = {
     id: 'atelier:commander.commande', label: 'Commande', entity: 'atelier:Commande', stateField: 'statut', initial: 'BROUILLON', final: ['CLOSE', 'REFUSEE'], editableStates: ['BROUILLON'],
     transitions: [
       transition('soumettre', 'Soumettre', ['BROUILLON'], 'SOUMISE'),
-      transition('valider', 'Valider', ['SOUMISE'], 'VALIDEE', { approval: {} }),
-      transition('refuser', 'Refuser', ['SOUMISE'], 'REFUSEE', { reject: true, requires: ['note'] }),
+      transition('valider', 'Valider', ['SOUMISE'], 'VALIDEE', { approval: {}, bulk: true }),
+      transition('refuser', 'Refuser', ['SOUMISE'], 'REFUSEE', { reject: true, requires: ['note'], bulk: true }),
       transition('lancer', 'Lancer', ['VALIDEE'], 'EN_COURS'),
       transition('clore', 'Clore', ['EN_COURS'], 'CLOSE'),
     ],
@@ -62,12 +62,14 @@ export const COMMANDES: Enregistrement[] = Array.from({ length: 24 }, (_, i) => 
 
 const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'content-type': status >= 400 ? 'application/problem+json' : 'application/json' } });
 
-/** API simulée. `noter` reçoit chaque appel (« GET /api/… »), pour les tests. */
-export function fetchDeGalerie(noter: (appel: string) => void = () => undefined): typeof fetch {
+/** API simulée. `noter` reçoit chaque appel (« GET /api/… ») et son corps, pour les tests ; ce qu'il rend tient lieu de réponse. */
+export type Noter = (appel: string, corps?: unknown) => Promise<Response> | number | void;
+export function fetchDeGalerie(noter: Noter = () => undefined): typeof fetch {
   return ((adresse: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(adresse), 'http://galerie');
     const methode = init?.method ?? 'GET';
-    noter(`${methode} ${decodeURIComponent(url.pathname + url.search)}`);
+    const reponse = noter(`${methode} ${decodeURIComponent(url.pathname + url.search)}`, typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : undefined);
+    if (reponse instanceof Promise) return reponse;
     if (methode === 'GET' && url.pathname === '/api/data/atelier/Commande/aggregate') return Promise.resolve(json({ rows: [{ count: url.searchParams.has('filter') ? 4 : 24 }], columns: [] }));
     const id = /^\/api\/data\/atelier\/Commande\/([^/]+)$/.exec(url.pathname)?.[1];
     if (methode === 'GET' && id) {

@@ -244,6 +244,7 @@ export function metaApplication(moteur, session) {
       to: t.to,
       requires: t.requires,
       approval: t.approval ?? undefined,
+      bulk: t.bulk || undefined,
       reject: Object.values(w.approvals).some((c) => c.onReject === t.id) || undefined,
     })),
   }));

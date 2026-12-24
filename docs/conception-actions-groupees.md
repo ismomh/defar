@@ -1,6 +1,6 @@
 # Agir sur plusieurs lignes à la fois (chantier 21)
 
-> **Statut :** proposée le 24 décembre 2026 (DA-36), sans code. Chantier retenu dans le produit fini (DA-24, feuille de route, ligne C). Les écrans de la liste sont ceux de la maquette UX-RT, validée ([captures 01 à 07 et 14 de l'étape 4](design/maquettes/UX-RT/README.md)) ; la maquette [UX-M](design/maquettes/UX-M/README.md) montre ce qui y manquait. **Elle est à valider par Ismaël avant tout écran.**
+> **Statut :** retenue le 24 décembre 2026 (DA-36), **maquette validée par Ismaël le même jour**, réalisée le même jour, étapes 1 à 5 (section 7). Chantier retenu dans le produit fini (DA-24, feuille de route, ligne C). Les écrans de la liste sont ceux de la maquette UX-RT, validée ([captures 01 à 07 et 14 de l'étape 4](design/maquettes/UX-RT/README.md)) ; la maquette [UX-M](design/maquettes/UX-M/README.md) montre ce qui y manquait.
 > **Portée :** une propriété facultative d'une transition, servie par les deux moteurs ; le reste est dans le client web et le studio. Ni route nouvelle, ni droit nouveau.
 
 ## 1. Le besoin
@@ -103,3 +103,18 @@ P-13, P-14, P-20 : aucun n'est modifié. La décision reste humaine, nominative 
 - Validateur : un cas par refus. `/api/meta/app` égal dans les deux moteurs.
 - Client : sélection vidée au changement de filtre, compte des dossiers possibles, dossier modifié entre-temps, arrêt, réseau coupé avec réponse perdue. Jamais deux envois pour un même dossier.
 - Parcours sur les deux cibles : cinq demandes approuvées, cinq entrées d'historique au nom de la personne ; une refusée par le serveur pendant le traitement. Accessibilité (axe) en clair, en sombre et sur téléphone.
+
+## 7. Réalisation (24 décembre 2026)
+
+Précisions prises en codant :
+
+- Les cases paraissent si l'analyste a permis une action **et** que la personne a pu en faire une sur une ligne déjà chargée ; elles restent ensuite, d'une page à l'autre. Seule la `table` principale d'un écran en porte, pas le composant `list`.
+- Les textes évitent l'accord avec l'objet, dont le modèle ne dit pas le genre : « Sélection : 4 », « Viser : enregistré pour 3 sur 4 demandes d'achat ».
+- Quand des champs sont exigés, ils sont d'abord validés à blanc sur le premier dossier : une valeur refusée se corrige avant qu'un seul dossier parte.
+- Réponses 502, 503 et 504 : la demande a pu aboutir, elles comptent comme une réponse perdue. Une erreur 500 est un refus, et arrête le traitement.
+- « Mes tâches » ne sert ni la version ni les droits des dossiers : ils sont lus au moment de confirmer. Une tâche reçue deux fois pour le même dossier (en son nom et en remplacement) ne donne qu'une décision.
+- Au passage, trois défauts d'accessibilité ou de place corrigés : le contraste d'un bouton rouge survolé, un tableau de lignes en lecture seule qui défile et que le clavier n'atteignait pas, et la date de « Mes tâches », sur deux lignes.
+
+**Mesure.** Dans le navigateur, sur l'application de référence, 205 demandes en attente : les 200 premières visées en 7,5 s, 200 requêtes. Avec `spring-react`, le traitement de 200 dossiers n'a pas été joué ; soumettre une demande y prend 20 ms ([`tenue-en-charge.md`](tenue-en-charge.md)), ce qui laisse prévoir le même ordre de grandeur. Sous la minute, la route de lot écartée en M2 n'est pas à reprendre.
+
+**Preuves.** `tests/actions-groupees.test.js`, `clients/web/src/modele/actionsGroupees.test.ts`, `clients/web/src/rendu/ActionsGroupees.test.tsx`, `clients/web/src/coquille/Taches.test.tsx`, `clients/web/e2e/actions-groupees-achats.spec.ts` (sur l'application de référence ; le parcours n'est pas rejoué sur `spring-react`, dont `EcartsDuContratTest` vérifie que `bulk` est servi, et lui seul).

@@ -21,6 +21,7 @@ import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { HORS_CHAMP_ENVOI, HORS_CHAMP_REMISE, decrireCourriels } from './bon-courriels.js';
 import { decrireHistorique } from './bon-historique.js';
 import { decrireJournal } from './bon-journal.js';
+import { decrireActionsGroupees } from './bon-actions-groupees.js';
 import { decrireRemplacements } from './bon-remplacements.js';
 import { decrireDocuments } from './bon-documents.js';
 import { decrireReprise } from './bon-reprise.js';
@@ -359,6 +360,9 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     // Journal des modifications (docs/conception-journal-probant.md) : objets suivis, qui le lit, deux lignes fixes.
     const journal = decrireJournal({ modele });
     if (journal.section) bon.journal = journal.section;
+    // Décisions permises sur plusieurs dossiers à la fois (docs/conception-actions-groupees.md, M1).
+    const groupees = decrireActionsGroupees({ modele });
+    if (groupees.section) bon.actionsGroupees = groupees.section;
     // Remplacements d'un approbateur absent (docs/conception-remplacements.md, section 7).
     const remplacements = decrireRemplacements({ modele, essai });
     if (remplacements.section) bon.remplacements = remplacements.section;

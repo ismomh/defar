@@ -12,7 +12,8 @@ import { membresDeFormulaire } from '../modele/champs';
 import { dossiersRecents } from '../modele/dossiersRecents';
 import { ecranDeFicheDe, estFormulaire, membresLies, reglesDAffichage, tableauPrincipal } from '../modele/modele';
 import { versEcriture } from '../modele/valeurs';
-import { cles, saisieEnCours, useDiffere } from '../outils';
+import { cles, saisieEnCours, traitementEnCours, useDiffere } from '../outils';
+import { QUITTER_LE_TRAITEMENT } from '../rendu/GardeDuTraitement';
 // Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
 import { BoutonDeTransition } from '../rendu/Bouton';
@@ -104,6 +105,7 @@ const ficheOuverte = (lieu: Lieu): string | null => new URLSearchParams(lieu.sea
 function Garde({ etat, panneau, memeFiche, emporter }: { etat: { current: { actif: boolean; passe: boolean } }; panneau: boolean; memeFiche(suivant: Lieu): boolean; emporter(): void }) {
   const { modal } = App.useApp();
   const bloqueur = useBlocker(useCallback(({ currentLocation, nextLocation }: { currentLocation: Lieu; nextLocation: Lieu }) => {
+    if (traitementEnCours.existe() && currentLocation.pathname !== nextLocation.pathname) return true;
     if (!etat.current.actif || etat.current.passe) return false;
     if (currentLocation.pathname === nextLocation.pathname && !(panneau && ficheOuverte(currentLocation) !== ficheOuverte(nextLocation))) return false;
     // La même fiche dans un autre conteneur : la saisie la suit.
@@ -114,6 +116,10 @@ function Garde({ etat, panneau, memeFiche, emporter }: { etat: { current: { acti
 
   useEffect(() => {
     if (bloqueur.state !== 'blocked') return;
+    if (traitementEnCours.existe()) {
+      modal.confirm({ ...QUITTER_LE_TRAITEMENT, onOk: () => bloqueur.proceed(), onCancel: () => bloqueur.reset() });
+      return;
+    }
     modal.confirm({
       title: 'Quitter sans enregistrer ?',
       content: `Votre saisie n'est pas enregistrée : elle sera perdue si vous quittez cette ${panneau ? 'fiche' : 'page'}.`,

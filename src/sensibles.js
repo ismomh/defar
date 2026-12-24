@@ -354,6 +354,9 @@ function cycle(c, module, fonctionnalite, a, b, sortir) {
     if (plusExiges.length) sortir({ nature: 'condition', sens: 'plus', titre: `${nom} sur ${quel} exige moins d'informations`, avant: phrase(`à renseigner : ${enumerer(liste(ta.requires).map((m) => c.avant.L.membre(module, entite, m)))}`), apres: liste(tb.requires).length ? phrase(`à renseigner : ${enumerer(tb.requires.map((m) => L.membre(module, entite, m)))}`) : 'Rien à renseigner.', pourquoi: MOINS_DE_REFUS, ref });
     const departs = liste(tb.from).filter((s) => !liste(ta.from).includes(s));
     if (departs.length) sortir({ nature: 'condition', sens: 'plus', titre: `${nom} sur ${quel} est possible depuis davantage d'états`, avant: phrase(`depuis ${etats(liste(ta.from), c.avant)}`), apres: phrase(`depuis ${etats(liste(tb.from), c.apres)}`), pourquoi: 'Le passage sera possible dans des cas où il ne l\'était pas.', ref });
+    if (tb.bulk && !ta.bulk && (tb.approval || Object.values(objet(b.approvals)).some((x) => x?.onReject === tb.id))) {
+      sortir({ nature: 'circuit', sens: 'autre', titre: `${nom} sur ${quel} peut se faire sur plusieurs dossiers à la fois`, avant: 'La décision se prend dossier par dossier.', apres: 'La décision peut se prendre sur plusieurs dossiers cochés.', pourquoi: 'Un approbateur pourra décider sans ouvrir chaque dossier.', ref });
+    }
     if (ta.approval && ta.approval !== tb.approval) {
       const dire = (t, w) => (t.approval ? phrase(`passe par ${guillemets(w.approvals?.[t.approval]?.label ?? t.approval)}`) : 'Aucune approbation.');
       sortir({ nature: 'circuit', sens: tb.approval ? 'autre' : 'plus', titre: `${nom} sur ${quel} ${tb.approval ? 'suit un autre circuit' : 'ne demande plus d\'approbation'}`, avant: dire(ta, a), apres: dire(tb, b), pourquoi: tb.approval ? 'Les personnes qui décident ne seront plus les mêmes.' : 'Plus personne ne décidera de ces demandes.', ref });
