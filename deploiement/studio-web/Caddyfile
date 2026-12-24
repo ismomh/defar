@@ -2,20 +2,32 @@
 # essai sur un poste. Pas de journal d'accès : une adresse d'invitation porte un secret.
 (certificat-acme) {
 }
+# Derrière un tunnel Cloudflare (compose.cloudflare.yaml) : Cloudflare porte HTTPS, Caddy ne sert que le tunnel, en HTTP.
+# Rien n'est gardé dans les caches de Cloudflare, et il ne réécrit pas les pages (adresses de courriel, mesure d'audience).
+(certificat-cloudflare) {
+	header >Cache-Control "^(.*)$" "$1, no-transform"
+	header CDN-Cache-Control no-store
+	# Un visiteur venu en HTTP arrive ici par le même tunnel : il est renvoyé vers HTTPS avant de rien saisir.
+	@clair header X-Forwarded-Proto http
+	redir @clair https://{host}{uri} 308
+}
 # Studio arrêté ou qui ne répond pas : une page qui réessaie. Le client du studio la reconnaît à son statut.
 (indisponible) {
 	handle_errors 502 503 504 {
 		header Cache-Control no-store
 		root * /etc/caddy
 		rewrite * /indisponible.html
-		file_server
+		file_server {
+			# Cloudflare remplace par sa propre page les réponses 502 et 504 d'un serveur ; il laisse passer 503.
+			status 503
+		}
 	}
 }
 (certificat-interne) {
 	tls internal
 }
 
-{$DEFAR_NOM_STUDIO} {
+{$DEFAR_SCHEMA:https://}{$DEFAR_NOM_STUDIO} {
 	import certificat-{$DEFAR_CERTIFICAT:acme}
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip
@@ -23,7 +35,7 @@
 	import indisponible
 }
 
-{$DEFAR_NOM_ESSAI} {
+{$DEFAR_SCHEMA:https://}{$DEFAR_NOM_ESSAI} {
 	import certificat-{$DEFAR_CERTIFICAT:acme}
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip

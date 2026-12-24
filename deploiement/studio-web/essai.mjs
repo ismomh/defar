@@ -1,6 +1,7 @@
 // Essai d'installation du Studio Web (docs/studio-web.md) : image, HTTPS par Caddy, premier accès, projet, publication,
 // essai, export, sauvegarde, perte des données et restauration, dans de vrais conteneurs et un vrai navigateur.
-//   node deploiement/studio-web/essai.mjs [--garder]     Docker et Playwright nécessaires ; ports 80 et 443 libres
+//   node deploiement/studio-web/essai.mjs [--garder] [--cloudflare]     Docker et Playwright nécessaires ; ports 80 et 443 libres
+// --cloudflare : installation derrière un tunnel, Cloudflare simulé (compose.essai-cloudflare.yaml).
 // Personnes et projets fictifs. Tourne sous un nom de projet compose à part : une installation réelle n'est pas touchée.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -13,11 +14,13 @@ import { ouvrirZip } from '../../src/tableur/zip.js';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const ADMIN = 'oumar@exemple.test';
+const CLOUDFLARE = process.argv.includes('--cloudflare');
+const FICHIERS = ['compose.yaml', ...(CLOUDFLARE ? ['compose.cloudflare.yaml', 'compose.essai-cloudflare.yaml'] : ['compose.essai.yaml'])];
 const PHRASE = 'trois baobabs au bord';
 const sauvegardes = mkdtempSync(join(tmpdir(), 'defar-essai-sauvegardes-'));
 const env = {
-  ...process.env, COMPOSE_PROJECT_NAME: 'defar-studio-essai', COMPOSE_FILE: [join(ICI, 'compose.yaml'), join(ICI, 'compose.essai.yaml')].join(delimiter), COMPOSE_DISABLE_ENV_FILE: '1', DEFAR_IMAGE_STUDIO: 'defar-studio-web:essai',
-  DEFAR_NOM_STUDIO: 'studio.localhost', DEFAR_NOM_ESSAI: 'essai-studio.localhost', DEFAR_CERTIFICAT: 'interne',
+  ...process.env, COMPOSE_PROJECT_NAME: 'defar-studio-essai', COMPOSE_FILE: FICHIERS.map((f) => join(ICI, f)).join(delimiter), COMPOSE_DISABLE_ENV_FILE: '1', DEFAR_IMAGE_STUDIO: 'defar-studio-web:essai',
+  DEFAR_NOM_STUDIO: 'studio.localhost', DEFAR_NOM_ESSAI: 'essai-studio.localhost', DEFAR_CERTIFICAT: 'interne', DEFAR_CLOUDFLARE_JETON: 'jeton-fictif',
   DEFAR_STUDIO_ADMINISTRATEUR: ADMIN, DEFAR_MEMOIRE: '3g', DEFAR_SAUVEGARDES: sauvegardes,
 };
 const lancer = (commande, args, options = {}) => execFileSync(commande, args, { cwd: ICI, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024, ...options });
@@ -49,7 +52,7 @@ async function demarrer() {
       console.error(e.stderr);
       if (essai === 3 || !/address already in use/.test(e.stderr)) throw e;
       try { console.error(`Port déjà pris :\n${lancer('ss', ['-tanp', '( sport = :80 or sport = :443 )'])}`); } catch { /* ss absent */ }
-      composerEnSilence('rm', '--stop', '--force', 'mandataire'); // sans quoi il repartirait sans ses ports
+      composerEnSilence('rm', '--stop', '--force', CLOUDFLARE ? 'tunnel' : 'mandataire'); // sans quoi il repartirait sans ses ports
       await attendre(5000);
     }
   }
@@ -101,6 +104,14 @@ try {
   dire('écran du projet et flux de mise à jour, à travers le mandataire');
   await page.goto(`${STUDIO}${P}/`);
   await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+  if (CLOUDFLARE) {
+    assert.deepEqual(JSON.parse(composer('ps', '--format', 'json', 'mandataire')).Publishers.filter((x) => x.PublishedPort), []);
+    for (const chemin of ['/', '/studio.css']) {
+      const [cache, cloudflare] = await page.evaluate(async (c) => { const { headers } = await fetch(c); return [headers.get('cache-control'), headers.get('cdn-cache-control')]; }, chemin);
+      assert.match(cache, /, no-transform$/, chemin);
+      assert.equal(cloudflare, 'no-store', chemin);
+    }
+  }
 
   dire('essai sur l\'autre adresse');
   const essai = await reussi('POST', `${P}/api/essayer`);
@@ -114,7 +125,7 @@ try {
   dire('studio arrêté : la page le dit, puis revient d\'elle-même');
   const visiteur = await (await navigateur.newContext({ ignoreHTTPSErrors: true })).newPage();
   composer('stop', 'studio');
-  assert.equal((await visiteur.goto(`${STUDIO}/connexion`)).status(), 502);
+  assert.equal((await visiteur.goto(`${STUDIO}/connexion`)).status(), 503);
   await visiteur.getByRole('heading', { name: 'Le studio est indisponible' }).waitFor();
   await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
   await demarrer();
