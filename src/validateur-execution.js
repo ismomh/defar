@@ -845,9 +845,9 @@ function verifierRolesCites(v, roles, chemin, fichier) {
 /** Entités suivies par le journal des modifications : behaviors.history, étendu à leurs compositions de proche en proche. */
 export function entitesSuivies(domaine) {
   const entites = domaine?.entities ?? {};
-  const suivies = new Set(Object.keys(entites).filter((nom) => entites[nom].behaviors?.history === true));
+  const suivies = new Set(Object.keys(entites).filter((nom) => entites[nom]?.behaviors?.history === true));
   for (const nom of suivies) {
-    for (const r of Object.values(entites[nom].relations ?? {})) if (r.composition && Object.hasOwn(entites, r.target)) suivies.add(r.target);
+    for (const r of Object.values(entites[nom].relations ?? {})) if (r?.composition && Object.hasOwn(entites, r.target)) suivies.add(r.target);
   }
   return suivies;
 }
