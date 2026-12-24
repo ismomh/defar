@@ -7,6 +7,8 @@ import { connecter, expect, exporter, lignes, menu, test, verifierAccessibilite 
 async function choisir(page: Page, ligne: Locator, nom: string, option: string) {
   await ligne.getByLabel(nom, { exact: true }).click();
   await page.locator('.ant-select-dropdown:visible').getByText(option, { exact: true }).click();
+  // La liste déroulante finit de se fermer : la suivante ne se confond pas avec elle.
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 }
 
 test('« refusée, ou urgente » : la liste, sa phrase, son adresse et son export disent la même chose', async ({ page }) => {
