@@ -216,6 +216,7 @@ function surfaceMembre(f, membre) {
       champ({ cle: `${k}:label`, label: 'Libellé', valeur: r.label ?? '', vide: 'refus', saisie: op({ label: '$' }) }),
       champ({ cle: `${k}:required`, type: 'case', label: 'Obligatoire', valeur: r.required === true, defaut: false, saisie: op({ required: '$' }) }),
       champ({ cle: `${k}:composition`, type: 'case', label: 'Composition (les éléments liés vivent et meurent avec la fiche)', valeur: r.composition === true, defaut: false, saisie: op({ composition: '$' }) }),
+      r.composition === true && r.kind === 'oneToMany' ? champ({ cle: `${k}:maxItems`, type: 'nombre', label: 'Nombre de lignes au plus', valeur: r.maxItems ?? '', aide: 'Une fiche ne pourra pas en compter davantage. Obligatoire pour montrer la liste dans un document.', saisie: op({ maxItems: '$' }) }) : '',
       champ({ cle: `${k}:readOnly`, type: 'case', label: 'Lecture seule', valeur: r.readOnly === true, defaut: false, saisie: op({ readOnly: '$' }) }),
     ];
   }

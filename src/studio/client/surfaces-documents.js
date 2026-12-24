@@ -3,9 +3,9 @@
 // l'objet, une étape ou une transition, la mention du statut, le code de vérification ; laissé vide ; non lié), rôles
 // qui l'obtiennent à la demande, production figée à la clôture d'une transition ; supprimer. Sur le résumé d'un
 // module : déposer un gabarit, créer un document. Jamais de JSON : chaque geste est une opération typée.
-import { echapper } from './commun.js';
+import { echapper, pluriel } from './commun.js';
 import { etat } from './etat.js';
-import { cleFiche } from './modele.js';
+import { cleFiche, lienElement } from './modele.js';
 import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, statutSaisie, valeurDuPanneau } from './saisie.js';
 
 const ouvert = (id) => etat.panneau === id;
@@ -60,6 +60,81 @@ export function champSource(d, c) {
     cle: `document:${d.module}:${d.nom}:champ:${c.nom}`, type: 'choix', label: `Champ « ${c.nom} »`, valeur: choisie, options,
     saisie: { element, construire: 'champDocument', args: { module: d.module, document: d.nom, champ: c.nom } },
   });
+}
+
+/** Liste montrée par des rangées : la choisir (ou en changer) pose les lignes répétées, « Non lié » les retire. */
+constructeurs.lignesDocument = (f, { module, document, prefixe, rangees }, valeur) => {
+  if (valeur?.mode === 'libre') return { op: 'retirerLignesRepetees', module, document, prefixe };
+  if (!valeur) return { erreur: 'choisissez la liste que les rangées montrent' };
+  return { op: 'repeterLignes', module, document, prefixe, relation: valeur.relation, rangees };
+};
+
+/** Colonne des rangées : une valeur de la ligne, ou rien. */
+constructeurs.colonneDeLignes = (f, { module, document, prefixe, colonne }, valeur) => {
+  if (!valeur) return { erreur: 'choisissez ce que la colonne montre' };
+  return { op: 'lierColonneDeLignes', module, document, prefixe, colonne, source: valeur.mode === 'libre' ? null : valeur };
+};
+
+/** État d'un groupe de rangées, d'après ses champs : { etat, libelle } (« lié en partie » quand une colonne reste libre). */
+export function etatDesRangees(d, r) {
+  const champs = d.inventaire.filter((c) => c.rangees === r.prefixe);
+  const libres = champs.filter((c) => c.etat === 'libre').length;
+  if (!libres) return { etat: 'lie', libelle: libelleEtatChamp('lie') };
+  return { etat: 'libre', libelle: libres === champs.length ? libelleEtatChamp('libre') : 'lié en partie' };
+}
+
+/**
+ * Bloc « Lignes répétées » d'un groupe de rangées du gabarit (docs/conception-rapports.md, R7) : ce qu'elles montrent, en
+ * phrases, puis la liste et la valeur de chaque colonne. Seules les listes au nombre de lignes borné, et qui tiennent dans
+ * le gabarit, sont proposées.
+ */
+export function blocLignesRepetees(d, r) {
+  const element = { sorte: 'document', module: d.module, nom: d.nom };
+  const cle = `document:${d.module}:${d.nom}:lignes:${r.prefixe}`;
+  const args = { module: d.module, document: d.nom, prefixe: r.prefixe };
+  const lie = r.etat === 'lie';
+  const id = `titre-lignes-${r.prefixe}`;
+  const listes = (d.choixSources?.listes ?? []).filter((l) => l.nombre <= r.nombre || l.relation === r.relation)
+    .map((l) => ({ valeur: { relation: l.relation }, libelle: `${l.label} (${pluriel(l.nombre, 'ligne')} au plus)` }));
+  // La liste écrite, si son nombre de lignes n'est pas (ou plus) borné : le validateur le signale, la fiche la montre.
+  if (lie && !listes.some((o) => o.valeur.relation === r.relation)) listes.unshift({ valeur: { relation: r.relation }, libelle: r.liste ?? r.relation });
+  const options = [...(lie ? [{ valeur: { mode: 'libre' }, libelle: 'Non lié' }] : []), ...listes];
+  const choixListe = champ({
+    cle: `${cle}:liste`, type: 'choix', label: 'Liste montrée', options, ...(lie ? {} : { placeholder: 'Choisir une liste' }),
+    valeur: lie ? options.find((o) => o.valeur.relation === r.relation).valeur : null,
+    saisie: { element, construire: 'lignesDocument', args: { ...args, rangees: r.nombre } },
+  });
+  const note = '<p class="studio-petit">Une liste sans nombre de lignes au plus n\'est pas proposée : elle pourrait dépasser le gabarit.</p>';
+  const titre = `<h4 id="${echapper(id)}">${echapper(`Lignes répétées « ${r.prefixe} »`)}</h4>`;
+  const bloc = (contenu) => `<section class="studio-lignes-repetees" aria-labelledby="${echapper(id)}" data-lignes-repetees="${echapper(r.prefixe)}">\n${titre}\n${contenu}\n</section>`;
+  if (!lie) {
+    const noms = r.colonnes.map((c) => c.nom).join(', ');
+    const objet = d.entite ? lienElement({ sorte: 'entite', module: d.entite.module, nom: d.entite.nom }, d.entite.label) : '';
+    return bloc(`<p class="studio-petit">${echapper(`Le gabarit prévoit ${pluriel(r.nombre, 'rangée')} de ${pluriel(r.colonnes.length, 'champ')} : ${noms}. Choisissez la liste qu'elles montrent.`)}</p>
+${listes.length ? `<div class="studio-formulaire-champs">${choixListe}</div>` : `<p class="studio-petit" data-aucune-liste>Aucune liste ne convient encore : donnez un « Nombre de lignes au plus » de ${r.nombre} ou moins à une composition de ${objet}.</p>`}
+${note}`);
+  }
+  const phrases = r.colonnes.map((c) => {
+    const x = r.correspondance.find((y) => y.colonne === c.nom);
+    const suite = x ? `${echapper(x.phrase)}${c.horsGabarit ? ' <wf-badge variant="error">absent du gabarit</wf-badge>' : ''}` : `<wf-badge variant="warning">${echapper(libelleEtatChamp('libre'))}</wf-badge>`;
+    return `<li data-colonne-lignes="${echapper(c.nom)}"><strong>${echapper(c.nom)}</strong> : ${suite}</li>`;
+  }).join('');
+  const colonnes = r.colonnes.map((c) => {
+    const x = r.correspondance.find((y) => y.colonne === c.nom);
+    const choix = [{ valeur: { mode: 'libre' }, libelle: 'Non lié' }, ...r.chemins.map((y) => ({ valeur: { value: y.chemin }, libelle: `Valeur : ${y.label}` }))];
+    const pareil = (o) => JSON.stringify(o.valeur) === JSON.stringify(x.source);
+    if (x && !choix.some(pareil)) choix.unshift({ valeur: x.source, libelle: `Telle qu'écrite : ${x.phrase}` });
+    return champ({
+      cle: `${cle}:colonne:${c.nom}`, type: 'choix', label: `Colonne « ${c.nom} »`, options: choix, valeur: (x ? choix.find(pareil) : choix[0]).valeur,
+      saisie: { element, construire: 'colonneDeLignes', args: { ...args, colonne: c.nom } },
+    });
+  }).join('\n');
+  // Ouvert tant qu'une colonne reste à lier : c'est la suite attendue du choix de la liste.
+  const aFinir = r.colonnes.some((c) => !r.correspondance.some((y) => y.colonne === c.nom));
+  return bloc(`<p class="studio-petit">${echapper(`Une rangée du PDF par ligne de « ${r.liste ?? r.relation} », ${r.nombre} au plus. Les rangées sans ligne restent vides.`)}</p>
+<ul class="studio-correspondance">${phrases}</ul>
+<details class="studio-technique" data-sources-lignes${aFinir ? ' open' : ''}><summary>Changer ce que montrent les lignes</summary><div class="studio-formulaire-champs">${choixListe}
+${colonnes}</div>${note}</details>`);
 }
 
 /** Surfaces de la fiche d'un document : menu, tête, propriétés, rôles, productions. */

@@ -251,4 +251,5 @@ Précisions prises en route :
 - **Une ligne se lit avec son parent.** Un rôle sans droit propre sur les lignes les voit dans la fiche ; le document n'en révèle donc pas plus. Un chemin qui continue vers une autre entité reste jugé comme avant (`document-revele-membre`, `document-chemin-cloisonne`).
 - **Jeu d'essai** : une liste plus longue que sa borne est refusée par le validateur ; un scénario peut tenter de l'écrire, pour montrer le refus.
 - **Mise à jour d'une application** : une borne changée est un contrôle changé, sans rien à décider ; les données gardent leurs lignes, et la migration donne la requête qui compte les dépassements.
+- **Studio** (24 décembre 2026, maquette validée par Ismaël) : bloc « Lignes répétées » de la fiche d'un document et « Nombre de lignes au plus » de la fiche d'une relation (`blocLignesRepetees`, `docs/studio.md`). Une relation qui cesse d'être une composition perd ce nombre dans la même opération.
 - **`dotnet-react`**, en pause, refusera ces modèles jusqu'à sa reprise.
