@@ -510,7 +510,7 @@ public final class Journal {
         if (!session.systeme() && droits.isEmpty()) {
             throw moteur.sansAcces(e);
         }
-        List<RoleSur> roles = droits.stream().filter(r -> r.droits().modifications() && r.droits().filtre() == null && (e.cloisonnement() == null || porteeEntiere(r.role()))).toList();
+        List<RoleSur> roles = sansLimite(e, droits);
         if (!session.systeme() && roles.isEmpty()) {
             throw Probleme.interdit("vous ne pouvez pas lire les suppressions ni les exports de cette entité");
         }
@@ -530,6 +530,16 @@ public final class Journal {
                     (entite, nom) -> session.systeme() || roles.stream().anyMatch(r -> Acces.niveauDe(r.droits(), nom) != NiveauAcces.NONE), roles)).toList(),
                     numero, taille, total == null ? 0 : total);
         });
+    }
+
+    /** Rôles qui lisent les modifications de toute l'entité : droit {@code history}, sans filtre, sur toutes les structures. */
+    private List<RoleSur> sansLimite(Entite e, List<RoleSur> droits) {
+        return droits.stream().filter(r -> r.droits().modifications() && r.droits().filtre() == null && (e.cloisonnement() == null || porteeEntiere(r.role()))).toList();
+    }
+
+    /** La session lit-elle les suppressions et les exports de l'entité ({@code entityChanges} de {@code /api/meta/app}) ? */
+    public boolean lecteurDeLEntite(Session session, String ref) {
+        return estSuivie(ref) && (session.systeme() || !sansLimite(moteur.entite(ref), moteur.rolesSur(session, ref)).isEmpty());
     }
 
     private boolean porteeEntiere(String role) {

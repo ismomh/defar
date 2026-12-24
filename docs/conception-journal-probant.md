@@ -101,11 +101,11 @@ Ajout additif au contrat : les entrées déjà écrites n'ont pas de `roles`, et
 
 ## 9. Étapes, et ce sur quoi Ismaël peut revenir
 
-1. Rôle exercé dans l'historique : référence, puis `spring-react`. **Fait** ([`execution.md`](execution.md), « Rôle exercé ») : clé `roles` des entrées, constat `roles` des scénarios, contrôles de la famille `historique`. L'écran ne l'affiche pas encore (étape 5).
+1. Rôle exercé dans l'historique : référence, puis `spring-react`. **Fait** ([`execution.md`](execution.md), « Rôle exercé ») : clé `roles` des entrées, constat `roles` des scénarios, contrôles de la famille `historique`. L'écran l'affiche depuis l'étape 5.
 2. Journal dans la référence : `history` et `historyValues`, droit de lecture, routes, scénarios. **Fait** ([`execution.md`](execution.md), « Journal des modifications »).
 3. Journal dans `spring-react`, avec la ligne de refus et l'entrée d'export ; famille `journal` ; bon. **Fait** ([`cibles/spring-react.md`](cibles/spring-react.md), « Journal des modifications »).
-4. Maquette, **à valider par Ismaël avant le code des écrans** : onglet « Modifications » d'une fiche, « en qualité de » dans l'historique, case et droit dans le studio.
-5. Écrans du client et du studio, puis `rh-socle`.
+4. Maquette UX-J, **validée par Ismaël le 24 décembre 2026** : onglet « Modifications » d'une fiche, « en qualité de » dans l'historique, case et droit dans le studio.
+5. Écrans du client : **faits** ([`client-web.md`](client-web.md), « Modifications » ; `entityChanges` de `/api/meta/app` dit qui lit les suppressions et les exports). Restent ceux du studio, puis `rh-socle`.
 
 Les étapes 1 à 3 touchent les mêmes fichiers que le remplacement d'un approbateur (DA-32) : elles suivent sa fusion.
 

@@ -202,6 +202,13 @@ describe('domaine', () => {
     refus(salles, { op: 'modifierRelation', module: M, entite: 'Salle', relation: 'inconnue', changements: { label: 'x' } }, 'relation-inconnue');
   });
 
+  test('modifierRelation : une relation qui cesse d\'être une composition perd son nombre de lignes au plus', () => {
+    const op = (changements) => ({ op: 'modifierRelation', module: M, entite: 'Salle', relation: 'reservations', changements });
+    const relation = (...operations) => appliquerOperations(salles, operations).espace.fichiers.get(`modules/${M}/domain.json`).entities.Salle.relations.reservations;
+    assert.equal(relation(op({ composition: true, maxItems: 10 })).maxItems, 10);
+    assert.equal(relation(op({ composition: true, maxItems: 10 }), op({ composition: null })).maxItems, undefined);
+  });
+
   test('contraintes : forme contrôlée par le schéma, désignation gardée (position-perimee)', () => {
     refus(salles, { op: 'ajouterContrainte', module: M, entite: 'Salle', contrainte: { rule: 'between', field: 'capacite' } }, 'contrainte-invalide');
     refus(salles, { op: 'ajouterContrainte', module: M, entite: 'Salle', contrainte: { rule: 'unique', fields: ['nom'], message: 'x' } }, 'contrainte-invalide');

@@ -23,7 +23,7 @@ import { normaliserContenu, normaliserEcran, parcourir, texte, type Composant, t
 import { affichage, type Conteneur } from '../theme/affichage';
 import { useMedia } from '../theme/apparence';
 import { BandeauDeDecision, decisionsSansBouton, PanneauDApprobation } from './Approbation';
-import { PanneauDHistorique } from './Historique';
+import { PanneauDeSuivi, PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
 import { MenuDesDocuments } from './Documents';
 import { sansRepetition } from './EnTete';
@@ -297,13 +297,17 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   // Historique des actes du cycle de vie, sous le circuit, pour un enregistrement d'une entité qui en a un.
   const enregistre = formulaire?.enregistrement ?? null;
   const historique = enregistre && entite && meta.entities[entite]?.workflows?.length ? enregistre : null;
+  // Modifications : seulement si un rôle de la personne les lit ; l'historique passe alors en onglet, à côté d'elles.
+  const suivi = enregistre && entite && meta.entities[entite]?.changes ? enregistre : null;
   // Le titre de l'écran d'abord, puis ce que la plateforme ajoute (erreurs, circuit), puis le reste.
   const fin = affiche.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
   // Fiche en pleine page : le circuit et l'historique se lisent à droite, si la place le permet.
   const fichePleine = (fiche || genere) && !assistant;
-  const aDroite = fichePleine && !panneau && assezLarge && (approbation !== null || historique !== null);
+  const aDroite = fichePleine && !panneau && assezLarge && (approbation !== null || (historique !== null && suivi === null));
   const circuit = approbation ? <PanneauDApprobation approbation={approbation} login={session.login} enColonne={aDroite} /> : null;
-  const journal = historique && entite ? <PanneauDHistorique key={aDroite ? 'droite' : 'suite'} entite={entite} id={historique.id} version={historique._version} ouvertDOffice={aDroite} /> : null;
+  // Des valeurs d'avant et d'après demandent de la largeur : le suivi reste sous la fiche, le circuit à droite.
+  const sousLaFiche = suivi && entite ? <PanneauDeSuivi entite={entite} id={suivi.id} version={suivi._version} avecHistorique={historique !== null} replie={!fichePleine} /> : null;
+  const journal = sousLaFiche ? null : historique && entite ? <PanneauDHistorique key={aDroite ? 'droite' : 'suite'} entite={entite} id={historique.id} version={historique._version} ouvertDOffice={aDroite} /> : null;
   const placees = new Set<string>();
   parcourir(affiche, (c) => { if (c.nom === 'button' && typeof c.attributs.transition === 'string') placees.add(c.attributs.transition); });
   const decisions = approbation && entite
@@ -316,7 +320,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
       {approbation ? <BandeauDeDecision approbation={approbation} login={session.login} actions={decisions.length ? decisions.map((t) => <BoutonDeTransition key={t.id} transition={t.id} apparence={{ type: t.reject ? 'default' : 'primary', danger: t.reject === true, disabled: occupe, icon: undefined, 'data-transition': t.id }} />) : undefined} /> : null}
       {aDroite ? null : circuit}
       {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
-      {fichePleine ? null : journal}
+      {fichePleine ? null : sousLaFiche ?? journal}
     </>
   );
   // En vue partagée, le circuit et l'historique vont avec la fiche, pas au-dessus de la liste.
@@ -338,8 +342,8 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
         {partage ? null : complements}
         {fichePleine ? (
           <div className={aDroite ? 'df-fiche df-fiche-a-deux' : 'df-fiche'}>
-            <div key="corps" className="df-fiche-corps"><Contenu noeuds={affiche.slice(fin)} bloc /></div>
-            {aDroite ? <aside key="droite" className="df-fiche-droite" aria-label="Circuit et historique">{circuit}{journal}</aside> : journal}
+            <div key="corps" className="df-fiche-corps"><Contenu noeuds={affiche.slice(fin)} bloc />{sousLaFiche}</div>
+            {aDroite ? <aside key="droite" className="df-fiche-droite" aria-label={journal ? 'Circuit et historique' : 'Circuit'}>{circuit}{journal}</aside> : journal}
           </div>
         ) : <Contenu noeuds={affiche.slice(fin)} bloc />}
         {audit && (fiche || genere) ? (

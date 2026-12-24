@@ -208,6 +208,9 @@ describe('journal des modifications : lecture', () => {
     const env = demarrer('salles', suivreLesSalles());
     const meta = (persona) => env.reussi(persona, 'GET', '/api/meta/app').entities['reservations:Salle'].changes;
     assert.deepEqual([meta('fatou'), meta('awa')], [true, undefined]);
+    const cloisonnee = demarrer('acces');
+    const entiere = (persona) => { const e = cloisonnee.reussi(persona, 'GET', '/api/meta/app').entities['acces:Equipement']; return [e.changes, e.entityChanges]; };
+    assert.deepEqual([entiere('nora'), entiere('yann')], [[true, true], [true, undefined]]);
     const chemins = (persona) => Object.keys(env.reussi(persona, 'GET', '/api/openapi.json').paths).filter((c) => c.endsWith('/_changes'));
     assert.deepEqual(chemins('fatou').sort(), [`${RESERVATIONS}/_changes`, `${RESERVATIONS}/{id}/_changes`, `${SALLES}/_changes`, `${SALLES}/{id}/_changes`]);
     assert.deepEqual(chemins('awa'), []);

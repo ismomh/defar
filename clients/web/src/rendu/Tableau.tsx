@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
-import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
+import { Alert, App, Avatar, Button, DatePicker, Dropdown, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
 import { DownOutlined, MoreOutlined, RightOutlined, SlidersOutlined, UserOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
@@ -592,9 +592,27 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
       toutRetirer={d.retirerLesFiltres}
       total={d.total}
       actualisation={d.rafraichissement && !d.chargement}
-      affichage={d.principale ? <Affichage d={d} reglage={reglage} /> : undefined}
+      affichage={d.principale ? <><Affichage d={d} reglage={reglage} /><MenuDeListe entite={d.entite} /></> : undefined}
     />
     </>
+  );
+}
+
+/** Menu « … » de la liste : les suppressions et les exports de l'entité, à qui les lit. */
+function MenuDeListe({ entite }: { entite: Reference | null }) {
+  const { cle, meta } = useApplication();
+  const { ref } = useEcran();
+  const naviguer = useNavigate();
+  const lieu = useLocation();
+  if (!entite || !meta.entities[entite]?.entityChanges) return null;
+  const ouvrir = () => {
+    retenirLaListe(cle, ref, lieu.search, lieu.state, null);
+    void naviguer(adresses.sorties(entite), { state: { depuis: ref } });
+  };
+  return (
+    <Dropdown trigger={['click']} placement="bottomRight" menu={{ items: [{ key: 'sorties', label: 'Suppressions et exports' }], onClick: ouvrir }}>
+      <Button className="df-menu-de-liste" icon={<MoreOutlined aria-hidden />} aria-label="Autres actions sur la liste" />
+    </Dropdown>
   );
 }
 

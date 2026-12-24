@@ -15,6 +15,7 @@ import { personasDuJeuDEssai, scenariosQuiCreent } from './fiche-document.js';
 /** Entrées lues au plus (une page de l'API, TAILLE_MAXIMALE de src/execution/historique.js). */
 const ENTREES_AU_PLUS = 200;
 
+const enListe = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} et de ${l.at(-1)}`);
 const ISSUES_D_ETAPE = { approved: 'approuvée', rejected: 'rejetée', skipped: 'passée (non requise)' };
 const ISSUES_DE_CIRCUIT = { approved: 'approuvé', rejected: 'rejeté', cancelled: 'annulé' };
 
@@ -84,6 +85,7 @@ export function entreesEnClair(modele, ref, entrees) {
       return texte === '' ? null : `${m.label ?? nom} : ${texte}`;
     }).filter(Boolean),
     par: `${e.by?.label ?? ''}${e.onBehalfOf ? `, en remplacement de ${e.onBehalfOf.label}` : ''}`,
+    ...(e.roles?.length ? { qualite: `en qualité de ${enListe(e.roles.map((r) => r.label))}` } : {}),
     le: format.instant(e.at),
   }));
 }

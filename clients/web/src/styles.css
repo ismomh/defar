@@ -422,8 +422,36 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 .df-approbation-depuis, .df-approbation-etape { margin: 0 0 12px; }
 .df-historique.ant-collapse { margin-bottom: 16px; background: var(--df-panneau); border-color: var(--df-bordure); }
 .df-historique.ant-collapse > .ant-collapse-item > .ant-collapse-panel { border-top-color: var(--df-bordure); }
-.df-historique-liste { margin: 0; padding-left: 20px; }
-.df-historique-entree { margin: 0 0 6px; }
+.df-historique-liste, .df-journal { list-style: none; margin: 0; padding: 0; }
+.df-historique-entree, .df-modification { padding: 10px 0; }
+.df-historique-entree + .df-historique-entree, .df-modification + .df-modification { border-top: 1px solid var(--df-bordure); }
+.df-entree-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
+.df-entree-tete > span { min-width: 0; overflow-wrap: anywhere; }
+.df-entree-tete time { color: var(--df-texte-discret); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.df-entree-qualite { color: var(--df-texte-discret); font-size: 13px; }
+/* Suivi d'un enregistrement : « Historique » et « Modifications », en onglets. */
+.df-suivi { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 10px; }
+.df-suivi-onglets > .ant-tabs-nav { margin: 0; padding: 0 16px; }
+.df-suivi .df-suivi-corps { padding: 0 16px 4px; }
+.df-journal-outils { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 0; border-bottom: 1px solid var(--df-bordure); }
+.df-tableau > .df-journal-outils { padding: 8px 12px; }
+.df-journal-outils label { display: flex; align-items: center; gap: 8px; }
+.df-journal-outils label > span, .df-journal-compte { color: var(--df-texte-discret); }
+.df-journal-compte { margin-left: auto; font-size: 13px; }
+.df-journal-vide { margin: 0; padding: 24px 16px; text-align: center; color: var(--df-texte-discret); }
+.df-journal-pages { padding: 8px 0; }
+.df-tableau > .df-journal-pages { padding: 8px 12px; }
+.df-modification.is-ligne { margin-left: 22px; padding-left: 14px; border-left: 2px solid var(--df-bordure); }
+.df-changements { display: grid; gap: 4px; margin: 6px 0 0; font-size: 13px; }
+.df-changements > div { display: grid; grid-template-columns: minmax(110px, 170px) minmax(0, 1fr); gap: 0 12px; }
+.df-changements dt, .df-changement-avant, .df-changement-fleche { color: var(--df-texte-discret); }
+.df-changements dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.df-changement-fleche { margin: 0 6px; }
+.df-changement-tu { color: var(--df-texte-discret); font-style: italic; }
+.df-sortie-sorte { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 12.5px; white-space: nowrap; }
+.df-sortie-sorte.is-suppression { background: var(--df-attention-doux); color: var(--df-attention); }
+.df-sortie-sorte.is-export { background: var(--df-accent-doux); color: var(--df-accent); }
+@media (max-width: 719px) { .df-changements > div { grid-template-columns: minmax(0, 1fr); } .df-modification.is-ligne { margin-left: 6px; } .df-journal-compte { margin-left: 0; } }
 .df-historique-entree[data-outcome="rejected"] .df-historique-phrase { color: var(--df-erreur); }
 .df-historique-valeurs { margin: 2px 0 0; padding-left: 18px; }
 .df-erreur-de-page { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 8px; }

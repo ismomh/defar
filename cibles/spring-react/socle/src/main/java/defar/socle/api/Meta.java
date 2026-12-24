@@ -138,6 +138,9 @@ final class Meta {
         if (moteur.journal().lecteur(session, e.ref())) {
             sortie.put("changes", true);
         }
+        if (moteur.journal().lecteurDeLEntite(session, e.ref())) {
+            sortie.put("entityChanges", true);
+        }
         // Documents de l'entité (docs/contrat-api.md, « Documents ») : nom et libellé ; ce que la session peut obtenir
         // sur un enregistrement se lit dans son _allowed.documents.
         List<Map<String, Object>> documents = new java.util.ArrayList<>();
