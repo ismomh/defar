@@ -7,6 +7,9 @@
 (certificat-cloudflare) {
 	header >Cache-Control "^(.*)$" "$1, no-transform"
 	header CDN-Cache-Control no-store
+	# Un visiteur venu en HTTP arrive ici par le même tunnel : il est renvoyé vers HTTPS avant de rien saisir.
+	@clair header X-Forwarded-Proto http
+	redir @clair https://{host}{uri} 308
 }
 # Studio arrêté ou qui ne répond pas : une page qui réessaie. Le client du studio la reconnaît à son statut.
 (indisponible) {
