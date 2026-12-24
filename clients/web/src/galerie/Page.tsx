@@ -9,7 +9,7 @@ import { ContexteApplication, ContexteSocle } from '../contexte';
 import { PageEcran } from '../ecrans/PageEcran';
 import { SessionDEssai } from '../session/essai';
 import { REGION } from '../tests/modele';
-import { fetchDeGalerie, META_DE_GALERIE } from './donnees';
+import { fetchDeGalerie, META_DE_GALERIE, type Noter } from './donnees';
 
 const APPLICATION = { cle: 'galerie', session: { login: 'A001', label: 'Awa Diop', roles: ['agent'] } as unknown as MetaSession, meta: META_DE_GALERIE };
 
@@ -19,7 +19,7 @@ export const routeurDeGalerie = (adresse: string) => createMemoryRouter([
   { path: '/e/:module/:ecran/:id', element: <PageEcran /> },
 ], { initialEntries: [adresse] });
 
-export function PageDeGalerie({ adresse, routeur, noter }: { adresse?: string; routeur?: ReturnType<typeof routeurDeGalerie>; noter?: (appel: string) => void }): ReactElement {
+export function PageDeGalerie({ adresse, routeur, noter }: { adresse?: string; routeur?: ReturnType<typeof routeurDeGalerie>; noter?: Noter }): ReactElement {
   const [r] = useState(() => routeur ?? routeurDeGalerie(adresse ?? '/'));
   const [memoire] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   const [socle] = useState(() => ({ api: new Api(new ClientHttp({ fetch: fetchDeGalerie(noter) })), fournisseur: new SessionDEssai(null), publique: { name: 'galerie', auth: { mode: 'essai' }, trial: true } as unknown as MetaPublique, region: REGION }));

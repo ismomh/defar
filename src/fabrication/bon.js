@@ -7,6 +7,7 @@ import { cloisonnementEnMarkdown } from './bon-cloisonnement.js';
 import { courrielsEnMarkdown } from './bon-courriels.js';
 import { historiqueEnMarkdown } from './bon-historique.js';
 import { journalEnMarkdown } from './bon-journal.js';
+import { actionsGroupeesEnMarkdown } from './bon-actions-groupees.js';
 import { remplacementsEnMarkdown } from './bon-remplacements.js';
 import { documentsEnMarkdown } from './bon-documents.js';
 import { miseAJourEnMarkdown } from './bon-mise-a-jour.js';
@@ -90,6 +91,7 @@ export function bonEnMarkdown(bon) {
   if (bon.cloisonnement) l.push(...cloisonnementEnMarkdown(bon.cloisonnement));
   if (bon.historique) l.push(...historiqueEnMarkdown(bon.historique));
   if (bon.journal) l.push(...journalEnMarkdown(bon.journal));
+  if (bon.actionsGroupees) l.push(...actionsGroupeesEnMarkdown(bon.actionsGroupees));
   if (bon.remplacements) l.push(...remplacementsEnMarkdown(bon.remplacements));
   if (bon.courriels) l.push(...courrielsEnMarkdown(bon.courriels));
   if (bon.documents) l.push(...documentsEnMarkdown(bon.documents));

@@ -304,6 +304,22 @@ class EcartsDuContratTest {
         }
     }
 
+    /** `bulk` d'une transition (docs/contrat-api.md) : servi quand l'analyste l'a permis, absent sinon, comme la référence. */
+    @Test
+    void uneActionPermiseEnNombreEstServieEtElleSeule() {
+        List<Object> permises = new ArrayList<>();
+        for (Object workflow : (List<?>) valeur(achats.lire("/api/meta/app", "ibrahima"), "workflows")) {
+            for (Object t : (List<?>) ((Map<?, ?>) workflow).get("transitions")) {
+                Map<?, ?> transition = (Map<?, ?>) t;
+                if (transition.containsKey("bulk")) {
+                    assertEquals(true, transition.get("bulk"));
+                    permises.add(transition.get("id"));
+                }
+            }
+        }
+        assertEquals(List.of("viser", "approuver", "refuser"), permises);
+    }
+
     private static List<Object> identifiantsDesLignes() {
         List<Object> ids = new ArrayList<>();
         for (Object demande : items(achats.lire(D, "moussa"))) {

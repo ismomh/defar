@@ -56,6 +56,22 @@ export const saisieEnCours = {
   existe: (): boolean => saisies > 0,
 };
 
+/** Un traitement sur plusieurs dossiers est en cours : quitter la page l'arrêterait. */
+let traitements = 0;
+export const traitementEnCours = {
+  commencer(): () => void {
+    traitements += 1;
+    const liberer = saisieEnCours.commencer();
+    let fini = false;
+    return () => {
+      if (!fini) traitements -= 1;
+      fini = true;
+      liberer();
+    };
+  },
+  existe: (): boolean => traitements > 0,
+};
+
 /** Télécharge un contenu sous un nom de fichier. */
 export function telecharger(contenu: Blob, nom: string): void {
   const adresse = URL.createObjectURL(contenu);

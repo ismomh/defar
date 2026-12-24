@@ -240,6 +240,7 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 
 [`conception-remplacements.md`](conception-remplacements.md), étape 1.
 
+- **`workflow`** (`business-lifecycle` 2.8.0) : `bulk`, booléen facultatif d'une transition ([`conception-actions-groupees.md`](conception-actions-groupees.md)). Une contrainte du projet qui s'en sert s'écrit `^2.8`.
 - **`workflow`** (`business-lifecycle` 2.7.0) : `delegation` d'un circuit, booléen ou `{ "role" }` ; le module déclare sa référence (`/approvals/*/delegation/role`). Une contrainte du projet qui s'en sert s'écrit `^2.7`.
 - **`roles`** : rubrique `replacements`, seule valeur `"write"`.
 - **`scenarios`** : étape `replace` (`by`, puis `from` et `to`, ou `stop`) et `onBehalfOf` d'une entrée d'historique.

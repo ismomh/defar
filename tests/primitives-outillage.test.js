@@ -80,6 +80,12 @@ function congesAvantEtape7(nom) {
   const circuit = join(d, 'modules/conges/features/saisir-demandes/workflow.json');
   const workflow = JSON.parse(readFileSync(circuit, 'utf8'));
   workflow.approvals.validation.steps[1].when.rule[1].seuil = { setting: 'seuilValidationDrh' };
+  // De même pour les actions permises sur plusieurs dossiers (chantier 21), et la version du catalogue qu'elles demandent.
+  for (const id of ['valider', 'refuser']) workflow.transitions.find((t) => t.id === id).bulk = true;
+  for (const f of ['app.json', 'modules/conges/module.json']) {
+    const texte = readFileSync(join(d, f), 'utf8');
+    writeFileSync(join(d, f), texte.replace(/("business-lifecycle"[^{}\]]*?)\^2\.0/, '$1^2.8'));
+  }
   writeFileSync(circuit, `${JSON.stringify(workflow, null, 2)}\n`);
   for (const f of ['modules/conges/events.json', 'modules/conges/contracts', 'modules/conges/features/saisir-demandes/classement.json', 'modules/conges/features/saisir-demandes/subscriptions.json',
     'modules/conges/features/valider-demandes/sirh.json', 'modules/conges/features/valider-demandes/subscriptions.json']) {

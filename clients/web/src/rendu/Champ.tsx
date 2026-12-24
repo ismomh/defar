@@ -1,6 +1,6 @@
 // Composant « field » : un champ relié à un attribut du domaine par bind. Le modèle décide du
 // composant de saisie, du libellé, de l'aide, du caractère obligatoire et de la lecture seule.
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Form, Table, Tag } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
@@ -203,8 +203,19 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
   const idDeLaBorne = useId();
   const erreursDeLigne = (rang: number) => erreurs[`${relation.name}.${rang}`] ?? [];
 
+  // En lecture seule, rien ne prend le focus : un tableau plus large que son cadre défile alors au clavier par lui-même.
+  const cadre = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const defilant = cadre.current?.querySelector<HTMLElement>('.ant-table-content');
+    if (!lectureSeule || !defilant) return undefined;
+    const mesurer = () => { if (defilant.scrollWidth > defilant.clientWidth) defilant.tabIndex = 0; else defilant.removeAttribute('tabindex'); };
+    const observateur = new ResizeObserver(mesurer);
+    observateur.observe(defilant);
+    return () => { observateur.disconnect(); defilant.removeAttribute('tabindex'); };
+  }, [lectureSeule]);
+
   return (
-    <div className="df-composition">
+    <div className="df-composition" ref={cadre}>
       <Table<Valeurs>
         size="small"
         pagination={false}

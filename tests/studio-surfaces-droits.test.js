@@ -188,6 +188,14 @@ test('navigateur : cycle de vie sur guichet-epreuve (transition, état, circuit,
       const membre = (await page.locator('[data-transition-requires] wf-checkbox').first().getAttribute('data-cle-champ')).split(':').at(-1);
       assert.equal(await saisie(page, () => page.locator(`[data-cle-champ="${k}:requires:${membre}"] input`).check()), 200);
       assert.ok(W().transitions.find((x) => x.id === 'valider').requires.includes(membre));
+      // Action sur plusieurs dossiers : l'aide prévient dès qu'une décision d'approbation est permise en nombre ; décochée, la propriété disparaît.
+      const groupee = page.locator(`[data-cle-champ="${k}:bulk"]`);
+      assert.doesNotMatch(await groupee.innerText(), /sans ouvrir chaque dossier/);
+      assert.equal(await saisie(page, () => groupee.locator('input').check()), 200);
+      assert.equal(W().transitions.find((x) => x.id === 'valider').bulk, true);
+      await groupee.getByText('sans ouvrir chaque dossier').waitFor();
+      assert.equal(await saisie(page, () => groupee.locator('input').uncheck()), 200);
+      assert.equal('bulk' in W().transitions.find((x) => x.id === 'valider'), false);
       const conditions = await page.locator(`[data-cle-champ="${k}:when"] option`).allTextContents();
       assert.equal(conditions[0], 'Toujours possible');
       assert.ok(conditions.slice(1).every((x) => /^Règle : |^Condition écrite par l'assistant/.test(x)), conditions.join(' | '));

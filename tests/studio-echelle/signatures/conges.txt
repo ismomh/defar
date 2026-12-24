@@ -2146,7 +2146,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets edd93adc93c9223c (246 éléments)
+== objets 09d6b3b8d3f77cc0 (246 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2388,12 +2388,12 @@ body [class="studio-app"]
             span [class="wf-input-wrap"]
              input [class="wf-control"]
             span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
-        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.8, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles a919e14aad5b668c (180 éléments)
+== cycles 027defa7471d025b (180 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2569,12 +2569,12 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Créer un cycle de vie »
          span [class="studio-petit"] « Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche. »
-        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.8, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 9792d39db75a70c7 (229 éléments)
+== ecrans cfd51048a9b13b25 (229 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2799,7 +2799,7 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span [class="wf-sr"] « dans Valider les demandes »
-        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.8, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
@@ -3049,7 +3049,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 462d40ffad000185 (194 éléments)
+== automatismes 39802647fbc2710b (194 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3239,12 +3239,12 @@ body [class="studio-app"]
         ul [class="studio-regles" data-reactions=""]
          li [data-reaction="conges:declarer-absence-sirh"] « Quand « Demande validée » survient : déclarer l'absence au SIRH ; si l'appel réussit : ranger la référence du SIRH sur la demande ; si « SIRH de la direction » refuse ou reste indisponible environ cinq heures : prévenir la DRH d'une déclaration échouée. »
           a [href="#/modele/automatismes/conges/valider-demandes/@reaction/declarer-absence-sirh"] « Ouvrir »
-        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.8, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres ebea7c5c6d0e8c05 (176 éléments)
+== parametres 32f436123ce15de1 (176 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3416,7 +3416,7 @@ body [class="studio-app"]
            button [class="wf-btn wf-btn-ghost"]
             svg [aria-hidden="true" class="wf-ico"]
             span « Ajouter un paramètre »
-        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.8, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »

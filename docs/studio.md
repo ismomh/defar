@@ -747,6 +747,11 @@ Une seule action s'exécute à la fois. À distance (Studio Web), elle peut dure
 - **Revue** : admettre un remplacement, l'élargir à tout utilisateur ou en confier la gestion à un rôle est signalé comme sensible (`src/sensibles.js`) ; le retirer d'un circuit ne l'est pas.
 - Le remplaçant d'une personne donnée ne se déclare jamais dans le studio : c'est un geste de l'application.
 
+### Actions sur plusieurs dossiers (chantier 21)
+
+- **Transition** (fiche d'un cycle de vie) : la case « Peut se faire sur plusieurs dossiers à la fois » (`modifierTransition`, `bulk`), décochée par défaut. Sur une décision d'approbation, l'aide prévient qu'un approbateur pourra décider sans ouvrir chaque dossier. La case est absente d'une transition réservée au système.
+- **Revue** : permettre une décision d'approbation en nombre est signalé comme sensible (`src/sensibles.js`) ; la retirer ne l'est pas.
+
 ### Trace des modifications (maquette UX-J)
 
 Réglages du journal des modifications ([`conception-journal-probant.md`](conception-journal-probant.md)), sans JSON :

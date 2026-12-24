@@ -441,7 +441,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** tests et parcours du client web, axe compris.
 
 ### DA-36 — Agir sur plusieurs lignes à la fois
-- **Statut :** **proposée** le 24 déc. 2026 ([conception](../conception-actions-groupees.md), M1 à M10), sans code. Maquette [UX-M](../design/maquettes/UX-M/README.md) à valider par Ismaël.
+- **Statut :** **validée** le 24 déc. 2026 ([conception](../conception-actions-groupees.md), M1 à M10) : maquette [UX-M](../design/maquettes/UX-M/README.md) validée telle quelle par Ismaël ; réalisée le même jour.
 - **Contexte :** chantier 21, retenu dans le produit fini (DA-24) ; écrans de la liste déjà montrés par la maquette UX-RT, validée.
 - **Options :** quelles actions : (a) toutes d'office ; (b) celles que l'analyste déclare. Comment : (a) une route de lot, tout ou rien ; (b) une route de lot au résultat partiel ; (c) une requête par dossier.
 - **Recommandation et raison :** (b), parce qu'approuver sans ouvrir chaque dossier est un choix de l'organisation ; (c), qui garde contrôles, transaction et historique dossier par dossier.

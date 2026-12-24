@@ -188,6 +188,8 @@ export function themeAntd(theme: Theme, couleur: string, densite: Densite, polic
       // Fonds et contours dérivés : ceux des jetons. L'algorithme d'Ant Design tire des gris d'une couleur foncée.
       colorPrimaryBg: a.doux, colorPrimaryBgHover: a.doux, colorPrimaryBorder: melanger(a.accent, s.panneau, 0.4),
       colorSuccessBg: s.succesDoux, colorSuccessBorder: melanger(s.succes, s.panneau, 0.35), colorWarningBg: s.attentionDoux, colorWarningBorder: melanger(s.attention, s.panneau, 0.35),
+      // Survolé, un bouton rouge s'assombrit : la teinte éclaircie d'Ant Design n'a plus assez de contraste sous un texte blanc.
+      colorErrorHover: melanger(s.erreur, s.texte, 0.88),
       colorErrorBg: s.erreurDoux, colorErrorBorder: melanger(s.erreur, s.panneau, 0.35), colorInfoBg: s.infoDoux, colorInfoBorder: melanger(s.info, s.panneau, 0.35),
       colorBgLayout: s.fond, colorBgContainer: s.panneau, colorBgElevated: s.eleve, colorBgMask: s.voile,
       colorText: s.texte, colorTextSecondary: s.texteDiscret, colorTextTertiary: s.texteDiscret, colorTextQuaternary: s.texteDesactive,

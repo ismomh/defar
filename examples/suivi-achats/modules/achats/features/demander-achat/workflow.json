@@ -24,7 +24,8 @@
       "label": "Viser",
       "from": "SOUMISE",
       "to": "VISEE",
-      "approval": "visa"
+      "approval": "visa",
+      "bulk": true
     },
     {
       "id": "approuver",
@@ -32,6 +33,7 @@
       "from": "VISEE",
       "to": "APPROUVEE",
       "approval": "decision",
+      "bulk": true,
       "onComplete": [
         { "notify": { "to": { "var": "demandeur" }, "template": "demande-approuvee" } },
         { "emit": "DemandeApprouvee" }
@@ -44,6 +46,7 @@
       "to": "REFUSEE",
       "roles": ["directeur"],
       "requires": ["motifRefus"],
+      "bulk": true,
       "onComplete": [
         { "notify": { "to": { "var": "demandeur" }, "template": "demande-refusee" } }
       ]

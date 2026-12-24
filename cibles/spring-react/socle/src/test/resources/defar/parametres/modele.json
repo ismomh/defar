@@ -52,7 +52,7 @@
       "name": "business-lifecycle",
       "label": "Cycle de vie métier",
       "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "origin": "catalog"
     }
   },

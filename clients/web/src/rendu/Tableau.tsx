@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
-import { Alert, App, Avatar, Button, DatePicker, Dropdown, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
+import { Alert, App, Avatar, Button, Checkbox, DatePicker, Dropdown, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
 import { DownOutlined, MoreOutlined, RightOutlined, SlidersOutlined, UserOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
@@ -16,9 +16,11 @@ import { expressionAvancee, type FiltreAvance } from '../modele/filtreAvance';
 import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
+import { DOSSIERS_AU_PLUS, parPaquets, repartir, transitionsGroupees, type ActionGroupee } from '../modele/actionsGroupees';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
-import { useAffichageDEcran } from '../theme/affichage';
+import { affichage, useAffichageDEcran } from '../theme/affichage';
 import type { Densite } from '../theme/jetons';
+import { ActionsGroupees } from './ActionsGroupees';
 import { useAujourdhui } from './aujourdhui';
 import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
 import { useAssistant, useEcran, useExportable, type TableauExportable } from './contexte';
@@ -32,6 +34,7 @@ import { booleen, liste, nombre, texte, type Composant } from './noeuds';
 import { Panneau, surgissantOuvert } from './Panneau';
 import { BordDeColonne, ChoixDesColonnes, COMPOSANTS_DU_TABLEAU, useColonnesReglees, type ProprietesDEnTete, type ReglageDesColonnes } from './ReglageDesColonnes';
 import { SelectLien } from './Saisie';
+import { useSelection, type Selection } from './selection';
 import { ouvertureChoisie, useOuverture, vuesDe, type VueDeListe } from './vues';
 
 const EXPORT_MAXIMAL = 5000;
@@ -129,6 +132,10 @@ interface Donnees {
   groupe: string | null;
   grouper(chemin: string | null): void;
   regle: string | undefined;
+  /** Critères de lecture de la vue entière, sans la page. */
+  parametres: ParametresDeListe;
+  /** Ce qui définit les lignes de la liste : vue, filtres, recherche. */
+  definition: string;
   entite: Reference | null;
   /** Liste principale de l'écran : son état vit dans l'adresse, ses lignes ont un menu. */
   principale: boolean;
@@ -320,6 +327,9 @@ function useDonnees(c: Composant): Donnees {
   const lignes = lignesDesGroupes ?? lecture.data?.items ?? AUCUNE_LIGNE;
   const pageLue = lecture.data?.page ?? page;
   const total = lecture.data?.total ?? 0;
+  // La dernière page s'est vidée (dossiers traités) : on revient à celle qui est devenue la dernière.
+  const videe = lecture.data !== undefined && !lecture.isPlaceholderData && !groupee && lecture.data.items.length === 0 && total > 0 && pageLue > 1;
+  useEffect(() => { if (videe) changer({ page: Math.max(1, Math.ceil(total / taille)) }); }, [changer, taille, total, videe]);
   const [enPassant, setEnPassant] = useState<{ page: number; bout: 'premiere' | 'derniere' } | null>(null);
   useEffect(() => {
     if (!enPassant || pageLue !== enPassant.page || lecture.isPlaceholderData) return;
@@ -447,6 +457,8 @@ function useDonnees(c: Composant): Donnees {
       return { vue: choisie, page: 1, tri: null, ouvert: null, perso: null, filtres: [], avance: null, groupe: null };
     }),
     regle: texte(c, 'filter'),
+    parametres,
+    definition: JSON.stringify([restriction ?? null, q]),
     entite,
     principale,
     // Une colonne que l'utilisateur ne peut pas lire disparaît, sauf si une ligne la porte (approbateur désigné).
@@ -575,7 +587,7 @@ function Squelette({ lignes }: { lignes: number }) {
   );
 }
 
-function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
+function Barre({ d, reglage, gestes }: { d: Donnees; reglage?: ReglageDesColonnes; gestes?: ReactNode }) {
   return (
     <>
     <Onglets d={d} />
@@ -592,7 +604,7 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
       toutRetirer={d.retirerLesFiltres}
       total={d.total}
       actualisation={d.rafraichissement && !d.chargement}
-      affichage={d.principale ? <><Affichage d={d} reglage={reglage} /><MenuDeListe entite={d.entite} /></> : undefined}
+      affichage={d.principale ? <>{gestes}<Affichage d={d} reglage={reglage} /><MenuDeListe entite={d.entite} /></> : undefined}
     />
     </>
   );
@@ -732,11 +744,12 @@ const conteneurDefilant = (): HTMLElement | Window => document.querySelector<HTM
 function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof useNavigate> }) {
   const d = useDonnees(c);
   const { meta } = useApplication();
-  const { ref } = useEcran();
+  const { ref, formulaire } = useEcran();
   const enCartes = useMedia('(max-width: 719px)');
   const zone = useRef<HTMLDivElement>(null);
   const [appel, setAppel] = useState<Appel | null>(null);
   const reglage = useColonnesReglees(d.colonnes, d.principale, d.perso.active);
+  const choix = useChoixDeDossiers(d, enCartes);
   // Le tableau cède la place à des lignes serrées, ou l'inverse : le lien qui avait le focus est remplacé, on le lui rend.
   const { partagee, ouverte } = d;
   useLayoutEffect(() => {
@@ -808,6 +821,11 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
       setAppel(appelDepuis(ligne, lien));
       return;
     }
+    if (choix.cases && ligne && e.key === ' ') {
+      e.preventDefault();
+      if (!choix.occupee) choix.basculer(ligne, e.shiftKey);
+      return;
+    }
     const pas = e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J' ? 1 : e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K' ? -1 : 0;
     if (pas === 0) return;
     e.preventDefault();
@@ -818,9 +836,18 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
     if (suivant?.dataset.ligne && d.ouverte !== null) d.ouvrirACote(suivant.dataset.ligne);
   };
 
-  const classeDeLigne = (id: string) => `${d.cible(id) ? 'df-ligne-cliquable' : ''}${d.choisie === id || d.ouverte === id ? ' df-ligne-choisie' : ''}`;
+  const classeDeLigne = (id: string) => `${d.cible(id) ? 'df-ligne-cliquable' : ''}${d.choisie === id || d.ouverte === id ? ' df-ligne-choisie' : ''}${choix.selection.a(id) ? ' df-ligne-cochee' : ''}`;
+  const caseDeLigne = (ligne: Enregistrement) => (
+    <Checkbox
+      className="df-case-de-ligne"
+      checked={choix.selection.a(ligne.id)}
+      disabled={choix.occupee}
+      aria-label={`Sélectionner ${ligne._display ?? 'la ligne'}`}
+      onChange={(e) => choix.basculer(ligne, (e.nativeEvent as globalThis.MouseEvent).shiftKey === true)}
+    />
+  );
   const auClic = (id: string) => (e: MouseEvent<HTMLElement>) => {
-    if ((e.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
+    if ((e.target as HTMLElement).closest('a, button, label, input, .df-colonne-de-cases') || window.getSelection()?.toString()) return;
     ouvrir(id);
   };
   const pagination = {
@@ -840,7 +867,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   if (d.erreur) corps = <Panne d={d} />;
   else if (d.chargement) corps = <Squelette lignes={d.taille} />;
   else if (d.partagee || enCartes) {
-    corps = <LignesSerrees d={d} groupes={groupes} enTeteDeGroupe={enTeteDeGroupe} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} />;
+    corps = <LignesSerrees d={d} groupes={groupes} enTeteDeGroupe={enTeteDeGroupe} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} cases={choix.cases ? caseDeLigne : null} caseDeGroupe={choix.cases ? (g) => <CaseDeGroupe g={g} choix={choix} /> : null} />;
   } else {
     corps = (
       <Table<LigneDeTableau>
@@ -871,6 +898,13 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
           };
         }}
         columns={[
+          ...(choix.cases && (d.lignes.length || groupes) ? [{
+            key: '_cases',
+            title: <CaseDeTous choix={choix} d={d} />,
+            width: 40,
+            className: 'df-colonne-de-cases',
+            render: (_: unknown, ligne: LigneDeTableau) => (estDeGroupe(ligne) ? (ligne.suite ? null : <CaseDeGroupe g={ligne.groupe} choix={choix} />) : caseDeLigne(ligne)),
+          }] : []),
           ...reglage.visibles.map((col, rang) => ({
             key: col.chemin,
             title: col.libelle,
@@ -904,15 +938,134 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   return (
     <>
       <div className="df-tableau" ref={zone} aria-busy={d.chargement || d.rafraichissement || undefined} onKeyDown={auClavier} aria-label={d.entite ? meta.entities[d.entite]?.label.plural : undefined} role="group">
-        <Barre d={d} reglage={reglage} />
+        <Barre d={d} reglage={reglage} gestes={<><ATraiterALaSuite d={d} />{choix.permis && enCartes ? <Button aria-pressed={choix.cases} onClick={choix.montrer}>{choix.cases ? 'Terminer' : 'Sélectionner'}</Button> : null}</>} />
+        {choix.cases ? <EtenduDeLaSelection d={d} choix={choix} /> : null}
         <div className={d.rafraichissement && !d.chargement ? 'df-lignes df-lignes-relues' : 'df-lignes'}>{corps}</div>
         {d.regroupement?.surNombre ? <p className="df-note-de-liste">Les {d.regroupement.groupes.length} premiers groupes sur {d.regroupement.surNombre}. Filtrez la liste pour voir les autres.</p> : null}
         {d.groupe && !d.regroupement && d.recherche ? <p className="df-note-de-liste">Le regroupement reprendra à la fin de la recherche.</p> : null}
       </div>
+      {choix.permis ? <ActionsGroupees nombre={choix.selection.dossiers.length} actions={choix.actions} vider={choix.vider} fait={(_, id) => choix.selection.retirer([id])} finir={(_, ids) => choix.relire(ids)} gardee={d.ouverte !== null || formulaire !== null} suivre={choix.suivre} /> : null}
       {avecMenu ? <MenuDeLigne entite={d.entite!} appel={appel} fermer={() => setAppel(null)} ouvrir={ouvrir} adresse={d.cible} aCote={d.aCote} pleinePage={enPleinePage} /> : null}
       {d.fiche}
     </>
   );
+}
+
+// ---------------------------------------------------------------- dossiers cochés
+
+interface ChoixDeDossiers {
+  /** L'analyste permet une action sur plusieurs dossiers, et la personne peut en faire une ici. */
+  permis: boolean;
+  /** Les cases sont montrées ; sur téléphone, un bouton les demande. */
+  cases: boolean;
+  montrer(): void;
+  /** Un traitement est en cours : on ne coche plus. */
+  occupee: boolean;
+  suivre(enCours: boolean): void;
+  selection: Selection<Enregistrement>;
+  actions: ActionGroupee[];
+  basculer(ligne: Enregistrement, plage: boolean): void;
+  vider(): void;
+  /** La vue a été cochée au-delà de la page affichée. */
+  vueEntiere: boolean;
+  cocherLaVue(): Promise<void>;
+  relire(ids: string[]): Promise<void>;
+}
+
+function useChoixDeDossiers(d: Donnees, enCartes: boolean): ChoixDeDossiers {
+  const { api } = useSocle();
+  const { meta } = useApplication();
+  const { message } = App.useApp();
+  const [demandees, setDemandees] = useState(false);
+  const [occupee, suivre] = useState(false);
+  const [vue, setVue] = useState<string | null>(null);
+  const trop = () => { message.info(`${DOSSIERS_AU_PLUS} éléments au plus : traitez-les, puis continuez`); };
+  const selection = useSelection(d.definition, d.lignes, trop);
+  const groupees = useMemo(() => (d.principale ? transitionsGroupees(meta, d.entite) : []), [d.entite, d.principale, meta]);
+  // Une fois offertes, les cases restent d'une page à l'autre : la liste ne change pas de forme sous la main.
+  const offertes = useRef(new Set<string>());
+  for (const ligne of d.lignes) for (const { transition } of groupees) if (ligne._allowed?.transitions.includes(transition.id)) offertes.current.add(transition.id);
+  const permis = groupees.some(({ transition }) => offertes.current.has(transition.id));
+  const cases = permis && (!enCartes || demandees);
+  const actions = groupees.filter(({ transition }) => offertes.current.has(transition.id)).map(({ transition, workflow }): ActionGroupee => ({
+    cle: transition.id, entite: d.entite!, transition, definitive: workflow.final.includes(transition.to), ...repartir(selection.dossiers, transition.id),
+  }));
+  const { entite, parametres } = d;
+  return {
+    permis,
+    cases,
+    montrer: () => { if (cases) { selection.vider(); setVue(null); } setDemandees(!demandees); },
+    occupee,
+    suivre,
+    selection,
+    actions,
+    basculer: (ligne, plage) => { setVue(null); selection.basculer(ligne, d.lignes, plage); },
+    vider: () => { setVue(null); selection.vider(); },
+    vueEntiere: vue === d.definition && selection.dossiers.length > 0,
+    cocherLaVue: async () => {
+      try {
+        const lue = await api.lister(entite!, { ...parametres, page: 1, size: DOSSIERS_AU_PLUS });
+        selection.remplacer(lue.items);
+        setVue(d.definition);
+      } catch (e) {
+        message.error(estErreurApi(e) ? e.detail : "La liste n'a pas pu être lue");
+      }
+    },
+    relire: async (ids) => {
+      setVue(null);
+      if (ids.length === 0) return;
+      try {
+        const lues = await Promise.all(parPaquets(ids).map((paquet) => api.lister(entite!, { ...parametres, page: 1, size: DOSSIERS_AU_PLUS, filter: conjonction([parametres.filter, { in: [{ var: 'id' }, paquet] }]) })));
+        selection.actualiser(ids, lues.flatMap((p) => p.items));
+      } catch { /* liste injoignable : ce qui était coché le reste, et chaque envoi porte la version lue */ }
+    },
+  };
+}
+
+/** Case de l'en-tête : toutes les lignes affichées. */
+function CaseDeTous({ choix, d }: { choix: ChoixDeDossiers; d: Donnees }) {
+  const cochees = d.lignes.filter((l) => choix.selection.a(l.id)).length;
+  const toutes = d.lignes.length > 0 && cochees === d.lignes.length;
+  return <Checkbox checked={toutes} indeterminate={cochees > 0 && !toutes} disabled={choix.occupee || d.lignes.length === 0} aria-label="Sélectionner les lignes affichées" onChange={() => { if (toutes) choix.vider(); else choix.selection.poser(d.lignes, true); }} />;
+}
+
+/** Case d'un groupe : ses lignes affichées seulement. */
+function CaseDeGroupe({ g, choix }: { g: Groupe; choix: ChoixDeDossiers }) {
+  const { message } = App.useApp();
+  const cochees = g.lignes.filter((l) => choix.selection.a(l.id)).length;
+  const toutes = g.lignes.length > 0 && cochees === g.lignes.length;
+  const basculer = () => {
+    choix.selection.poser(g.lignes, !toutes);
+    if (!toutes && g.lignes.length < g.nombre) message.info(`${g.lignes.length} lignes affichées sur ${g.nombre} sont sélectionnées dans ce groupe`);
+  };
+  return <Checkbox className="df-case-de-ligne" checked={toutes} indeterminate={cochees > 0 && !toutes} disabled={choix.occupee || g.lignes.length === 0} aria-label={`Sélectionner les ${g.lignes.length} lignes affichées de ce groupe`} onChange={basculer} />;
+}
+
+/** « La page » et « toute la vue » sont deux gestes : le second se propose une fois le premier fait. */
+function EtenduDeLaSelection({ d, choix }: { d: Donnees; choix: ChoixDeDossiers }) {
+  const [lecture, setLecture] = useState(false);
+  if (choix.occupee) return null;
+  const nombre = choix.selection.dossiers.length;
+  if (choix.vueEntiere) {
+    return <p className="df-etendue" role="status">{d.total > nombre ? `Les ${nombre} premières lignes de la vue sont sélectionnées, sur ${d.total} : c'est le maximum.` : `Toute la vue est sélectionnée : ${nombre} lignes.`}</p>;
+  }
+  if (d.lignes.length === 0 || d.total <= d.lignes.length || !d.lignes.every((l) => choix.selection.a(l.id))) return null;
+  const cocher = () => { setLecture(true); void choix.cocherLaVue().finally(() => setLecture(false)); };
+  return (
+    <p className="df-etendue" role="status">
+      Les {d.lignes.length} lignes affichées sont sélectionnées.
+      <Button type="link" size="small" disabled={lecture} onClick={cocher}>{d.total > DOSSIERS_AU_PLUS ? `Sélectionner les ${DOSSIERS_AU_PLUS} premières de la vue` : `Sélectionner les ${d.total} lignes de la vue`}</Button>
+    </p>
+  );
+}
+
+/** Pour lire chaque dossier : la vue partagée, ouverte sur le premier où la personne peut agir. */
+function ATraiterALaSuite({ d }: { d: Donnees }) {
+  const { ref } = useEcran();
+  if (!d.aCote || d.ouverte !== null) return null;
+  const premier = d.lignes.find((l) => l._allowed?.transitions.length);
+  if (!premier) return null;
+  return <Button onClick={() => { affichage.changerLEcran(ref, { conteneur: 'partage' }); d.ouvrirACote(premier.id); }}>Traiter à la suite</Button>;
 }
 
 /** Dans un tableau groupé, l'en-tête d'un groupe et sa suite (« Afficher plus », lecture, échec) sont des lignes à part. */
@@ -964,10 +1117,12 @@ interface ProprietesDeLignesSerrees {
   lien(ligne: Enregistrement, contenu: ReactNode): ReactNode;
   actions: ((ligne: Enregistrement) => ReactNode) | null;
   pages: ReactNode;
+  cases: ((ligne: Enregistrement) => ReactNode) | null;
+  caseDeGroupe: ((g: Groupe) => ReactNode) | null;
 }
 
 /** Vue partagée et téléphone : deux lignes par élément, la première colonne et le premier nombre en tête, le reste dessous. */
-function LignesSerrees({ d, groupes, enTeteDeGroupe, colonnes, classeDeLigne, auClic, auClicDroit, lien, actions, pages }: ProprietesDeLignesSerrees) {
+function LignesSerrees({ d, groupes, enTeteDeGroupe, colonnes, classeDeLigne, auClic, auClicDroit, lien, actions, pages, cases, caseDeGroupe }: ProprietesDeLignesSerrees) {
   if (groupes ? groupes.length === 0 : d.lignes.length === 0) return <ListeVide d={d} />;
   const [titre, ...autres] = colonnes;
   const chiffre = autres.find((col) => col.numerique);
@@ -980,6 +1135,7 @@ function LignesSerrees({ d, groupes, enTeteDeGroupe, colonnes, classeDeLigne, au
   const element = (ligne: Enregistrement) => (
     <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined} onContextMenu={auClicDroit(ligne)}>
       <div className="df-serree-tete">
+        {cases?.(ligne)}
         {titre ? lien(ligne, valeur(titre, ligne)) : null}
         {chiffre ? <span className="df-serree-chiffre"><span className="df-masque">{chiffre.libelle} : </span>{valeur(chiffre, ligne)}</span> : null}
         {actions?.(ligne)}
@@ -996,7 +1152,7 @@ function LignesSerrees({ d, groupes, enTeteDeGroupe, colonnes, classeDeLigne, au
       <>
         {groupes.map((g) => (
           <section key={g.cle} className="df-groupe-serre">
-            {enTeteDeGroupe(g)}
+            {caseDeGroupe ? <div className="df-groupe-coche">{caseDeGroupe(g)}{enTeteDeGroupe(g)}</div> : enTeteDeGroupe(g)}
             {g.lignes.length ? <ul className="df-serrees">{g.lignes.map(element)}</ul> : null}
             {aUneSuite(g) ? <div className="df-groupe-suite"><SuiteDeGroupe g={g} /></div> : null}
           </section>

@@ -723,6 +723,8 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
       when: t.when === undefined ? undefined : expression(M, t.when),
       requires: t.requires ?? [],
       approval: t.approval ?? null,
+      // Action sur plusieurs enregistrements (business-lifecycle 2.8.0) : réglage d'écran, sans capacité d'exécution.
+      bulk: t.bulk ? true : undefined,
       onComplete: (t.onComplete ?? []).map(action),
     })),
     approvals: Object.fromEntries(Object.entries(doc.approvals ?? {}).map(([id, c]) => [id, sansVide({

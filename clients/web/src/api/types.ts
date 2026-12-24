@@ -152,6 +152,8 @@ export interface TransitionDeWorkflow {
   requires?: string[];
   approval?: string;
   reject?: boolean;
+  /** L'analyste permet de la faire sur plusieurs enregistrements à la fois ; ce n'est pas un droit. */
+  bulk?: boolean;
 }
 
 export interface Workflow {

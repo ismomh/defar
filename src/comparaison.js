@@ -1231,6 +1231,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx = {}) {
       if (t.roles?.length) precisions.push(`permise ${roles(t.roles)}`);
       if (t.requires?.length) precisions.push(`exige ${membres(t.requires)}`);
       if (t.approval) precisions.push(`circuit d'approbation ${circuit(t.approval)}`);
+      if (t.bulk) precisions.push('possible sur plusieurs dossiers à la fois');
       emettre({ nature: 'ajout', chemin: pointeur('transitions', i), resume: `Ajout de la transition ${guillemets(t.label ?? id)} au workflow ${libelleWf} (${precisions.join(', ')}).`, technique: [`${pointeur('transitions', i)} ajouté`] });
     },
     suppression: (id, t) => {
@@ -1266,6 +1267,8 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx = {}) {
           if (a.approval === undefined) emettreT(cle, `${T} passe désormais par le circuit d'approbation ${circuit(b.approval)}.`, 'ajout');
           else if (b.approval === undefined) emettreT(cle, `${T} ne passe plus par le circuit d'approbation ${circuit(a.approval)}.`, 'suppression');
           else emettreT(cle, `${T} passe désormais par le circuit d'approbation ${circuit(b.approval)} (au lieu de ${circuit(a.approval)}).`);
+        } else if (cle === 'bulk') {
+          if (Boolean(a.bulk) !== Boolean(b.bulk)) emettreT(cle, b.bulk ? `${T} peut désormais se faire sur plusieurs dossiers à la fois.` : `${T} ne se fait plus que dossier par dossier.`, b.bulk ? 'ajout' : 'suppression');
         } else if (cle === 'onComplete') {
           const decrites = (l) => (l ?? []).map(action);
           const [da, db] = [decrites(a.onComplete), decrites(b.onComplete)];

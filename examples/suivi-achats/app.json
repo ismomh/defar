@@ -11,7 +11,7 @@
     "local": ["achats", "budget"],
     "catalog": [
       { "name": "rh-socle", "version": "^1.4" },
-      { "name": "business-lifecycle", "version": "^2.0" }
+      { "name": "business-lifecycle", "version": "^2.8" }
     ]
   },
   "customizations": {

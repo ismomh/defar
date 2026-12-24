@@ -416,6 +416,7 @@ Valeurs posées par la résolution :
 | transition `from` | toujours un tableau |
 | transition `roles` | `[]` (rôles de module qualifiés) |
 | transition `requires` | `[]` |
+| transition `bulk` | absent ; `true` si l'action peut se faire sur plusieurs enregistrements (`business-lifecycle` 2.8.0, pour l'écran seulement : aucune capacité requise) |
 | transition `approval` | `null` |
 | transition `onComplete` | `[]` ; actions `{ notify: { to, template } }`, `{ set: { field, value } }`, `{ emit }`, `{ produce: { document: "module:nom", attachTo } }` (`business-lifecycle` 2.4.0, requiert `documents/1`), `{ assign: "<attribut>" }` (`business-lifecycle` 2.5.0, nom d'un attribut numéroté de l'entité, recopié tel quel) |
 | circuit `label` | l'`id` |
