@@ -382,7 +382,7 @@ describe('versions du catalogue', () => {
     refus(salles, { op: 'modifierVersionCatalogue', dependance: 'planification', version: '^1.1' }, 'module-inconnu');
     refus(salles, { op: 'modifierVersionCatalogue', dependance: 'rh-socle' }, 'version-obligatoire');
     refus(salles, { op: 'modifierVersionCatalogue', dependance: 'rh-socle', version: ' ' }, 'version-obligatoire');
-    refus(salles, { op: 'modifierVersionCatalogue', dependance: 'rh-socle', version: '^2.0' }, 'version-non-satisfaite', /prenez « \^1\.6 »/);
+    refus(salles, { op: 'modifierVersionCatalogue', dependance: 'rh-socle', version: '^2.0' }, 'version-non-satisfaite', /prenez « \^1\.7 »/);
     refus(salles, { op: 'modifierVersionCatalogue', dependance: 'rh-socle', version: '^1.4' }, 'parametres-invalides');
   });
 });

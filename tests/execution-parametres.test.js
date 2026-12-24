@@ -64,7 +64,7 @@ function preparer() {
 test('le projet muté est valide, en defar-modele/2 avec settings/1', () => {
   assert.deepEqual(verification.anomalies, [], formaterAnomalies(verification.anomalies));
   assert.equal(modele.format, 'defar-modele/2');
-  assert.deepEqual(modele.capabilities, ['settings/1']);
+  assert.deepEqual(modele.capabilities, ['changes/1', 'settings/1']);
 });
 
 describe('API des paramètres', () => {

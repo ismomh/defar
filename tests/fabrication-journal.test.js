@@ -12,9 +12,11 @@ import { creerApi } from '../src/execution/api.js';
 import { transportLocal } from '../src/execution/scenarios.js';
 import { jouerControles } from '../src/fabrication/controles.js';
 import { decrireJournal, journalEnMarkdown } from '../src/fabrication/bon-journal.js';
+import { sansSuivi } from './projets/sans-suivi.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
-const resoudre = async (nom) => resoudreProjet(await chargerProjet(join(racine, 'examples', nom), { catalogue: join(racine, 'examples/catalogue') }));
+const charger = (nom) => chargerProjet(join(racine, 'examples', nom), { catalogue: join(racine, 'examples/catalogue') });
+const resoudre = async (nom) => resoudreProjet(await charger(nom));
 const { modele, essai, ressources } = await resoudre('epreuve-cloisonnement');
 
 /** Joue la famille ; muter(demande, reponse, traiter) remplace la réponse d'une route du journal ou de son observation. */
@@ -47,7 +49,7 @@ describe('famille « journal »', () => {
     for (const motif of [/une entrée et une seule, à son nom/, /sans la garder/, /avant et après/, /une entrée de suppression/, /après l'export de/, /\(403\)/, /\(404\)/]) {
       assert.ok(bilan.controles.some((c) => motif.test(c.description)), String(motif));
     }
-    const sans = await resoudre('gestion-salles');
+    const sans = resoudreProjet(sansSuivi(await charger('gestion-salles')));
     const moteur = creerMoteur(sans.modele, { essai: sans.essai, ressources: sans.ressources });
     moteur.reinitialiser();
     assert.equal((await jouerControles({ modele: sans.modele, essai: sans.essai, transport: transportLocal(creerApi(moteur)), familles: ['journal'] })).total, 0);
@@ -87,7 +89,7 @@ describe('famille « journal »', () => {
 describe('bon de livraison : journal des modifications', () => {
   test('objets suivis, lecteurs, valeurs tues et lignes fixes', () => {
     const { section } = decrireJournal({ modele });
-    assert.deepEqual(section.objets.map((o) => [o.entite, o.tus.map((t) => t.membre)]), [['acces:Equipement', []], ['acces:DemandeMateriel', ['objet']], ['acces:LigneMateriel', []]].filter(([e]) => modele.entities[e].behaviors.history));
+    assert.deepEqual(section.objets.map((o) => [o.entite, o.tus.map((t) => t.membre)]), [['acces:Equipement', []], ['acces:DemandeMateriel', ['objet']], ['acces:LigneMateriel', []], ['rh-socle:Structure', []], ['rh-socle:Agent', []]]);
     const texte = journalEnMarkdown(section).join('\n');
     assert.match(texte, /\| Demande de matériel \(`acces:DemandeMateriel`\) \| .*\| Objet \(`objet`\) \|/);
     assert.match(texte, /sa durée de conservation est à fixer avec l'organisation/);
@@ -95,6 +97,6 @@ describe('bon de livraison : journal des modifications', () => {
   });
 
   test('rien au bon d\'un modèle sans objet suivi', async () => {
-    assert.equal(decrireJournal(await resoudre('gestion-salles')).section, null);
+    assert.equal(decrireJournal(resoudreProjet(sansSuivi(await charger('gestion-salles')))).section, null);
   });
 });

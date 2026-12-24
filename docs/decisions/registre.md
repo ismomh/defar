@@ -138,12 +138,12 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-15, P-13.
 
 ### DA-33 — Journal des modifications et rôle exercé
-- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)). Étapes 1 à 3 réalisées le même jour : rôle exercé dans l'historique, journal des modifications dans les deux moteurs ; les écrans attendent leur maquette. Ismaël peut revenir sur chacune (section 9 de la conception).
+- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)). Étapes 1 à 3 réalisées le même jour : rôle exercé dans l'historique, journal des modifications dans les deux moteurs. Maquette UX-J validée par Ismaël le 24 déc. 2026, écrans réalisés, et `rh-socle` 1.7.0 suit `Agent` et `Structure`. Ismaël peut revenir sur chacune (section 9 de la conception).
 - **Contexte :** suite de DA-05 et de D-H4 (DA-17). L'historique dit les actes, pas les valeurs changées ni le rôle exercé.
 - **Options :** (a) un journal par objet, activé par `behaviors.history`, déjà au schéma ; (b) tout suivre d'office ; (c) la journalisation de PostgreSQL.
 - **Recommandation et raison :** (a). (b) garderait des données personnelles sans raison ; (c) ne connaît ni la personne ni son rôle.
 - **Autres choix :** valeurs avant et après des seuls attributs changés ; certaines valeurs jamais copiées ; lecture par un droit à part ; rôles exercés en liste, dans l'historique et le journal ; refus au journal technique ; export inscrit en base.
-- **Conséquences :** capacité `changes/1`, une table du système, deux routes, une propriété et un droit facultatifs ; aucun modèle existant ne change.
+- **Conséquences :** capacité `changes/1`, une table du système, deux routes, une propriété et un droit facultatifs ; seul `rh-socle` 1.7.0 change les modèles existants, qui requièrent `changes/1`.
 - **Principes :** P-13, P-14, P-15, P-18, P-20 ; aucun n'est modifié.
 - **Preuves attendues :** section 7 de la conception ; maquette validée avant les écrans.
 

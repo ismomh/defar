@@ -35,10 +35,10 @@ describe('projet d\'épreuve des documents', () => {
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
   });
 
-  test('résolu en defar-modele/2 avec delegation/1, documentRows/1, documents/1, excludedApprovers/1, maxItems/1 et sequences/1 : un document, son gabarit inventorié, son registre de spécimens, une référence séquentielle', async () => {
+  test('résolu en defar-modele/2 avec changes/1, delegation/1, documentRows/1, documents/1, excludedApprovers/1, maxItems/1 et sequences/1 : un document, son gabarit inventorié, son registre de spécimens, une référence séquentielle', async () => {
     const { modele } = await preparer();
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'maxItems/1', 'sequences/1']);
+    assert.deepEqual(modele.capabilities, ['changes/1', 'delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'maxItems/1', 'sequences/1']);
     // Référence séquentielle (étape 8) : unique et en lecture seule d'office, attribuée à la soumission.
     const numero = modele.entities['materiel:DemandeSortie'].members.numero;
     assert.deepEqual([numero.sequence, numero.readOnly, numero.unique, numero.required], [{ format: 'DS-{year}-{n:4}' }, true, true, undefined]);

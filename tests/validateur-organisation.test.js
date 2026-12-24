@@ -1,8 +1,8 @@
 // Bloc organization de module.json (docs/conception-cloisonnement.md, décision 4, sections 5, 9 et 14) :
 // contrôles de src/validateur-organisation.js, par mutation de gestion-salles avec le catalogue d'exemple, où
 // rh-socle 1.5.0 porte le bloc ; une seule anomalie par mutation. Compatibilité : avec le catalogue de test qui
-// garde rh-socle 1.4.2, les projets restent valides et leur modèle résolu ne change pas ; avec la 1.6.0, il
-// ne change que par la liste fermée DIFFERENCES (organisation de la 1.5.0, données du personnel de la 1.6.0).
+// garde rh-socle 1.4.2, les projets restent valides et leur modèle résolu ne change pas ; avec la 1.7.0, il
+// ne change que par la liste fermée DIFFERENCES (organisation de la 1.5.0, données du personnel de la 1.6.0, suivi des modifications de la 1.7.0).
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -42,7 +42,7 @@ function attendre({ anomalies }, { code, fichier, chemin, gravite = 'erreur' }) 
 
 describe('rh-socle depuis 1.5.0 : bloc organization', () => {
   test('le catalogue d\'exemple porte le bloc, et gestion-salles reste valide sans aucune anomalie', () => {
-    assert.equal(rh(reference).module.version, '1.6.0');
+    assert.equal(rh(reference).module.version, '1.7.0');
     assert.deepEqual(org(reference), { entity: 'Structure', parent: 'parent', level: 'niveau', members: { entity: 'Agent', structure: 'structure' } });
     assert.deepEqual(rh(reference).module.exports.enums, ['NiveauStructure']);
     assert.deepEqual(rh(reference).domain.enums.NiveauStructure.values.map((v) => v.code), ['DIRECTION', 'SERVICE', 'SITE', 'ANTENNE', 'UNITE']);
@@ -185,9 +185,12 @@ test('renommage : le bloc organization suit l\'entité et ses membres (REFERENCE
   assert.deepEqual(apres.fichiers.get(MODULE).organization, { entity: 'Local', parent: 'type', level: 'intitule', members: { entity: 'Reservation', structure: 'lieu' } });
 });
 
-/** Ce que rh-socle 1.6.0 change au modèle résolu d'un projet resté valide avec la 1.4.2, et rien d'autre. */
+/** Ce que rh-socle 1.7.0 change au modèle résolu d'un projet resté valide avec la 1.4.2, et rien d'autre. */
 const DIFFERENCES = [
   ['modules', 'rh-socle', 'version'],
+  // Journal des modifications (1.7.0) : changes/1 fait passer un modèle de /1 à /2.
+  ...['format', 'capabilities', 'timers', 'services'].map((cle) => [cle]),
+  ...['Agent', 'Structure'].flatMap((e) => [['entities', `rh-socle:${e}`, 'behaviors', 'history'], ['moduleRoles', 'rh-socle:administrateur', 'entities', `rh-socle:${e}`, 'history']]),
   ['enums', 'rh-socle:NiveauStructure'],
   ['entities', 'rh-socle:Structure', 'members', 'niveau'],
   ...['fonction', 'poste', 'dateEmbauche', 'datePriseService'].map((nom) => ['entities', 'rh-socle:Agent', 'members', nom]),
@@ -205,7 +208,7 @@ describe('compatibilité', () => {
   after(() => rmSync(dossier, { recursive: true, force: true }));
 
   for (const nom of PROJETS) {
-    test(`${nom} : valide avec rh-socle 1.4.2 ; la 1.6.0 ne change le modèle résolu que par une liste fermée d'ajouts`, async () => {
+    test(`${nom} : valide avec rh-socle 1.4.2 ; la 1.7.0 ne change le modèle résolu que par une liste fermée d'ajouts`, async () => {
       const ancien = await chargerProjet(join(racine, 'examples', nom), { catalogue: dossier });
       assert.equal(ancien.modules.get('rh-socle').module.version, '1.4.2');
       assert.equal(ancien.modules.get('rh-socle').module.organization, undefined);
@@ -214,7 +217,7 @@ describe('compatibilité', () => {
       const avant = resoudreProjet(ancien).modele;
       const apres = resoudreProjet(await chargerProjet(join(racine, 'examples', nom), { catalogue: CATALOGUE })).modele;
       assert.equal(avant.modules['rh-socle'].version, '1.4.2');
-      assert.equal(apres.modules['rh-socle'].version, '1.6.0');
+      assert.equal(apres.modules['rh-socle'].version, '1.7.0');
       assert.equal(avant.enums['rh-socle:NiveauStructure'], undefined);
       assert.deepEqual(apres.enums['rh-socle:NiveauStructure'].values.map((v) => v.code), ['DIRECTION', 'SERVICE', 'SITE', 'ANTENNE', 'UNITE']);
       assert.deepEqual(apres.entities['rh-socle:Structure'].members.niveau, { kind: 'attribute', type: 'enum', name: 'niveau', label: 'Niveau', enum: 'rh-socle:NiveauStructure' });

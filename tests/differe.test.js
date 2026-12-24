@@ -16,6 +16,7 @@ import { creerApi } from '../src/execution/api.js';
 import { chargerImplementations } from '../src/execution/implementations.js';
 import { NOTIONS_DIFFEREES, formaterReleve, modulesExamines, notionsDifferees } from '../src/capacites.js';
 import { formaterAnomalies } from '../src/anomalies.js';
+import { sansSuivi } from './projets/sans-suivi.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -30,7 +31,7 @@ const SALLES = '/api/data/reservations/Salle';
 
 /** Projet muté, résolu sans validation, et moteur de référence à l'essai (comme demarrer). */
 async function demarrerMute(muter = () => {}) {
-  const projet = structuredClone(base);
+  const projet = sansSuivi(base);
   muter(projet);
   const { modele, essai } = resoudreProjet(projet);
   const { implementations } = await chargerImplementations(projet, modele);

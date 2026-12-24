@@ -58,7 +58,7 @@ const echecs = (bilan) => bilan.controles.filter((c) => !c.ok).map((c) => c.desc
 
 test('le projet d\'essai est valide, en defar-modele/2 avec settings/1', () => {
   assert.deepEqual(verification.anomalies, [], formaterAnomalies(verification.anomalies));
-  assert.deepEqual(modele.capabilities, ['settings/1']);
+  assert.deepEqual(modele.capabilities, ['changes/1', 'settings/1']);
 });
 
 describe('famille « parametres-applicatifs »', () => {
@@ -268,7 +268,7 @@ describe('chaîne : un projet à paramètres sur la cible de référence', () =>
     const bon = await fabriquer({ dossierProjet: projet, catalogue: CATALOGUE, sortie });
     assert.deepEqual(bon.rangs.map((r) => r.statut), RANGS.map(() => 'réussi'), JSON.stringify(bon.rangs.filter((r) => r.echecs), null, 1));
     assert.equal(bon.verdict, 'conforme avec réserves');
-    assert.deepEqual(bon.modele.capacites, ['settings/1']);
+    assert.deepEqual(bon.modele.capacites, ['changes/1', 'settings/1']);
     const familles = bon.rangs.find((r) => r.rang === 4).details.familles;
     assert.ok(familles[FAMILLE].total > 0 && familles[FAMILLE].reussis === familles[FAMILLE].total, JSON.stringify(familles[FAMILLE]));
     assert.deepEqual(bon.parametres.parametres.map((p) => [p.id, p.defaut, p.modifiablePar, p.lu, p.exerce]),

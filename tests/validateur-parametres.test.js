@@ -11,6 +11,7 @@ import { verifierProjet } from '../src/validateur.js';
 import { formaterAnomalies } from '../src/anomalies.js';
 import { releverCapacites } from '../src/capacites.js';
 import { resoudreProjet } from '../src/resolution.js';
+import { sansSuivi } from './projets/sans-suivi.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -244,7 +245,7 @@ describe('relevé et résolution', () => {
   test('résolution : defar-modele/2 avec settings/1, rubrique settings qualifiée, droits dans moduleRoles, scénario qualifié', () => {
     const { modele } = resoudreProjet(reference);
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['settings/1']);
+    assert.deepEqual(modele.capabilities, ['changes/1', 'settings/1']);
     assert.deepEqual(modele.settings['reservations:seuilGrandeReunion'], {
       module: 'reservations', label: 'Participants au-delà desquels le directeur approuve', type: 'integer', default: 50, min: 1, max: 500, unit: 'participants',
     });
@@ -259,7 +260,7 @@ describe('relevé et résolution', () => {
   });
 
   test('résolution : sans paramètre, defar-modele/1 sans rubrique settings', () => {
-    const { modele } = resoudreProjet(salles);
+    const { modele } = resoudreProjet(sansSuivi(salles));
     assert.equal(modele.format, 'defar-modele/1');
     assert.equal(Object.hasOwn(modele, 'settings'), false);
     assert.equal(Object.hasOwn(modele, 'capabilities'), false);

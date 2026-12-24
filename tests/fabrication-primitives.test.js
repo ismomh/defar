@@ -375,10 +375,10 @@ describe('fabrication d\'une application à primitives', () => {
     for (const attendu of [`- **Classer les brouillons périmés** (\`conges:saisir-demandes/classement\`) — ${minuteur.phrase}`, service.phrase, `- ${service.appels[0]}`]) assert.ok(markdown.includes(attendu), attendu);
   });
 
-  test('bon d\'une application sans primitive : ni section ni hors du champ des primitives ; les options d\'événement sans effet sont une réserve par lieu', async () => {
+  test('bon d\'une application sans primitive : aucun service, aucun minuteur, ni hors du champ des primitives ; les options d\'événement sans effet sont une réserve par lieu', async () => {
     const bon = await fabriquer({ dossierProjet: join(racine, 'examples/gestion-salles'), catalogue: CATALOGUE, jusquA: 1 });
-    assert.equal(bon.modele.format, 'defar-modele/1');
-    assert.ok(!('capacites' in bon.modele) && !('primitives' in bon) && !('capacites' in bon.cible));
+    assert.deepEqual([bon.modele.format, bon.modele.capacites], ['defar-modele/2', ['changes/1']], 'rh-socle suit ses objets');
+    assert.deepEqual([bon.primitives.services, bon.primitives.minuteurs], [[], []]);
     // Six lignes fixes, puis designSystem et delivery du manifeste (capacités activables, section 8) ; aucune des primitives.
     assert.equal(bon.horsChamp.length, 8);
     assert.ok(!bon.horsChamp.some((h) => /minuteurs|service appelé|plusieurs instances|Livraison bornée/.test(h)));

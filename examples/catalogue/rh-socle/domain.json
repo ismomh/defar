@@ -26,7 +26,7 @@
         "parent": { "kind": "manyToOne", "target": "Structure" },
         "responsable": { "kind": "manyToOne", "target": "Agent" }
       },
-      "behaviors": { "audit": true }
+      "behaviors": { "audit": true, "history": true }
     },
     "Agent": {
       "label": { "singular": "Agent", "plural": "Agents" },
@@ -56,7 +56,7 @@
           "message": "La prise de service ne peut pas précéder l'embauche"
         }
       ],
-      "behaviors": { "audit": true }
+      "behaviors": { "audit": true, "history": true }
     }
   }
 }
