@@ -66,11 +66,21 @@ function useEcranCourant(): { ref: Reference | null; id: string | null; creation
   return { ref: module && ecran ? `${module}:${ecran}` : null, id: id ?? null, creation: pathname.endsWith('/nouveau') };
 }
 
+/** Page « Suppressions et exports » : la liste d'où l'on vient, qui reste l'entrée courante du menu. */
+function useSorties(): { sorties: boolean; depuis: Reference | null } {
+  const { meta } = useApplication();
+  const { pathname, state } = useLocation();
+  const depuis = (state as { depuis?: unknown } | null)?.depuis;
+  const sorties = pathname.startsWith('/sorties/');
+  return { sorties, depuis: sorties && typeof depuis === 'string' && meta.screens[depuis] ? depuis : null };
+}
+
 function FilDAriane() {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
   const { pathname } = useLocation();
   const { ref, id, creation } = useEcranCourant();
+  const { sorties, depuis } = useSorties();
   const ecran = ref ? meta.screens[ref] : undefined;
   const entite = ecran?.entity ?? '';
   // Même clé que la page : la désignation de l'enregistrement est lue une seule fois.
@@ -90,6 +100,10 @@ function FilDAriane() {
   else if (pathname.startsWith(`${adresses.reprises}/`)) {
     elements.push({ key: 'reprise', title: <Link to={adresses.reprises}>Reprise de données</Link> });
     elements.push({ key: 'reprise-courante', title: pathname.includes('/lots/') ? 'Compte rendu' : 'Reprise' });
+  }
+  else if (sorties) {
+    if (depuis) elements.push({ key: 'liste', title: <Link to={adresses.ecran(depuis)}>{meta.screens[depuis]!.title}</Link> });
+    elements.push({ key: 'sorties', title: 'Suppressions et exports' });
   }
   else if (ecran && ref) {
     // Un écran qui dessine son propre fil d'Ariane le garde : il prend cette place (rendu/statiques.tsx).
@@ -147,10 +161,11 @@ export function Coquille() {
   const [menuOuvert, setMenuOuvert] = useState(false);
   const replie = etroit ? !menuOuvert : menuReplie;
 
+  const { depuis } = useSorties();
   const taches = useQuery({ queryKey: cles.nombreDeTaches(cle), queryFn: ({ signal }) => api.nombreDeTaches(signal), refetchInterval: RAFRAICHISSEMENT });
   const courante = pathname === adresses.parametres ? ENTREE_PARAMETRES
     : pathname === adresses.reprises || pathname.startsWith(`${adresses.reprises}/`) ? ENTREE_REPRISE
-      : entreeDeMenu(meta, ref)?.entree.id;
+      : entreeDeMenu(meta, ref ?? depuis)?.entree.id;
   const entrees = useMemo(() => {
     const groupes = meta.menu.map((groupe, i) => ({
       type: 'group' as const,

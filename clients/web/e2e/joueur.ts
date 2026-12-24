@@ -1386,7 +1386,8 @@ export class Joueur {
     const panneau = this.racine().locator('.df-historique');
     await expect(panneau, 'history : panneau « Historique » sous le circuit').toBeVisible();
     const entete = panneau.locator('.ant-collapse-header');
-    if ((await entete.getAttribute('aria-expanded')) !== 'true') await entete.click();
+    // Avec le droit de lire les modifications, l'historique est un onglet, ouvert d'office.
+    if ((await entete.count()) && (await entete.getAttribute('aria-expanded')) !== 'true') await entete.click();
     await expect.poll(async () => {
       const lues = await panneau.locator('.df-historique-entree').evaluateAll((els) => els.map((el) => ({ kind: el.getAttribute('data-kind'), outcome: el.getAttribute('data-outcome') })));
       const vues = suffixe ? lues.slice(Math.max(lues.length - entrees.length, 0)) : lues;

@@ -340,7 +340,7 @@ Servi si le modèle requiert `changes/1` ([`conception-journal-probant.md`](conc
 - `source` : `user`, `system`, `reaction` (avec `subscription`) ou `import` (avec `import`, `importLabel` et `run`).
 - Une entrée `exported` n'a pas de `record` : `screen`, `screenLabel`, `format`, `lines`, `filters` (`[{ "name", "label" }]`) et `search`.
 - `request` : la référence de la requête (`X-Request-Id`), quand la cible en rend une.
-- `/api/meta/app` : `changes: true` sur une entité dont l'utilisateur lit le journal. L'OpenAPI décrit alors les deux routes et le schéma `EntreeModification`.
+- `/api/meta/app` : `changes: true` sur une entité dont l'utilisateur lit le journal, et `entityChanges: true` s'il lit aussi ses suppressions et ses exports. L'OpenAPI décrit alors les deux routes et le schéma `EntreeModification`.
 
 ## Notifications et fichiers
 

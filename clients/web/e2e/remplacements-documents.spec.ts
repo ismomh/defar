@@ -70,7 +70,7 @@ test('Moussa nomme Mariama, qui valide à sa place : tâches, fiche, circuit et 
   await page.getByRole('button', { name: 'Valider', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Valider', exact: true }).click();
   await expect(page.locator('.df-approbation')).toContainText('Approuvée par Mariama Ba, en remplacement de Moussa Fall, le ');
-  await expect(page.locator('.df-historique')).toContainText('Mariama Ba, en remplacement de Moussa Fall, le ');
+  await expect(page.locator('.df-historique')).toContainText('Mariama Ba, en remplacement de Moussa Fall, en qualité de ');
 });
 
 test('qui a décidé en remplacement ne décide pas sa propre étape, et peut nommer quelqu\'un', async ({ page, request }) => {

@@ -1,6 +1,6 @@
 # Maquette UX-J : le journal des modifications
 
-Écrans de [`conception-journal-probant.md`](../../../conception-journal-probant.md) (DA-33, étape 4). **À valider par Ismaël avant tout code d'écran.** Dessinée avec les jetons des applications ([`tokens.json`](../../systeme-applications/tokens.json)) et les formes des maquettes UX-RT et UX-I. Données fictives.
+Écrans de [`conception-journal-probant.md`](../../../conception-journal-probant.md) (DA-33, étape 4). **Validée par Ismaël le 24 décembre 2026, sans remarque.** Dessinée avec les jetons des applications ([`tokens.json`](../../systeme-applications/tokens.json)) et les formes des maquettes UX-RT et UX-I. Données fictives.
 
 En ligne : <https://claude.ai/artifact/3kVoUr5Xct3gR6172fGfnT> (privée, visible par Ismaël).
 

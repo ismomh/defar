@@ -117,6 +117,8 @@ class JournalALEssaiTest {
         assertEquals(List.of("nom", "type", "capacite", "photo", "active"), valeurs.stream().map(v -> valeur(v, "name")).toList());
         assertTrue(valeurs.stream().noneMatch(v -> ((Map<?, ?>) v).containsKey("after")), valeurs.toString());
         assertEquals(400, salles.lire(SALLES + "/_changes", "fatou").statut(), "kind est obligatoire");
+        assertEquals(true, valeur(salles.lire("/api/meta/app", "fatou"), "entities.reservations:Salle.entityChanges"));
+        assertEquals(null, valeur(salles.lire("/api/meta/app", "awa"), "entities.reservations:Salle.entityChanges"));
         assertEquals(403, salles.lire(SALLES + "/_changes", "awa", Map.of("kind", "deleted")).statut());
     }
 
