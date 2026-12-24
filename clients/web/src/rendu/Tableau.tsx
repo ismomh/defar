@@ -440,7 +440,12 @@ function useDonnees(c: Composant): Donnees {
     groupe,
     grouper: (chemin) => changer({ groupe: chemin, page: 1 }),
     // D'une vue personnelle, ses filtres ne suivent pas ; d'une vue de l'écran à l'autre, ceux de la personne restent.
-    voir: (v) => changer((avant) => ({ vue: v === null || v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null, ...(avant.perso !== null ? { perso: null, filtres: [], avance: null, groupe: null } : {}) })),
+    // La vue déjà montrée se juge sur l'état le plus récent : juste après un enregistrement, le dessin peut être en retard.
+    voir: (v) => changer((avant) => {
+      const choisie = v === null || v === vues[0] ? null : v.name;
+      if (avant.perso === null) return avant.vue === choisie ? {} : { vue: choisie, page: 1, tri: null, ouvert: null };
+      return { vue: choisie, page: 1, tri: null, ouvert: null, perso: null, filtres: [], avance: null, groupe: null };
+    }),
     regle: texte(c, 'filter'),
     entite,
     principale,
@@ -619,15 +624,15 @@ function Onglets({ d }: { d: Donnees }) {
   return (
     <div className="df-vues">
       <div className="df-vues-onglets" role="group" aria-label="Vues de la liste">
-      {d.vues.length === 0 ? <button type="button" className="df-vue" aria-pressed={!active} onClick={() => { if (active) d.voir(null); }}>Liste entière<CompteDeVue entite={d.entite} filtres={[regleDe(d.regle)]} /></button> : null}
+      {d.vues.length === 0 ? <button type="button" className="df-vue" aria-pressed={!active} onClick={() => d.voir(null)}>Liste entière<CompteDeVue entite={d.entite} filtres={[regleDe(d.regle)]} /></button> : null}
       {d.vues.map((v) => (
-        <button key={v.name} type="button" className="df-vue" aria-pressed={!active && v === d.vue} onClick={() => { if (active || v !== d.vue) d.voir(v); }}>
+        <button key={v.name} type="button" className="df-vue" aria-pressed={!active && v === d.vue} onClick={() => d.voir(v)}>
           {v.label}
           <CompteDeVue entite={d.entite} filtres={[regleDe(d.regle), regleDe(v.filter)]} />
         </button>
       ))}
       {gardees.map((v) => (
-        <button key={v.id} type="button" className="df-vue" aria-pressed={v === active} onClick={() => { if (v !== active) d.perso.ouvrir(v); }}>
+        <button key={v.id} type="button" className="df-vue" aria-pressed={v === active} onClick={() => d.perso.ouvrir(v)}>
           <UserOutlined aria-label="Vue personnelle" /> {v.nom}
           <CompteDeVue entite={d.entite} filtres={[regleDe(d.regle), regleDe(d.vues.find((x) => x.name === v.base)?.filter ?? d.vues[0]?.filter), d.perso.expressionDe(v)]} />
         </button>

@@ -14,7 +14,7 @@ import { Separateur } from './Separateur';
 
 /** Place réservée par la coquille, à droite du contenu. */
 export const PLACE_DU_PANNEAU = 'df-emplacement-du-panneau';
-const SURGISSANTS = '.ant-modal-wrap, .ant-dropdown, .ant-popover, .ant-select-dropdown, .ant-picker-dropdown';
+const SURGISSANTS = '.df-aller-a, .ant-modal-wrap, .ant-dropdown, .ant-popover, .ant-select-dropdown, .ant-picker-dropdown';
 
 /** Une fenêtre, un menu ou une liste est ouvert par-dessus : Échap et les flèches lui reviennent. */
 export const surgissantOuvert = (): boolean => [...document.querySelectorAll<HTMLElement>(SURGISSANTS)]

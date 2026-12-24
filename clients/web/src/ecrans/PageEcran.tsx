@@ -9,6 +9,7 @@ import type { Ecran as DefinitionDEcran, MetaApplication, Reference, Valeurs } f
 import { adresses, useApplication, useSocle } from '../contexte';
 import { formaterInstant } from '../formats/dates';
 import { membresDeFormulaire } from '../modele/champs';
+import { dossiersRecents } from '../modele/dossiersRecents';
 import { ecranDeFicheDe, estFormulaire, membresLies, reglesDAffichage, tableauPrincipal } from '../modele/modele';
 import { versEcriture } from '../modele/valeurs';
 import { cles, saisieEnCours, useDiffere } from '../outils';
@@ -212,6 +213,21 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   // Ce que l'en-tête de la fiche montre ne se répète pas dessous.
   const lu = formulaire?.enregistrement ?? null;
   const allege = useMemo(() => sansRepetition(contenu, meta, entite, ecran.header, lu), [contenu, ecran.header, entite, lu, meta]);
+
+  // Dossier ouvert : la fenêtre « Aller à » le proposera. À côté d'une liste, c'est l'écran de l'adresse qui y ramène.
+  const { module, ecran: nom } = useParams();
+  const deLAdresse = `${module}:${nom}`;
+  const titreLu = lu?._display;
+  const etatLu = entite ? Object.values(meta.entities[entite]?.members ?? {}).find((m) => m.state)?.name : undefined;
+  const codeLu = etatLu ? lu?.[etatLu] : undefined;
+  const aCote = panneau !== undefined;
+  useEffect(() => {
+    if (!entite || id === null || !titreLu) return;
+    dossiersRecents.retenir({ entite, id, titre: titreLu, ecran: deLAdresse, aCote, etat: etatLu && typeof codeLu === 'string' && codeLu ? { attribut: etatLu, code: codeLu } : null });
+  }, [aCote, codeLu, deLAdresse, entite, etatLu, id, titreLu]);
+  // Il n'existe plus, ou n'est plus lisible.
+  const perdu = formulaire?.erreur?.status === 404 || formulaire?.erreur?.status === 403;
+  useEffect(() => { if (perdu && entite && id !== null) dossiersRecents.oublier(entite, id); }, [entite, id, perdu]);
 
   // Cette fiche, ailleurs : sa pleine page, ou une liste qui l'ouvre dans ce même écran.
   const memeFiche = useCallback((suivant: Lieu): boolean => {

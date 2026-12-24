@@ -162,6 +162,11 @@ modèle ni dans le contrat : tri, page, filtre et compte restent faits par le se
 - **Regroupement** (`rendu/groupes.ts`, « Affichage ») : par une énumération, un oui ou non ou un enregistrement lié. Comptes et total du
   seul montant de la liste viennent de l'agrégat, donc de toute la vue ; les lignes sont lues groupe par groupe (10, puis 25 de plus, 200 au
   plus). 50 groupes au plus. En pause pendant une recherche, que l'agrégat ne connaît pas ; retiré, avec un message, si le serveur le refuse.
+- **Rechercher ou aller à…** (`coquille/AllerA.tsx`, `modele/allerA.ts`, maquette UX-K) : bouton de l'en-tête, Ctrl+K ou ⌘K. La fenêtre propose les
+  écrans du menu, « Mes tâches », les vues que l'analyste a données aux listes, les dossiers ouverts récemment, et de chercher le texte saisi
+  dans une liste, qui s'ouvre avec cette recherche. Elle compare au début des mots, sans accents ni majuscules, et n'appelle pas le serveur.
+  Dossiers récents (`modele/dossiersRecents.ts`) : dix au plus, dans le `sessionStorage` de l'onglet, au nom d'une seule personne, effacés à la
+  déconnexion ou au changement d'utilisateur ; un dossier supprimé ou devenu illisible en sort.
 - **Vues** (`views`, `rendu/vues.ts`) : des onglets au-dessus de la barre, avec leur nombre d'éléments sous les droits de la personne. La règle
   de la vue part avec les filtres posés, qui restent quand on change d'onglet ; la page revient à 1 et le tri à celui de la vue. La vue choisie
   est dans l'adresse (`vue=a-commander`) ; la première n'y est pas écrite, une vue inconnue est ignorée. L'export reprend la vue montrée.

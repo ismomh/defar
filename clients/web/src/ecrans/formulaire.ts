@@ -8,6 +8,7 @@ import type { Enregistrement, Entite, ErreurDeChamp, PermissionsDeCreation, Refe
 import { useApplication, useSocle } from '../contexte';
 import { libelleParDefaut } from '../modele/modele';
 import { corpsDEcriture, estVide, valeursEgales } from '../modele/valeurs';
+import { dossiersRecents } from '../modele/dossiersRecents';
 import { cles } from '../outils';
 
 export interface Formulaire {
@@ -304,6 +305,7 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     setOccupation('delete');
     try {
       await api.supprimer(entite, id);
+      dossiersRecents.oublier(entite, id);
       oublierLaSaisie();
       ensuite?.();
       // Les lectures de l'enregistrement disparu (lui-même, ses conditions, ses lignes liées) ne sont pas

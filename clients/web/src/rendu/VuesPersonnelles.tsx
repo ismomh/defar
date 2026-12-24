@@ -11,7 +11,7 @@ import { resoudreChemin } from '../modele/modele';
 import { aGarder, memesReglages, NOM_AU_PLUS, reglagesDe, SANS_REGLAGE, VUES_AU_PLUS, type VuePersonnelle } from '../modele/vuesPersonnelles';
 import { affichage, type VueGardee } from '../theme/affichage';
 import { useAujourdhui } from './aujourdhui';
-import type { EtatDeListe } from './etatDeListe';
+import type { ChangerLaListe, EtatDeListe } from './etatDeListe';
 import type { VueDeListe } from './vues';
 
 export const AUCUNE_VUE: VueGardee[] = [];
@@ -38,7 +38,7 @@ interface Options {
   ref: Reference;
   gardees: VueGardee[];
   etat: EtatDeListe;
-  changer(c: Partial<EtatDeListe>): void;
+  changer: ChangerLaListe;
   admis: { meta: MetaApplication; entite: Reference | null; chemins: string[]; triables: string[]; groupables: string[]; vues: string[] };
   vues: VueDeListe[];
   /** Seule la liste principale d'un écran a des vues personnelles : elle seule garde son état dans l'adresse. */
@@ -51,17 +51,17 @@ export function useVuesPersonnelles({ ref, gardees, etat, changer, admis, vues, 
   const active = gardees.find((v) => v.id === etat.perso) ?? null;
   const reference = active ? reglagesDe(admis, active) : null;
   const reglages = { filtres: etat.filtres, avance: etat.avance, tri: etat.tri, groupe: etat.groupe };
-  const ouvrir = (v: VuePersonnelle) => {
+  const deLaVue = (v: VuePersonnelle): Partial<EtatDeListe> => {
     const { filtres, avance, tri, groupe, base } = reglagesDe(admis, v);
-    changer({ perso: v.id, vue: base, filtres, avance, tri, groupe, page: 1, ouvert: null });
+    return { perso: v.id, vue: base, filtres, avance, tri, groupe, page: 1, ouvert: null };
   };
   return {
     gardees,
     active,
     modifiee: principale && !memesReglages(reglages, reference ?? SANS_REGLAGE),
     reduite: reference?.reduite ?? false,
-    ouvrir,
-    retablir: () => (active ? ouvrir(active) : changer({ ...SANS_REGLAGE, page: 1 })),
+    ouvrir: (v) => changer((avant) => (avant.perso === v.id ? {} : deLaVue(v))),
+    retablir: () => (active ? changer(deLaVue(active)) : changer({ ...SANS_REGLAGE, page: 1 })),
     enregistrer(nom) {
       const v: VueGardee = { id: Array.from(crypto.getRandomValues(new Uint8Array(6)), (o) => o.toString(16).padStart(2, '0')).join(''), nom, base: etat.vue, ...aGarder(reglages) };
       const colonnes = active ? active.colonnes : affichage.lire().ecrans[ref]?.colonnes;

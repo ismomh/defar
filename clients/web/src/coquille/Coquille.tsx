@@ -1,7 +1,7 @@
 // Coquille de l'application : menu latéral par groupes (rétractable en icônes), barre du haut avec le fil
 // d'Ariane, contenu, emplacement du panneau latéral d'une fiche.
 // Tout vient des métadonnées : nom, menu, utilisateur ; rien n'est propre à une application.
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu, Segmented } from 'antd';
@@ -13,6 +13,8 @@ import { icone } from '../rendu/icones';
 import { normaliserEcran, parcourir } from '../rendu/noeuds';
 import { apparence, useApparence, useMedia, type ThemeChoisi } from '../theme/apparence';
 import type { Densite } from '../theme/jetons';
+import type { EntreeOuvrable } from '../modele/allerA';
+import { AllerA } from './AllerA';
 import { Cloche } from './Notifications';
 
 // La barre du mode essai n'est téléchargée que par une application à l'essai.
@@ -189,6 +191,13 @@ export function Coquille() {
     if (avecEntreeReprise(session)) ajouter({ key: ENTREE_REPRISE, icon: <CloudUploadOutlined aria-hidden />, title: 'Reprise de données', label: <Link to={adresses.reprises}>Reprise de données</Link> });
     return groupes;
   }, [meta, session]);
+  // Les mêmes entrées, pour la fenêtre « Aller à ».
+  const ouvrables = useMemo((): EntreeOuvrable[] => [
+    ...meta.menu.flatMap((groupe) => groupe.items.map((e) => ({ cle: e.id, libelle: e.label, groupe: groupe.group, icone: e.icon ?? 'file-text', adresse: adresses.ecran(e.screen), ecran: e.screen }))),
+    ...(avecEntreeParametres(meta) ? [{ cle: ENTREE_PARAMETRES, libelle: 'Paramètres', groupe: GROUPE_ADMINISTRATION, icone: 'settings', adresse: adresses.parametres }] : []),
+    ...(avecEntreeReprise(session) ? [{ cle: ENTREE_REPRISE, libelle: 'Reprise de données', groupe: GROUPE_ADMINISTRATION, icone: 'upload', adresse: adresses.reprises }] : []),
+  ], [meta, session]);
+  const nomDeLEcran = useCallback((r: Reference) => entreeDeMenu(meta, r)?.entree.label ?? meta.screens[r]?.title ?? '', [meta]);
 
   const nom = meta.app.label ?? meta.app.name;
   const logo = ressourceDuTheme(meta.app.designSystem?.logo);
@@ -232,6 +241,7 @@ export function Coquille() {
             ) : null}
             <div className="df-entete-fil" id="df-entete-fil">{etroit ? null : <FilDAriane />}</div>
             <div className="df-entete-actions">
+              <AllerA entrees={ouvrables} taches={taches.data ?? 0} ici={entreeDeMenu(meta, ref)?.entree.screen ?? null} nomDeLEcran={nomDeLEcran} />
               <Badge count={taches.data ?? 0} size="small" offset={[-4, 4]}>
                 <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined aria-hidden />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>
                   <span className="df-entete-libelle">Mes tâches</span>

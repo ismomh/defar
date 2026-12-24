@@ -3,33 +3,17 @@
 import { useId, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Form, Table, Tag } from 'antd';
-import { CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, DeleteOutlined, EditOutlined, LockOutlined, PlayCircleOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Fichier, Membre, MetaApplication, Reference, Valeurs } from '../api/types';
 import type { Api } from '../api/api';
 import { useApplication, useSocle } from '../contexte';
 import { colonnesDeComposition, deduireChamp, saisieDe } from '../modele/champs';
-import { libelleParDefaut, resoudreChemin, tonDEtat, valeurAuChemin, workflowDeLEtat, type TonDEtat } from '../modele/modele';
+import { libelleParDefaut, resoudreChemin, valeurAuChemin } from '../modele/modele';
 import { estVide, texteDeValeur } from '../modele/valeurs';
 import { useAssistant, useEcran, useEmplacement, type ContexteDAssistant } from './contexte';
 import { booleen, nombre, texte, type Composant } from './noeuds';
+import { PastilleDEtat } from './PastilleDEtat';
 import { FichierDepose, FichierSansApercu, presentationDeFichier, Saisie } from './Saisie';
-
-/** Un ton se lit à l'icône autant qu'à la couleur. */
-const ICONES_DE_TON: Record<TonDEtat, ReactNode> = {
-  neutre: <EditOutlined aria-hidden />, attente: <ClockCircleOutlined aria-hidden />, succes: <CheckCircleOutlined aria-hidden />,
-  refus: <CloseCircleOutlined aria-hidden />, clos: <LockOutlined aria-hidden />, cours: <PlayCircleOutlined aria-hidden />,
-};
-
-/** Pastille d'un état de workflow, colorée d'après le rôle de l'état dans le workflow. */
-export function PastilleDEtat({ entite, attribut, code }: { entite: Reference | null; attribut: string; code: unknown }) {
-  const { meta } = useApplication();
-  if (typeof code !== 'string' || code === '') return <span className="df-vide">—</span>;
-  const workflow = workflowDeLEtat(meta, entite, attribut);
-  const membre = entite ? meta.entities[entite]?.members[attribut] : undefined;
-  const libelle = texteDeValeur(meta, membre ?? null, code, { langue: 'fr', fuseau: 'UTC', devise: null });
-  const ton = workflow ? tonDEtat(workflow, code) : 'neutre';
-  return <span className={`df-etat df-ton-${ton}`}>{workflow ? ICONES_DE_TON[ton] : null}{libelle}</span>;
-}
 
 const estObjet = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
