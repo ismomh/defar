@@ -135,7 +135,7 @@ describe('menu latéral (wf-sidebar)', () => {
     for (const m of source.matchAll(/lienLigne\('[^']*', '([a-z-]+)'/g)) icones.push(m[1]);
     const inconnues = [...new Set(icones)].filter((i) => !registre.icones.includes(i));
     assert.deepEqual(inconnues, [], 'icônes absentes de wf');
-    assert.ok(!/wf11|anciennes/.test(source), 'plus de mode dégradé pour wf avant 0.11');
+    assert.ok(!/wf11|anciennes(?! valeurs)/.test(source), 'plus de mode dégradé pour wf avant 0.11');
   });
 
   test('libellés protégés : « | », « @ », « { » et les marques de tête restent du texte', () => {

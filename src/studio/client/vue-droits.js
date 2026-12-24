@@ -15,9 +15,9 @@ import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, erreurDeFiche, ficheDe, ficheEnChargement, ficheIntrouvable, libelleModule, lienCellule, lienElement, ligneObjet, listeEtFiche,
   listeLiens, modulesIndex,
 } from './modele.js';
-import { surfacesDroits, surfacesRole, surfacesRoleApplicatif, surfacesRolesApplicatifs } from './surfaces-droits.js';
+import { AIDE_MODIFICATIONS, surfacesDroits, surfacesRole, surfacesRoleApplicatif, surfacesRolesApplicatifs } from './surfaces-droits.js';
 import { lienExpliquer, ongletsDroits, vueExplication } from './vue-explication.js';
-import { badgeReserve, caseParametres, caseReprises, caseRemplacements, casePortee, COLONNES_DROITS } from './vues-metier.js';
+import { badgeReserve, caseParametres, caseReprises, caseRemplacements, casePortee, colonnesDroits } from './vues-metier.js';
 
 const applicatifs = () => etat.index?.rolesApplicatifs ?? [];
 
@@ -165,9 +165,10 @@ function carteDroits(d) {
   const matrice = m.lignes.map((l) => `    ${lienCellule({ sorte: 'role', module: d.module, nom: l.role }, l.label)}${avecPortee ? `${l.reserve ? badgeReserve(l) : ''} | ${portee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''}${m.avecReprises ? ` | ${caseReprises(l)}` : ''}${m.avecRemplacements ? ` | ${caseRemplacements(l)}` : ''} | ${cases(l)} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
   const entites = d.entites.map((e) => `<div class="studio-droits-entite" data-modele-droits-entite="${echapper(`${d.module}:${e.entite}`)}">
   <div class="studio-detail-modele-tete"><wf-heading level="3" title="${echapper(`Accès à ${e.label}`)}" subtitle="${echapper(`${d.module}:${e.entite} · par rôle`)}"></wf-heading>${boutonProposer({ sorte: 'droits', module: d.module, nom: e.entite, libelle: `Droits sur ${e.label}` })}</div>
-  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t), ''].join('|'))}">
-${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => cellule(l.apres?.[k] ?? '—')).join(' | ')}  | ${l.apres ? `${s ? s.boutonAcces(e.entite, l) : ''}${lienExpliquer(`${d.module}:${l.role}`, `${d.module}:${e.entite}`, `${l.label}, ${e.label}`)}` : ''}`).join('\n')}
+  <wf-table columns="${echapper(['Rôle', ...colonnesDroits(e.suivie).map(([, t]) => t), ''].join('|'))}">
+${e.lignes.map((l) => `    ${cellule(l.label)} | ${colonnesDroits(e.suivie).map(([k]) => (k === 'modifications' && s ? s.caseModifications(e, l) : cellule(l.apres?.[k] ?? '—'))).join(' | ')}  | ${l.apres ? `${s ? s.boutonAcces(e.entite, l) : ''}${lienExpliquer(`${d.module}:${l.role}`, `${d.module}:${e.entite}`, `${l.label}, ${e.label}`)}` : ''}`).join('\n')}
   </wf-table>
+  ${e.suivie ? `<p class="studio-petit" data-note-modifications>${echapper(AIDE_MODIFICATIONS)}</p>` : ''}
   ${s ? s.surfaceAcces(e.entite) : ''}
 </div>`).join('\n');
   const retour = applicatifs().length ? `<p class="studio-petit">${lienElement({ sorte: 'droitsApplication' }, 'Qui fait quoi : matrice des rôles applicatifs')}</p>` : '';
@@ -195,7 +196,8 @@ function ficheRole(f) {
   const fcts = (f.fonctionnalites ?? []).map((x) => `<li>${echapper(x.label)} <span class="studio-petit">${echapper(x.nom)}</span></li>`).join('');
   // « Données visibles » filtrées par une règle nommée : la case mène à la fiche de la règle.
   const caseAcces = (x, k) => (k === 'filtre' && x.filtreRegle ? lienCellule({ sorte: 'regle', ...x.filtreRegle }, x.filtre ?? x.filtreRegle.label) : cellule(x[k] ?? '—'));
-  const objets = (f.entites ?? []).map((x) => `    ${lienCellule({ sorte: 'entite', module: f.module, nom: x.entite }, x.label)} | ${COLONNES_DROITS.map(([k]) => caseAcces(x, k)).join(' | ')} | ${s ? s.boutonAcces(x.entite) : ''}${lienExpliquer(`${f.module}:${f.nom}`, `${f.module}:${x.entite}`, x.label)}`);
+  const colonnes = colonnesDroits((f.entites ?? []).some((x) => x.modifications));
+  const objets = (f.entites ?? []).map((x) => `    ${lienCellule({ sorte: 'entite', module: f.module, nom: x.entite }, x.label)} | ${colonnes.map(([k]) => caseAcces(x, k)).join(' | ')} | ${s ? s.boutonAcces(x.entite) : ''}${lienExpliquer(`${f.module}:${f.nom}`, `${f.module}:${x.entite}`, x.label)}`);
   const params = (f.parametres ?? []).map((x) => ({ element: { sorte: 'parametre', module: f.module, nom: x.nom }, titre: x.label }));
   const rattachement = [
     f.reserve && `<dt>Condition</dt><dd><span class="studio-etiquette est-neutre" data-reserve>${echapper(f.reserve)}</span></dd>`,
@@ -210,7 +212,7 @@ ${s?.proprietes ?? ''}
 <h3>Fonctionnalités</h3>
 ${s?.fonctionnalites || (fcts ? `<ul class="studio-liens" data-fonctionnalites-role>${fcts}</ul>` : '<p class="studio-petit">Aucune fonctionnalité.</p>')}
 <h3>Accès aux objets</h3>
-<wf-table columns="${echapper(['Objet', ...COLONNES_DROITS.map(([, t]) => t), ''].join('|'))}" empty="Aucun accès déclaré" data-acces-role>
+<wf-table columns="${echapper(['Objet', ...colonnes.map(([, t]) => t), ''].join('|'))}" empty="Aucun accès déclaré" data-acces-role>
 ${objets.join('\n')}
 </wf-table>
 ${s?.acces ?? ''}

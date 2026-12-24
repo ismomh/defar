@@ -8,7 +8,7 @@ import { adresseDe } from '../adresses.js';
 import { echapper, pluriel } from './commun.js';
 import { etat } from './etat.js';
 import { blocUtilisePar, cleFiche, enteteFiche, libelleModule, lienElement, moduleIndex } from './modele.js';
-import { bandeauGarde, champ, confirmation, derivations, enLecture, formulaire, menuActions, statutSaisie, valeurDuPanneau } from './saisie.js';
+import { bandeauGarde, champ, confirmation, derivations, enCellule, enLecture, formulaire, menuActions, statutSaisie, valeurDuPanneau } from './saisie.js';
 
 // Motifs des noms (domain.schema.json : typeName, memberName), contrôlés avant l'envoi (section 9).
 export const MOTIF_TYPE = '^[A-Z][A-Za-z0-9]*$';
@@ -26,7 +26,6 @@ const COMPORTEMENTS = [
   ['audit', 'Garder qui a créé et modifié chaque fiche', true],
   ['softDelete', 'Suppression logique (une fiche supprimée reste retrouvable)', true],
   ['optimisticLock', 'Protéger contre deux modifications simultanées', true],
-  ['history', 'Garder l\'historique des versions', false],
 ];
 export const REGLES_CONTRAINTE = [
   ['after', 'après'], ['before', 'avant'], ['greaterThan', 'supérieur à'], ['lessThan', 'inférieur à'], ['between', 'entre deux bornes'],
@@ -158,6 +157,38 @@ function ciblesRelation(f) {
   return [...ici, ...ailleurs];
 }
 
+/** « Garder la trace des modifications » (docs/conception-journal-probant.md, J2) ; un objet contenu suit celui qui le contient. */
+function traceEntite(f, k, op) {
+  const s = f.suivi ?? {};
+  const actif = f.definition?.behaviors?.history === true;
+  const perdu = !s.suivie && s.lecteurs ? `<p class="studio-petit" data-trace-perdue>${echapper(`Les entrées déjà écrites restent en base, mais ne se lisent plus. ${s.lecteurs > 1 ? `${s.lecteurs} rôles perdent` : 'Un rôle perd'} cette lecture.`)}</p>` : '';
+  const corps = s.parent && !actif
+    ? `<p class="studio-petit" data-trace-parent>${echapper('Ses modifications sont suivies avec ')}${lienElement({ sorte: 'entite', module: f.module, nom: s.parent.nom }, s.parent.label)}${echapper(', qui le contient.')}</p>`
+    : champ({
+      cle: `${k}:history`, type: 'case', label: 'Garder la trace des modifications', valeur: actif, defaut: false, saisie: op({ behaviors: { history: '$' } }),
+      aide: 'Qui a changé quoi, quand et en quelle qualité, avec les valeurs d\'avant. Vaut aussi pour ses lignes. Rien n\'est effacé ensuite : à réserver aux objets qu\'on contrôle.',
+    });
+  return `<fieldset class="studio-groupe-cases" data-trace-entite><legend>Trace des modifications</legend>
+${corps}${perdu}
+</fieldset>`;
+}
+
+/**
+ * Case « Au journal » d'un attribut ou d'une relation d'un objet suivi (J4) : garder les valeurs, ou dire seulement
+ * qu'elles ont changé. « — » pour ce que le journal ne porte pas : valeur calculée, dépôt sans relecture, lignes.
+ */
+export function caseAuJournal(f, membre) {
+  const a = f.definition?.attributes?.[membre];
+  const r = f.definition?.relations?.[membre];
+  const d = a ?? r;
+  if (!d || d.computed || d.renderOnly || r?.composition || r?.kind === 'oneToMany') return '—';
+  return enCellule(champ({
+    cle: `journal:${f.module}:${f.nom}:${membre}`, type: 'choix', cache: true, label: `« ${d.label ?? membre} » au journal des modifications`,
+    valeur: d.historyValues === false ? false : null, placeholder: 'Avant et après', options: [{ valeur: false, libelle: 'Dire seulement qu\'il a changé' }],
+    saisie: { element: elementEntite(f), op: { op: a ? 'modifierAttribut' : 'modifierRelation', module: f.module, entite: f.nom, [a ? 'attribut' : 'relation']: membre, changements: { historyValues: '$' } } },
+  }));
+}
+
 /** Propriétés de l'entité, chacune enregistrée à sa sortie (modifierEntite). */
 function proprietesEntite(f) {
   const def = f.definition ?? {};
@@ -174,6 +205,7 @@ ${champ({ cle: `${k}:referenceList`, type: 'case', label: 'Liste de référence 
 <fieldset class="studio-groupe-cases"><legend>Comportements</legend>
 ${COMPORTEMENTS.map(([c, libelle, defaut]) => champ({ cle: `${k}:${c}`, type: 'case', label: libelle, valeur: def.behaviors?.[c] ?? defaut, defaut, saisie: op({ behaviors: { [c]: '$' } }) })).join('\n')}
 </fieldset>
+${traceEntite(f, k, op)}
 </div>`;
 }
 
