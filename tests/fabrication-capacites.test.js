@@ -55,7 +55,7 @@ describe('capacités activables : chaîne et bon', () => {
   test('gestion-salles : le relevé passe au bon, enrichi des phrases d\'exploitation des capacités utilisées', () => {
     assert.equal(bon.rangs[0].statut, 'réussi');
     assert.deepEqual(bon.capacites.map(({ exploitation, ...c }) => c), releve.capacites);
-    assert.deepEqual(bon.capacites.map((c) => c.capacite), ['notifications', 'files', 'externalApi', 'business-lifecycle']);
+    assert.deepEqual(bon.capacites.map((c) => c.capacite), ['notifications', 'files', 'externalApi', 'changes', 'business-lifecycle']);
     const parNom = Object.fromEntries(bon.capacites.map((c) => [c.capacite, c]));
     assert.deepEqual(parNom.files.exploitation, CAPACITES_DU_NOYAU.files.exploitation);
     assert.deepEqual(parNom.externalApi.exploitation, CAPACITES_DU_NOYAU.externalApi.exploitation);

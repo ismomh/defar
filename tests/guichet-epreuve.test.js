@@ -47,9 +47,9 @@ describe('projet d\'épreuve du chantier 14 (guichet de formulaires, fictif)', (
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
   });
 
-  test('résolu en defar-modele/1, aux tailles d\'une vraie application', () => {
+  test('résolu en defar-modele/2 pour le seul suivi de rh-socle, aux tailles d\'une vraie application', () => {
     const { modele } = resolu;
-    assert.equal(modele.format, 'defar-modele/1');
+    assert.deepEqual([modele.format, modele.capabilities], ['defar-modele/2', ['changes/1']]);
     assert.deepEqual(Object.keys(modele.modules).filter(local).sort(), [...LOCAUX].sort());
     const entites = Object.keys(modele.entities).filter(local);
     assert.ok(entites.length >= 40, `${entites.length} entités`);
@@ -65,8 +65,8 @@ describe('projet d\'épreuve du chantier 14 (guichet de formulaires, fictif)', (
       const membres = modele.entities[nom].members;
       for (const commun of COMMUNS) assert.ok(membres[commun], `${nom}.${commun}`);
     }
-    // Aucune notion non exécutée : ni capacité, ni partie à implémenter propre au projet.
-    assert.equal(modele.capabilities, undefined);
+    // Aucune notion non exécutée : ni capacité hors le journal de rh-socle, ni partie à implémenter propre au projet.
+    assert.deepEqual(modele.capabilities, ['changes/1']);
     assert.deepEqual(modele.toImplement.filter((t) => local(t.element)), []);
   });
 

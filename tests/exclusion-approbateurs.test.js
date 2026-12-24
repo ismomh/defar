@@ -14,6 +14,7 @@ import { creerApi } from '../src/execution/api.js';
 import { ouvrirEspace } from '../src/espace.js';
 import { renommerDansEspace } from '../src/references.js';
 import { formaterAnomalies } from '../src/anomalies.js';
+import { sansSuivi } from './projets/sans-suivi.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const base = await chargerProjet(join(racine, 'examples/gestion-salles'), { catalogue: join(racine, 'examples/catalogue') });
@@ -70,9 +71,9 @@ describe('modèle', () => {
   test('le modèle résolu porte excludeApprovers et requiert excludedApprovers/1 ; sans l\'option, ni l\'un ni l\'autre', () => {
     const { modele } = preparer();
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['excludedApprovers/1']);
+    assert.deepEqual(modele.capabilities, ['changes/1', 'excludedApprovers/1']);
     assert.deepEqual(modele.workflows[0].approvals['circuit-validation'].excludeApprovers, ['demandeur']);
-    const sans = resoudreProjet(structuredClone(base)).modele;
+    const sans = resoudreProjet(sansSuivi(base)).modele;
     assert.equal(sans.format, 'defar-modele/1');
     assert.equal(Object.hasOwn(sans.workflows[0].approvals['circuit-validation'], 'excludeApprovers'), false);
   });

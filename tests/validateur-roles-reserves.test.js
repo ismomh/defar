@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
 import { verifierProjet } from '../src/validateur.js';
 import { resoudreProjet, ErreurResolution } from '../src/resolution.js';
+import { sansSuivi } from './projets/sans-suivi.js';
 import { formaterAnomalies } from '../src/anomalies.js';
 import { controlerModele } from '../src/execution/moteur.js';
 import { capacitesRequises } from '../src/primitives.js';
@@ -186,14 +187,14 @@ describe('capacité de projet organization', () => {
 
 describe('résolution : organization/1', () => {
   test('/1 inchangé sans for, même si rh-socle déclare une organisation', () => {
-    const { modele } = resoudreProjet(salles);
+    const { modele } = resoudreProjet(sansSuivi(salles));
     assert.equal(modele.format, 'defar-modele/1');
     assert.equal(modele.organization, undefined);
     assert.ok(Object.values(modele.moduleRoles).every((r) => r.for === undefined));
   });
 
   test('/2 avec organization/1 seule (hors paramètres) : rubrique organization après moduleRoles, for recopié avec son défaut', () => {
-    const p = structuredClone(salles);
+    const p = sansSuivi(salles);
     p.app.activations = { organization: true };
     roles(p).gestionnaire.for = { structure: 'LOG' };
     roles(p).directeur.for = { structure: 'DG', includeDescendants: true };
@@ -217,17 +218,17 @@ describe('résolution : organization/1', () => {
 
   test('avec les paramètres : organization/1 et settings/1, triées', () => {
     const { modele } = resoudreProjet(projetReserve());
-    assert.deepEqual(modele.capabilities, ['organization/1', 'settings/1']);
+    assert.deepEqual(modele.capabilities, ['changes/1', 'organization/1', 'settings/1']);
   });
 
   test('le chargeur de référence refuse for et organization sans la capacité, y compris en /1', () => {
-    const { modele } = resoudreProjet(salles);
+    const { modele } = resoudreProjet(sansSuivi(salles));
     const v1 = structuredClone(modele);
     v1.moduleRoles['reservations:gestionnaire'].for = { structure: 'LOG', includeDescendants: false };
     assert.throws(() => controlerModele(v1), /rôle réservé à une structure \(for\) sans la capacité organization\/1 : reservations:gestionnaire/);
     assert.throws(() => controlerModele({ ...modele, organization: {} }), /rubrique inconnue dans un modèle defar-modele\/1 : organization/);
     const { modele: v2 } = resoudreProjet(projetReserve());
-    assert.throws(() => controlerModele({ ...v2, capabilities: ['settings/1'] }), /sans la capacité organization\/1/);
+    assert.throws(() => controlerModele({ ...v2, capabilities: ['changes/1', 'settings/1'] }), /sans la capacité organization\/1/);
     const { organization: _o, ...sansRubrique } = v2;
     assert.throws(() => controlerModele(sansRubrique), /ne porte pas la rubrique organization/);
     assert.throws(() => controlerModele({ ...modele, format: 'defar-modele/2', capabilities: ['settings/1'], organization: v2.organization }),

@@ -1,4 +1,4 @@
-== accueil 6c9ed61f0ddc1527 (377 éléments)
+== accueil a2c829644590100d (377 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -345,7 +345,7 @@ body [class="studio-app"]
              td
               wf-badge
                span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « — »
+             td « 2 usages »
             tr
              td « Cycle de vie et approbations »
               span [class="studio-petit"] « business-lifecycle »

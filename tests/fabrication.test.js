@@ -85,7 +85,7 @@ describe('chaîne de fabrication', () => {
       assert.ok(markdown.includes(attendu), attendu);
     }
     assert.ok(!markdown.includes('## Exigences du besoin') && !markdown.includes('## Hypothèses à confirmer'));
-    assert.equal(JSON.parse(readFileSync(join(c.sortie, 'application/modele.json'), 'utf8')).format, 'defar-modele/1');
+    assert.equal(JSON.parse(readFileSync(join(c.sortie, 'application/modele.json'), 'utf8')).format, 'defar-modele/2');
   });
 
   test('un modèle invalide arrête la chaîne au rang 0', async () => {
@@ -263,7 +263,7 @@ describe('contrôles dérivés du modèle', () => {
   test('l\'application conforme au modèle passe tous les contrôles', async () => {
     const bilan = await controler(() => {});
     assert.equal(bilan.ok, true, rapportControles(bilan));
-    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'courriels', 'droits', 'exports', 'fichiers', 'historique', 'personnel', 'transitions', 'validation', 'voies']);
+    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'courriels', 'droits', 'exports', 'fichiers', 'historique', 'journal', 'personnel', 'transitions', 'validation', 'voies']);
     assert.ok(bilan.total > 300);
   });
 

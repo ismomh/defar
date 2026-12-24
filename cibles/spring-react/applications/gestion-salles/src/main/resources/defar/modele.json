@@ -1,5 +1,8 @@
 {
-  "format": "defar-modele/1",
+  "format": "defar-modele/2",
+  "capabilities": [
+    "changes/1"
+  ],
   "app": {
     "name": "gestion-salles",
     "label": "Gestion des salles",
@@ -41,7 +44,7 @@
       "name": "rh-socle",
       "label": "Socle RH",
       "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "origin": "catalog"
     },
     "business-lifecycle": {
@@ -459,7 +462,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false
+        "history": true
       },
       "members": {
         "code": {
@@ -519,7 +522,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false
+        "history": true
       },
       "members": {
         "matricule": {
@@ -987,7 +990,8 @@
           "update": true,
           "delete": true,
           "attributes": {},
-          "filter": null
+          "filter": null,
+          "history": true
         },
         "rh-socle:Structure": {
           "access": "write",
@@ -995,7 +999,8 @@
           "update": true,
           "delete": true,
           "attributes": {},
-          "filter": null
+          "filter": null,
+          "history": true
         }
       }
     }
@@ -2217,6 +2222,8 @@
       }
     }
   ],
+  "timers": [],
+  "services": {},
   "notifications": {
     "approval-requested": {
       "id": "approval-requested",

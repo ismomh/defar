@@ -40,7 +40,7 @@ describe('finir comme prévu', () => {
     const gardes = circuitsGardes({ avant: salles, apres, renommages: [], gardes: [], decisions: finir });
     assert.deepEqual(gardes, [{ version: salles.app.version, workflow: 'reservations:reserver-salle/workflow', transition: action(salles), reject: action(salles, 'rejeter'), approval: circuit(salles) }]);
     const livre = avecCircuitsGardes(apres, gardes);
-    assert.deepEqual([livre.format, livre.capabilities, livre.formerCircuits], ['defar-modele/2', ['formerCircuits/1'], gardes]);
+    assert.deepEqual([livre.format, livre.capabilities, livre.formerCircuits], ['defar-modele/2', ['changes/1', 'formerCircuits/1'], gardes]);
     assert.equal(avecCircuitsGardes(apres, []), apres);
     assert.deepEqual(circuitsGardes({ avant: salles, apres, renommages: [], gardes: [], decisions: recommencer }), []);
   });
@@ -48,7 +48,7 @@ describe('finir comme prévu', () => {
     const avant = changer(salles, (m) => { circuit(m).delegation = { role: 'reservations:directeur' }; circuit(m).excludeApprovers = ['demandeur']; }, '0.1.0');
     const apres = changer(salles, visa);
     const livre = avecCircuitsGardes(apres, circuitsGardes({ avant, apres, renommages: [], gardes: [], decisions: finir }));
-    assert.deepEqual(livre.capabilities, ['delegation/1', 'excludedApprovers/1', 'formerCircuits/1']);
+    assert.deepEqual(livre.capabilities, ['changes/1', 'delegation/1', 'excludedApprovers/1', 'formerCircuits/1']);
     assert.deepEqual(livre.formerCircuits[0].approval.delegation, { role: 'reservations:directeur' });
     assert.equal(livre.notifications['replacement-started'].builtin, true);
     assert.ok(livre.notifications['replacement-changed'].subject);

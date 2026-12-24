@@ -246,7 +246,7 @@ class MigrationTest {
         Modele v2 = gs().version("0.2.0")
                 .avec(m -> {
                     m.put("format", "defar-modele/2");
-                    m.put("capabilities", List.of("documents/1"));
+                    m.put("capabilities", List.of("changes/1", "documents/1"));
                 })
                 .modifierMembre("reservations:Salle", "photo", Map.of("renderOnly", Map.of("holder", "responsable")))
                 .ajouterMembre("reservations:Salle", "responsable", Map.of("kind", "relation", "relation", "manyToOne", "target", "rh-socle:Agent"))
@@ -266,7 +266,7 @@ class MigrationTest {
         assertEquals(Boolean.FALSE, valeur("SELECT specimen FROM defar_fichier WHERE nom = 'autre.png'"), "fichier libre : inchangé");
         assertEquals(List.of(), Migration.specimens(v2, Schema.VERSION_SYSTEME, gs().version("0.3.0").avec(m -> {
             m.put("format", "defar-modele/2");
-            m.put("capabilities", List.of("documents/1"));
+            m.put("capabilities", List.of("changes/1", "documents/1"));
         }).modifierMembre("reservations:Salle", "photo", Map.of("renderOnly", Map.of("holder", "responsable")))
                 .ajouterMembre("reservations:Salle", "responsable", Map.of("kind", "relation", "relation", "manyToOne", "target", "rh-socle:Agent")).charger(),
                 Correspondance.AUCUNE), "déjà renderOnly : rien à marquer");

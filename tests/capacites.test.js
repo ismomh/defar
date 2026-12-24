@@ -68,9 +68,9 @@ describe('capacités du noyau', () => {
 
 describe('relevé des projets de référence', () => {
   const attendus = {
-    'gestion-salles': ['notifications:oui:niveau:4', 'files:oui:niveau:1', 'externalApi:oui:niveau:1', 'business-lifecycle:oui:modules.catalog:1'],
-    'suivi-achats': ['notifications:oui:niveau:10', 'aggregates:oui:niveau:1', 'files:oui:niveau:1', 'externalApi:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:1'],
-    conges: ['notifications:oui:niveau:4', 'aggregates:oui:niveau:6', 'settings:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:2', 'planification:oui:modules.catalog:1', 'integrations:oui:modules.catalog:2'],
+    'gestion-salles': ['notifications:oui:niveau:4', 'files:oui:niveau:1', 'externalApi:oui:niveau:1', 'changes:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:1'],
+    'suivi-achats': ['notifications:oui:niveau:10', 'aggregates:oui:niveau:1', 'files:oui:niveau:1', 'externalApi:oui:niveau:2', 'changes:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:1'],
+    conges: ['notifications:oui:niveau:4', 'aggregates:oui:niveau:6', 'settings:oui:niveau:2', 'changes:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:2', 'planification:oui:modules.catalog:1', 'integrations:oui:modules.catalog:2'],
     'epreuve-primitives': ['notifications:oui:niveau:4', 'business-lifecycle:oui:modules.catalog:3', 'planification:oui:modules.catalog:2', 'integrations:oui:modules.catalog:2'],
   };
   const differees = {

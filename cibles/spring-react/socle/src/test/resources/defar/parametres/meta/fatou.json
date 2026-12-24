@@ -1095,7 +1095,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false
+        "history": true
       },
       "access": "read",
       "create": false,
@@ -1161,7 +1161,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false
+        "history": true
       },
       "access": "read",
       "create": false,
