@@ -156,6 +156,7 @@ export function metaApplication(moteur, session) {
       workflows: e.workflows,
       // Journal des modifications (docs/contrat-api.md) : présent si un rôle de la session le lit.
       changes: journal.lecteur(moteur, session, ref) || undefined,
+      entityChanges: journal.lecteurDeLEntite(moteur, session, ref) || undefined,
       // Documents de l'entité (docs/contrat-api.md, « Documents ») : nom et libellé ; ce que la session peut obtenir
       // sur un enregistrement se lit dans son _allowed.documents.
       documents: documentsDeLEntite(moteur, ref).length ? documentsDeLEntite(moteur, ref).map(([, d]) => ({ name: d.name, label: d.label })) : undefined,

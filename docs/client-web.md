@@ -259,7 +259,8 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
 - **Fiche** (`src/ecrans/PageEcran.tsx`) : le nom de l'enregistrement en titre, sa nature et son état au-dessus ;
   « Votre décision est attendue » en tête pour qui peut décider (`BandeauDeDecision`) ; la dernière rangée de
   boutons reste en vue au bas. En pleine page et dès 1280 px, le circuit et l'historique (ouvert) sont à droite ;
-  sinon le circuit est avant le contenu, l'historique après.
+  sinon le circuit est avant le contenu, l'historique après. L'historique d'une fiche dont on lit les modifications
+  reste sous elle (voir « Modifications »).
 - **Points à corriger** (`src/ecrans/ResumeDesErreurs.tsx`) : les erreurs d'une saisie en tête, un lien par champ,
   qui ouvre au besoin son onglet ; un assistant garde ses erreurs à leur étape.
 - **Historique** (`src/ecrans/Historique.tsx`) : avec le circuit, un enregistrement d'une entité
@@ -271,6 +272,18 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
   valeurs lisibles (motif d'un refus) ; un journal vide dit
   que l'enregistrement a été chargé avec ses données. Le joueur Playwright vérifie le constat `history`
   des scénarios en ouvrant ce panneau (sorte et issue de chaque acte, dans l'ordre).
+  Chaque acte dit aussi en quelle qualité la personne a agi (« en qualité de Gestionnaire des moyens du site »,
+  clé `roles` de l'entrée), quand l'entrée la porte.
+- **Modifications** (`src/ecrans/Modifications.tsx`, maquette UX-J) : pour une entité dont `/api/meta/app` dit
+  `changes: true`, le panneau devient un cadre à onglets sous la fiche, « Historique » (si l'entité a un cycle de vie)
+  et « Modifications ». Ce second onglet lit `GET …/{id}/_changes`, par pages de 20, les plus récentes d'abord : qui,
+  en quelle qualité, et chaque valeur avant et après ; les lignes d'une demande sont en retrait ; une valeur que le
+  modèle tait est dite « A changé ; la valeur n'est pas gardée ». On filtre par sorte et on choisit l'ordre. Sans le
+  droit, l'onglet n'existe pas : il n'est pas montré puis refusé. Hors d'une fiche (maître-détail, assistant), le cadre
+  est replié au départ.
+- **Suppressions et exports** (`src/ecrans/Sorties.tsx`, adresse `/sorties/<module>/<Entité>`) : ouverts par le menu « … »
+  d'une liste, seulement si `/api/meta/app` dit `entityChanges: true` (droit sans filtre et sur toutes les structures) :
+  sorte, objet ou écran exporté, nombre de lignes, attributs filtrés, personne et instant.
 - **Documents** (`src/ecrans/Documents.tsx`, étape 4 du chantier des documents) : au-dessus du panneau
   « Historique », un enregistrement dont `_allowed.documents` n'est pas vide porte un bouton « Documents »
   qui ouvre un menu des documents permis, dans l'ordre de `documents` de l'entité dans `/api/meta/app`.

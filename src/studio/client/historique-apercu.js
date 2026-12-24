@@ -52,7 +52,7 @@ function corpsLu(qui, r) {
   const tete = `<wf-select data-historique-scenario label="À la fin du scénario" options="${echapper(options)}"></wf-select>`;
   if (!historique.ok) return `${tete}<wf-alert variant="warning" title="Pas d'historique à montrer" data-historique-impossible>${echapper(historique.raison)}</wf-alert>`;
   const liste = historique.entrees.length
-    ? `<ol class="studio-historique-liste" data-historique-entrees>${historique.entrees.map((e) => `<li data-sorte="${echapper(e.sorte)}"${e.issue ? ` data-issue="${echapper(e.issue)}"` : ''}><span>${echapper(e.phrase)}</span> <span class="studio-petit">${echapper(`— ${e.par}, le ${e.le}`)}</span>${e.valeurs.length ? `<ul>${e.valeurs.map((v) => `<li>${echapper(v)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>`
+    ? `<ol class="studio-historique-liste" data-historique-entrees>${historique.entrees.map((e) => `<li data-sorte="${echapper(e.sorte)}"${e.issue ? ` data-issue="${echapper(e.issue)}"` : ''}><span>${echapper(e.phrase)}</span> <span class="studio-petit">${echapper(`— ${[e.par, e.qualite].filter(Boolean).join(', ')}, le ${e.le}`)}</span>${e.valeurs.length ? `<ul>${e.valeurs.map((v) => `<li>${echapper(v)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>`
     : '<p class="studio-petit" data-historique-vide>Aucun acte consigné pour cet enregistrement.</p>';
   const plus = historique.total > historique.entrees.length ? `<p class="studio-petit">${echapper(`Les ${historique.entrees.length} premiers actes sur ${historique.total}.`)}</p>` : '';
   return `${tete}

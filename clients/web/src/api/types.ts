@@ -130,6 +130,10 @@ export interface Entite {
   delete: boolean;
   members: Record<string, Membre>;
   workflows?: string[];
+  /** Présent si l'utilisateur lit le journal des modifications de ses enregistrements. */
+  changes?: true;
+  /** Présent s'il lit aussi les suppressions et les exports de toute l'entité. */
+  entityChanges?: true;
   /** Documents de l'entité (documents.json ; capacité documents) : nom court et libellé, menu « Documents ». */
   documents?: { name: string; label: string }[];
 }
@@ -305,6 +309,45 @@ export interface EntreeDHistorique {
   at: string;
   by: Acteur;
   /** Personne remplacée par « by » (entrées step et transition d'une décision prise en remplacement). */
+  onBehalfOf?: Acteur;
+  source: string;
+}
+
+export type SorteDeModification = 'created' | 'updated' | 'deleted' | 'exported';
+
+/** Valeur changée ; concealed : on sait qu'elle a changé, sans la garder. Une suppression ne porte que before. */
+export interface ValeurModifiee {
+  name: string;
+  label: string;
+  before?: unknown;
+  after?: unknown;
+  concealed?: true;
+}
+
+/** Entrée du journal des modifications (docs/contrat-api.md, « Journal des modifications »), libellés figés. */
+export interface EntreeDeModification {
+  kind: SorteDeModification;
+  entity: Reference;
+  /** Absent d'un export. */
+  record?: { id: string; key: unknown; label: string | null };
+  /** Enregistrement qui contient celui-ci (ligne d'une composition). */
+  parent?: { entity: Reference; id: string; label: string | null };
+  values?: ValeurModifiee[];
+  transition?: string;
+  transitionLabel?: string;
+  import?: string;
+  importLabel?: string;
+  subscription?: string;
+  // export
+  screen?: Reference;
+  screenLabel?: string;
+  format?: string;
+  lines?: number;
+  filters?: { name: string; label: string }[];
+  search?: boolean;
+  roles?: { name: string; label: string }[];
+  at: string;
+  by: Acteur;
   onBehalfOf?: Acteur;
   source: string;
 }

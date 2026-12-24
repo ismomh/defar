@@ -236,6 +236,9 @@ function rolesSansLimite(moteur, session, ref) {
     && (!cloisonnee || moteur.modele.moduleRoles[role].scope === 'all'));
 }
 
+/** La session lit-elle les suppressions et les exports de l'entité (entityChanges de /api/meta/app) ? */
+export const lecteurDeLEntite = (moteur, session, ref) => estSuivie(moteur, ref) && (session.systeme || rolesSansLimite(moteur, session, ref).length > 0);
+
 /** Sortes d'entrées que la route de l'entité sert : celles qui n'ont plus, ou pas, d'enregistrement à relire. */
 export const SORTES_DE_L_ENTITE = ['deleted', 'exported'];
 

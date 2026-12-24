@@ -1,7 +1,7 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, FichierRecu, MetaApplication, MetaPublique, MetaSession, Notification, Page,
+  Agregat, ChangementDeParametre, Enregistrement, EntreeDeModification, EntreeDHistorique, ErreurDeChamp, Fichier, FichierRecu, MetaApplication, MetaPublique, MetaSession, Notification, Page,
   Acteur, ListeDesReprises, LotDeReprise, NouveauRemplacement, Parametre, ParametresDeListe, ParametresDAgregat, ParametresDExport, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Remplacement, Tache, Valeurs,
 } from './types';
 
@@ -103,6 +103,16 @@ export class Api {
   /** Historique des actes du cycle de vie d'un enregistrement, le plus ancien d'abord (permis à qui lit l'enregistrement). */
   historique(entite: Reference, id: string, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<EntreeDHistorique>> {
     return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}/_history`, parametres, signal);
+  }
+
+  /** Journal des modifications d'un enregistrement et de ses lignes (droit history). */
+  modifications(entite: Reference, id: string, parametres: { page?: number; size?: number; order?: 'asc' | 'desc'; kind?: string } = {}, signal?: AbortSignal): Promise<Page<EntreeDeModification>> {
+    return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}/_changes`, parametres, signal);
+  }
+
+  /** Suppressions et exports d'une entité (droit history, sans filtre, sur toutes les structures). */
+  sorties(entite: Reference, parametres: { page?: number; size?: number; order?: 'asc' | 'desc'; kind: string }, signal?: AbortSignal): Promise<Page<EntreeDeModification>> {
+    return this.http.get(`${cheminDesDonnees(entite)}/_changes`, parametres, signal);
   }
 
   /** Valeurs par défaut d'un nouvel enregistrement, et `_allowed` : ce qu'on peut faire d'un enregistrement neuf. */

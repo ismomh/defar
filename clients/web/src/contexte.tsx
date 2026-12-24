@@ -2,7 +2,7 @@
 // puis, une fois quelqu'un connecté, l'utilisateur et le modèle qu'il voit (application).
 import { createContext, useContext } from 'react';
 import type { Api } from './api/api';
-import type { MetaApplication, MetaPublique, MetaSession } from './api/types';
+import type { MetaApplication, MetaPublique, MetaSession, Reference } from './api/types';
 import type { Regionalisation } from './modele/valeurs';
 import type { FournisseurDeSession } from './session/fournisseur';
 
@@ -58,6 +58,11 @@ export const adresses = {
   ecran(ref: string): string {
     const i = ref.indexOf(':');
     return `/e/${encodeURIComponent(ref.slice(0, i))}/${encodeURIComponent(ref.slice(i + 1))}`;
+  },
+  /** Suppressions et exports d'une entité (« module:Entité »). */
+  sorties(entite: Reference): string {
+    const i = entite.indexOf(':');
+    return `/sorties/${encodeURIComponent(entite.slice(0, i))}/${encodeURIComponent(entite.slice(i + 1))}`;
   },
   creation(ref: string): string {
     return `${adresses.ecran(ref)}/nouveau`;

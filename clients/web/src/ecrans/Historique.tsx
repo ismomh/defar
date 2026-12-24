@@ -1,16 +1,17 @@
 // Panneau « Historique » d'un enregistrement dont l'entité a un cycle de vie (docs/client-web.md,
 // « Historique ») : les actes du cycle de vie (création, transitions, décisions d'étape, clôtures de
 // circuit), avec les libellés et les personnes figés au moment de l'acte. Le journal est lu à
-// l'ouverture du panneau, pas avec l'enregistrement.
+// l'ouverture du panneau, pas avec l'enregistrement. À qui lit aussi les modifications de l'enregistrement
+// (clé changes de l'entité), un second onglet les montre (Modifications.tsx, maquette UX-J).
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Collapse, Empty, Pagination, Skeleton } from 'antd';
+import { Alert, Button, Collapse, Empty, Pagination, Skeleton, Tabs } from 'antd';
 import { estErreurApi } from '../api/client';
 import type { EntreeDHistorique, MetaApplication, Reference } from '../api/types';
 import { useApplication, useSocle } from '../contexte';
-import { formaterInstant } from '../formats/dates';
 import { texteDeValeur, type Regionalisation } from '../modele/valeurs';
 import { cles } from '../outils';
+import { CorpsDEntree, JournalDesModifications, personneEtQualite } from './Modifications';
 
 export const TAILLE_DE_L_HISTORIQUE = 50;
 
@@ -73,6 +74,34 @@ export function PanneauDHistorique({ entite, id, version, ouvertDOffice = false 
   );
 }
 
+/**
+ * Suivi d'un enregistrement dont la personne lit les modifications : onglets « Historique » (s'il a un cycle de vie)
+ * et « Modifications ». replie : fermé au départ, quand le panneau précède la fiche (maître-détail, assistant).
+ */
+export function PanneauDeSuivi({ entite, id, version, avecHistorique, replie = false }: { entite: Reference; id: string; version?: number; avecHistorique: boolean; replie?: boolean }) {
+  const [ouvert, setOuvert] = useState(false);
+  const onglets = (
+    <Tabs
+      className="df-suivi-onglets"
+      destroyOnHidden
+      items={[
+        ...(avecHistorique ? [{ key: 'historique', label: 'Historique', children: <div className="df-suivi-corps"><JournalDeLEnregistrement entite={entite} id={id} version={version} /></div> }] : []),
+        { key: 'modifications', label: 'Modifications', children: <div className="df-suivi-corps"><JournalDesModifications entite={entite} id={id} version={version} /></div> },
+      ]}
+    />
+  );
+  if (!replie) return <section className="df-historique df-suivi" aria-label={avecHistorique ? 'Historique et modifications' : 'Modifications'}>{onglets}</section>;
+  return (
+    <Collapse
+      className="df-historique"
+      size="small"
+      activeKey={ouvert ? ['suivi'] : []}
+      onChange={(cles) => setOuvert((Array.isArray(cles) ? cles : [cles]).includes('suivi'))}
+      items={[{ key: 'suivi', label: avecHistorique ? 'Historique et modifications' : 'Modifications', children: ouvert ? onglets : null }]}
+    />
+  );
+}
+
 function JournalDeLEnregistrement({ entite, id, version }: { entite: Reference; id: string; version?: number }) {
   const { api, region } = useSocle();
   const { cle, meta } = useApplication();
@@ -96,9 +125,9 @@ function JournalDeLEnregistrement({ entite, id, version }: { entite: Reference; 
           const valeurs = valeursDeLEntree(meta, entite, entree, region);
           return (
             <li key={`${page}-${i}`} className="df-historique-entree" data-kind={entree.kind} data-outcome={entree.outcome}>
-              <span className="df-historique-phrase">{phraseDeLEntree(entree, items)}</span>
-              <span className="df-discret"> — {entree.by.label}{entree.onBehalfOf ? `, en remplacement de ${entree.onBehalfOf.label}` : ''}, le {formaterInstant(entree.at, region.fuseau)}</span>
-              {valeurs.length ? <ul className="df-historique-valeurs">{valeurs.map((v) => <li key={v}>{v}</li>)}</ul> : null}
+              <CorpsDEntree quoi={phraseDeLEntree(entree, items)} quand={entree.at} qualite={personneEtQualite(entree)}>
+                {valeurs.length ? <ul className="df-historique-valeurs">{valeurs.map((v) => <li key={v}>{v}</li>)}</ul> : null}
+              </CorpsDEntree>
             </li>
           );
         })}

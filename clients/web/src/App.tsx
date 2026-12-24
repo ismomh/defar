@@ -34,6 +34,7 @@ dayjs.locale('fr');
 const PageEcran = lazy(() => import('./ecrans/PageEcran').then((m) => ({ default: m.PageEcran })));
 const PageTaches = lazy(() => import('./coquille/Taches').then((m) => ({ default: m.PageTaches })));
 const PageParametres = lazy(() => import('./coquille/Parametres').then((m) => ({ default: m.PageParametres })));
+const PageDesSorties = lazy(() => import('./ecrans/Sorties').then((m) => ({ default: m.PageDesSorties })));
 const PageRemplacements = lazy(() => import('./coquille/Remplacements').then((m) => ({ default: m.PageRemplacements })));
 const PageDesReprises = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDesReprises })));
 const PageDUneReprise = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDUneReprise })));
@@ -179,6 +180,8 @@ function ApplicationDe({ cle }: { cle: string }) {
         { path: 'e/:module/:ecran', element: differee(<PageEcran />) },
         { path: 'e/:module/:ecran/nouveau', element: differee(<PageEcran creation />) },
         { path: 'e/:module/:ecran/:id', element: differee(<PageEcran />) },
+        // Suppressions et exports d'une entité suivie : ouverts depuis le menu de sa liste.
+        { path: 'sorties/:module/:entite', element: differee(<PageDesSorties />) },
         { path: 'taches', element: differee(<PageTaches />) },
         // Paramètres applicatifs : lisibles par tout utilisateur connecté ; l'entrée de menu suit meta.settings.
         { path: 'parametres', element: differee(<PageParametres />) },
