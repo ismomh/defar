@@ -179,6 +179,7 @@ const ecran = (e) => `<section class="w-carte">
 </section>`;
 
 const COLONNES_DROITS = [['acces', 'Accès'], ['operations', 'Opérations'], ['filtre', 'Données visibles'], ['masques', 'Attributs masqués'], ['exceptions', 'Autres exceptions']];
+const colonnesDroits = (suivie) => (suivie ? [COLONNES_DROITS[0], ['modifications', 'Lit les modifications'], ...COLONNES_DROITS.slice(1)] : COLONNES_DROITS);
 const BADGES_ROLE = { ajout: 'Rôle ajouté', suppression: 'Rôle retiré', modification: 'Rôle renommé' };
 const roleLigne = (l, renomme = false) => `${echapper(l.label)}${l.marque && (renomme || l.marque !== 'modification') ? ` ${pastille(MARQUES[l.marque]?.[0] ?? 'neutral', BADGES_ROLE[l.marque] ?? l.marque)}` : ''}`;
 
@@ -201,9 +202,9 @@ function droits(d) {
     ...(m.avecRemplacements ? [`${echapper(l.remplacements?.apres ?? (l.remplacements?.marque ? 'Non' : l.remplacements?.avant) ?? '—')}${l.remplacements?.marque ? ` ${pastille('warning', 'modifié')}` : ''}`] : []),
     ...l.cases.map((c) => (c.marque ? `<strong>${c.apres ? 'Oui' : 'Non'}</strong> ${pastille(c.marque === 'accorde' ? 'success' : 'error', c.marque === 'accorde' ? 'accordé' : 'retiré')}` : c.apres ? 'Oui' : '—')),
   ]))}` : '';
-  const entites = (d.entites ?? []).map((e) => `<p class="w-carte-titre">${echapper(`Droits sur ${e.label}`)}</p>${tableau(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)], e.lignes.map((l) => [
+  const entites = (d.entites ?? []).map((e) => `<p class="w-carte-titre">${echapper(`Droits sur ${e.label}`)}</p>${tableau(['Rôle', ...colonnesDroits(e.suivie).map(([, t]) => t)], e.lignes.map((l) => [
     roleLigne(l),
-    ...COLONNES_DROITS.map(([k]) => {
+    ...colonnesDroits(e.suivie).map(([k]) => {
       if (!l.apres) return `<s>${echapper(l.avant?.[k] ?? '')}</s>`;
       if (!l.changees?.includes(k)) return echapper(l.apres[k] ?? '');
       return `<strong>${echapper(l.apres[k] ?? '')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.avant?.[k] ?? 'aucun droit')}</span>`;

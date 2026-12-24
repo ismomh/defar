@@ -727,7 +727,7 @@ API : `GET /api/automatismes/creation`, `/format` et `/essai`. Tests : `tests/st
 
 *22 décembre 2026.* La revue d'une proposition met devant l'analyste ce qui change un droit, une règle ou une attente, et rejoue les scénarios sur la proposition telle qu'il la compose.
 
-- **À regarder de près.** Les lignes qui portent un changement sensible, une hypothèse, un ajout hors de la demande ou une suppression. Chaque changement sensible se lit par son nom (« Portée élargie »), avec l'avant, l'après, la raison du signalement et, pour une portée ou un droit, l'effet sur le jeu d'essai (« Inès Robert de 4 à 6 »). La liste est fermée (`src/sensibles.js`) : portée, droit, condition ou délai, circuit, attente d'un scénario modifiée, scénario supprimé. Ce que la proposition crée elle-même, une condition durcie ou une étape ajoutée à un circuit ne sont pas signalés.
+- **À regarder de près.** Les lignes qui portent un changement sensible, une hypothèse, un ajout hors de la demande ou une suppression. Chaque changement sensible se lit par son nom (« Portée élargie »), avec l'avant, l'après, la raison du signalement et, pour une portée ou un droit, l'effet sur le jeu d'essai (« Inès Robert de 4 à 6 »). La liste est fermée (`src/sensibles.js`) : portée, droit, condition ou délai, circuit, trace des modifications retirée, attente d'un scénario modifiée, scénario supprimé. Ce que la proposition crée elle-même, une condition durcie ou une étape ajoutée à un circuit ne sont pas signalés.
 - **Autres changements.** Une ligne chacun, « Garder » ou « Écarter », et « Tout garder », qui ne touche jamais les lignes à regarder de près.
 - **Aucun choix n'est fait d'avance.** Tant qu'il en reste un à faire, on ne peut ni ajouter au brouillon ni écrire dans le projet. Écarter une ligne écarte celles qui en dépendent, et la page le dit.
 - **Scénarios.** Premier onglet du détail : combien réussissent, ceux qui ne passent plus (étape, attendu, obtenu, et un lien vers le choix qui en est la cause), les nouveaux avec leurs étapes, ceux qui échouaient déjà. La cause est le premier choix qui, inversé seul, fait repasser le scénario ; sans choix unique, aucune cause n'est donnée. Si les choix laissent le modèle incomplet, la page nomme les erreurs et le choix à revoir.
@@ -746,6 +746,15 @@ Une seule action s'exécute à la fois. À distance (Studio Web), elle peut dure
 - **Rôle** (fiche d'un rôle de module) : « Peut nommer un remplaçant pour un approbateur absent du module » (`confierRemplacements`, `retirerRemplacements`), proposé dès qu'un circuit du module admet un remplacement. Un rôle réservé à une structure ou de portée restreinte ne peut pas le recevoir, et la fiche le dit. La matrice du module montre une colonne « Remplacements » quand un rôle les gère.
 - **Revue** : admettre un remplacement, l'élargir à tout utilisateur ou en confier la gestion à un rôle est signalé comme sensible (`src/sensibles.js`) ; le retirer d'un circuit ne l'est pas.
 - Le remplaçant d'une personne donnée ne se déclare jamais dans le studio : c'est un geste de l'application.
+
+### Trace des modifications (maquette UX-J)
+
+Réglages du journal des modifications ([`conception-journal-probant.md`](conception-journal-probant.md)), sans JSON :
+
+- **Fiche d'un objet.** Le bloc « Trace des modifications » porte la case « Garder la trace des modifications ». Un objet contenu dans un objet suivi le dit et y renvoie. Quand la case est retirée alors que des rôles ont encore le droit de lire, la page dit que les entrées écrites restent en base mais ne se lisent plus.
+- **Colonne « Au journal »** des attributs et des relations d'un objet suivi : « Avant et après », ou « Dire seulement qu'il a changé » (`historyValues: false`). « — » pour une valeur calculée, un dépôt sans relecture et les lignes.
+- **Droits d'un module.** Sur un objet suivi, la colonne « Lit les modifications » porte la case du droit et ce qu'il donne : « Oui, pour ce qu'il voit », ou « Oui, avec les suppressions et les exports » pour un rôle sans filtre et sans limite de structure. La même case est dans l'accès d'un rôle à l'objet.
+- **Revue.** « Trace retirée » est un changement sensible, dit pour l'objet et pour ses lignes ; donner la lecture des modifications est un « Droit élargi ».
 
 ## Ordre de réalisation proposé
 

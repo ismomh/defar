@@ -11,6 +11,7 @@ import { attenteChangee } from './etapes-scenario.js';
 import { guillemets, enumerer, lecteurEspace, libelles } from './lieux.js';
 import { lireExpression, REPLI_EXPRESSION } from './maquettes/lecture.js';
 import { lecteurAvecCatalogue, texteCondition, texteCourtPortee, texteChemin, textePortee } from './phrases-cloisonnement.js';
+import { entitesSuivies } from './validateur-execution.js';
 import { dureeLisible, phrasesDuScenario } from './studio/phrases-scenario.js';
 
 const cle = (x) => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)) ?? '';
@@ -31,6 +32,7 @@ const ETIQUETTES = {
   valeur: { autre: 'Valeur modifiée' },
   circuit: { plus: 'Circuit allégé', moins: 'Circuit modifié', autre: 'Circuit modifié' },
   attente: { autre: 'Attente modifiée' },
+  trace: { moins: 'Trace retirée' },
   scenario: { moins: 'Vérification retirée' },
 };
 
@@ -134,6 +136,9 @@ function sensDesDroits(a, b) {
   return plus && moins ? 'autre' : plus ? 'plus' : moins ? 'moins' : egal(p.membres, q.membres) ? null : 'autre';
 }
 
+/** Deux droits qui ne diffèrent que par la lecture du journal des modifications. */
+const seulLeJournal = (p, q) => p.history !== q.history && p.rang === q.rang && ['create', 'update', 'delete'].every((k) => p[k] === q[k]) && egal(p.membres, q.membres) && egal(p.filtre, q.filtre);
+
 function roles(c, module, a, b, depart, sortir) {
   const { L } = c.apres;
   const ailleurs = (sorte, n) => {
@@ -171,7 +176,7 @@ function roles(c, module, a, b, depart, sortir) {
       const dire = (d, x) => (d === undefined ? 'Aucun accès.' : phrase(decrireDroits(x.L, module, e, typeof d === 'string' ? { access: d } : d)));
       const objetDit = guillemets(L.entite(module, e));
       const [p, q] = [droitsDeplies(ea[e]), droitsDeplies(eb[e])];
-      const verbe = !q.lire ? 'ne voit plus' : !p.lire && !(q.create || q.update || q.delete) ? 'peut voir' : sens === 'plus' && ['create', 'update', 'delete'].some((k) => q[k] && !p[k]) ? 'peut modifier' : !egal(p.filtre, q.filtre) && sens !== 'autre' ? (sens === 'plus' ? 'voit davantage de' : 'voit moins de') : sens === 'plus' ? 'peut faire plus sur' : sens === 'moins' ? 'peut faire moins sur' : 'n\'a plus les mêmes droits sur';
+      const verbe = !q.lire ? 'ne voit plus' : !p.lire && !(q.create || q.update || q.delete) ? 'peut voir' : sens === 'plus' && ['create', 'update', 'delete'].some((k) => q[k] && !p[k]) ? 'peut modifier' : seulLeJournal(p, q) ? (q.history ? 'lit les modifications de' : 'ne lit plus les modifications de') : !egal(p.filtre, q.filtre) && sens !== 'autre' ? (sens === 'plus' ? 'voit davantage de' : 'voit moins de') : sens === 'plus' ? 'peut faire plus sur' : sens === 'moins' ? 'peut faire moins sur' : 'n\'a plus les mêmes droits sur';
       sortir({ nature: 'droit', sens, titre: `${quel} ${verbe} ${objetDit}`, avant: dire(ea[e], c.avant), apres: dire(eb[e], c.apres), pourquoi: sens === 'plus' ? 'Des personnes pourront faire ce qu\'elles ne pouvaient pas.' : sens === 'moins' ? 'Des personnes ne pourront plus faire ce qu\'elles faisaient.' : 'Ce que ces personnes peuvent faire change dans les deux sens.', ref });
     }
     if (Boolean(ra.replacements) !== Boolean(rb.replacements)) {
@@ -221,11 +226,19 @@ const CONTROLES = [
 ];
 
 function domaine(c, module, a, b, depart, sortir) {
+  const [suiviesAvant, suiviesApres] = [entitesSuivies(a), entitesSuivies(b)];
   for (const [nom, ea] of Object.entries(objet(a?.entities))) {
     const eb = objet(b?.entities)[nom];
     if (eb === undefined || !objet(depart?.entities)[nom]) continue; // objet supprimé : signalé comme suppression
     const ref = { sorte: 'entite', module, nom };
     const quel = guillemets(c.apres.L.entite(module, nom));
+    // Un objet qui n'est plus suivi, par son propre réglage ou parce que l'objet qui le contient ne l'est plus.
+    if (suiviesAvant.has(nom) && !suiviesApres.has(nom)) {
+      const contenu = !ea?.behaviors?.history;
+      sortir({ nature: 'trace', sens: 'moins', titre: `Les modifications de ${quel} ne sont plus suivies`,
+        avant: contenu ? 'Chaque modification laisse une trace, avec l\'objet qui le contient.' : 'Chaque modification laisse une trace, lignes comprises.',
+        apres: 'Plus aucune trace. Celles déjà écrites ne se lisent plus.', pourquoi: 'On ne saura plus qui a changé quoi, ni quelles étaient les valeurs d\'avant.', ref });
+    }
     const [sa, sb] = [ea?.behaviors?.dataScope, eb?.behaviors?.dataScope];
     if (!egal(sa, sb)) {
       const dire = (s, x) => (s === undefined ? 'Visible sans tenir compte des structures.' : phrase(`chacun voit ce que sa portée couvre, suivant ${texteChemin(x.lire, module, nom, s)}`));

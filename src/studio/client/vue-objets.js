@@ -9,7 +9,7 @@ import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienCellule, lienElement,
   ligneObjet, listeEtFiche, listeLiens, modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
-import { ficheEnumeration, surfacesEntite, surfacesModule } from './surfaces-objets.js';
+import { caseAuJournal, ficheEnumeration, surfacesEntite, surfacesModule } from './surfaces-objets.js';
 
 /** Module dont la vue montre le résumé, ou dont le groupe est ouvert : celui de l'élément, sinon le premier qui a `avec`. */
 export function moduleCourant(r, avec = () => true) {
@@ -104,9 +104,11 @@ export function ficheEntite(f, membre) {
     const n = s && a.liste.sorte !== 'reference' ? listeDe(a) : null;
     return n ? lienCellule({ sorte: 'enumeration', module: f.module, nom: n }, texte) : cellule(texte);
   };
-  const attributs = (f.attributs ?? []).map((a) => `    ${marque(a)}${nomMembre(a)} | ${cellule(a.type ?? '—')} | ${a.obligatoire ? 'oui' : '—'} | ${valeurs(a)}`);
+  const journal = Boolean(s && f.suivi?.suivie);
+  const auJournal = (a) => (journal ? ` | ${caseAuJournal(f, a.nom)}` : '');
+  const attributs = (f.attributs ?? []).map((a) => `    ${marque(a)}${nomMembre(a)} | ${cellule(a.type ?? '—')} | ${a.obligatoire ? 'oui' : '—'} | ${valeurs(a)}${auJournal(a)}`);
   const versRelation = (x) => (x.cible ? lienCellule({ sorte: 'entite', module: x.cible.module, nom: x.cible.entite }, x.type ?? x.vers) : cellule(x.type ?? x.vers ?? '—'));
-  const relations = (f.relations ?? []).map((x) => `    ${marque(x)}${nomMembre(x)} | ${versRelation(x)} | ${x.obligatoire ? 'oui' : '—'}`);
+  const relations = (f.relations ?? []).map((x) => `    ${marque(x)}${nomMembre(x)} | ${versRelation(x)} | ${x.obligatoire ? 'oui' : '—'}${auJournal(x)}`);
   // Avec les surfaces, les contraintes ont leur propre liste (phrase, message, retirer) : ici les seules règles.
   const regles = (f.regles ?? []).filter((x) => !s || x.sorte !== 'contrainte');
   // En clair : module, liste de référence, attribut d'affichage par son libellé ; les noms techniques dans le détail replié.
@@ -120,13 +122,14 @@ ${enteteFiche(f.label, echapper(sousTitre), `<div class="studio-actions-fiche">$
 ${noms}
 ${s ? `${s.tete}${s.membre}${s.proprietes}` : ''}
 <h3>Attributs</h3>
-<wf-table columns="Attribut|Type|Obligatoire|Valeurs possibles" empty="Aucun attribut" data-attributs>
+<wf-table columns="Attribut|Type|Obligatoire|Valeurs possibles${journal ? '|Au journal' : ''}" empty="Aucun attribut" data-attributs>
 ${attributs.join('\n')}
 </wf-table>
 ${relations.length ? `<h3>Relations</h3>
-<wf-table columns="Relation|Vers|Obligatoire" data-relations>
+<wf-table columns="Relation|Vers|Obligatoire${journal ? '|Au journal' : ''}" data-relations>
 ${relations.join('\n')}
 </wf-table>` : ''}
+${journal ? '<p class="studio-petit" data-note-journal>« Dire seulement qu\'il a changé » convient à un texte qui peut contenir une raison personnelle : santé, famille, sanction.</p>' : ''}
 ${f.catalogue ? '' : `<h3>Ce qui la valide</h3>
 <p class="studio-petit">Contraintes du domaine et règles de validation, appliquées d'office à chaque création ou modification.</p>
 ${s ? `<h4>Contraintes</h4>${s.contraintes}${regles.length ? '<h4>Règles de validation</h4>' : ''}` : ''}

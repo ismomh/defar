@@ -37,6 +37,12 @@ const attr = (v) => echapper(JSON.stringify(v));
 export const SEUIL_RECHERCHE = 20;
 
 /**
+ * Fragment HTML posé dans une case de wf-table, sur une ligne : le séparateur de cellule est échappé dans le texte
+ * seulement (wf-table ne coupe pas dans une balise, et n'y retire pas l'échappement : une liste d'options en garderait).
+ */
+export const enCellule = (html) => html.replace(/\n/g, ' ').replace(/<[^>]*>|\|/g, (m) => (m === '|' ? '\\|' : m));
+
+/**
  * Champ d'une fiche (composant « Champ ») : un wf-input, wf-select ou wf-checkbox avec son libellé métier.
  * - type : texte, zone (plusieurs lignes), nombre, case, choix ;
  * - cle : clé stable du champ dans la page (focus rendu après un redessin, message d'erreur) ;

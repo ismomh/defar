@@ -105,7 +105,7 @@ Ajout additif au contrat : les entrées déjà écrites n'ont pas de `roles`, et
 2. Journal dans la référence : `history` et `historyValues`, droit de lecture, routes, scénarios. **Fait** ([`execution.md`](execution.md), « Journal des modifications »).
 3. Journal dans `spring-react`, avec la ligne de refus et l'entrée d'export ; famille `journal` ; bon. **Fait** ([`cibles/spring-react.md`](cibles/spring-react.md), « Journal des modifications »).
 4. Maquette UX-J, **validée par Ismaël le 24 décembre 2026** : onglet « Modifications » d'une fiche, « en qualité de » dans l'historique, case et droit dans le studio.
-5. Écrans du client : **faits** ([`client-web.md`](client-web.md), « Modifications » ; `entityChanges` de `/api/meta/app` dit qui lit les suppressions et les exports). Restent ceux du studio, puis `rh-socle`.
+5. Écrans du client : **faits** ([`client-web.md`](client-web.md), « Modifications » ; `entityChanges` de `/api/meta/app` dit qui lit les suppressions et les exports). Écrans du studio : **faits** ([`studio.md`](studio.md), « Trace des modifications »). Reste `rh-socle`.
 
 Les étapes 1 à 3 touchent les mêmes fichiers que le remplacement d'un approbateur (DA-32) : elles suivent sa fusion.
 
@@ -115,7 +115,7 @@ Précisions prises en réalisant les étapes 2 et 3 :
 - Une création n'écrit pas ses valeurs, une suppression garde les dernières si l'enregistrement disparaît.
 - La clé et le libellé d'un enregistrement sont tus s'ils donneraient à lire une valeur tue.
 - La mise à jour d'une application d'une version à la suivante n'écrit rien au journal.
-- Donner ou retirer le droit de lire le journal est un changement sensible, signalé à la revue. Cesser de suivre un objet ne l'est pas encore : à traiter avec les écrans du studio (étape 5).
+- Donner ou retirer le droit de lire le journal est un changement sensible, signalé à la revue. Cesser de suivre un objet l'est aussi (« Trace retirée »), pour l'objet et pour ses lignes.
 - Le coût a été mesuré au banc de charge ([`tenue-en-charge.md`](tenue-en-charge.md), section 5 ter) : environ 1 ms par écriture suivie, et 105 Mo par an pour 100 000 demandes.
 
 Trois choix engagent le plus :

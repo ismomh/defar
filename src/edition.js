@@ -1486,7 +1486,7 @@ const OPERATIONS = {
   },
 
   // ---- Droits d'un rôle existant sur une entité : accès, exceptions par attribut, filtre, création…
-  modifierDroits(espace, { module, role, entite: nomEntite, acces, attributs, filtre, creation, modification, suppression }) {
+  modifierDroits(espace, { module, role, entite: nomEntite, acces, attributs, filtre, creation, modification, suppression, modifications }) {
     const r = roles(espace, module).roles[role];
     if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`);
     const e = entite(espace, module, nomEntite);
@@ -1516,6 +1516,15 @@ const OPERATIONS = {
       else if (valeur === false) { if (d.access !== 'write') echec(`retirer ${{ create: 'la création', update: 'la modification', delete: 'la suppression' }[cle]} n'a de sens qu'avec l'accès write`); d[cle] = false; } else echec(`« ${cle} » vaut true, false ou null`);
     }
     if (d.access !== 'write') for (const cle of ['create', 'update', 'delete']) delete d[cle];
+    // Lecture du journal des modifications (docs/conception-journal-probant.md, J6) : ne s'écrit que pour l'accorder.
+    if (modifications !== undefined) {
+      if (modifications === true) {
+        if (d.access === 'none') echec(`lire les modifications de « ${nomEntite} » n'a de sens qu'avec un accès à l'objet (read ou write)`);
+        d.history = true;
+      } else if (modifications === null || modifications === false) delete d.history;
+      else echec('« modifications » vaut true, false ou null');
+    }
+    if (d.access === 'none') delete d.history;
     const court = Object.keys(d).length === 1;
     (r.entities ??= {})[nomEntite] = court ? d.access : d;
   },
