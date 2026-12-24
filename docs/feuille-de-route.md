@@ -31,7 +31,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 |---|---|---|
 | **A. Mise à jour** | L3, étapes 1 à 6 (**fait**) | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3, **fait**) → délais par étape (**fait**) → lignes répétées (**fait**) | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
-| **C. Écrans des applications** | L5-2 (**fait**) → thème d'organisation (**fait**) → L5-3 (**fait**) → sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
+| **C. Écrans des applications** | L5-2 (**fait**) → thème d'organisation (**fait**) → L5-3 (**fait**) → sélection de lignes (21, **conçue**, [`conception-actions-groupees.md`](conception-actions-groupees.md), DA-36 ; maquette à valider) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
 | **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | **fait** : versions du socle et du client, manifeste, Compose et HTTPS, restauration, supervision (DA-27) → tests de panne des événements (DA-11), **après A** | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | **fait** (DA-31) | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
@@ -51,7 +51,7 @@ Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système 
 |---|---|---|
 | Studio Web (L7) | un serveur et deux noms d'adresse ; la clé de sa console Claude s'il veut l'assistant partagé, posée sur le serveur, jamais dans un message | la mise en ligne, pas les travaux |
 
-L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
+L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)). **À valider :** UX-M, qui la complète pour la sélection de lignes ([`design/maquettes/UX-M/`](design/maquettes/UX-M/README.md)).
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
 
