@@ -1,0 +1,23 @@
+# Polissage des écrans du studio
+
+Suivi du travail demandé par Ismaël le 26 décembre 2026 : polir tous les écrans du studio et du Studio Web avec le skill Impeccable (`.claude/skills/impeccable`, commande `polish`), sans refaire le design. Le système Atelier ([`systeme-atelier/`](systeme-atelier/README.md)) l'emporte sur le skill. Ni la structure, ni la navigation, ni les couleurs, ni la police, ni la logique, ni les droits, ni les données, ni l'API ne changent.
+
+Chaque écran est vu avant et après en clair et en sombre à 1360 et 1024 px, et à 390 px (téléphone). Les planches avant/après sont dans [`docs/captures/polissage/`](../captures/polissage/).
+
+## Avancement
+
+| Lot | Écrans | État |
+|---|---|---|
+| 1 | Connexion (et refus), invitation, mot de passe, mes projets, nouveau projet, importer, projet introuvable | fait |
+| 2 | Administration : personnes, projets, limites, assistant, journal, retrait | à faire |
+| 3 | Cadre commun (barre, menu), vue d'ensemble, besoin, application, membres, recherche | à faire |
+| 4 | Objets gérés, fiche d'un objet, fonctionnalités et règles, cycles de vie, droits, matrice d'un module, expliquer un droit | à faire |
+| 5 | Écrans, créer un écran, automatismes, documents, reprises, structures, paramètres | à faire |
+| 6 | Jeu d'essai, données d'essai, scénarios, anomalies, assistant | à faire |
+| 7 | Propositions, revue, brouillon, relecture, publier, versions, bon de livraison, mise en service | à faire |
+
+## Choix faits
+
+Quand un choix était ambigu, l'option la plus discrète a été prise.
+
+- **Lot 1.** Un bouton sans contour, premier de son groupe, aligne son texte sur la colonne ; son fond de survol la déborde. Le titre d'une section de l'import passe à 15 px, la taille `heading` du système. Sur téléphone, toute commande a 44 px de haut.

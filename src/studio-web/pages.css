@@ -11,9 +11,10 @@
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 400 13px/19px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 13px/19px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
-h1 { font-size: 26px; line-height: 31px; font-weight: 600; letter-spacing: -0.02em; }
+h1 { font-size: 26px; line-height: 31px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+p { text-wrap: pretty; }
 a { color: var(--link); text-underline-offset: 2px; }
 svg { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .marque { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -27,16 +28,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Connexion, mots de passe et messages : une carte au milieu de la page. */
 body.entree { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 32px 20px; background: var(--surface-sidebar); }
-.carte { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; padding: 36px 32px; background: var(--bg); border: 1px solid var(--hairline); border-radius: 12px; }
+.carte { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 440px; padding: 36px 32px; background: var(--bg); border: 1px solid var(--hairline); border-radius: 12px; }
 .titre { display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
-.titre h1 { margin-top: 10px; overflow-wrap: normal; }
-.entree form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.titre { margin-bottom: 8px; }
+.titre p { text-wrap: balance; }
+.titre h1 { margin-top: 8px; overflow-wrap: normal; }
+.entree form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
 .entree input[readonly] { background: var(--surface-muted); border-color: var(--control-border); color: var(--ink-tertiary); }
 .aide { color: var(--ink-secondary); }
 .note { padding: 12px 16px; border: 1px solid var(--hairline); border-radius: 9px; background: var(--surface-muted); color: var(--removed); }
 .note.est-neutre { color: var(--ink); }
 .entree button, .bouton { display: flex; align-items: center; justify-content: center; width: 100%; height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 7px; font-weight: 500; text-decoration: none; }
-.entree button { margin-top: 6px; background: var(--accent); color: var(--on-accent); }
+.entree button { margin-top: 8px; background: var(--accent); color: var(--on-accent); }
 .entree button:hover { opacity: 0.9; }
 .entree button:disabled { background: var(--surface-control); color: var(--ink-secondary); opacity: 1; cursor: not-allowed; }
 .bouton { border-color: var(--control-border); background: var(--bg); color: var(--ink); }
@@ -64,6 +67,8 @@ a.marque:hover, .compte[open] summary, .compte summary:hover { background: var(-
 .b.est-accent:hover { opacity: 0.9; }
 .b.est-nu { border-color: transparent; background: transparent; }
 .b.est-nu:hover { background: var(--surface-control); }
+/* Seul sur sa ligne, un bouton nu aligne son libellé sur la colonne, pas son fond. */
+.gestes > .b.est-nu:first-child, .gestes > [hidden]:first-child + .b.est-nu { margin-left: -14px; }
 .boite { border: 1px solid var(--hairline); border-radius: 12px; background: var(--bg); }
 .lab { font-size: 11px; line-height: 14px; font-weight: 600; color: var(--ink-secondary); }
 .det { color: var(--ink-secondary); }
@@ -117,6 +122,9 @@ a.marque:hover, .compte[open] summary, .compte summary:hover { background: var(-
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 8px; font-weight: 500; }
 .choix { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; font-weight: 400; cursor: pointer; }
+.choix:not(.est-nue):hover { background: var(--surface-muted); }
+.choix:first-of-type { border-radius: 11px 11px 0 0; }
+.choix:last-of-type { border-radius: 0 0 11px 11px; }
 .choix + .choix { border-top: 1px solid var(--hairline); }
 .choix input { flex-shrink: 0; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
 .choix span span { display: block; }
@@ -129,7 +137,12 @@ form:has(input[name="depart"]):not(:has(input[value="importe"]:checked)) .import
   .tab { display: none; }
   .cartes { display: block; }
   .cherche { flex-basis: 100%; }
-  .studio .cherche input, .reprise .b { height: 44px; }
+  /* Doigt : 44 px de haut (système Atelier), sans rien changer sur ordinateur. */
+  .studio .cherche input, .reprise .b, .entree input, .entree button, .bouton, .etroite .champ input { height: 44px; }
+  .titre-page .b, .etat .b, .rien .b { min-height: 44px; }
+  a.marque, .compte summary { height: 44px; }
+  .compte summary { min-width: 44px; justify-content: flex-end; }
+  .menu a, .menu button { min-height: 44px; }
   .reprise .b { flex-grow: 1; }
 }
 
@@ -167,7 +180,7 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
 }
 
 /* Import d'un projet exporté. */
-[data-differences] h2 { font-size: 15px; line-height: 20px; font-weight: 600; }
+[data-differences] h2, .etroite .groupe > h2 { font-size: 15px; line-height: 20px; font-weight: 600; }
 [data-avec-script] { border-top: 1px solid var(--hairline); }
 .depot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 24px; border: 1px dashed var(--field-border); border-radius: 12px; }
 .depot.est-survole { border-color: var(--accent); background: var(--surface-muted); }
