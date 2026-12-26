@@ -173,6 +173,7 @@ test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé,
     // La réponse du mandataire à la place du studio vaut une panne ; un geste qui n'est pas sûr n'est pas refait.
     let envois = 0;
     await page.route('**/api/maquettes', (r) => { envois += 1; return r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Le studio est indisponible</h1>' }); });
+    await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/ecrans`);
     await page.getByRole('button', { name: 'Maquettes' }).click();
     await page.getByText(/Le studio n'a pas répondu/i).waitFor();
     assert.equal(envois, 1);

@@ -51,7 +51,7 @@ export function vueStructures() {
         html: ligneObjet({
           element: { sorte: 'structure', nom: x.cle },
           titre: x.libelle,
-          detail: [x.niveauLabel, x.parent ? `sous ${m.get(x.parent)?.libelle ?? x.parent}` : 'racine', x.personas.length ? pluriel(x.personas.length, 'persona') : ''].filter(Boolean).join(' · '),
+          detail: [x.niveauLabel, x.parent ? `sous ${m.get(x.parent)?.libelle ?? x.parent}` : 'racine', x.personas.length ? pluriel(x.personas.length, 'personne') : ''].filter(Boolean).join(' · '),
           actif: x.cle === cle,
           data: ` data-profondeur="${x.profondeur}" style="--profondeur: ${Number(x.profondeur) || 0}"`,
         }),
@@ -93,8 +93,8 @@ ${enteteFiche(x.libelle, echapper([x.cle, x.niveauLabel && `niveau « ${x.niveau
 </dl>
 <h3>Rôles réservés</h3>
 ${reserves || herites ? `<ul class="studio-liens" data-roles-reserves>${reserves}${herites}</ul>` : '<p class="studio-petit">Aucun rôle n\'est réservé à cette structure.</p>'}
-<h3>${echapper(x.personas.length ? `Personas rattachés (${x.personas.length})` : 'Personas rattachés')}</h3>
-${x.personas.length ? voirEnTantQue(s, x.personas) : '<p class="studio-petit">Aucun persona du jeu d\'essai n\'y est rattaché.</p>'}
+<h3>${echapper(x.personas.length ? `Personnes rattachées (${x.personas.length})` : 'Personnes rattachées')}</h3>
+${x.personas.length ? voirEnTantQue(s, x.personas) : '<p class="studio-petit">Aucune personne du jeu d\'essai n\'y est rattachée.</p>'}
 </div>`;
 }
 
@@ -102,11 +102,11 @@ function resumeStructures(s) {
   const inconnues = s.clesInconnues?.length
     ? `<wf-alert variant="warning" title="Clés de structure inconnues">${echapper(`Des rôles sont réservés à des structures absentes du jeu d'essai : ${s.clesInconnues.map((x) => `${x.label} (${libelleModule(x.module)}) réservé à ${x.structure}`).join(' ; ')}.`)}</wf-alert>` : '';
   const sans = s.sansRattachement?.length
-    ? `<p class="studio-petit" data-sans-rattachement>${echapper(`Personas sans rattachement : ${s.sansRattachement.map((id) => s.personas?.[id] ?? id).join(' ; ')}.`)}</p>` : '';
+    ? `<p class="studio-petit" data-sans-rattachement>${echapper(`Personnes sans rattachement : ${s.sansRattachement.map((id) => s.personas?.[id] ?? id).join(' ; ')}.`)}</p>` : '';
   const ids = Object.keys(s.personas ?? {});
   return `<div class="studio-fiche" data-resume-structures>
-${enteteFiche('Structures', echapper(`${pluriel(s.structures.length, 'structure')} · entité ${s.organisation?.entite ?? '—'} · jeu d'essai`))}
-<p class="studio-petit">L'arbre vient du jeu d'essai, tel que le moteur de référence le lit. Choisissez une structure pour voir ses rôles réservés et ses personas, ou un persona pour voir sa structure et la portée de chacun de ses rôles.</p>
+${enteteFiche('Structures', echapper(`${pluriel(s.structures.length, 'structure')} · objet ${s.organisation?.entite ?? '—'} · jeu d'essai`))}
+<p class="studio-petit">L'arbre vient du jeu d'essai, tel que le moteur de référence le lit. Choisissez une structure pour voir ses rôles réservés et ses personnes, ou une personne pour voir sa structure et la portée de chacun de ses rôles.</p>
 ${inconnues}
 ${sans}
 ${ids.length ? `<h3>Voir en tant que</h3>\n${voirEnTantQue(s, ids)}` : ''}

@@ -501,13 +501,14 @@ describe('studio : vue des automatismes', () => {
       // chacun et les réactions aux événements ; la fiche d'un automatisme montre son JSON en dépliant.
       await page.goto(`${studio.adresse}#/modele/automatismes`);
       await page.locator('[data-automatismes-module]').waitFor();
-      assert.equal(await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]').count(), 2);
+      // Deux traitements, et les quatre réactions du module dans leur groupe.
+      assert.equal(await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]').count(), 6);
       assert.equal(await page.locator('[data-automatismes-module] > li').count(), 2);
       const lien = page.locator('wf-sidebar .wf-sidebar-link', { hasText: 'Automatismes' });
-      assert.equal((await lien.locator('.wf-sidebar-badge').textContent()).trim(), '2');
+      assert.equal((await lien.locator('.wf-sidebar-badge').textContent()).trim(), '6');
       assert.match(await page.locator('[data-automatisme-module="conges:saisir-demandes:classement"] [data-phrase]').textContent(), /^Chaque nuit à 02:00 \(heure de Dakar\)/);
       assert.equal(await page.locator('[data-reactions] li').count(), 1);
-      await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]', { hasText: 'SIRH' }).click();
+      await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]', { hasText: 'SIRH de la direction' }).click();
       await page.waitForFunction(() => location.hash === '#/modele/automatismes/conges/valider-demandes/sirh');
       await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"]').waitFor();
       // Le JSON est replié : visible seulement une fois le dépliant ouvert.

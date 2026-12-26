@@ -449,6 +449,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-13, P-14, P-20 ; aucun n'est modifié.
 - **Preuves attendues :** section 6 de la conception.
 
+### DA-37 — Revue d'ensemble du studio
+- **Statut :** **demandée par Ismaël le 26 déc. 2026** (analyser, recommander, appliquer, mettre en ligne) ; choix de détail **par délégation**, réalisée le même jour ([studio](../studio.md#revue-densemble-26-décembre-2026)).
+- **Contexte :** écrans ajoutés chantier après chantier ; fonctions en double (maquettes, capacités), fonctionnalités sans entrée de menu, projet vide sans guide hors du Studio Web.
+- **Options :** pour les maquettes : (a) les garder dans la barre ; (b) les retirer ; (c) les ranger avec les écrans. Pour le menu : (a) ajouter des entrées ; (b) le regrouper selon le travail.
+- **Recommandation et raison :** (c), « Essayer » et l'aperçu « Vu par » couvrant la vérification, les maquettes servant encore à montrer ou à imprimer ; (b), qui suit l'ordre décrire, vérifier, changer, livrer.
+- **Conséquences :** studio seulement ; ni le modèle, ni le contrat des applications, ni les droits ne changent ; aucune opération typée nouvelle.
+- **Principes :** aucun n'est modifié.
+- **Preuves :** tests du studio et du Studio Web, cibles du studio à l'échelle tenues.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

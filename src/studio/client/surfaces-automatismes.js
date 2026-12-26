@@ -5,7 +5,7 @@
 // L'adresse et le mot de passe d'un service ne se saisissent pas ici : l'exploitant les règle à l'installation.
 import { appeler } from './api.js';
 import { echapper } from './commun.js';
-import { etat } from './etat.js';
+import { etat, sansAssistant } from './etat.js';
 import { cleFiche } from './modele.js';
 import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, derivations, enLecture, formulaire, statutSaisie, valeurDuPanneau } from './saisie.js';
 
@@ -348,7 +348,7 @@ const nonActivee = (titre, texte, element, op) => `<wf-alert variant="info" titl
 function creerTraitement(c, element) {
   const absente = activation(c, c.module, 'planification');
   if (absente) return nonActivee('Les traitements planifiés ne sont pas activés', 'Les activer ajoute le module « Planification » au projet. Rien ne change tant qu\'aucun traitement n\'est créé.', element, absente);
-  if (!c.fonctionnalites.length) return '<p class="studio-petit">Ce module n\'a pas encore de fonctionnalité : ajoutez-en une dans « Fonctionnalités et règles ».</p>';
+  if (!c.fonctionnalites.length) return '<p class="studio-petit">Ce module n\'a pas encore de fonctionnalité : ajoutez-en une dans <a href="#/modele/regles">Fonctionnalités</a>.</p>';
   const id = `automatisme-nouveau:traitement:${c.module}`;
   const v = (nom, defaut = null) => valeurDuPanneau(id, nom, defaut);
   // Un objet sans condition nommée n'est pas proposé : un traitement dit toujours quels enregistrements il retient.
@@ -391,8 +391,8 @@ function creerService(c, element, boutonProposer) {
   const absente = activation(c, c.module, 'integrations');
   if (absente) return nonActivee('Les services externes ne sont pas activés', 'Les activer ajoute le module « Intégrations » au projet. Rien ne change tant qu\'aucun service n\'est décrit.', element, absente);
   const m = c.modules.find((x) => x.nom === c.module);
-  return `<section class="studio-automatisme-section" data-creation-service><h2>Avec l'assistant</h2>
-<p>Un service se décrit par son contrat, un fichier OpenAPI remis par celui qui le fournit. L'assistant l'importe et prépare les appels ; vous relisez le tout avant de le garder.</p>
+  return `<section class="studio-automatisme-section" data-creation-service><h2>${sansAssistant() ? 'Par son contrat' : 'Avec l\'assistant'}</h2>
+<p>Un service se décrit par son contrat, un fichier OpenAPI remis par celui qui le fournit. ${sansAssistant() ? 'Son import passe par l\'assistant, qui n\'est pas installé sur ce studio.' : 'L\'assistant l\'importe et prépare les appels ; vous relisez le tout avant de le garder.'}</p>
 <p class="studio-petit">L'adresse et le mot de passe du service ne se donnent jamais ici : l'exploitant les règle à l'installation.</p>
 <div class="studio-actions">${boutonProposer({ ...element, libelle: `Module ${m?.label ?? c.module}` })}</div></section>`;
 }

@@ -244,6 +244,10 @@ function resumerPourLaPage(espace, session, analyse, empreinte, bon = null) {
   const brouillon = session.brouillon();
   // Annuler et refaire de l'étape « Saisies directes » en cours (sans les lignes du journal).
   const saisies = brouillon ? (({ etape, annuler, refaire }) => ({ etape, annuler, refaire }))(session.journalDesSaisies({ empreinte })) : null;
+  const manques = [
+    ...(app.menu?.length ? [] : ['menu']), ...(app.auth ? [] : ['connexion']),
+    ...(Object.keys(espace.fichiers.get('trial.json')?.personas ?? {}).length ? [] : ['personnes']),
+  ];
   return {
     cible: session.cible(),
     brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom, ouvert: brouillon.ouvert, propositions: brouillon.propositions, etapes: (brouillon.etapes ?? []).filter((e) => e.statut !== 'annulée').length, saisies } : null,
@@ -254,6 +258,8 @@ function resumerPourLaPage(espace, session, analyse, empreinte, bon = null) {
       aConfirmer: (exigences.assumptions ?? []).filter((h) => (h.status ?? 'toConfirm') === 'toConfirm').length,
     } : null,
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
+    // Ce qui manque pour que l'application s'ouvre et s'essaie (« Par où commencer ») ; absent quand rien ne manque.
+    ...(manques.length ? { manques } : {}),
     empreinte,
     // Dernier bon de livraison (bon.js) : présent seulement si le projet en a un, ou si une fabrication est en cours.
     ...(bon ? { bon } : {}),
@@ -980,7 +986,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (!choix.scenarios.some((s) => s.id === choisi.scenario)) throw new ErreurHttp(422, `le scénario « ${choisi.scenario} » n'est pas un scénario ordinaire qui crée un enregistrement de l'objet du document`, { code: 'scenario-non-propose' });
     const contexte = await contexteDExecution(espace, catalogue);
     if (!contexte.valide) return { choix, choisi, rendu: { ok: false, raison: `le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : il ne peut pas être exécuté` } };
-    if (!contexte.implementations) return { choix, choisi, rendu: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucun persona' } };
+    if (!contexte.implementations) return { choix, choisi, rendu: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucune personne' } };
     const rendu = await rendreALaFinDuScenario(contexte, { document: `${module}:${nom}`, scenario: choisi.scenario, enregistrement: choisi.enregistrement, persona: choisi.persona }, { pdf });
     return { choix, choisi, rendu };
   }
@@ -1028,7 +1034,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const entite = q.get('entite') ?? '';
     if (!/^[A-Za-z0-9_-]{1,120}:[A-Za-z0-9_-]{1,120}$/.test(entite)) throw new ErreurHttp(400, 'objet attendu : entite=<module>:<Entité>');
     const persona = q.get('persona') || null;
-    if (!persona) throw new ErreurHttp(400, 'persona attendu : l\'historique se lit avec les droits du persona de l\'aperçu');
+    if (!persona) throw new ErreurHttp(400, 'persona attendu : l\'historique se lit avec les droits de la personne de l\'aperçu');
     let espace = session.actualiser();
     const id = q.get('proposition');
     if (id) {
@@ -1053,7 +1059,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (!choix.scenarios.some((s) => s.id === choisi.scenario)) throw new ErreurHttp(422, `le scénario « ${choisi.scenario} » n'est pas un scénario ordinaire qui crée un enregistrement de cet objet`, { code: 'scenario-non-propose' });
     const contexte = await contexteDExecution(espace, catalogue);
     if (!contexte.valide) return { choix, choisi, historique: { ok: false, raison: `le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : il ne peut pas être exécuté` } };
-    if (!contexte.implementations) return { choix, choisi, historique: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucun persona' } };
+    if (!contexte.implementations) return { choix, choisi, historique: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucune personne' } };
     const historique = await historiqueALaFinDuScenario(contexte, { entite, ...choisi });
     return { choix, choisi, historique };
   }

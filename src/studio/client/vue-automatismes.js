@@ -1,5 +1,5 @@
 // Studio, client : vue « Automatismes » du groupe « Modèle » (maquette UX-L5 ; docs/studio.md, « Automatismes »), en
-// liste et fiche : traitements planifiés, services externes et numéros automatiques, chacun lu par sa phrase, avec ses
+// liste et fiche : traitements planifiés, services externes, numéros automatiques et réactions aux événements, chacun lu par sa phrase, avec ses
 // réglages (surfaces-automatismes.js). Un traitement montre ses prochains passages et s'essaie à une date sur le jeu
 // d'essai ; un service, ce qu'il échange et ce qui suit chacune de ses réponses ; un numéro, ce qu'il donnera.
 import { adresseDe } from '../adresses.js';
@@ -16,7 +16,7 @@ import { moduleCourant } from './vue-objets.js';
 import { statutSaisie } from './saisie.js';
 import { apercuDuNumero, insererDansLeFormat, pageCreation, surfacesNumero, surfacesReaction, surfacesService, surfacesTraitement } from './surfaces-automatismes.js';
 
-const aDesAutomatismes = (m) => fonctionnalitesAvec(m, 'automatismes').length > 0 || (m.numeros ?? []).length > 0;
+const aDesAutomatismes = (m) => fonctionnalitesAvec(m, 'automatismes').length > 0 || fonctionnalitesAvec(m, 'reactions').length > 0 || (m.numeros ?? []).length > 0;
 const LIENS = { automatisme: ['module', 'fonctionnalite', 'nom'], reaction: ['module', 'fonctionnalite', 'nom'], numero: ['module', 'entite', 'nom'] };
 
 export function fichesAutomatismes(r) {
@@ -28,7 +28,7 @@ export function fichesAutomatismes(r) {
   return m ? [{ sorte: 'module', module: m }] : [];
 }
 
-const GROUPES = [['job', 'Traitements planifiés'], ['service', 'Services externes'], ['autre', 'Autres automatismes'], ['numero', 'Numéros automatiques']];
+const GROUPES = [['job', 'Traitements planifiés'], ['service', 'Services externes'], ['autre', 'Autres automatismes'], ['numero', 'Numéros automatiques'], ['reaction', 'Réactions aux événements']];
 const boutonAjouter = (module) => `<a class="studio-bouton-lien" href="${echapper(adresseDe({ sorte: 'nouvelAutomatisme', ...(module ? { module } : {}) }))}" data-ajouter-automatisme><wf-icon name="plus"></wf-icon>Ajouter un automatisme</a>`;
 
 export function vueAutomatismes() {
@@ -38,12 +38,18 @@ export function vueAutomatismes() {
   const actif = (e) => !ajout && ouvert && cleFiche(ouvert) === cleFiche(e);
   const plusieurs = modulesIndex().filter(aDesAutomatismes).length > 1;
   const detail = (texte, m) => (plusieurs ? `${texte} · ${m.label}` : texte);
-  const lignes = { job: [], service: [], autre: [], numero: [] };
+  const lignes = { job: [], service: [], autre: [], numero: [], reaction: [] };
   for (const m of modulesIndex()) {
     for (const f of fonctionnalitesAvec(m, 'automatismes')) {
       for (const a of f.automatismes) {
         const element = { sorte: 'automatisme', module: m.nom, fonctionnalite: f.nom, nom: a.nom };
         lignes[lignes[a.type] ? a.type : 'autre'].push({ html: ligneObjet({ element, titre: a.label, detail: detail(f.label, m), actif: actif(element) }) });
+      }
+    }
+    for (const f of fonctionnalitesAvec(m, 'reactions')) {
+      for (const x of f.reactions) {
+        const element = { sorte: 'reaction', module: m.nom, fonctionnalite: f.nom, nom: x.nom };
+        lignes.reaction.push({ html: ligneObjet({ element, titre: x.label, detail: detail(f.label, m), actif: actif(element) }) });
       }
     }
     for (const n of m.numeros ?? []) {
@@ -71,12 +77,11 @@ function detailAutomatismes(r, f, total) {
   const ok = fiche && !fiche.erreur ? fiche : {};
   const reactions = (ok.reactions ?? []).map((x) => `<li data-reaction="${echapper(`${f.module}:${x.id}`)}">${echapper(x.phrase)} ${lienElement({ sorte: 'reaction', module: f.module, fonctionnalite: x.fonctionnalite, nom: x.id }, 'Ouvrir')}</li>`).join('');
   if (!total && !r.element) {
-    const suite = reactions ? `<h3>Réactions aux événements</h3><ul class="studio-regles" data-reactions>${reactions}</ul>` : '';
-    return `<div class="studio-fiche">${statutSaisie(cleFiche(f))}<wf-empty title="Rien n'est automatique dans cette application" icon="clock" data-aucun-automatisme>Vous pouvez faire agir l'application à date fixe, appeler un autre système, ou numéroter des enregistrements.<div class="studio-actions">${boutonAjouter(f.module)}</div></wf-empty>${suite}</div>`;
+    return `<div class="studio-fiche">${statutSaisie(cleFiche(f))}<wf-empty title="Rien n'est automatique dans cette application" icon="clock" data-aucun-automatisme>Vous pouvez faire agir l'application à date fixe, appeler un autre système, ou numéroter des enregistrements.<div class="studio-actions">${boutonAjouter(f.module)}</div></wf-empty></div>`;
   }
   const elements = (ok.automatismes ?? []).map((a) => `<li data-automatisme-module="${echapper(`${f.module}:${a.fonctionnalite}:${a.nom}`)}">${lienElement({ sorte: 'automatisme', module: f.module, fonctionnalite: a.fonctionnalite, nom: a.nom }, a.label)} <span class="studio-petit">${echapper(a.typeLabel)}</span><p class="studio-phrase" data-phrase>${echapper(a.phrase)}</p></li>`).join('');
   const numeros = (ok.numeros ?? []).map((n) => `<li>${lienElement({ sorte: 'numero', module: f.module, entite: n.entite, nom: n.nom }, n.label)} <span class="studio-petit">${echapper(`Numéro automatique, par exemple ${n.exemple}`)}</span></li>`).join('');
-  const contenu = `${elements || numeros ? `<h3>Automatismes du module</h3><ul class="studio-liens studio-automatismes" data-automatismes-module>${elements}${numeros}</ul>` : (fiche ? '<p class="studio-petit">Ce module ne décrit ni traitement planifié, ni service externe, ni numéro automatique.</p>' : '')}
+  const contenu = `${elements || numeros ? `<h3>Automatismes du module</h3><ul class="studio-liens studio-automatismes" data-automatismes-module>${elements}${numeros}</ul>` : (fiche ? (reactions ? '' : '<p class="studio-petit">Rien n\'est automatique dans ce module.</p>') : '')}
 ${reactions ? `<h3>Réactions aux événements</h3><ul class="studio-regles" data-reactions>${reactions}</ul>` : ''}`;
   return `${statutSaisie(cleFiche(f))}${resumeModule(f.module, fiche, contenu)}`;
 }

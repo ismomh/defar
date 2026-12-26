@@ -233,10 +233,8 @@ function calculerFiche(espace, element, { index, modele = null }) {
         dependances: (d.dependsOn ?? []).map((x) => ({ module: x.module, version: x.version ?? null })),
         exports: d.exports ?? {},
         fonctionnalites: (d.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
-        // Listes de valeurs du module (fiche « enumeration », chantier 13), et contraintes de version des modules du
-        // catalogue que le projet déclare (app.json) : la surface du module les modifie (modifierVersionCatalogue).
+        // Listes de valeurs du module (fiche « enumeration », chantier 13).
         enumerations: listesDuModule(espace, module),
-        versionsCatalogue: (lire('app.json')?.modules?.catalog ?? []).filter((c) => typeof c?.name === 'string').map((c) => ({ module: c.name, version: c.version ?? null, dependance: (d.dependsOn ?? []).some((x) => x?.module === c.name) })),
         // Résumé du module dans la vue « Automatismes » (sans élément choisi) : la phrase de chaque traitement
         // planifié ou service externe, et les réactions aux événements des cycles de vie du module.
         ...automatismesDuModule(espace, module),

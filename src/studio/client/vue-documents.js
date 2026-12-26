@@ -3,6 +3,7 @@
 // gauche l'inventaire du gabarit, au centre la correspondance en phrases, à droite l'aperçu du spécimen rendu par la
 // référence à la fin d'un scénario ordinaire que l'analyste choisit, pour un persona, et « Approuver ce rendu ».
 // Sans document choisi, le résumé du module : déposer un gabarit, ajouter un document. Saisies : surfaces-documents.js.
+import * as S from '../interface.js';
 import { adresseApi, appeler, JETON } from './api.js';
 import { echapper, elementFil, pluriel } from './commun.js';
 import { etat, route } from './etat.js';
@@ -163,7 +164,7 @@ function zoneApercuDocument(element, d) {
   const optionsPersonas = choix.personas.map((x) => `${x.id === choisi.persona ? '*' : ''}${elementFil(x.label)}`).join('|');
   const approbation = d.approbation;
   const memeChoix = approbation && approbation.scenario === choisi.scenario && approbation.persona === choisi.persona && approbation.enregistrement === choisi.enregistrement;
-  const quand = approbation ? `par ${approbation.par} le ${String(approbation.le).slice(0, 10)}, à la fin du scénario ${choix.scenarios.find((x) => x.id === approbation.scenario)?.label ?? approbation.scenario}, pour ${choix.personas.find((x) => x.id === approbation.persona)?.label ?? approbation.persona}` : '';
+  const quand = approbation ? `par ${approbation.par} le ${S.horlogeEnClair(String(approbation.le).slice(0, 10))}, à la fin du scénario ${choix.scenarios.find((x) => x.id === approbation.scenario)?.label ?? approbation.scenario}, pour ${choix.personas.find((x) => x.id === approbation.persona)?.label ?? approbation.persona}` : '';
   // État sur les empreintes (gabarit, définition, police), calculé par la fiche sans rien rejouer : une version
   // changée depuis l'approbation se voit ici, avant le bon (décision 9).
   const etatApprobation = !approbation ? `<wf-badge variant="warning" data-etat-approbation="non-approuve">${echapper(ETATS_APPROBATION['non-approuve'][1])}</wf-badge>`

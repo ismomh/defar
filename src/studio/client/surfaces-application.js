@@ -127,6 +127,16 @@ export function surfaceModuleDuCatalogue(f) {
   });
 }
 
+/** Version suivie de chaque module du catalogue que le projet déclare. */
+export function surfaceVersionsDuCatalogue(f) {
+  const versions = f.catalogue.filter((c) => c.declare).map((c) => champ({
+    cle: `version:${c.nom}`, label: `Version de « ${c.label} »`, valeur: c.version ?? '', vide: 'refus',
+    aide: 'Vaut pour tout le projet, et pour chaque module qui en dépend.',
+    saisie: { element: APPLICATION, op: { op: 'modifierVersionCatalogue', dependance: c.nom, version: '$' } },
+  }));
+  return versions.length ? `<details data-versions-catalogue><summary>Versions des modules du catalogue</summary><div class="studio-formulaire-champs">${versions.join('')}</div></details>` : '';
+}
+
 // ---- Capacités -------------------------------------------------------------------------------------------------------
 
 /** Bouton de la ligne d'une capacité : l'activer, la désactiver, ou l'ouvrir à un autre module. */
@@ -173,11 +183,11 @@ constructeurs.entreesDuGroupe = (f, { groupe, entree, geste }) => {
   const i = items.indexOf(entree);
   if (i < 0) return { erreur: 'cette entrée n\'est plus dans le groupe' };
   items.splice(i, 1);
-  if (geste === 'monter') items.splice(i - 1, 0, entree);
+  if (geste !== 'retirer') items.splice(geste === 'monter' ? i - 1 : i + 1, 0, entree);
   return { op: 'modifierGroupeMenu', groupe, changements: { items } };
 };
 
-const boutonEntree = (libelle, icone, args, sujet) => boutonSaisie({ libelle, icone, element: APPLICATION, construire: 'entreesDuGroupe', args, sujet });
+const boutonEntree = (libelle, icone, args, sujet) => boutonSaisie({ libelle, icone, element: APPLICATION, construire: 'entreesDuGroupe', args, sujet, sens: args.geste });
 
 export function surfacesMenu(f) {
   const libelleEntree = (cle) => f.entrees.find((e) => e.cle === cle)?.label ?? cle;
@@ -188,7 +198,7 @@ export function surfacesMenu(f) {
     const op = (changements) => ({ element: APPLICATION, op: { op: 'modifierGroupeMenu', groupe: g.groupe, changements } });
     const corps = g.depuis
       ? `<p class="studio-petit">${echapper(`Reprend toutes les entrées du module « ${g.depuisLabel} », au fur et à mesure qu'elles se créent.`)}</p>`
-      : `<ul class="studio-liens">${g.entrees.map((e, i) => `<li>${echapper(libelleEntree(e))} <span class="studio-actions">${i ? boutonEntree('Monter', 'arrow-left', { groupe: g.groupe, entree: e, geste: 'monter' }, libelleEntree(e)) : ''}${g.entrees.length > 1 ? boutonEntree('Retirer du groupe', 'x', { groupe: g.groupe, entree: e, geste: 'retirer' }, libelleEntree(e)) : ''}</span></li>`).join('')}</ul>`;
+      : `<ul class="studio-liens studio-entrees-menu">${g.entrees.map((e, i) => `<li><span>${echapper(libelleEntree(e))}</span> <span class="studio-actions">${i ? boutonEntree('Monter', 'chevron-down', { groupe: g.groupe, entree: e, geste: 'monter' }, libelleEntree(e)) : ''}${i < g.entrees.length - 1 ? boutonEntree('Descendre', 'chevron-down', { groupe: g.groupe, entree: e, geste: 'descendre' }, libelleEntree(e)) : ''}${g.entrees.length > 1 ? boutonEntree('Retirer du groupe', 'x', { groupe: g.groupe, entree: e, geste: 'retirer' }, libelleEntree(e)) : ''}</span></li>`).join('')}</ul>`;
     const ajout = !libres.length ? '' : ouvert(idA) ? formulaire({
       id: idA, titre: `Ajouter une entrée à « ${g.groupe} »`, element: APPLICATION, bouton: 'Ajouter', rester: true,
       champs: [champ({ cle: `${idA}:entree`, nom: 'entree', type: 'choix', label: 'Entrée', requis: true, placeholder: 'Choisir une entrée', options: libres.map((e) => ({ valeur: e.cle, libelle: `${e.label} (${e.moduleLabel})` })) })],

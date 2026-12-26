@@ -172,5 +172,7 @@ export const route = (ancre = location.hash) => {
     const element = elementDeLAdresse(`#${h}`);
     return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };
   }
+  // « Saisir une proposition » demande du JSON : page de développement, absente du Studio Web.
+  if (h === '/nouvelle' && etat.projetWeb) return { vue: 'accueil' };
   return { vue: PAGES_SIMPLES[h] ?? (etat.projetWeb ? PAGES_WEB[h] : null) ?? 'accueil' };
 };

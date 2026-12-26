@@ -46,6 +46,15 @@ test('membres : des noms seulement, un geste change une chose à la fois, une pe
     assert.equal((await moussa.appeler('POST', M, { personne: banc.idDe('moussa'), droit: 'lecteur' })).corps.code, 'dernier-responsable');
     const journal = readFileSync(banc.registre.journalFichier, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.acte === 'membre-defini' && l.personne === id && l.par);
     assert.deepEqual(journal.map((l) => [l.droit, l.assistant]), [[undefined, true], ['lecteur', undefined]]);
+
+    // Nom du projet : un responsable le change, l'adresse reste ; un autre membre ne le peut pas.
+    assert.equal((await awa.appeler('POST', `${S}/nom`, { libelle: 'Autre nom' })).status, 403);
+    assert.equal((await moussa.appeler('POST', `${S}/nom`, { libelle: '   ' })).status, 400);
+    assert.deepEqual((await moussa.appeler('POST', `${S}/nom`, { libelle: 'Salles du site' })).corps, { id: 'gestion-salles', libelle: 'Salles du site' });
+    assert.equal((await awa.appeler('GET', S)).corps.libelle, 'Salles du site');
+    const renommes = readFileSync(banc.registre.journalFichier, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.acte === 'projet-renomme');
+    assert.equal(renommes.length, 1);
+    assert.ok(!JSON.stringify(renommes).includes('Salles du site'), 'le journal ne garde pas ce qui est saisi');
   } finally { await banc.fermer(); }
 });
 
@@ -107,6 +116,12 @@ test('dans deux navigateurs : ajouter, changer un droit, régler la publication,
     await m.getByText('Une autre personne devra publier.').waitFor();
     assert.equal(await regle.isChecked(), true);
     assert.deepEqual(banc.registre.reglages('gestion-salles'), { autrePersonne: true });
+
+    // Renommer le projet : la page et la barre du haut suivent.
+    await m.getByLabel('Nom', { exact: true }).fill('Salles du site');
+    await m.getByLabel('Nom', { exact: true }).press('Enter');
+    await m.getByText('Le projet s\'appelle maintenant « Salles du site ».').waitFor();
+    await m.locator('.studio-barre').getByText('Salles du site').first().waitFor();
 
     // Retirer se confirme ; Échap rend le focus ; la personne retirée perd l'accès.
     await m.getByRole('button', { name: 'Retirer Awa Exemple' }).click();

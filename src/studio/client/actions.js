@@ -187,7 +187,7 @@ export async function agir(action, element) {
     }
     if (action === 'brouillon-ouvrir') {
       const f = await appeler('POST', '/api/brouillon/ouvrir', { nom: 'Brouillon ouvert depuis le studio' });
-      etat.message = { variant: 'info', titre: `Brouillon ${f.id} ouvert`, texte: 'Les propositions acceptées et celles de l\'assistant porteront sur lui jusqu\'à sa publication ou son abandon.' };
+      etat.message = { variant: 'info', titre: `Brouillon ${f.id} ouvert`, texte: 'Vos changements porteront sur lui jusqu\'à sa publication ou son abandon.' };
       await charger({ garderMessage: true });
       return;
     }
@@ -435,7 +435,7 @@ export async function agir(action, element) {
       return;
     }
     if (action === 'revue-demander') {
-      etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le modèle après la proposition est exécuté avec le jeu d\'essai : chaque écran touché est montré une fois, tel que le voit un persona qui le voit.' };
+      etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le modèle après la proposition est exécuté avec le jeu d\'essai : chaque écran touché est montré une fois, tel que le voit une personne qui le voit.' };
       dessiner();
       const r = await appeler('POST', `/api/propositions/${p.id}/revue`, etat.personasRevue.length ? { personas: etat.personasRevue } : {});
       etat.proposition = r.proposition;
@@ -448,7 +448,7 @@ export async function agir(action, element) {
     }
     if (action === 'revue-brouillon-demander') {
       // Revue d'un brouillon entier (décision 10) : la page exportée porte sur la différence finale.
-      etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le brouillon est exécuté avec le jeu d\'essai : chaque écran touché est montré une fois, tel que le voit un persona qui le voit.' };
+      etat.message = { variant: 'info', titre: 'Préparation de la page de revue…', texte: 'Le brouillon est exécuté avec le jeu d\'essai : chaque écran touché est montré une fois, tel que le voit une personne qui le voit.' };
       dessiner();
       const r = await appeler('POST', '/api/brouillon/revue', etat.personasRevue.length ? { personas: etat.personasRevue } : {});
       etat.message = { variant: 'success', titre: `Revue demandée : brouillon ${r.brouillon.id} en revue`, texte: `Page enregistrée sous ${r.chemin}. Transmettez-la au relecteur. Le brouillon reste à publier ou à abandonner ici.` };
@@ -520,10 +520,14 @@ export async function agir(action, element) {
         location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`);
         return;
       }
+      // L'onglet s'ouvre pendant le clic, sans quoi le navigateur le bloquerait ; il reçoit l'adresse quand l'aperçu répond.
+      const onglet = window.open('', '_blank');
       etat.message = { variant: 'info', titre: 'Démarrage de l\'aperçu…' };
       dessiner();
-      const r = await appeler('POST', '/api/essayer', {});
-      etat.message = { variant: 'success', titre: `Aperçu de « ${r.application} » démarré${r.brouillon ? ` sur le brouillon ${r.brouillon}` : ''}`, texte: `${r.interface ? '' : 'API seule (aucune interface construite dans clients/web/dist). '}En dehors du studio : ${r.commande}`, liens: [{ libelle: 'Ouvrir l\'aperçu', href: r.url }] };
+      let r;
+      try { r = await appeler('POST', '/api/essayer', {}); } catch (e) { onglet?.close(); throw e; }
+      if (onglet) { onglet.opener = null; onglet.location.href = r.url; }
+      etat.message = { variant: 'success', titre: `Aperçu de « ${r.application} » démarré${r.brouillon ? ` sur le brouillon ${r.brouillon}` : ''}`, texte: r.interface ? (onglet ? 'Il s\'ouvre dans un nouvel onglet.' : 'Ouvrez-le par le lien ci-dessous.') : `API seule (aucune interface construite dans clients/web/dist). En dehors du studio : ${r.commande}`, liens: [{ libelle: 'Ouvrir l\'aperçu', href: r.url }] };
       dessiner();
     }
   } catch (e) {

@@ -277,8 +277,8 @@ function pagesDe(contexte, persona) {
 
 /** Raison pour laquelle un écran qu'un persona voit n'a pas de page à lui montrer. */
 function raisonSansPage(s) {
-  if (['form', 'wizard'].includes(s.template)) return 'le jeu d\'essai n\'a aucun enregistrement que ce persona puisse ouvrir dans cet écran, et il n\'a pas le droit d\'en créer';
-  return 'les maquettes ne produisent aucune page de cet écran pour ce persona (il n\'y mène aucun lien ni entrée de menu)';
+  if (['form', 'wizard'].includes(s.template)) return 'le jeu d\'essai n\'a aucun enregistrement que cette personne puisse ouvrir dans cet écran, et elle n\'a pas le droit d\'en créer';
+  return 'les maquettes ne produisent aucune page de cet écran pour cette personne (il n\'y mène aucun lien ni entrée de menu)';
 }
 
 /**
@@ -386,7 +386,7 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
   const { modele, essai } = contexte;
   const touches = choisir(modele);
   if (!touches.length) return { personas: [], persona: null, ecrans: [], nonMontres: [], indirects: [], touches: 0, horloge: essai?.clock ?? null, avertissements: [] };
-  if (!Object.keys(essai?.personas ?? {}).length) return { indisponible: 'le jeu d\'essai (trial.json) ne déclare aucun persona : rien à montrer « vu par » un utilisateur' };
+  if (!Object.keys(essai?.personas ?? {}).length) return { indisponible: 'le jeu d\'essai (trial.json) ne déclare aucune personne : rien à montrer « vu par » un utilisateur' };
 
   // Ce que chaque persona voit des écrans touchés : ceux de ses fonctionnalités (son méta-modèle ne liste que
   // ceux-là). Le méta-modèle lui-même n'est calculé que pour le persona montré.
@@ -470,7 +470,7 @@ export async function revueParEcran(avant, apres, { catalogue, personasEnPlus = 
   const liste = listeDesTouches(modele, touches);
   const vide = { ecrans: [], indirects: [], nonMontres: [], personasEnPlus: [], personasSansEcran: [], caches: [], touches: 0, horloge: essai?.clock ?? null, avertissements: [] };
   if (!liste.length) return vide;
-  if (!Object.keys(essai?.personas ?? {}).length) return { indisponible: 'le jeu d\'essai (trial.json) ne déclare aucun persona : rien à montrer « vu par » un utilisateur' };
+  if (!Object.keys(essai?.personas ?? {}).length) return { indisponible: 'le jeu d\'essai (trial.json) ne déclare aucune personne : rien à montrer « vu par » un utilisateur' };
   const { personas } = personasDesTouches(contexte, liste);
   const avertissements = [];
   const avertir = (m) => { if (!avertissements.includes(m)) avertissements.push(m); };

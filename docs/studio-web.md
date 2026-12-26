@@ -133,6 +133,7 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `GET /studio/projets/<p>/publication` | membre |
 | `POST`, `DELETE /studio/projets/<p>/demande` (`{ phrase }`) | demander : concepteur ; retirer : son auteur ou un responsable |
 | `POST /studio/projets/<p>/reglages` (`{ autrePersonne }`) | responsable ; inscrit au journal |
+| `POST /studio/projets/<p>/nom` (`{ libelle }`) | responsable ; change le nom affiché, jamais l'adresse ; inscrit au journal |
 | `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) ; page `/mot-de-passe` | toute personne admise |
 | `POST /studio/reconnexion` (`{ identifiant, motDePasse }`) : session expirée, sans quitter la page ouverte ; `429` avec `attente` (secondes) après trop d'essais | sans session, depuis une page du studio |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |

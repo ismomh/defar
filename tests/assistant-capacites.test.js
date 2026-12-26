@@ -426,11 +426,11 @@ test('page : carte des capacités, opérations des seules capacités activées, 
     const problemes = [];
     page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
     page.on('pageerror', (e) => problemes.push(e.message));
-    await page.goto(`${studio.adresse}#/`);
-    const carte = page.locator('[data-capacites]');
+    await page.goto(`${studio.adresse}#/modele/application`);
+    const carte = page.locator('[data-section-application="capacites"]');
     await carte.waitFor();
-    assert.match(await carte.textContent(), /Traitements planifiés.*disponible, non activée/s);
-    assert.match(await carte.textContent(), /Notifications.*activée \(par défaut\)/s);
+    assert.match(await carte.textContent(), /Traitements planifiés.*non activée/s);
+    assert.match(await carte.textContent(), /Notifications.*activée/s);
     await page.goto(`${studio.adresse}#/nouvelle`);
     const ops = page.locator('[data-operations-types]');
     await ops.waitFor();

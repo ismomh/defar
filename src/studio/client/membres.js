@@ -15,6 +15,7 @@ let lus = null; // GET …/membres : { projet, membres, admissibles, auteurs, as
 let message = '';
 let retrait = null; // identifiant de la personne à retirer, en attente de confirmation
 let ajout = { personne: '', droit: 'lecteur', manque: false };
+let nomSaisi = null; // nom du projet en cours de saisie, gardé quand la page se redessine
 let tour = 0;
 
 /** Redessine en gardant le focus sur le même geste. */
@@ -32,7 +33,7 @@ export async function lireMembres() {
   if (retrait && !lus.membres?.some((m) => m.id === retrait)) retrait = null;
   if (route().vue === 'membres') redessiner();
 }
-export function quitterMembres() { lus = null; message = ''; retrait = null; ajout = { personne: '', droit: 'lecteur', manque: false }; }
+export function quitterMembres() { lus = null; nomSaisi = null; message = ''; retrait = null; ajout = { personne: '', droit: 'lecteur', manque: false }; }
 
 const geste = (nom, cle, reste = '') => `data-membres="${nom}" data-cle="${cle}" ${reste}`;
 const options = (liste, choisi) => liste.map(([v, t]) => `<option value="${echapper(v)}"${v === choisi ? ' selected' : ''}>${echapper(t)}</option>`).join('');
@@ -65,6 +66,10 @@ function ajouter() {
   return `<section class="studio-pile" aria-labelledby="ajout-titre"><h2 id="ajout-titre">Ajouter une personne</h2>${champs}<p class="studio-petit">La liste montre les personnes admises dans le studio. Pour en admettre une autre, demandez à l'administrateur.</p></section>`;
 }
 
+function renommer() {
+  return `<section class="studio-pile" aria-labelledby="nom-titre"><h2 id="nom-titre">Nom du projet</h2><div class="studio-ajout"><div class="est-large"><label for="projet-nom">Nom</label><input id="projet-nom" type="text" maxlength="80" autocomplete="off" value="${echapper(nomSaisi ?? etat.projetWeb.libelle)}" aria-describedby="projet-nom-aide"></div><button type="button" class="studio-bouton" ${geste('renommer', 'renommer')}>Renommer</button></div><p class="studio-petit" id="projet-nom-aide">Celui de la liste des projets. L'adresse du projet et le titre de l'application ne changent pas.</p></section>`;
+}
+
 export function vueMembres() {
   const titre = entete('Membres', 'Les personnes qui voient ce projet. Ces droits portent sur la conception, pas sur l\'application que vous décrivez.');
   if (!lus || lus.projet !== etat.projetWeb.id) return page(`${titre}<p role="status">Lecture des membres…</p>`);
@@ -81,6 +86,7 @@ ${etat.projetWeb.archive ? '<p class="studio-petit">Ce projet est archivé : ses
 ${gere && seul ? `<p class="studio-petit" id="membres-seul">${echapper(responsables[0].nom)} est seul responsable : donnez ce droit à une autre personne avant de changer le sien ou de l'enlever du projet.</p>` : ''}
 ${vise ? confirmation(vise) : ''}
 ${gere ? `${ajouter()}
+${renommer()}
 <section class="studio-pile" aria-labelledby="regle-titre"><h2 id="regle-titre">Publication</h2><label class="studio-coche"><input type="checkbox" ${geste('regle', 'regle')}${autrePersonne ? ' checked' : ''}><span><strong>Faire publier par une autre personne</strong><span class="studio-petit">Qui a modifié le brouillon ne peut pas le publier : un autre responsable le relit et publie.${autrePersonne && seul ? ' Ce projet n\'a qu\'un responsable : s\'il modifie le brouillon, personne ne pourra le publier.' : ''}</span></span></label></section>` : ''}
 <section class="studio-pile" aria-labelledby="droits-titre"><h2 id="droits-titre">Ce que permet chaque droit</h2><dl>${PERMET.map(([d, t]) => `<dt>${d}</dt><dd>${t}</dd>`).join('')}</dl></section></div>`);
 }
@@ -102,6 +108,12 @@ const GESTES = {
   async regle(c) {
     await appelerStudio('POST', `${adresse()}/reglages`, { autrePersonne: c.checked });
     message = c.checked ? 'Une autre personne devra publier.' : 'La règle de publication est levée.';
+    await lireContexte();
+  },
+  async renommer() {
+    const { libelle } = await appelerStudio('POST', `${adresse()}/nom`, { libelle: nomSaisi ?? etat.projetWeb.libelle });
+    nomSaisi = null;
+    message = `Le projet s'appelle maintenant « ${libelle} ».`;
     await lireContexte();
   },
   'choisir-personne'(c) { ajout = { ...ajout, personne: c.value, manque: false }; },
@@ -144,7 +156,9 @@ document.addEventListener('click', (ev) => {
   if (cible && !cible.disabled) agir(cible);
 });
 document.addEventListener('change', (ev) => { if (ev.target.matches?.('select[data-membres], input[data-membres]')) agir(ev.target); });
+document.addEventListener('input', (ev) => { if (ev.target.id === 'projet-nom') nomSaisi = ev.target.value; });
 document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && ev.target.id === 'projet-nom') { ev.preventDefault(); agir(racine.querySelector('[data-membres="renommer"]')); return; }
   if (ev.key !== 'Escape' || ev.defaultPrevented || !retrait || route().vue !== 'membres') return;
   ev.preventDefault();
   redessiner(GESTES.annuler());

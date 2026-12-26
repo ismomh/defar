@@ -362,7 +362,7 @@ export function surfaceCycleDeLaFonctionnalite(f) {
   if (f.cycle) return `<p data-cycle-fonctionnalite>Cycle de vie : ${lienElement({ sorte: 'cycle', module: f.module, fonctionnalite: f.nom, nom: f.cycle.nom }, f.cycle.label)}</p>`;
   // Les cycles de vie sont un type d'élément d'une capacité (business-lifecycle) : sans elle, la surface ne l'offre
   // pas (conception-capacites.md, décision 6, amendée par le chantier 13) ; l'assistant propose de l'activer.
-  if (etat.projet?.vues?.cycles === false) return '<p class="studio-petit" data-cycle-fonctionnalite>Pas de cycle de vie : les cycles de vie ne sont pas activés dans ce projet. Demandez à l\'assistant de les activer.</p>';
+  if (etat.projet?.vues?.cycles === false) return '<p class="studio-petit" data-cycle-fonctionnalite>Pas de cycle de vie : les cycles de vie ne sont pas activés dans ce projet. Activez-les sur la page <a href="#/modele/application">Application</a>.</p>';
   const attributs = f.attributsEtat ?? [];
   if (!attributs.length) return '<p class="studio-petit" data-cycle-fonctionnalite>Pas de cycle de vie : il se crée sur un attribut de type liste d\'un objet du module (son état).</p>';
   const element = { sorte: 'fonctionnalite', module: f.module, nom: f.nom };

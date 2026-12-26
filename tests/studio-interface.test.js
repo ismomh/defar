@@ -42,25 +42,33 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.deepEqual(json(S.itemsMenu({ projet, propositions, conversation: { statut: 'en cours' }, vue: 'revue' })), [
       '# Projet',
       '[grid]Vue d\'ensemble@#/',
-      '[list-check]Besoin@#/besoin{21 à confirmer}',
-      '[warning]Anomalies@#/anomalies{2}',
-      '[check]Bon de livraison@#/bon',
-      '# Modèle',
+      '[edit]Besoin@#/besoin{21 à confirmer}',
       '[home]Application@#/modele/application',
+      '# Modèle',
       '[box]Objets gérés@#/modele/objets{0}',
+      '[folder]Fonctionnalités@#/modele/regles{0}',
       '[flow]Cycles de vie@#/modele/cycles{0}',
       '[monitor]Écrans@#/modele/ecrans{0}',
       '[shield]Droits@#/modele/droits{0}',
-      '[settings]Paramètres@#/modele/parametres{0}',
       '[clock]Automatismes@#/modele/automatismes{0}',
-      '[play]Scénarios@#/modele/scenarios{0}',
+      '[settings]Paramètres@#/modele/parametres{0}',
+      '# Vérification',
       '[users]Jeu d\'essai@#/modele/essai',
-      '# Travail',
+      '[list-check]Scénarios@#/modele/scenarios{0}',
+      '[warning]Anomalies@#/anomalies{2}',
+      '# Changements',
       '[message]Assistant@#/assistant{en cours}',
       '*[inbox]Propositions@#/propositions{!2}',
       '[git-branch]Brouillon@#/brouillon{2 étapes}',
-      '[copy]Versions livrées@#/livrees',
+      '# Livraison',
+      '[check]Bon de livraison@#/bon',
+      '[upload]Mise en service@#/livrees',
     ]);
+    // Sans l'assistant, ni lui ni la liste vide de ses propositions ; une proposition déjà là se lit encore.
+    const sans = json(S.itemsMenu({ projet, web: true, assistant: false }));
+    assert.ok(!sans.some((x) => /Assistant|Propositions/.test(x)));
+    assert.ok(sans.includes('[users]Membres@#/membres') && sans.includes('[copy]Versions publiées@#/versions'));
+    assert.ok(json(S.itemsMenu({ projet, propositions, assistant: false })).some((x) => /Propositions/.test(x)));
     // « Saisir une proposition » (du JSON) a quitté le menu au chantier 13 (décision 3), et la liste des propositions
     // n'y mène plus non plus.
     assert.ok(!json(S.itemsMenu({ projet: {}, vue: 'nouvelle' })).some((x) => x.includes('#/nouvelle')));
@@ -69,19 +77,20 @@ describe('menu latéral (wf-sidebar)', () => {
   test('sans rien à signaler : pas de compteur inventé ; des erreurs passent en pastille d\'alerte', () => {
     const vide = json(S.itemsMenu({ projet: { validation: { erreurs: 0, avertissements: 0 }, besoin: null, brouillon: null }, propositions: [], vue: 'accueil' }));
     assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
-    assert.equal(vide[2], '[list-check]Besoin@#/besoin');
-    assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(vide[16], '[message]Assistant@#/assistant');
-    assert.equal(vide[17], '[inbox]Propositions@#/propositions');
-    assert.equal(vide[18], '[git-branch]Brouillon@#/brouillon');
-    assert.equal(vide[4], '[check]Bon de livraison@#/bon');
+    const ligne = (items, adresse) => items.find((x) => x.replace(/\{.*\}$/, '').endsWith(`@${adresse}`));
+    assert.equal(vide[2], '[edit]Besoin@#/besoin');
+    assert.equal(ligne(vide, '#/anomalies'), '[warning]Anomalies@#/anomalies{0}');
+    assert.equal(ligne(vide, '#/assistant'), '[message]Assistant@#/assistant');
+    assert.equal(ligne(vide, '#/propositions'), '[inbox]Propositions@#/propositions');
+    assert.equal(ligne(vide, '#/brouillon'), '[git-branch]Brouillon@#/brouillon');
+    assert.equal(ligne(vide, '#/bon'), '[check]Bon de livraison@#/bon');
     // Le compteur du bon : les réserves qui restent à lire, seulement tant qu'il peut encore être signé.
-    const entreeDuBon = (bon) => json(S.itemsMenu({ projet: { bon } }))[4];
+    const entreeDuBon = (bon) => ligne(json(S.itemsMenu({ projet: { bon } })), '#/bon');
     assert.equal(entreeDuBon({ conforme: true, perime: false, enCours: null, lues: 1, total: 5 }), '[check]Bon de livraison@#/bon{4}');
     assert.equal(entreeDuBon({ conforme: true, perime: true, enCours: null, lues: 1, total: 5 }), '[check]Bon de livraison@#/bon');
     const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
-    assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[18], '[git-branch]Brouillon@#/brouillon{1 étape}');
+    assert.equal(ligne(erreurs, '#/anomalies'), '*[warning]Anomalies@#/anomalies{!3}');
+    assert.equal(ligne(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } })), '#/brouillon'), '[git-branch]Brouillon@#/brouillon{1 étape}');
   });
 
   test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {
@@ -89,20 +98,20 @@ describe('menu latéral (wf-sidebar)', () => {
       validation: { erreurs: 0, avertissements: 0 },
       modules: [
         { entites: [{}, {}, {}], cycles: [{}], fonctionnalites: [{ ecrans: 3 }, { ecrans: 2 }], roles: [{}, {}] },
-        { entites: [{}], cycles: [], fonctionnalites: [{ ecrans: 4 }], roles: [{}] },
+        { entites: [{}], cycles: [], fonctionnalites: [{ ecrans: 4 }], roles: [{}], automatismes: [{}], reactions: 2 },
       ],
     };
-    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3, parametres: 0 });
+    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3, fonctionnalites: 3, automatismes: 3, parametres: 0 });
     const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'cycles' }));
-    assert.deepEqual(items.slice(5, 11), [
+    assert.deepEqual(items.slice(4, 10), [
       '# Modèle',
-      '[home]Application@#/modele/application',
       '[box]Objets gérés@#/modele/objets{4}',
+      '[folder]Fonctionnalités@#/modele/regles{3}',
       '*[flow]Cycles de vie@#/modele/cycles{1}',
       '[monitor]Écrans@#/modele/ecrans{9}',
       '[shield]Droits@#/modele/droits{3}',
     ]);
-    assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0, parametres: 0 });
+    assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0, fonctionnalites: 0, automatismes: 0, parametres: 0 });
   });
 
   test('« Droits » compte les rôles applicatifs s\'il y en a ; « Paramètres » est toujours là (relecture de l\'étape 9 du chantier 13), « Structures » n\'apparaît que si le modèle s\'en sert', () => {
@@ -112,11 +121,11 @@ describe('menu latéral (wf-sidebar)', () => {
       vues: { structures: true },
       modules: [{ entites: [], cycles: [], fonctionnalites: [], roles: [{}, {}, {}], parametres: [{ nom: 'delai' }] }],
     };
-    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 0, cycles: 0, ecrans: 0, droits: 2, parametres: 1 });
+    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 0, cycles: 0, ecrans: 0, droits: 2, fonctionnalites: 0, automatismes: 0, parametres: 1 });
     const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'structures' }));
-    assert.deepEqual(items.slice(10, 13), ['[shield]Droits@#/modele/droits{2}', '[settings]Paramètres@#/modele/parametres{1}', '*[building]Structures@#/modele/structures']);
+    assert.deepEqual(items.slice(9, 13), ['[shield]Droits@#/modele/droits{2}', '[clock]Automatismes@#/modele/automatismes{0}', '*[building]Structures@#/modele/structures', '[settings]Paramètres@#/modele/parametres{1}']);
     const sans = json(S.itemsMenu({ projet: { ...modeleActuel, rolesApplicatifs: [], vues: { structures: false }, modules: [{ ...modeleActuel.modules[0], parametres: [] }] } }));
-    assert.equal(sans[10], '[shield]Droits@#/modele/droits{3}');
+    assert.equal(sans[9], '[shield]Droits@#/modele/droits{3}');
     assert.equal(sans[11], '[settings]Paramètres@#/modele/parametres{0}');
     assert.ok(!sans.some((x) => /Structures/.test(x)));
   });

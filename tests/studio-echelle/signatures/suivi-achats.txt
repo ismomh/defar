@@ -1,4 +1,4 @@
-== accueil a2c829644590100d (377 éléments)
+== accueil 52bfef94d120e4f7 (258 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -20,10 +20,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -42,24 +38,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -76,25 +68,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -107,10 +105,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -145,10 +148,15 @@ body [class="studio-app"]
           a [href="#/modele/objets/achats/CategorieAchat"] « Catégorie d'achat »
           a [href="#/modele/objets/achats/Fournisseur"] « Fournisseur »
           a [href="#/modele/objets"] « et 7 autres »
-        div [class="studio-tuile" data-tuile="Fonctionnalités"]
+        div [class="studio-tuile" data-tuile="regles"]
          span [class="studio-nombre"] « 6 »
-         strong « Fonctionnalités »
-         span [class="studio-petit"] « Administrer les listes de référence, Approuver les demandes, Demander un achat, et 3 autres »
+         strong
+          a [href="#/modele/regles"] « Fonctionnalités »
+         span [class="studio-petit"] « , , , »
+          a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
+          a [href="#/modele/regles/achats/approuver-demandes"] « Approuver les demandes »
+          a [href="#/modele/regles/achats/demander-achat"] « Demander un achat »
+          a [href="#/modele/regles"] « et 3 autres »
         div [class="studio-tuile" data-tuile="cycles"]
          span [class="studio-nombre"] « 1 »
          strong
@@ -184,12 +192,14 @@ body [class="studio-app"]
                 th « Rôles qui y ont accès »
               tbody
                tr
-                td « Administrer les listes de référence »
+                td
+                 a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
                 td « 2 »
                 td
                  a [href="#/modele/droits/achats/administrateur"] « Administrateur des achats »
                tr
-                td « Approuver les demandes »
+                td
+                 a [href="#/modele/regles/achats/approuver-demandes"] « Approuver les demandes »
                 td « 1 »
                 td « , , , »
                  a [href="#/modele/droits/achats/responsable"] « Responsable de service »
@@ -197,7 +207,8 @@ body [class="studio-app"]
                  a [href="#/modele/droits/achats/controleur"] « Contrôleur budgétaire »
                  a [href="#/modele/droits/achats/directeur"] « Directeur »
                tr
-                td « Demander un achat »
+                td
+                 a [href="#/modele/regles/achats/demander-achat"] « Demander un achat »
                 td « 3 »
                 td « , , , »
                  a [href="#/modele/droits/achats/demandeur"] « Demandeur »
@@ -205,13 +216,15 @@ body [class="studio-app"]
                  a [href="#/modele/droits/achats/acheteur"] « Acheteur »
                  a [href="#/modele/droits/achats/directeur"] « Directeur »
                tr
-                td « Réceptionner les livraisons »
+                td
+                 a [href="#/modele/regles/achats/receptionner"] « Réceptionner les livraisons »
                 td « 2 »
                 td « , »
                  a [href="#/modele/droits/achats/acheteur"] « Acheteur »
                  a [href="#/modele/droits/achats/receptionnaire"] « Réceptionnaire »
                tr
-                td « Traiter les commandes »
+                td
+                 a [href="#/modele/regles/achats/traiter-commandes"] « Traiter les commandes »
                 td « 4 »
                 td « , , »
                  a [href="#/modele/droits/achats/acheteur"] « Acheteur »
@@ -237,146 +250,14 @@ body [class="studio-app"]
               tbody
                tr
                 td
+                 a [href="#/modele/regles/budget/suivre-budget"]
                 td
                 td
                  a [href="#/modele/droits/budget/gestionnaire"]
                  a [href="#/modele/droits/budget/lecteur"]
           p [class="studio-petit"]
-      section [aria-labelledby="studio-capacites" class="studio-section" data-capacites=""]
-       h2 « Capacités du projet »
-       wf-table
-        div [class="wf-table"]
-         div [class="wf-table-scroll"]
-          table
-           thead
-            tr
-             th « Capacité »
-             th « Niveau »
-             th « Origine »
-             th « État »
-             th « Usages »
-           tbody
-            tr
-             td « Notifications »
-              span [class="studio-petit"] « notifications »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « 10 usages »
-            tr
-             td « Agrégats »
-              span [class="studio-petit"] « aggregates »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « 1 usage »
-            tr
-             td « Fichiers »
-              span [class="studio-petit"] « files »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « 1 usage »
-            tr
-             td « API externes »
-              span [class="studio-petit"] « externalApi »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « 2 usages »
-            tr
-             td « Paramètres applicatifs »
-              span [class="studio-petit"] « settings »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « — »
-            tr
-             td « Organisation et cloisonnement »
-              span [class="studio-petit"] « organization »
-             td « au besoin »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
-             td « — »
-            tr
-             td « Documents »
-              span [class="studio-petit"] « documents »
-             td « au besoin »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
-             td « — »
-            tr
-             td « Reprise de données »
-              span [class="studio-petit"] « import »
-             td « au besoin »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
-             td « — »
-            tr
-             td « Références séquentielles »
-              span [class="studio-petit"] « sequences »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « — »
-            tr
-             td « Journal des modifications »
-              span [class="studio-petit"] « changes »
-             td « par défaut »
-             td « plateforme »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
-             td « 2 usages »
-            tr
-             td « Cycle de vie et approbations »
-              span [class="studio-petit"] « business-lifecycle »
-             td « par défaut »
-             td « catalogue »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-success"] « activée »
-             td « 1 usage »
-            tr
-             td « Appels sortants »
-              span [class="studio-petit"] « integrations »
-             td « au besoin »
-             td « catalogue »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-neutral"] « disponible, non activée »
-             td « — »
-            tr
-             td « Traitements planifiés »
-              span [class="studio-petit"] « planification »
-             td « au besoin »
-             td « catalogue »
-             td
-              wf-badge
-               span [class="wf-badge wf-badge-neutral"] « disponible, non activée »
-             td « — »
-       p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
-        a [href="#/modele/application"] « Application »
  noscript
-== besoin e911cf4ac8e3bda6 (149 éléments)
+== besoin 057663f62556396f (153 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -400,10 +281,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -422,24 +299,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -456,25 +329,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -487,10 +366,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -508,11 +392,12 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span « Jouer tous les scénarios »
       div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
-      wf-alert
-       div [class="wf-alert wf-alert-info" role="alert"]
-        svg [aria-hidden="true" class="wf-ico"]
-        div « L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. Vous pouvez aussi écrire la première exigence. »
-         strong « Pas de besoin décrit »
+      wf-empty
+       div [class="wf-empty"]
+        span [class="wf-empty-icon"]
+         svg [aria-hidden="true" class="wf-ico"]
+        strong [class="wf-empty-title"] « Aucune exigence »
+        div [class="wf-empty-text"] « Une exigence dit en une phrase ce que l'application doit permettre. Vous la reliez ensuite à ce qui la réalise et aux scénarios qui la vérifient. L'assistant peut aussi rédiger le besoin avec vous. »
       div [class="studio-actions" data-ajout-exigence=""]
        wf-button [data-action="panneau-ouvrir" data-panneau="exigence-nouvelle"]
         button [class="wf-btn wf-btn-ghost"]
@@ -526,7 +411,7 @@ body [class="studio-app"]
       p
        a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 46 scénarios »
  noscript
-== anomalies 433eedb627ea945b (155 éléments)
+== anomalies 4fe8d271201d162b (135 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -550,10 +435,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -572,24 +453,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-current="page" aria-label="Anomalies (0)" class="wf-sidebar-link is-active" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -606,25 +483,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-current="page" aria-label="Anomalies (0)" class="wf-sidebar-link is-active" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -637,10 +520,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -651,38 +539,15 @@ body [class="studio-app"]
       header [class="studio-entete"]
        div
         h1 « Anomalies »
-        p « 0 erreur, 0 point d'attention »
-      div [aria-label="Filtrer les anomalies" class="studio-filtres" role="group"]
-       wf-select [data-filtre-anomalies="gravite"]
-        div [class="wf-field"]
-         label [class="wf-label"] « Gravité »
-         select [class="wf-control"]
-          option
-          option
-          option
-       wf-select [data-filtre-anomalies="module"]
-        div [class="wf-field"]
-         label [class="wf-label"] « Module »
-         select [class="wf-control"]
-          option
-          option
-          option
-      p [class="studio-petit" data-anomalies-compte="" role="status"] « 0 anomalie »
-      wf-table [data-anomalies=""]
-       div [class="wf-table"]
-        div [class="wf-table-scroll"]
-         table
-          thead
-           tr
-            th « Gravité »
-            th « Message »
-            th « Élément concerné »
-            th « Détail technique »
-          tbody
-           tr
-            td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
+        p « Ce que le contrôle du modèle signale »
+      wf-empty [data-sans-anomalie=""]
+       div [class="wf-empty"]
+        span [class="wf-empty-icon"]
+         svg [aria-hidden="true" class="wf-ico"]
+        strong [class="wf-empty-title"] « Aucune anomalie »
+        div [class="wf-empty-text"] « Le modèle est valide. Il est contrôlé de nouveau à chaque changement. »
  noscript
-== objets 7634d8ab86477931 (280 éléments)
+== objets 8bab9e064a8b1a5d (243 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -706,10 +571,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -728,24 +589,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-current="page" aria-label="Objets gérés (10)" class="wf-sidebar-link is-active" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -762,25 +619,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -793,10 +656,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -806,7 +674,7 @@ body [class="studio-app"]
       section [aria-label="Objets gérés" class="studio-revue-lignes studio-colonne-objets" data-colonne="objets"]
        div [class="studio-revue-entete"]
         h1 « Objets gérés »
-        p [class="studio-petit"] « 10 objets gérés · 2 du catalogue en lecture · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 10 objets gérés · 2 du catalogue en lecture »
         wf-input [class="studio-filtre" data-filtre-colonne="objets"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Objets gérés »
@@ -880,55 +748,32 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
          a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
+         a [href="#/modele/automatismes/achats"] « 3 automatismes »
         h3 « Objets gérés du module »
         ul [class="studio-liens" data-objets-module=""]
          li
           a [href="#/modele/objets/achats/UniteMesure"] « Unité de mesure »
           span [class="studio-petit"] « UniteMesure »
-          button [aria-label="Proposer un changement : Unité de mesure" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"achats\",\"nom\":\"UniteMesure\",\"libelle\":\"Unité de mesure\"}"]
-           wf-icon
-            svg [aria-hidden="true" class="wf-ico"]
-           span « Proposer un changement »
          li
           a [href="#/modele/objets/achats/CategorieAchat"] « Catégorie d'achat »
           span [class="studio-petit"] « CategorieAchat »
-          button [aria-label="Proposer un changement : Catégorie d'achat" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"achats\",\"nom\":\"CategorieAchat\",\"libelle\":\"Catégorie d'achat\"}"]
-           wf-icon
-            svg [aria-hidden="true" class="wf-ico"]
-           span « Proposer un changement »
          li
           a [href="#/modele/objets/achats/Fournisseur"] « Fournisseur »
-          button [aria-label="Proposer un changement : Fournisseur" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"achats\",\"nom\":\"Fournisseur\",\"libelle\":\"Fournisseur\"}"]
-           wf-icon
-            svg [aria-hidden="true" class="wf-ico"]
-           span « Proposer un changement »
          li
           a [href="#/modele/objets/achats/DemandeAchat"] « Demande d'achat »
           span [class="studio-petit"] « DemandeAchat »
-          button [aria-label="Proposer un changement : Demande d'achat" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"achats\",\"nom\":\"DemandeAchat\",\"libelle\":\"Demande d'achat\"}"]
-           wf-icon
-            svg [aria-hidden="true" class="wf-ico"]
-           span « Proposer un changement »
          li
           a [href="#/modele/objets/achats/LigneDemande"] « Ligne de demande »
           span [class="studio-petit"] « LigneDemande »
-          button [aria-label="Proposer un changement : Ligne de demande" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"achats\",\"nom\":\"LigneDemande\",\"libelle\":\"Ligne de demande\"}"]
-           wf-icon
-            svg [aria-hidden="true" class="wf-ico"]
-           span « Proposer un changement »
          li
           a [href="#/modele/objets/achats/Reception"] « Réception »
           span [class="studio-petit"] « Reception »
-          button [aria-label="Proposer un changement : Réception" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"entite\",\"module\":\"achats\",\"nom\":\"Reception\",\"libelle\":\"Réception\"}"]
-           wf-icon
-            svg [aria-hidden="true" class="wf-ico"]
-           span « Proposer un changement »
         section [aria-label="Saisies du module « Achats »" class="studio-surface" data-surface-module="achats"]
          div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
          div [class="studio-actions"]
@@ -944,26 +789,9 @@ body [class="studio-app"]
           li
            a [href="#/modele/objets/achats/listes/Urgence"] « Degré d'urgence »
            span [class="studio-petit"] « 2 valeurs »
-         h3 « Modules du catalogue »
-         div [class="studio-formulaire-champs" data-versions-catalogue=""]
-          wf-input [class="studio-champ" data-cle-champ="version:rh-socle" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"achats\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"rh-socle\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
-           div [class="wf-field"]
-            label [class="wf-label"] « Version de « rh-socle » (catalogue) »
-            span [class="wf-input-wrap"]
-             input [class="wf-control"]
-            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
-          wf-input [class="studio-champ" data-cle-champ="version:business-lifecycle" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"achats\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"business-lifecycle\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
-           div [class="wf-field"]
-            label [class="wf-label"] « Version de « business-lifecycle » (catalogue) »
-            span [class="wf-input-wrap"]
-             input [class="wf-control"]
-            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
-        section [class="studio-utilise" data-utilise-par=""]
-         h3 « Utilisé par »
-         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles ca3324b0a04bac0f (177 éléments)
+== cycles 906f34d89e7c1728 (178 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -987,10 +815,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -1009,24 +833,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-current="page" aria-label="Cycles de vie (1)" class="wf-sidebar-link is-active" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1043,25 +863,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1074,10 +900,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1087,7 +918,7 @@ body [class="studio-app"]
       section [aria-label="Cycles de vie" class="studio-revue-lignes studio-colonne-objets" data-colonne="cycles"]
        div [class="studio-revue-entete"]
         h1 « Cycles de vie »
-        p [class="studio-petit"] « 1 cycle de vie · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 1 cycle de vie »
         wf-input [class="studio-filtre" data-filtre-colonne="cycles"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Cycles de vie »
@@ -1115,12 +946,13 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
          a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
+         a [href="#/modele/automatismes/achats"] « 3 automatismes »
         h3 « Cycles de vie du module »
         ul [class="studio-liens" data-cycles-module=""]
          li
@@ -1137,11 +969,8 @@ body [class="studio-app"]
            span « Créer un cycle de vie »
          span [class="studio-petit"] « Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche. »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
-        section [class="studio-utilise" data-utilise-par=""]
-         h3 « Utilisé par »
-         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 43c78ea2e0f8e37c (252 éléments)
+== ecrans cb97c7ef6581329c (258 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1165,10 +994,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -1187,24 +1012,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1221,25 +1042,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1252,10 +1079,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1265,7 +1097,12 @@ body [class="studio-app"]
       section [aria-label="Écrans" class="studio-revue-lignes studio-colonne-objets" data-colonne="ecrans"]
        div [class="studio-revue-entete"]
         h1 « Écrans »
-        p [class="studio-petit"] « 15 écrans · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 15 écrans »
+        div [class="studio-actions"]
+         wf-button [data-action="maquettes"]
+          button [class="wf-btn wf-btn-ghost"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Maquettes à montrer ou à imprimer »
         wf-input [class="studio-filtre" data-filtre-colonne="ecrans"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Écrans »
@@ -1334,12 +1171,13 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
          a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
+         a [href="#/modele/automatismes/achats"] « 3 automatismes »
         h3 « Écrans du module, par fonctionnalité »
         ul [class="studio-liens" data-ecrans-module=""]
          li « : , »
@@ -1390,11 +1228,8 @@ body [class="studio-app"]
             svg [aria-hidden="true" class="wf-ico"]
            span [class="wf-sr"] « dans Traiter les commandes »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
-        section [class="studio-utilise" data-utilise-par=""]
-         h3 « Utilisé par »
-         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 784911dd2fdebcc0 (331 éléments)
+== droits 83ff046a39b8cb8f (304 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1418,10 +1253,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -1440,24 +1271,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1474,25 +1301,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1505,10 +1338,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1518,7 +1356,7 @@ body [class="studio-app"]
       section [aria-label="Droits" class="studio-revue-lignes studio-colonne-objets" data-colonne="droits"]
        div [class="studio-revue-entete"]
         h1 « Droits »
-        p [class="studio-petit"] « 7 rôles applicatifs, 9 rôles de module · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 7 rôles applicatifs, 9 rôles de module »
         wf-input [class="studio-filtre" data-filtre-colonne="droits"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Droits »
@@ -1615,36 +1453,6 @@ body [class="studio-app"]
           button [class="wf-btn wf-btn-ghost"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Créer un rôle applicatif »
-        div [aria-label="Proposer un changement à un rôle applicatif" class="studio-proposer-roles" data-proposer-roles="" role="group"]
-         span [class="studio-petit"] « Proposer un changement : »
-         button [aria-label="Proposer un changement : Rôle applicatif Agent" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"agent\",\"libelle\":\"Rôle applicatif Agent\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Agent »
-         button [aria-label="Proposer un changement : Rôle applicatif Chef de service" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"chef-service\",\"libelle\":\"Rôle applicatif Chef de service\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Chef de service »
-         button [aria-label="Proposer un changement : Rôle applicatif Acheteur" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"acheteur\",\"libelle\":\"Rôle applicatif Acheteur\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Acheteur »
-         button [aria-label="Proposer un changement : Rôle applicatif Contrôleur budgétaire" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"controleur-budgetaire\",\"libelle\":\"Rôle applicatif Contrôleur budgétaire\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Contrôleur budgétaire »
-         button [aria-label="Proposer un changement : Rôle applicatif Directeur" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"directeur\",\"libelle\":\"Rôle applicatif Directeur\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Directeur »
-         button [aria-label="Proposer un changement : Rôle applicatif Magasinier" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"magasinier\",\"libelle\":\"Rôle applicatif Magasinier\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Magasinier »
-         button [aria-label="Proposer un changement : Rôle applicatif Administrateur" class="studio-proposer" data-action="proposer" data-element="{\"sorte\":\"roleApplicatif\",\"nom\":\"administrateur\",\"libelle\":\"Rôle applicatif Administrateur\"}"]
-          wf-icon
-           svg [aria-hidden="true" class="wf-ico"]
-          span « Administrateur »
         p [class="studio-petit"] « Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités. »
         div [class="studio-matrice"]
          div [class="studio-matrice-module" data-deplie="" data-matrice-module="achats"]
@@ -1726,7 +1534,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes d5d5207e7d85e79c (149 éléments)
+== automatismes 71bef22ea8dc1736 (190 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1750,10 +1558,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -1772,24 +1576,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1806,25 +1606,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-current="page" aria-label="Automatismes (6)" class="wf-sidebar-link is-active" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-current="page" aria-label="Automatismes (0)" class="wf-sidebar-link is-active" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1837,10 +1643,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1850,23 +1661,60 @@ body [class="studio-app"]
       section [aria-label="Automatismes" class="studio-revue-lignes studio-colonne-objets" data-colonne="automatismes"]
        div [class="studio-revue-entete"]
         h1 « Automatismes »
-        p [class="studio-petit"] « 0 automatisme · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 6 automatismes »
+        a [class="studio-bouton-lien" data-ajouter-automatisme="" href="#/modele/automatismes/@nouveau?module=achats"] « Ajouter un automatisme »
+         wf-icon
+          svg [aria-hidden="true" class="wf-ico"]
+        wf-input [class="studio-filtre" data-filtre-colonne="automatismes"]
+         div [class="wf-field"]
+          label [class="wf-label"] « Filtrer : Automatismes »
+          span [class="wf-input-wrap has-icon"]
+           svg [aria-hidden="true" class="wf-ico"]
+           input [class="wf-control"]
+        p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
        div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
         div [class="studio-messages" role="status"]
-        p [class="studio-petit"] « Rien n'est automatique dans cette application. »
-      section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
-       div [class="studio-fiche"]
-        div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
-        wf-empty [data-aucun-automatisme=""]
-         div [class="wf-empty"]
-          span [class="wf-empty-icon"]
+        wf-accordion [class="studio-groupe" data-groupe="reaction"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Réactions aux événements »
+           span [class="wf-accordion-sub"] « 6 »
            svg [aria-hidden="true" class="wf-ico"]
-          strong [class="wf-empty-title"] « Rien n'est automatique dans cette application »
-          div [class="wf-empty-text"] « Vous pouvez faire agir l'application à date fixe, appeler un autre système, ou numéroter des enregistrements. »
-           div [class="studio-actions"]
-            a [class="studio-bouton-lien" data-ajouter-automatisme="" href="#/modele/automatismes/@nouveau?module=achats"] « Ajouter un automatisme »
-             wf-icon
-              svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="solder la demande quand la livraison est complete solder-a-reception receptionner les livraisons · achats" data-ligne-objet="" href="#/modele/automatismes/achats/receptionner/@reaction/solder-a-reception"]
+             strong « Solder la demande quand la livraison est complète »
+             span [class="studio-petit"] « Réceptionner les livraisons · Achats »
+            a [class="studio-ligne-objet" data-filtre="prevenir les acheteurs qu'une demande est a commander prevenir-acheteurs traiter les commandes · achats" data-ligne-objet="" href="#/modele/automatismes/achats/traiter-commandes/@reaction/prevenir-acheteurs"]
+             strong « Prévenir les acheteurs qu'une demande est à commander »
+             span [class="studio-petit"] « Traiter les commandes · Achats »
+            a [class="studio-ligne-objet" data-filtre="signaler aux acheteurs qu'un fournisseur n'est plus actif signaler-fournisseur-inactif traiter les commandes · achats" data-ligne-objet="" href="#/modele/automatismes/achats/traiter-commandes/@reaction/signaler-fournisseur-inactif"]
+             strong « Signaler aux acheteurs qu'un fournisseur n'est plus actif »
+             span [class="studio-petit"] « Traiter les commandes · Achats »
+            a [class="studio-ligne-objet" data-filtre="engager le budget d'une demande approuvee engager-budget suivre le budget · budget" data-ligne-objet="" href="#/modele/automatismes/budget/suivre-budget/@reaction/engager-budget"]
+             strong « Engager le budget d'une demande approuvée »
+             span [class="studio-petit"] « Suivre le budget · Budget »
+            a [class="studio-ligne-objet" data-filtre="ouvrir une alerte pour les engagements de 5 000 000 f cfa et plus alerter-gros-engagement suivre le budget · budget" data-ligne-objet="" href="#/modele/automatismes/budget/suivre-budget/@reaction/alerter-gros-engagement"]
+             strong « Ouvrir une alerte pour les engagements de 5 000 000 F CFA et plus »
+             span [class="studio-petit"] « Suivre le budget · Budget »
+            a [class="studio-ligne-objet" data-filtre="prevenir les gestionnaires quand une ligne passe en depassement signaler-depassement suivre le budget · budget" data-ligne-objet="" href="#/modele/automatismes/budget/suivre-budget/@reaction/signaler-depassement"]
+             strong « Prévenir les gestionnaires quand une ligne passe en dépassement »
+             span [class="studio-petit"] « Suivre le budget · Budget »
+      section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+       div [data-resume-module="achats"]
+        div [class="studio-detail-modele-tete"]
+         div
+          h2 [data-titre-fiche=""] « Module « Achats » »
+          p [class="studio-petit"] « achats · version 0.1.0 »
+        p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
+        p [data-comptes-module=""] « · · · · · »
+         a [href="#/modele/objets/achats"] « 6 objets gérés »
+         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
+         a [href="#/modele/cycles/achats"] « 1 cycle de vie »
+         a [href="#/modele/ecrans/achats"] « 12 écrans »
+         a [href="#/modele/droits/achats"] « 7 rôles »
+         a [href="#/modele/automatismes/achats"] « 3 automatismes »
         h3 « Réactions aux événements »
         ul [class="studio-regles" data-reactions=""]
          li [data-reaction="achats:solder-a-reception"] « Quand « Réception enregistrée » survient : solder la demande quand la livraison est complète (sous condition). »
@@ -1875,8 +1723,9 @@ body [class="studio-app"]
           a [href="#/modele/automatismes/achats/traiter-commandes/@reaction/prevenir-acheteurs"] « Ouvrir »
          li [data-reaction="achats:signaler-fournisseur-inactif"] « Quand « Activité d'un fournisseur modifiée » survient : signaler aux acheteurs qu'un fournisseur n'est plus actif (sous condition). »
           a [href="#/modele/automatismes/achats/traiter-commandes/@reaction/signaler-fournisseur-inactif"] « Ouvrir »
+        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
  noscript
-== parametres 17aa61ac800b3009 (160 éléments)
+== parametres 8eefdbac700e96a8 (161 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1900,10 +1749,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -1922,24 +1767,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1956,25 +1797,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-current="page" aria-label="Paramètres (0)" class="wf-sidebar-link is-active" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1987,10 +1834,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2000,7 +1852,7 @@ body [class="studio-app"]
       section [aria-label="Paramètres" class="studio-revue-lignes studio-colonne-objets" data-colonne="parametres"]
        div [class="studio-revue-entete"]
         h1 « Paramètres »
-        p [class="studio-petit"] « 0 paramètre · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 0 paramètre »
        div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
         div [class="studio-messages" role="status"]
         wf-empty
@@ -2016,12 +1868,13 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
          a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
+         a [href="#/modele/automatismes/achats"] « 3 automatismes »
         p [class="studio-petit"] « Ce module ne déclare aucun paramètre. »
         section [aria-label="Saisies des paramètres du module" class="studio-surface" data-surface-parametres="achats"]
          div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
@@ -2033,11 +1886,8 @@ body [class="studio-app"]
         p [class="studio-petit" data-autres-modules-parametres=""] « Autres modules : . »
          a [href="#/modele/parametres/budget"] « Budget »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
-        section [class="studio-utilise" data-utilise-par=""]
-         h3 « Utilisé par »
-         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 5a4b835fd27bb3e4 (139 éléments)
+== structures da1bc7c0c38266ee (142 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2061,10 +1911,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -2083,24 +1929,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2117,25 +1959,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2148,10 +1996,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2161,7 +2014,7 @@ body [class="studio-app"]
       section [aria-label="Structures" class="studio-revue-lignes studio-colonne-objets" data-colonne="structures"]
        div [class="studio-revue-entete"]
         h1 « Structures »
-        p [class="studio-petit"] « arbre du jeu d'essai · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « arbre du jeu d'essai »
        div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
         div [class="studio-messages" role="status"]
         wf-empty
@@ -2177,7 +2030,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 5033b4d368eb8aae (154 éléments)
+== assistant 04f0ed3333a057f1 (157 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2201,10 +2054,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -2223,24 +2072,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2257,25 +2102,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2288,10 +2139,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2332,7 +2188,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 705feb3d492b1c6e (137 éléments)
+== propositions 5ec39dfbbef6875d (140 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2356,10 +2212,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -2378,24 +2230,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2412,25 +2260,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2443,10 +2297,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2470,7 +2329,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 6864872f94bbd2d3 (137 éléments)
+== brouillon 8e2d4d0479df842b (140 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2494,10 +2353,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -2516,24 +2371,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2550,25 +2401,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2581,10 +2438,15 @@ body [class="studio-app"]
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2601,14 +2463,14 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucun brouillon ouvert »
-        div [class="wf-empty-text"] « Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
+        div [class="wf-empty-text"] « Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (application à l'essai, scénarios) avant de la publier ou de l'abandonner. »
         div [class="wf-empty-actions"]
          wf-button [data-action="brouillon-ouvrir"]
           button [class="wf-btn"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 701cd7f8b2bded27 (165 éléments)
+== nouvelle c1ee96dd8a34005a (168 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2634,10 +2496,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -2656,24 +2514,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2690,25 +2544,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2721,10 +2581,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2774,7 +2639,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi f64b937187c53bdc (334 éléments)
+== ecran-choisi ba63700957e776df (342 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2800,10 +2665,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -2822,24 +2683,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2856,25 +2713,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2887,10 +2750,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2900,7 +2768,12 @@ body [class="studio-app"]
       section [aria-label="Écrans" class="studio-revue-lignes studio-colonne-objets" data-colonne="ecrans"]
        div [class="studio-revue-entete"]
         h1 « Écrans »
-        p [class="studio-petit"] « 15 écrans · Modèle actuel : le projet publié »
+        p [class="studio-petit"] « 15 écrans »
+        div [class="studio-actions"]
+         wf-button [data-action="maquettes"]
+          button [class="wf-btn wf-btn-ghost"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Maquettes à montrer ou à imprimer »
         wf-input [class="studio-filtre" data-filtre-colonne="ecrans"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Écrans »
@@ -3109,7 +2982,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
             span [class="studio-petit"] « par entrée de menu · Achats »
  noscript
-== propositions-en-attente 89e2c25de213f186 (152 éléments)
+== propositions-en-attente 2c7e97270cf02ae7 (155 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3133,10 +3006,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -3155,24 +3024,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3189,25 +3054,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3221,10 +3092,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3262,7 +3138,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue b99d7c9699f3be43 (227 éléments)
+== revue 6e3979fe465ffa08 (230 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3288,10 +3164,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Modèle valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -3313,24 +3185,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3347,25 +3215,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3379,10 +3253,15 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3490,7 +3369,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert a7b615d9cd157e06 (196 éléments)
+== brouillon-ouvert 8fe858d1c426a336 (195 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3514,10 +3393,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Brouillon b1 valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -3536,24 +3411,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3570,25 +3441,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3602,10 +3479,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3663,12 +3545,8 @@ body [class="studio-app"]
           button [class="wf-btn wf-btn-secondary"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Essayer l'application »
-         wf-button [data-action="maquettes"]
-          button [class="wf-btn wf-btn-ghost"]
-           svg [aria-hidden="true" class="wf-ico"]
-           span « Voir les maquettes »
-         wf-button [href="#/besoin"]
-          a [class="wf-btn wf-btn-ghost" href="#/besoin"]
+         wf-button [href="#/modele/scenarios"]
+          a [class="wf-btn wf-btn-ghost" href="#/modele/scenarios"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Jouer les scénarios »
         hr
@@ -3687,7 +3565,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 868e746ea2230c6c (220 éléments)
+== relecture-brouillon 99f018b968af436d (223 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3713,10 +3591,6 @@ body [class="studio-app"]
           input [aria-controls="studio-recherche-resultats" aria-expanded="false" aria-keyshortcuts="/" class="wf-control"]
       span [class="studio-etat"] « Brouillon b1 valide »
       div [class="studio-barre-actions"]
-       wf-button [data-action="maquettes"]
-        button [class="wf-btn wf-btn-ghost"]
-         svg [aria-hidden="true" class="wf-ico"]
-         span « Maquettes »
        wf-button [data-action="essayer"]
         button [class="wf-btn wf-btn-secondary"]
          svg [aria-hidden="true" class="wf-ico"]
@@ -3738,24 +3612,20 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Besoin »
         li
-         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Anomalies »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
-        li
-         a [class="wf-sidebar-link" href="#/bon"]
-          svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Bon de livraison »
-        li [class="wf-sidebar-group"] « Modèle »
-        li
          a [class="wf-sidebar-link" href="#/modele/application"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Application »
+        li [class="wf-sidebar-group"] « Modèle »
         li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 10 »
+        li
+         a [aria-label="Fonctionnalités (6)" class="wf-sidebar-link" href="#/modele/regles"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Fonctionnalités »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
         li
          a [aria-label="Cycles de vie (1)" class="wf-sidebar-link" href="#/modele/cycles"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3772,25 +3642,31 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
         li
+         a [aria-label="Automatismes (6)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 6 »
+        li
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Vérification »
         li
-         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+         a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Automatismes »
-          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li
          a [aria-label="Scénarios (46)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 46 »
         li
-         a [class="wf-sidebar-link" href="#/modele/essai"]
+         a [aria-label="Anomalies (0)" class="wf-sidebar-link" href="#/anomalies"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Jeu d'essai »
-        li [class="wf-sidebar-group"] « Travail »
+          span [class="wf-sidebar-label"] « Anomalies »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li [class="wf-sidebar-group"] « Changements »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3804,10 +3680,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
+        li [class="wf-sidebar-group"] « Livraison »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li
          a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions livrées »
+          span [class="wf-sidebar-label"] « Mise en service »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »

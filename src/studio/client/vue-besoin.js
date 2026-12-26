@@ -3,7 +3,7 @@ import * as S from '../interface.js';
 import { adresseDe } from '../adresses.js';
 import { date, echapper, entete, page } from './commun.js';
 import { contenuPerime } from './dessin.js';
-import { etat } from './etat.js';
+import { etat, sansAssistant } from './etat.js';
 import { ajoutExigence, ajoutHypothese, surfacesExigence, teteBesoin } from './surfaces-besoin.js';
 
 // ---- Besoin et hypothèses -----------------------------------------------------------------------
@@ -76,8 +76,8 @@ export function vueBesoin() {
   const b = etat.besoin;
   if (!b) return page('<wf-empty title="Chargement…" icon="clock"></wf-empty>');
   const j = b.joue;
-  const actions = `<wf-button primary icon="play" data-action="scenarios-jouer">${j ? 'Rejouer' : 'Jouer'} tous les scénarios</wf-button>`;
-  const jeu = j
+  const actions = !b.scenarios.length ? '' : `<wf-button primary icon="play" data-action="scenarios-jouer">${j ? 'Rejouer' : 'Jouer'} tous les scénarios</wf-button>`;
+  const jeu = !b.scenarios.length ? '' : j
     ? (j.valide && !j.erreurs.length
       ? `<wf-alert variant="${b.scenarios.some((s) => s.ok === false) ? 'warning' : 'success'}" title="Scénarios joués le ${echapper(date(j.date))}">${b.scenarios.filter((s) => s.ok === true).length} verts, ${b.scenarios.filter((s) => s.ok === false).length} rouges${b.scenarios.some((s) => s.ok === null) ? `, ${b.scenarios.filter((s) => s.ok === null).length} non joués` : ''}, sur le moteur de référence${etat.projet.brouillon ? ` (brouillon ${echapper(etat.projet.brouillon.id)})` : ''}.</wf-alert>`
       : `<wf-alert variant="error" title="Les scénarios n'ont pas pu être joués">${echapper(j.erreurs.join(' ; '))}</wf-alert>`)
@@ -87,7 +87,7 @@ export function vueBesoin() {
   if (!b.present) {
     return page(`${entete('Besoin', 'Ce projet ne décrit pas encore son besoin (exigences et hypothèses)', actions)}
 ${teteBesoin()}
-<wf-alert variant="info" title="Pas de besoin décrit">L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. Vous pouvez aussi écrire la première exigence.</wf-alert>
+<wf-empty title="Aucune exigence" icon="edit">Une exigence dit en une phrase ce que l'application doit permettre. Vous la reliez ensuite à ce qui la réalise et aux scénarios qui la vérifient.${sansAssistant() ? '' : ' L\'assistant peut aussi rédiger le besoin avec vous.'}</wf-empty>
 ${ajoutExigence(b)}
 ${jeu}
 ${versScenarios}`);
@@ -110,7 +110,7 @@ ${versScenarios}`);
   const hypotheses = `${b.hypotheses.length ? `<div class="studio-liste">${b.hypotheses.map(ligneHypothese).join('')}</div>` : '<p class="studio-petit">Aucune hypothèse.</p>'}${ajoutHypothese(b)}`;
   const tuile = (nombre, titre) => `<div class="studio-tuile"><span class="studio-nombre">${nombre}</span><span class="studio-petit">${echapper(titre)}</span></div>`;
   const ouvert = etat.onglets.besoin ?? 0;
-  return page(`${entete('Besoin', 'Ce que l\'application doit faire, ce qui le vérifie, et ce que l\'assistant a supposé pour y arriver', actions)}
+  return page(`${entete('Besoin', 'Ce que l\'application doit faire, ce qui le vérifie, et ce qui a été supposé pour y arriver', actions)}
 ${teteBesoin()}
 <p>${echapper(b.enonce ?? '')}</p>
 <div class="studio-tuiles">

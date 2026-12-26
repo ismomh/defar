@@ -1,6 +1,6 @@
 // Studio, client : vue « Jeu d'essai » du groupe « Modèle » (studio utilisable sans l'assistant). Colonne d'objet : les
 // personnes, puis les objets du projet dont on peut saisir des enregistrements (ceux d'un module du catalogue compris).
-// Dans le détail : la date du jeu d'essai et ses personas (qui se connecte, avec quels rôles applicatifs), ou les
+// Dans le détail : la date du jeu d'essai et ses personnes (qui se connecte, avec quels rôles applicatifs), ou les
 // enregistrements d'un objet, saisis par des champs de leur type ; une relation se choisit parmi les enregistrements qui
 // existent, les lignes d'une composition se saisissent sous leur enregistrement. Rien de cette page ne part en
 // production, sauf les données de référence, dites comme telles. Composants : saisie.js.
@@ -27,9 +27,9 @@ export function vueEssai() {
     g.lignes.push({ html: ligneObjet({ element: { sorte: 'donnees', module: o.module, nom: o.nom }, titre: o.label, detail: o.nombre ? pluriel(o.nombre, 'enregistrement') : 'vide', actif: e?.module === o.module && e?.nom === o.nom }) });
   }
   const personas = f?.personas ?? [];
-  const personnes = { cle: 'personnes', titre: 'Personnes', nombre: String(personas.length), lignes: [{ html: ligneObjet({ element: { ...ESSAI, nom: 'essai' }, titre: 'Personas et date', detail: pluriel(personas.length, 'persona'), actif: !e }) }] };
+  const personnes = { cle: 'personnes', titre: 'Personnes', nombre: String(personas.length), lignes: [{ html: ligneObjet({ element: { ...ESSAI, nom: 'essai' }, titre: 'Personnes et date', detail: pluriel(personas.length, 'personne'), actif: !e }) }] };
   const colonne = colonneObjets({
-    vue: 'essai', titre: 'Jeu d\'essai', compte: pluriel(personas.length, 'persona'), ouvert: e?.module ?? 'personnes',
+    vue: 'essai', titre: 'Jeu d\'essai', compte: pluriel(personas.length, 'personne'), ouvert: e?.module ?? 'personnes',
     groupes: [personnes, ...groupes.map((g) => ({ ...g, nombre: String(g.lignes.length) }))], vide: '',
   });
   const detail = r.adresseInvalide ? ficheIntrouvable('Cette adresse ne désigne aucun élément.')
@@ -52,7 +52,7 @@ derivations.push((lues, _element, contexte) => {
 /** Rôles d'un persona après une case cochée ou décochée, sur la fiche que la page tient. */
 constructeurs.rolesDuPersona = (f, { persona, role }, coche) => {
   const p = f?.personas?.find((x) => x.nom === persona);
-  if (!p) return { erreur: 'ce persona n\'existe plus' };
+  if (!p) return { erreur: 'cette personne n\'existe plus' };
   return { op: 'modifierPersona', persona, changements: { roles: coche ? [...p.roles, role] : p.roles.filter((r) => r !== role) } };
 };
 
@@ -68,7 +68,7 @@ function fichePersonnes(f) {
     : !f.personnes.length ? `<p class="studio-petit">Aucune personne enregistrée : ${lienElement({ sorte: 'donnees', ...f.objetDesPersonnes }, 'ajoutez-en une')} pour la choisir ici.</p>`
       : `<p class="studio-petit">Il manque quelqu'un ? ${lienElement({ sorte: 'donnees', ...f.objetDesPersonnes }, 'Ajoutez son enregistrement')}, puis choisissez-le ici.</p>`;
   const ajout = ouvert(id) ? formulaire({
-    id, titre: 'Ajouter un persona', element: ESSAI, bouton: 'Ajouter le persona', rester: true,
+    id, titre: 'Ajouter une personne', element: ESSAI, bouton: 'Ajouter la personne', rester: true,
     aide: 'Une personne fictive qui essaie l\'application, avec ses rôles.',
     champs: [
       champPersonne(f, { cle: `${id}:login`, nom: 'login' }),
@@ -77,14 +77,14 @@ function fichePersonnes(f) {
     ],
     contexte: { persona: { personnes: f.personnes, pris: f.personas.map((p) => p.nom) }, listes: { roles: { prefixe: 'r_', valeurs: roles.map((r) => r.nom) } } },
     op: { op: 'ajouterPersona', persona: '$persona', label: '$label', login: '$login', roles: '$roles' },
-  }) : `<div class="studio-actions">${boutonPanneau(id, 'Ajouter un persona')}</div>`;
+  }) : `<div class="studio-actions">${boutonPanneau(id, 'Ajouter une personne')}</div>`;
   const cartes = f.personas.map((p) => {
     const cle = `persona:${p.nom}`;
     const op = (changements) => ({ element: ESSAI, op: { op: 'modifierPersona', persona: p.nom, changements } });
     // Un identifiant que l'annuaire d'essai ne connaît pas reste choisi, et dit.
     const personnes = p.login && f.personnes && !f.personnes.some((x) => x.login === p.login) ? [{ login: p.login, label: 'Identifiant inconnu' }, ...f.personnes] : f.personnes;
     return `<section class="studio-surface studio-surface-membre" data-persona-essai="${echapper(p.nom)}" aria-label="${echapper(p.label)}">
-<div class="studio-surface-tete"><h3>${echapper(p.label)}</h3>${boutonGeste({ libelle: 'Supprimer', sujet: p.label, cle, element: ESSAI, op: { op: 'supprimerPersona', persona: p.nom }, titre: `Supprimer le persona « ${p.label} » ?`, sansUtilise: true })}</div>
+<div class="studio-surface-tete"><h3>${echapper(p.label)}</h3>${boutonGeste({ libelle: 'Supprimer', sujet: p.label, cle, element: ESSAI, op: { op: 'supprimerPersona', persona: p.nom }, titre: `Supprimer la personne « ${p.label} » ?`, sansUtilise: true })}</div>
 ${confirmation(cle)}
 <div class="studio-formulaire-champs">
 ${champ({ cle: `${cle}:label`, label: 'Qui est-ce', valeur: p.label, vide: 'refus', saisie: op({ label: '$' }) })}
@@ -98,20 +98,21 @@ ${roles.map((r) => champ({ cle: `${cle}:role:${r.nom}`, type: 'case', label: r.l
 ${enteteFiche('Personnes du jeu d\'essai', 'Qui essaie l\'application dans l\'aperçu et les scénarios')}
 ${bandeauGarde()}${statutSaisie(cleFiche(ESSAI))}
 <div class="studio-formulaire-champs">
-${champ({ cle: 'essai:horloge', label: 'Date et heure du jeu d\'essai', valeur: f.horloge ?? '', vide: 'refus', motif: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', messageMotif: 'Écrivez la date et l\'heure ainsi : 2027-01-04T08:00', aide: 'L\'aperçu et les scénarios démarrent à cet instant. Ex. 2027-01-04T08:00', saisie: { element: ESSAI, op: { op: 'definirHorloge', horloge: '$' } } })}
+${champ({ cle: 'essai:horloge', type: 'dateHeure', label: 'Date et heure du jeu d\'essai', valeur: f.horloge ?? '', vide: 'refus', motif: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', messageMotif: 'Donnez la date et l\'heure, sans les secondes.', aide: 'L\'aperçu et les scénarios démarrent à cet instant.', saisie: { element: ESSAI, op: { op: 'definirHorloge', horloge: '$' } } })}
 </div>
 ${sansRole}${sansPersonnes}
-${cartes || '<wf-empty title="Aucun persona" icon="users">Ajoutez la première personne : l\'aperçu et les scénarios en ont besoin.</wf-empty>'}
+${cartes || '<wf-empty title="Aucune personne" icon="users">Ajoutez la première personne : l\'aperçu et les scénarios en ont besoin.</wf-empty>'}
 ${ajout}
 </div>`;
 }
 
 // ---- Enregistrements d'un objet --------------------------------------------------------------------------------------
 
+/** Champ de chaque type de date ou d'heure : [type du champ, motif, message]. */
 export const FORMES = {
-  date: ['^\\d{4}-\\d{2}-\\d{2}$', 'Une date s\'écrit AAAA-MM-JJ.', 'Ex. 2027-01-11'],
-  datetime: ['^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?$', 'Écrivez la date et l\'heure ainsi : 2027-01-11T09:00', 'Ex. 2027-01-11T09:00'],
-  time: ['^\\d{2}:\\d{2}(:\\d{2})?$', 'Une heure s\'écrit HH:MM.', 'Ex. 09:00'],
+  date: ['date', '^\\d{4}-\\d{2}-\\d{2}$', 'Une date s\'écrit AAAA-MM-JJ.'],
+  datetime: ['dateHeure', '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?$', 'Écrivez la date et l\'heure ainsi : 2027-01-11T09:00'],
+  time: ['heure', '^\\d{2}:\\d{2}(:\\d{2})?$', 'Une heure s\'écrit HH:MM.'],
 };
 export const OUI_NON = [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }];
 
@@ -137,8 +138,8 @@ ${c.options.map((o, i) => champ({ cle: `${cle}:${c.nom}:${i}`, nom: `m_${c.nom}_
     return champ({ ...base, type: 'choix', valeur: x.valeur, options: x.options, placeholder: x.options.length ? 'Non renseigné' : 'Aucun enregistrement à choisir', ...(c.type === 'relation' && !x.options.length ? { aide: 'Ajoutez d\'abord un enregistrement de cet objet.' } : {}) });
   }
   if (['integer', 'decimal', 'amount'].includes(c.type)) return champ({ ...base, type: 'nombre', valeur: actuelle });
-  const [motif, messageMotif, aide] = FORMES[c.type] ?? [];
-  return champ({ ...base, type: c.long ? 'zone' : 'texte', valeur: actuelle, motif, messageMotif, aide });
+  const [type = c.long ? 'zone' : 'texte', motif, messageMotif] = FORMES[c.type] ?? [];
+  return champ({ ...base, type, valeur: actuelle, motif, messageMotif });
 }
 
 /** Valeurs lues d'un formulaire d'enregistrement : { nom: valeur | null (champ vide) }. */

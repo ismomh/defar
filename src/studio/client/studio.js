@@ -138,6 +138,7 @@ document.addEventListener('click', (ev) => {
   fermerMenuEtroit(m);
 }, true);
 etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
+const enAttenteDeSortie = new WeakSet(); // champs de date modifiés, encore actifs
 document.addEventListener('change', (ev) => {
   // Page « Créer un écran » : chaque choix est préparé, rien n'est écrit.
   if (ev.target.matches('[data-creation-forme]')) { choisirForme(ev.target.value); return; }
@@ -159,7 +160,19 @@ document.addEventListener('change', (ev) => {
   const recharge = ev.target.closest('[data-formulaire] [data-recharger][data-cle-champ]');
   if (recharge) { rechargerFormulaire(recharge); return; }
   const champSaisi = ev.target.closest('[data-saisie][data-cle-champ]');
-  if (champSaisi) { saisirChamp(champSaisi); return; }
+  if (champSaisi) {
+    // Une date tapée au clavier passe par des valeurs intermédiaires (année 0002, puis 0020…) : elle ne s'enregistre
+    // qu'à la sortie du champ.
+    if (['date', 'time', 'datetime-local'].includes(ev.target.type) && document.activeElement === ev.target) {
+      if (!enAttenteDeSortie.has(ev.target)) {
+        enAttenteDeSortie.add(ev.target);
+        ev.target.addEventListener('blur', () => { enAttenteDeSortie.delete(ev.target); saisirChamp(champSaisi); }, { once: true });
+      }
+      return;
+    }
+    saisirChamp(champSaisi);
+    return;
+  }
   if (ev.target.matches('[data-maj-choix]')) { choisirReponse(ev.target.dataset.majChoix, ev.target.value); return; }
   if (ev.target.matches('select[data-maj-valeur]')) { saisirValeur(ev.target.dataset.majValeur, ev.target.value); return; }
   const filtreAnomalies = ev.target.closest('wf-select[data-filtre-anomalies]');
@@ -219,7 +232,7 @@ document.addEventListener('change', (ev) => {
     if (id) etat.personasRevue = ev.target.checked ? [...new Set([...etat.personasRevue, id])] : etat.personasRevue.filter((x) => x !== id);
     const n = etat.personasRevue.length;
     const texte = document.querySelector('[data-personas-revue]');
-    if (texte) texte.textContent = `La page de revue montre chaque écran touché une fois${n ? ` · ${n > 1 ? `${n} personas ajoutés` : '1 persona ajouté'} à la page de revue` : ''}.`;
+    if (texte) texte.textContent = `La page de revue montre chaque écran touché une fois${n ? ` · ${n > 1 ? `${n} personnes ajoutées` : '1 personne ajoutée'} à la page de revue` : ''}.`;
     return;
   }
   // Bon de livraison : une réserve marquée lue, ou de nouveau à lire.

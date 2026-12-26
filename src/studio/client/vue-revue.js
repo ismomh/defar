@@ -178,7 +178,7 @@ function decisionsTexte(p) {
   if (p.statut === 'acceptée') {
     const d = p.decision ?? {};
     decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}${d.cible === 'brouillon' ? ` dans le brouillon ${echapper(d.brouillon ?? '')}${d.etape ? ` (étape ${echapper(d.etape)})` : ''}` : ''}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
-  <div class="studio-actions"><wf-button icon="play" data-action="essayer">Essayer l'application</wf-button><wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button></div></wf-alert>`;
+  <div class="studio-actions"><wf-button icon="play" data-action="essayer">Essayer l'application</wf-button></div></wf-alert>`;
   } else if (p.statut === 'refusée') decision = `<wf-alert variant="info" title="Refusée le ${echapper(date(p.decision?.date))}">Rien n'a été écrit dans le projet.</wf-alert>`;
   else if (p.statut === 'périmée') {
     // Péremption calculée (section 12) : la raison, puis le recalcul sans assistant sous le même numéro ; une ligne qui
@@ -396,7 +396,7 @@ function rendreEcranApercu(e, { titre = true } = {}) {
   ${fenetreInerte(e.html, e.titre)}
   ${legendeConditions(e.conditions)}
   ${masques ? `<p class="studio-petit" data-masques>${echapper(`${masques}.`)}</p>` : ''}
-  ${e.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${qui}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici. Essayez un autre persona, ou lisez les repères de l'onglet « Modèle ».`)}</p>` : ''}
+  ${e.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${qui}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici. Essayez une autre personne, ou lisez les repères de l'onglet « Modèle ».`)}</p>` : ''}
   ${panneauHistorique(e.historique, { ref: e.ref, persona: etat.apercu?.persona, qui, source: sourceDeLApercu() })}
   ${changements}
 </section>`;
@@ -412,7 +412,7 @@ function blocIndirects(a) {
   return `<div class="studio-indirects" data-indirects>
   <h2>${echapper(`Touchés indirectement (${n})`)}</h2>
   ${a.indirects.map((g) => `<details class="studio-groupe-indirect" data-groupe-indirect="${echapper(g.cause)}"><summary>${echapper(g.texte)}</summary>
-  <div class="studio-ecrans-indirects">${g.ecrans.map((e) => `<details class="studio-ecran-indirect" data-ecran-indirect="${echapper(e.ref)}"><summary>${echapper(`Écran « ${e.titre} »`)} <span class="studio-petit">${echapper(`${e.causes.join(' ; ')}${e.neMontrePas ? ' · ne montre pas l\'élément touché à ce persona' : ''}${e.html === undefined ? ' · pas de page à montrer' : ''}`)}</span></summary><div data-rendu-indirect></div></details>`).join('')}</div>
+  <div class="studio-ecrans-indirects">${g.ecrans.map((e) => `<details class="studio-ecran-indirect" data-ecran-indirect="${echapper(e.ref)}"><summary>${echapper(`Écran « ${e.titre} »`)} <span class="studio-petit">${echapper(`${e.causes.join(' ; ')}${e.neMontrePas ? ' · ne montre pas l\'élément touché à cette personne' : ''}${e.html === undefined ? ' · pas de page à montrer' : ''}`)}</span></summary><div data-rendu-indirect></div></details>`).join('')}</div>
 </details>`).join('\n')}
 </div>`;
 }
@@ -436,14 +436,14 @@ export function zoneApercu() {
   const montres = a.ecrans.length + (a.indirects ?? []).reduce((t, g) => t + g.ecrans.filter((e) => e.html !== undefined).length, 0);
   const nommes = (a.nonMontres?.length ?? 0) + (a.indirects ?? []).reduce((t, g) => t + g.ecrans.filter((e) => e.html === undefined).length, 0);
   const bilan = a.vus ? `<p class="studio-petit" data-bilan-apercu>${echapper(`${qui} voit ${pluriel(a.vus, 'écran touché', 'écrans touchés')} sur ${a.touches} : ${pluriel(montres, 'rendu', 'rendus')}${nommes ? `, ${pluriel(nommes, 'nommé sans page à montrer', 'nommés sans page à montrer')}` : ''}${a.indirects?.length ? ' ; les écrans touchés indirectement se rendent quand on les déplie' : ''}.`)}</p>` : '';
-  const caches = a.caches?.length ? `<p class="studio-petit">${echapper(`Écrans touchés que ce persona ne voit pas (droits) : ${S.listeBornee(a.caches, 8)}.`)}</p>` : '';
+  const caches = a.caches?.length ? `<p class="studio-petit">${echapper(`Écrans touchés que cette personne ne voit pas (droits) : ${S.listeBornee(a.caches, 8)}.`)}</p>` : '';
   const ajoute = etat.personasRevue.includes(a.persona);
-  const enPlus = etat.personasRevue.length ? ` · ${etat.personasRevue.length > 1 ? `${etat.personasRevue.length} personas ajoutés` : '1 persona ajouté'} à la page de revue` : '';
+  const enPlus = etat.personasRevue.length ? ` · ${etat.personasRevue.length > 1 ? `${etat.personasRevue.length} personnes ajoutées` : '1 personne ajoutée'} à la page de revue` : '';
   return `<div class="studio-vu-par">${champRecherchePersona(a.personas.length)}<wf-select data-persona label="Vu par" options="${echapper(options)}"></wf-select>${a.horloge ? `<span class="studio-petit">${echapper(`Jeu d'essai au ${S.horlogeEnClair(a.horloge)}`)}</span>` : ''}</div>
 <div class="studio-vu-par-revue"><wf-checkbox data-persona-revue label="${echapper(`Montrer aussi ce que voit ${qui} dans la page de revue`)}"${ajoute ? ' checked' : ''}></wf-checkbox><span class="studio-petit" data-personas-revue>${echapper(`La page de revue montre chaque écran touché une fois${enPlus}.`)}</span></div>
 ${panneauPersonne(a.personne)}
 ${bilan}
-${ecrans || nonMontres || a.indirects?.length ? '' : `<wf-empty title="Ce persona ne voit aucun des écrans touchés" icon="shield">Choisissez un autre persona.</wf-empty>`}
+${ecrans || nonMontres || a.indirects?.length ? '' : `<wf-empty title="Cette personne ne voit aucun des écrans touchés" icon="shield">Choisissez une autre personne.</wf-empty>`}
 ${ecrans}
 ${nonMontres}
 ${blocIndirects(a)}

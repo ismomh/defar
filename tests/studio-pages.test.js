@@ -231,7 +231,7 @@ test('page « Besoin » : scénarios joués, hypothèse confirmée, hypothèse r
     const problemes = surveiller(page);
     await page.goto(`${studio.adresse}#/besoin`);
     await page.getByRole('heading', { name: 'Besoin', exact: true }).waitFor();
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[list-check\]Besoin@#\/besoin\{22 à confirmer\}/, 'compteur réel du menu');
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[edit\]Besoin@#\/besoin\{22 à confirmer\}/, 'compteur réel du menu');
     // Ligne de traçabilité (Besoin.dc.html) : des nombres seuls, aucun résultat inventé avant de jouer ; plus
     // de pastilles sous les exigences. Sept exigences montrées, « Voir les 12 autres » en pied de liste.
     const texteLigne = async (id) => (await page.locator(`[data-trace="${id}"]`).innerText()).replace(/\s+/g, ' ').trim();
@@ -476,10 +476,10 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await menu.getAttribute('remember'), 'studio');
     assert.equal(await menu.getAttribute('collapsible'), '');
     // Groupes, icônes, compteurs réels (aucune anomalie, une proposition en attente).
-    assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Travail']);
-    // Dix-sept entrées, dont « Versions livrées », « Automatismes » (toujours là depuis la maquette UX-L5), « Bon de livraison », « Application », « Scénarios » et « Jeu d'essai » (studio sans l'assistant) : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
+    assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Vérification', 'Changements', 'Livraison']);
+    // Dix-huit entrées, dont « Fonctionnalités », « Mise en service », « Automatismes » (toujours là depuis la maquette UX-L5), « Bon de livraison », « Application », « Scénarios » et « Jeu d'essai » (studio sans l'assistant) : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
     // « Paramètres » y est toujours depuis la relecture de l'étape 9 (remarque 5).
-    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 17);
+    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 18);
     assert.equal((await menu.locator('.wf-sidebar-link', { hasText: 'Propositions' }).locator('.wf-sidebar-badge.is-alert').textContent()).trim(), '1');
     assert.equal(await menu.locator('.wf-sidebar-link.is-active').getAttribute('aria-current'), 'page');
     assert.equal(await page.locator('nav[aria-label="Fil d\'Ariane"]').count(), 1);
@@ -493,7 +493,7 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await page.evaluate(() => localStorage.getItem('wf-sidebar:studio')), '1');
     assert.equal(await menu.locator('.wf-sidebar-toggle').getAttribute('aria-label'), 'Déplier le panneau');
     const noms = await menu.locator('.wf-sidebar-link').evaluateAll((liens) => liens.map((a) => a.getAttribute('aria-label')));
-    assert.equal(noms.length, 17);
+    assert.equal(noms.length, 18);
     assert.ok(noms.every(Boolean), 'chaque icône a un nom accessible');
     assert.ok(noms.includes('Vue d\'ensemble'));
     assert.ok((await page.locator('.wf-layout-sidebar').boundingBox()).width <= 64, 'rail de 60 px');
@@ -838,7 +838,7 @@ test('assistant : modes Discuter et Proposer (contrôle segmenté, ce que fait l
 
     // « Proposer un changement » ramène en Proposer même après une conversation en Discuter.
     await modes.locator('button', { hasText: 'Discuter' }).click();
-    await page.goto(`${studio.adresse}#/modele/objets`);
+    await page.goto(`${studio.adresse}#/modele/objets/reservations/Reservation`);
     await page.locator('button[aria-label="Proposer un changement : Réservation"]').click();
     await page.locator('[data-cible]').waitFor();
     assert.equal(await modes.locator('button[aria-checked="true"]').textContent(), 'Proposer');

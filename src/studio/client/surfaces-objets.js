@@ -63,18 +63,12 @@ export function surfacesModule(module, fiche) {
     op: { op: 'ajouterEntite', module, entite: '$nom', definition: { label: { singular: '$singulier', plural: '$pluriel' }, display: '$champ', attributes: { $champ: { type: 'text', label: '$champLabel', required: true } } } },
   }) : `<div class="studio-actions">${boutonPanneau(id, 'Créer un objet géré')}</div>`;
   const listes = (fiche.enumerations ?? []).map((x) => `<li>${lienElement({ sorte: 'enumeration', module, nom: x.nom }, x.label)} <span class="studio-petit">${echapper(pluriel(x.valeurs, 'valeur'))}</span></li>`).join('');
-  const versions = (fiche.versionsCatalogue ?? []).map((v) => champ({
-    cle: `version:${v.module}`, label: `Version de « ${v.module} » (catalogue)`, valeur: v.version, vide: 'refus',
-    aide: 'Vaut pour tout le projet, et pour chaque module qui en dépend.',
-    saisie: { element, op: { op: 'modifierVersionCatalogue', dependance: v.module, version: '$' } },
-  })).join('');
   return `<section class="studio-surface" data-surface-module="${echapper(module)}" aria-label="${echapper(`Saisies du module « ${libelleModule(module)} »`)}">
 ${bandeauGarde()}
 ${statutSaisie(cle)}
 ${creer}
 <h3>Listes de valeurs</h3>
 ${listes ? `<ul class="studio-liens" data-listes-module>${listes}</ul>` : '<p class="studio-petit">Aucune liste de valeurs : elles se créent depuis l\'attribut qui les utilise.</p>'}
-${versions ? `<h3>Modules du catalogue</h3><div class="studio-formulaire-champs" data-versions-catalogue>${versions}</div>` : ''}
 </section>`;
 }
 

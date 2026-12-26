@@ -43,9 +43,9 @@ test('à distance, un clic fait pendant une action est gardé, signalé ou expli
     });
     const avis = page.locator('[data-avis-clic]');
 
-    // Un geste sans conséquence : gardé, annoncé, puis fait quand les maquettes sont prêtes.
+    // Un geste sans conséquence : gardé, annoncé, puis fait quand l'aperçu est prêt.
     await page.goto(`${studio.adresse}#/modele/objets/reservations/Salle`);
-    const maquettes = page.locator('wf-button[data-action="maquettes"]').first();
+    const essayer = page.locator('wf-button[data-action="essayer"]').first();
     const attribut = page.locator('[data-action="panneau-ouvrir"][data-panneau="attribut:Salle"]').first();
     // Le bouton est dans le menu « Actions » de la fiche, ouvert par le navigateur seul.
     const choisirAttribut = async () => {
@@ -54,7 +54,7 @@ test('à distance, un clic fait pendant une action est gardé, signalé ou expli
     };
     const formulaire = page.locator('[data-formulaire="attribut:Salle"]');
     retenir();
-    await maquettes.click();
+    await essayer.click();
     await choisirAttribut();
     await avis.getByText('est gardé : il se fera à la fin de l\'action en cours').waitFor();
     laisser();
@@ -65,7 +65,7 @@ test('à distance, un clic fait pendant une action est gardé, signalé ou expli
 
     // La personne est partie sur une autre page : le geste n'a plus de sens, et l'avis le dit.
     retenir();
-    await maquettes.click();
+    await essayer.click();
     await choisirAttribut();
     await page.evaluate(() => { location.hash = '#/modele/scenarios/reservations/reserver-salle/reservation-nominale'; });
     laisser();

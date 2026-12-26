@@ -297,7 +297,7 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     await page.goto(`${studio.adresse}#/modele/objets`);
     const menu = page.locator('wf-sidebar');
     await page.locator('[data-resume-module="reservations"]').waitFor();
-    assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Travail']);
+    assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Vérification', 'Changements', 'Livraison']);
     const compte = async (texte) => (await menu.locator('.wf-sidebar-link', { hasText: texte }).locator('.wf-sidebar-badge').textContent()).trim();
     assert.deepEqual([await compte('Objets gérés'), await compte('Cycles de vie'), await compte('Écrans'), await compte('Droits')], ['3', '1', '7', '3']);
     assert.equal(await menu.locator('.wf-sidebar-link.is-active').textContent().then((x) => x.includes('Objets gérés')), true);
@@ -308,8 +308,8 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     assert.equal(await catalogue.getAttribute('title'), 'rh-socle (catalogue)');
     assert.equal(await catalogue.locator('details[open]').count(), 0);
     assert.equal(await catalogue.locator('a[data-ligne-objet]').getAttribute('href'), '#/modele/objets/rh-socle/Agent');
-    assert.match(await page.locator('.studio-colonne-objets .studio-revue-entete p.studio-petit').textContent(), /Modèle actuel : le projet publié/);
-    assert.equal(await page.locator('[data-objets-module] button.studio-proposer').count(), 3);
+    assert.match(await page.locator('.studio-colonne-objets .studio-revue-entete p.studio-petit').textContent(), /^3 objets gérés · 1 du catalogue en lecture$/);
+    assert.equal(await page.locator('[data-objets-module] button.studio-proposer').count(), 0, '« Proposer un changement » est sur la fiche, pas sur chaque ligne');
     // Une ligne ouvre la fiche de l'entité dans le détail, le focus sur son titre ; l'adresse est faite de son nom.
     await page.locator('[data-colonne="objets"] a[data-ligne-objet]', { hasText: 'Réservation' }).click();
     await page.waitForFunction(() => location.hash === '#/modele/objets/reservations/Reservation');
@@ -445,8 +445,8 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     await page.locator('[data-cible] button[aria-label="Retirer la cible"]').click();
     assert.equal(await page.locator('[data-cible]').count(), 0);
 
-    // Depuis une entité (résumé du module), jusqu'à la conversation : l'élément part avec la demande.
-    await page.goto(`${studio.adresse}#/modele/objets`);
+    // Depuis une entité (sa fiche), jusqu'à la conversation : l'élément part avec la demande.
+    await page.goto(`${studio.adresse}#/modele/objets/reservations/Reservation`);
     await page.locator('button[aria-label="Proposer un changement : Réservation"]').click();
     await page.locator('[data-cible]').waitFor();
     await page.locator('wf-input[data-conv="demande"] textarea').fill('Ajouter un motif de rejet');
@@ -461,7 +461,7 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     await appeler('POST', '/api/brouillon/ouvrir', { nom: 'Essai' });
     await page.goto(`${studio.adresse}#/modele/cycles`);
     await page.locator('[data-resume-module]').waitFor();
-    await page.getByText('Modèle actuel : brouillon b1 (« Essai »)').waitFor();
+    await page.getByText(/ · brouillon « Essai »$/).waitFor();
     assert.match(await page.locator('.studio-barre .studio-etat').last().textContent(), /Brouillon b1/);
 
     // Téléphone : aucune vue du groupe ne fait défiler la page en largeur ; colonne d'objet puis fiche, l'une sous l'autre.

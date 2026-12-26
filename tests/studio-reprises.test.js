@@ -176,7 +176,7 @@ test('navigateur : vue « Reprises », fiche, compte rendu filtré, saisie, cré
     page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
     await page.goto(`${studio.adresse}#/`);
     await page.locator('wf-sidebar').waitFor();
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[upload\]Reprises@#\/modele\/reprises\{4\}/);
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[download\]Reprises@#\/modele\/reprises\{4\}/);
 
     await page.goto(`${studio.adresse}#/modele/reprises/fournitures/demandes`);
     await page.locator('[data-modele-reprise]').waitFor();

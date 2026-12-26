@@ -11,8 +11,8 @@ import { ficheDe, libelleDansIndex } from './modele.js';
 // ---- Cadre : barre du haut, menu latéral -------------------------------------------------------
 
 export const PAGES = {
-  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', livrees: 'Versions livrées', effet: 'Effet sur les données', besoin: 'Besoin', bon: 'Bon de livraison', publier: 'Publier', versions: 'Versions', membres: 'Membres',
-  objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles', application: 'Application', essai: 'Jeu d\'essai', scenarios: 'Scénarios',
+  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', livrees: 'Mise en service', effet: 'Effet sur les données', besoin: 'Besoin', bon: 'Bon de livraison', publier: 'Publier', versions: 'Versions publiées', membres: 'Membres',
+  objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités', application: 'Application', essai: 'Jeu d\'essai', scenarios: 'Scénarios',
 };
 export { VUES_MODELE };
 
@@ -30,7 +30,7 @@ function filAriane(r) {
   if (r.vue === 'revue') return [`${app}@#/`, 'Propositions@#/propositions', elementFil(r.id)].join('|');
   if (r.vue === 'nouvelle') return [`${app}@#/`, 'Propositions@#/propositions', PAGES.nouvelle].join('|');
   if (r.vue === 'relecture') return [`${app}@#/`, 'Brouillon@#/brouillon', 'Relecture'].join('|');
-  if (r.vue === 'effet') return [`${app}@#/`, 'Versions livrées@#/livrees', PAGES.effet].join('|');
+  if (r.vue === 'effet') return [`${app}@#/`, 'Mise en service@#/livrees', PAGES.effet].join('|');
   if (VUES_MODELE.includes(r.vue) && r.element) {
     const e = r.element;
     const libelle = e.sorte === 'module' ? `Module ${libelleDansIndex(e)}` : e.sorte === 'membre' ? `${libelleDansIndex(e)} › ${libelleMembre(e)}` : e.sorte === 'droits' ? `Module ${libelleDansIndex(e)}` : libelleDansIndex(e);
@@ -51,7 +51,7 @@ function etatModele() {
 
 /** Menu latéral : icônes, groupes, compteurs réels ; repliable, état mémorisé (wf-sidebar remember). */
 function menu(r, slot = ' slot="sidebar"') {
-  const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue, web: Boolean(etat.projetWeb) }).filter((x) => !sansAssistant() || !x.includes('@#/assistant'));
+  const items = S.itemsMenu({ projet: etat.projet, propositions: etat.propositions, conversation: etat.conversation, vue: r.vue, web: Boolean(etat.projetWeb), assistant: !sansAssistant() });
   const etat_ = estEtroit() ? (etat.menuEtroitDeplie ? '' : ' collapsed') : ' remember="studio"';
   return `<wf-sidebar${slot} collapsible${etat_} items="${echapper(items.join('|'))}"></wf-sidebar>`;
 }
@@ -76,7 +76,6 @@ function barre(r) {
     ${champRecherche('Rechercher dans le modèle (touche /)')}
     ${etatModele()}
     <div class="studio-barre-actions">
-      <wf-button ghost icon="image" data-action="maquettes">Maquettes</wf-button>
       <wf-button secondary icon="play" data-action="essayer">Essayer</wf-button>
       ${boutonDemanderRevue(r)}
     </div>

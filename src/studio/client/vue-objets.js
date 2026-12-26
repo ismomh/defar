@@ -67,7 +67,7 @@ export function vueObjets() {
   const duCatalogue = groupes.reduce((n, g) => n + Number(g.nombre), 0) - locaux;
   const colonne = colonneObjets({
     vue: 'objets', titre: 'Objets gérés', compte: `${pluriel(locaux, 'objet géré', 'objets gérés')}${duCatalogue ? ` · ${duCatalogue} du catalogue en lecture` : ''}`, groupes, ouvert: moduleCourant(r, (x) => x.entites.length),
-    vide: '<wf-empty title="Aucun objet géré" icon="box">Le modèle ne décrit encore aucune entité.</wf-empty>',
+    vide: '<wf-empty title="Aucun objet géré" icon="box">Créez le premier dans la fiche du module, à côté.</wf-empty>',
   });
   return listeEtFiche('objets', colonne, detailObjets(r), 'Fiche de l\'objet');
 }
@@ -77,14 +77,14 @@ function detailObjets(r) {
   if (r.element?.sorte === 'module' && estModuleDuCatalogue(r.element.module)) {
     const g = groupesDuCatalogue().find((x) => x.module === r.element.module);
     const entites = g.entites.map((x) => ({ element: { sorte: 'entite', module: g.module, nom: x.nom }, titre: x.label, detail: x.label !== x.nom ? x.nom : '' }));
-    return `<div class="studio-fiche" data-resume-module="${echapper(g.module)}">${enteteFiche(libelleModule(g.module), echapper(`module du catalogue ${g.module}, en lecture`))}<p class="studio-petit">Seules les entités que vise une relation du projet sont montrées.</p><h3>Objets gérés visés</h3>${listeLiens(entites, 'data-objets-module')}</div>`;
+    return `<div class="studio-fiche" data-resume-module="${echapper(g.module)}">${enteteFiche(libelleModule(g.module), echapper(`module du catalogue ${g.module}, en lecture`))}<p class="studio-petit">Seuls les objets que vise une relation du projet sont montrés.</p><h3>Objets gérés visés</h3>${listeLiens(entites, 'data-objets-module')}</div>`;
   }
   const [f] = fichesObjets(r);
   if (!f) return '<wf-empty title="Aucun module" icon="box">Le modèle ne décrit encore aucun module.</wf-empty>';
   if (f.sorte === 'entite') return selonFiche(f, (fiche) => ficheEntite(fiche, r.element.sorte === 'membre' ? r.element.nom : null));
   if (f.sorte === 'enumeration') return selonFiche(f, ficheEnumeration);
   const m = modulesIndex().find((x) => x.nom === f.module);
-  const entites = (m?.entites ?? []).map((x) => ({ element: { sorte: 'entite', module: f.module, nom: x.nom }, titre: x.label, detail: x.label !== x.nom ? x.nom : '', proposer: { sorte: 'entite', module: f.module, nom: x.nom, libelle: x.label } }));
+  const entites = (m?.entites ?? []).map((x) => ({ element: { sorte: 'entite', module: f.module, nom: x.nom }, titre: x.label, detail: x.label !== x.nom ? x.nom : '' }));
   const fiche = ficheDe(f);
   return resumeModule(f.module, fiche, `${entites.length ? `<h3>Objets gérés du module</h3>${listeLiens(entites, 'data-objets-module')}` : '<p class="studio-petit">Ce module ne décrit aucun objet.</p>'}${surfacesModule(f.module, fiche)}`);
 }

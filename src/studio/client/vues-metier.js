@@ -26,7 +26,7 @@ function ficheEntite(e) {
   <wf-table columns="Champ|Type|Obligatoire|Changement" empty="Aucun champ">
 ${lignes.join('\n')}
   </wf-table>
-  ${e.proprietes?.length ? `<p class="studio-petit">Entité : ${echapper(e.proprietes.join(' ; '))}</p>` : ''}
+  ${e.proprietes?.length ? `<p class="studio-petit">Objet : ${echapper(e.proprietes.join(' ; '))}</p>` : ''}
 </wf-card>`;
 }
 
@@ -156,9 +156,9 @@ export function sectionVuesMetier() {
   if (v.indisponible) return `<wf-alert variant="info" title="Vues métier indisponibles">${echapper(v.indisponible)}</wf-alert>`;
   const ecrans = v.ecrans ?? [];
   const droits = v.droits ?? [];
-  if (!v.entites.length && !v.workflows.length && !ecrans.length && !droits.length) return `<wf-empty title="Rien à montrer" icon="info">${route().vue === 'relecture' ? 'Le brouillon ne touche' : 'Les lignes retenues ne touchent'} ni entité, ni cycle de vie, ni écran, ni droit.</wf-empty>`;
+  if (!v.entites.length && !v.workflows.length && !ecrans.length && !droits.length) return `<wf-empty title="Rien à montrer" icon="info">${route().vue === 'relecture' ? 'Le brouillon ne touche' : 'Les lignes retenues ne touchent'} ni objet, ni cycle de vie, ni écran, ni droit.</wf-empty>`;
   return `<div class="studio-vues" data-vues-metier>
-<p class="studio-petit">Entités, cycles de vie, écrans et droits touchés, avant et après${v.sur ? ' (recalculés sur l\'état courant)' : ''}. Calculés par le studio à partir du modèle${route().vue === 'relecture' ? ', sur la différence entre le projet et le brouillon' : ' ; seul le « pourquoi » de chaque ligne vient de l\'assistant'}.</p>
+<p class="studio-petit">Objets, cycles de vie, écrans et droits touchés, avant et après${v.sur ? ' (recalculés sur l\'état courant)' : ''}. Calculés par le studio à partir du modèle${route().vue === 'relecture' ? ', sur la différence entre le projet et le brouillon' : ' ; seul le « pourquoi » de chaque ligne vient de l\'assistant'}.</p>
 ${v.entites.map(ficheEntite).join('\n')}
 ${v.workflows.map(diagrammeWorkflow).join('\n')}
 ${v.workflows.length ? `<p class="studio-petit" data-legende-diagrammes>${LEGENDE_DIAGRAMMES_CHANGEMENT}</p>` : ''}
