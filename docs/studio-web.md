@@ -57,6 +57,20 @@ Quand le domaine est géré par Cloudflare, un **tunnel** (`compose.cloudflare.y
 
 `essai.mjs --cloudflare` rejoue l'essai d'installation dans cette forme, Cloudflare simulé ; le vrai tunnel demande un compte et n'est pas joué par l'intégration continue. Il a servi à la première mise en ligne, le 26 décembre 2026 (connexion et « Essayer » vérifiés).
 
+### Donner un accès à Claude
+
+Facultatif, et **décidé par l'exploitant seul** : [`deploiement/studio-web/acces/`](../deploiement/studio-web/acces/) laisse Claude agir sur le serveur depuis une session dans le cloud, où SSH est bloqué, sans passer par le poste de l'exploitant.
+
+**La clé vaut un accès complet** : tout lire, tout changer, tout effacer, secrets et sauvegardes compris. Toute session Claude de l'environnement où elle est rangée peut s'en servir, y compris pour un autre projet. À proscrire dès qu'un serveur porte une donnée réelle ([`usage-ia.md`](usage-ia.md)).
+
+1. Dans Cloudflare, créer un **second tunnel**, à part de celui du studio (relancer le studio ne coupe donc pas l'accès), avec une route vers un troisième nom et l'adresse de service `http://127.0.0.1:8790`.
+2. Sur le serveur, dans son propre terminal : `deploiement/studio-web/acces/installer.sh`. Il demande le jeton du tunnel, installe le service système `defar-acces`, puis montre la clé une seule fois ; le disque n'en garde que l'empreinte.
+3. Dans les réglages de l'environnement Claude, **Network secrets > Add secret** : le troisième nom dans « Allowed websites », la clé en « Value » (`Authorization`, `Bearer`). Le réseau l'ajoute à la requête ; la session ne la voit pas.
+
+- **Utiliser :** `DEFAR_ACCES=https://<nom> python3 deploiement/studio-web/acces/executer.py '<commande>'`. Une coupure n'arrête pas la commande.
+- **Relire ce qui a été fait :** `journalctl -u defar-acces`.
+- **Changer la clé :** `installer.sh --nouvelle-cle`. **Fermer l'accès :** `installer.sh --couper`.
+
 ## Réglages
 
 | Variable | Sens |
