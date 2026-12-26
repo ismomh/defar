@@ -63,13 +63,18 @@ Facultatif, et **décidé par l'exploitant seul** : [`deploiement/studio-web/acc
 
 **La clé vaut un accès complet** : tout lire, tout changer, tout effacer, secrets et sauvegardes compris. Toute session Claude de l'environnement où elle est rangée peut s'en servir, y compris pour un autre projet. À proscrire dès qu'un serveur porte une donnée réelle ([`usage-ia.md`](usage-ia.md)).
 
-1. Dans Cloudflare, créer un **second tunnel**, à part de celui du studio (relancer le studio ne coupe donc pas l'accès), avec une route vers un troisième nom et l'adresse de service `http://127.0.0.1:8790`.
-2. Sur le serveur, dans son propre terminal : `deploiement/studio-web/acces/installer.sh`. Il demande le jeton du tunnel, installe le service système `defar-acces`, puis montre la clé une seule fois ; le disque n'en garde que l'empreinte.
-3. Dans les réglages de l'environnement Claude, **Network secrets > Add secret** : le troisième nom dans « Allowed websites », la clé en « Value » (`Authorization`, `Bearer`). Le réseau l'ajoute à la requête ; la session ne la voit pas.
+Deux serrures, vérifiées par deux programmes : **Cloudflare Access** arrête toute requête sans son jeton de service avant qu'elle n'atteigne le serveur, puis `acces.py` exige sa propre clé. Un défaut de l'un, ou la perte d'un seul des deux secrets, ne suffit pas à entrer. Rangés au même endroit, ils se perdraient ensemble : fermer alors l'accès.
+
+1. Dans Cloudflare, **Zero Trust > Access controls > Service credentials > Service Tokens** : créer un jeton de service et garder son « Client ID » et son « Client Secret ».
+2. **Access controls > Applications** : créer une application « self-hosted » sur un troisième nom, avec une seule règle, d'action **Service Auth**, qui inclut ce jeton (sélecteur « Service Token »). À faire **avant** la route, pour que le nom ne soit jamais ouvert sans elle.
+3. Créer un **second tunnel**, à part de celui du studio (relancer le studio ne coupe donc pas l'accès), avec une route vers ce troisième nom et l'adresse de service `http://127.0.0.1:8790`.
+4. Sur le serveur, dans son propre terminal : `deploiement/studio-web/acces/installer.sh`. Il demande le jeton du tunnel, installe le service système `defar-acces`, puis montre la clé une seule fois ; le disque n'en garde que l'empreinte.
+5. Dans les réglages de l'environnement Claude, **Network secrets > Add secret** : le troisième nom dans « Allowed websites », puis trois en-têtes dans « Custom headers », `Authorization` (préfixe `Bearer`, la clé), `CF-Access-Client-Id` et `CF-Access-Client-Secret` (sans préfixe). Le réseau les ajoute à la requête ; la session ne les voit pas.
+6. Vérifier depuis un autre poste que `curl -i https://<nom>/commandes` est refusé par Cloudflare, et non par « clé absente ou refusée », la réponse du serveur.
 
 - **Utiliser :** `DEFAR_ACCES=https://<nom> python3 deploiement/studio-web/acces/executer.py '<commande>'`. Une coupure n'arrête pas la commande.
 - **Relire ce qui a été fait :** `journalctl -u defar-acces`.
-- **Changer la clé :** `installer.sh --nouvelle-cle`. **Fermer l'accès :** `installer.sh --couper`.
+- **Changer la clé :** `installer.sh --nouvelle-cle`. **Fermer l'accès :** `installer.sh --couper`, ou retirer le jeton de service chez Cloudflare.
 
 ## Réglages
 
