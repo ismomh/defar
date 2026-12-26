@@ -100,6 +100,7 @@ ${rendu ? `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(re
 }
 
 /** Aperçu de l'écran choisi pour le persona choisi : calculé à part, après le dessin. */
+let apercuEnVol = null;
 export async function chargerApercuModele() {
   const r = route();
   if (r.vue !== 'ecrans' || r.element?.sorte !== 'ecran') return;
@@ -114,6 +115,9 @@ export async function chargerApercuModele() {
     rouvrirHistoriques(document.querySelector('[data-modele-apercu]'));
     return;
   }
+  // Déjà demandé pour cette page (dessinée d'avance, puis relue) : la réponse en route la complétera.
+  if (apercuEnVol === cle && etat.modeleApercuCle === cle) return;
+  apercuEnVol = cle;
   etat.modeleApercuCle = cle;
   etat.modeleApercu = null;
   const attente = document.querySelector('[data-modele-apercu]');
@@ -122,6 +126,7 @@ export async function chargerApercuModele() {
   try {
     a = await appeler('GET', `/api/modele/apercu?module=${encodeURIComponent(el.module)}&fonctionnalite=${encodeURIComponent(el.fonctionnalite)}&ecran=${encodeURIComponent(el.nom)}${etat.personaModele ? `&persona=${encodeURIComponent(etat.personaModele)}` : ''}`);
   } catch (x) { a = { erreur: x.message }; }
+  if (apercuEnVol === cle) apercuEnVol = null;
   if (etat.modeleApercuCle !== cle) return;
   etat.modeleApercu = { ...a, pour: cleFiche(el) };
   if (a.persona) etat.personaModele = a.persona;

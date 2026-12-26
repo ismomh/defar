@@ -740,6 +740,18 @@ API : `GET /api/automatismes/creation`, `/format` et `/essai`. Tests : `tests/st
 
 Une seule action s'exécute à la fois. À distance (Studio Web), elle peut durer : un clic fait entre-temps n'est jamais ignoré en silence (`src/studio/client/clics.js`). Un geste sans conséquence (liste fermée `GARDES`) est gardé, puis fait dès que l'action se termine, si le même bouton est toujours là. Tout autre geste n'est jamais rejoué : une décision ou une écriture se prend sur ce que la page montre, et un bouton qui vise une ligne par son rang peut en viser une autre après l'action. Un avis demande alors de cliquer de nouveau. Un avis le dit aussi quand un clic gardé n'a pas pu être fait. Déplacer une ligne du plan d'un écran suit la même règle (`seuleAction`), et une confirmation valide l'opération jouée à blanc, jamais une opération reconstruite sur une fiche changée entre-temps. Une action nouvelle n'est pas gardée tant qu'elle n'entre pas dans cette liste. Tests : `tests/studio-clics.test.js`.
 
+### Passer d'une page à l'autre
+
+À distance, chaque lecture coûte un aller-retour. Un changement de page se voit donc avant la réponse du serveur (`naviguer` de `src/studio/client/dessin.js`) :
+
+- le menu et la barre du haut suivent le clic aussitôt ;
+- une page déjà lue, sur l'état du modèle connu du navigateur, s'affiche entière, puis elle est relue et redessinée si elle a changé (sauf sous une saisie commencée) ;
+- sinon, passé 120 ms, la colonne de la vue ou une silhouette grise prend la place de la page d'avant ;
+- les lectures d'une page partent ensemble, et la fiche d'un lien du groupe « Modèle » est lue dès qu'on le survole ;
+- une réponse arrivée après un autre changement de page est abandonnée.
+
+La revue d'une proposition, la relecture d'un brouillon et l'effet d'une mise à jour sur les données ne s'affichent jamais d'avance : on y décide, elles attendent toujours leur lecture. Une page nouvelle qui lit une route à elle s'ajoute à `dessinable` et aux lectures `avance` de `charger`. Tests : `tests/studio-fluidite.test.js`.
+
 ### Remplacement d'un approbateur absent (chantier 20)
 
 - **Circuit** (fiche d'un cycle de vie) : « Une personne absente peut être remplacée » se choisit parmi « Non », « Oui, par tout utilisateur » et « Oui, par un porteur du rôle … » (`modifierCircuit`, `delegation`).

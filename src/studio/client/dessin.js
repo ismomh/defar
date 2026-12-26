@@ -3,11 +3,11 @@
 // touche pas la vue garde ses détails dépliés, sa position et le focus.
 import * as S from '../interface.js';
 import { appeler } from './api.js';
-import { amenerEnHaut } from './commun.js';
+import { amenerEnHaut, silhouette } from './commun.js';
 import { PAGES, conteneursDesZones, gabarit, nommerReperes, zones } from './cadre.js';
 import { VUES_MODELE, etat, racine, route } from './etat.js';
 import { demarrerHorloge, majConversation, saisieEnCours } from './flux.js';
-import { ficheDe, lireFiches } from './modele.js';
+import { ficheAJour, ficheDe, lireFiches } from './modele.js';
 import { vueMembres } from './membres.js';
 import { lireLaPage, vuePublier, vueVersions } from './publication.js';
 import { vueAccueil } from './vue-accueil.js';
@@ -32,6 +32,7 @@ import { fichesRegles, vueRegles } from './vue-regles.js';
 import { chargerApercu, chargerRejeu, lireVues, vueRevue } from './vue-revue.js';
 import { vueRelecture } from './vue-relecture.js';
 import { vueNouvelle } from './vue-saisie.js';
+import { chargerVocabulaire } from './surfaces-scenarios.js';
 import { chargerScenarios, fichesScenarios, vueScenarios } from './vue-scenarios.js';
 import { vueStructures } from './vue-structures.js';
 import { effetDeLaVue } from './effet-donnees.js';
@@ -57,6 +58,69 @@ export const fichesDeLaRoute = (r) => {
   const p = etat.panneauRegle;
   return p?.fonctionnalite ? [...fiches, { sorte: 'fonctionnalite', module: p.module, nom: p.fonctionnalite }] : fiches;
 };
+
+// ---- Ce qui peut se dessiner sans attendre le serveur ------------------------------------------------
+// Un changement de page se voit aussitôt : la page entière si le navigateur a déjà de quoi la dessiner (elle est relue
+// ensuite, et redessinée si elle a changé), sinon le menu et la barre, puis, passé DELAI, la silhouette du contenu.
+
+export const DELAI = 120; // ms avant la silhouette : une réponse rapide remplace la page d'avant sans clignoter
+let chargee = null; // adresse dont l'état a été chargé en dernier
+let attendue = null; // adresse dont l'attente dépasse DELAI
+const lues = new Map(); // lecture propre à une page (besoin, bon…) → état du modèle sur lequel elle a été faite
+
+const cleDe = (r) => JSON.stringify(r);
+const etatDuModele = (projet = etat.projet) => `${projet?.empreinte}|${projet?.brouillon?.id ?? ''}`;
+const lectureDesAnomalies = (r) => `anomalies?${new URLSearchParams(Object.entries(r.filtres).filter(([, v]) => v))}`;
+
+/** Vrai si tout ce que montre la page de la route est déjà lu, sur l'état du modèle connu du navigateur. */
+function dessinable(r) {
+  if (chargee === cleDe(r)) return true;
+  if (r.creation || ['nouvelAutomatisme', 'explication'].includes(r.element?.sorte)) return false;
+  if (['revue', 'relecture', 'livrees', 'effet'].includes(r.vue)) return false;
+  const lue = (nom) => lues.get(nom) === etatDuModele();
+  if (r.vue === 'anomalies') return lue(lectureDesAnomalies(r));
+  if (['besoin', 'bon', 'brouillon'].includes(r.vue)) return lue(r.vue);
+  if (r.vue === 'assistant') return Boolean(etat.moteur);
+  if (r.vue === 'structures' && etat.structures?.empreinte !== etat.index?.empreinte) return false;
+  if (r.vue === 'scenarios' && (!lue('scenarios') || (r.element?.sorte === 'scenario' && etat.passage?.pour !== `${r.element.module}:${r.element.nom}`))) return false;
+  return fichesDeLaRoute(r).every((f) => ficheAJour(f, etat.index?.empreinte));
+}
+
+/** Contenu montré quand l'attente se prolonge : la colonne d'une vue « Modèle », tirée de l'index, ou une silhouette. */
+function contenuEnAttente(r) {
+  const colonne = FICHES[r.vue] && !r.creation && !['nouvelAutomatisme', 'explication'].includes(r.element?.sorte)
+    && !(r.vue === 'essai' && !ficheDe({ sorte: 'jeuEssai' })) && !(r.vue === 'scenarios' && !etat.scenarios);
+  if (colonne) return VUES[r.vue]();
+  return `<div class="studio-page" data-page-en-attente><header class="studio-entete"><div><h1>${PAGES[r.vue] ?? `Proposition ${r.id}`}</h1></div></header>${silhouette('Chargement…')}</div>`;
+}
+
+/** Une autre question ou un autre filtre de la même page : son contenu reste en place jusqu'à la réponse. */
+const memePage = (r) => (r.vue === 'anomalies' && dessinees?.vue === 'anomalies') || (r.element?.sorte === 'explication' && dessinees?.route === CLE_EXPLICATION);
+const CLE_EXPLICATION = JSON.stringify({ vue: 'droits', element: 'explication' });
+
+/** Lit d'avance les fiches de la page d'un lien (survolé, touché, atteint au clavier). */
+export function preparer(ancre) {
+  if (!etat.index || !etat.projet) return;
+  const r = route(ancre);
+  if (FICHES[r.vue]) lireFiches(FICHES[r.vue](r), etat.index.empreinte);
+}
+
+/** Changement d'adresse : montre aussitôt ce qui peut l'être, puis charge la page. */
+export async function naviguer({ garderMessage = false } = {}) {
+  const r = route();
+  let attente = null;
+  let entiere = false;
+  if (etat.projet && dessinees && racine.contains(dessinees.cadre)) {
+    if (!garderMessage) etat.message = null;
+    entiere = dessinable(r);
+    dessiner();
+    if (entiere) chargerApercuModele();
+    else attente = setTimeout(() => { if (cleDe(route()) === cleDe(r)) { attendue = cleDe(r); dessiner(); } }, DELAI);
+  }
+  // Page déjà entière : si l'on y a commencé une saisie, son redessin attend qu'elle soit finie.
+  try { await charger({ garderMessage: garderMessage || entiere, differer: entiere && saisieDansLeContenu }); } finally { clearTimeout(attente); }
+}
+const saisieDansLeContenu = () => saisieEnCours() && Boolean(conteneursDesZones()?.contenu.contains(document.activeElement));
 
 // Zones dessinées : texte de chacune et cadre où elles sont (null avant le premier dessin, ou si la page a perdu
 // son cadre : erreur affichée à la place).
@@ -147,15 +211,36 @@ function montrerLigneActive() {
   if (l.top < c.top || l.bottom > c.bottom) corps.scrollTop += l.top - c.top - Math.max(0, (c.height - l.height) / 3);
 }
 
+const titreDeLaPage = (r) => `${PAGES[r.vue] ?? `Proposition ${r.id}`} · Studio defar · ${etat.projet.app.label ?? ''}`;
+
+/** La barre et le menu de l'adresse ouverte, sans toucher au contenu. */
+function dessinerLeCadre(r) {
+  const conteneurs = conteneursDesZones();
+  const z = zones(r, '');
+  for (const zone of ['barre', 'menu']) {
+    if (z[zone] === dessinees[zone]) continue;
+    const cle = cleDuFocus(document.activeElement, conteneurs[zone]);
+    conteneurs[zone].innerHTML = z[zone];
+    dessinees[zone] = z[zone];
+    if (cle) rendreLeFocus(cle, conteneurs[zone]);
+  }
+  document.title = titreDeLaPage(r);
+  nommerReperes();
+  requestAnimationFrame(nommerReperes);
+}
+
 /** `cadreSeul` : la barre et le menu seulement ; le contenu attend la fin de la saisie en cours (flux.js). */
 export function dessiner({ cadreSeul = false } = {}) {
   if (!etat.projet) return;
   const r = route();
-  const vue = VUES[r.vue];
   etat.aRedessiner = cadreSeul;
-  const z = zones(r, vue());
+  const entiere = dessinable(r);
+  const cadre = dessinees && racine.contains(dessinees.cadre);
+  // Page pas encore lue : le menu et la barre suivent l'adresse, le contenu d'avant reste jusqu'à la silhouette.
+  if (!entiere && cadre && (memePage(r) || attendue !== cleDe(r))) { dessinerLeCadre(r); return; }
+  const z = zones(r, entiere ? VUES[r.vue]() : contenuEnAttente(r));
   // Une autre question d'« Expliquer un droit » est la même vue : le focus reste sur la liste où l'on choisit.
-  const cleRoute = JSON.stringify(r.element?.sorte === 'explication' ? { vue: r.vue, element: 'explication' } : r);
+  const cleRoute = r.element?.sorte === 'explication' ? CLE_EXPLICATION : cleDe(r);
   const conteneurs = dessinees && racine.contains(dessinees.cadre) ? conteneursDesZones() : null;
   if (!conteneurs) {
     racine.innerHTML = gabarit(r, z.contenu);
@@ -198,9 +283,10 @@ export function dessiner({ cadreSeul = false } = {}) {
     if (aRendre.some(Boolean)) requestAnimationFrame(() => { if (document.activeElement === document.body) rendreTout(); });
     Object.assign(dessinees, z, { route: cleRoute, vue: r.vue });
   }
+  conteneursDesZones()?.contenu.toggleAttribute('data-en-attente', !entiere);
   remettreLesSaisies();
   if (r.vue === 'ecrans') poserLePlan();
-  document.title = `${PAGES[r.vue] ?? `Proposition ${r.id}`} · Studio defar · ${etat.projet.app.label ?? ''}`;
+  document.title = titreDeLaPage(r);
   nommerReperes();
   requestAnimationFrame(nommerReperes);
   demarrerHorloge();
@@ -243,6 +329,23 @@ function recoudre(index, morceau) {
  */
 export async function charger({ garderMessage = false, siChange = false, differer = false, touches = null, empreinte = null, projet: projetRendu = null } = {}) {
   const r = route();
+  const cle = cleDe(r);
+  // Lectures propres à la page, demandées en même temps que l'état du projet : une page s'ouvre en un aller-retour, et
+  // non en deux ou trois à la suite. Leur échec se dit là où elles sont attendues.
+  const lire = (adresse) => { const p = appeler('GET', adresse); p.catch(() => {}); return p; };
+  const avance = {
+    fiches: etat.index ? lireFiches(fichesDeLaRoute(r), etat.index.empreinte) : null,
+    anomalies: r.vue === 'anomalies' ? lire(`/api/${lectureDesAnomalies(r).replace(/\?$/, '')}`) : null,
+    structures: r.vue === 'structures' && etat.index && etat.structures?.empreinte !== etat.index.empreinte ? lire('/api/modele/structures') : null,
+    proposition: r.vue === 'revue' ? lire(`/api/propositions/${r.id}`).catch(() => null) : null,
+    explication: r.element?.sorte === 'explication' ? lire(`/api/modele/explication?${location.hash.split('?')[1] ?? ''}`) : null,
+    moteur: r.vue === 'assistant' && !etat.moteur ? lire('/api/moteur').catch(() => null) : null,
+    miseAJour: ['livrees', 'effet'].includes(r.vue) ? effetDeLaVue(r, false) : null,
+    page: ['besoin', 'bon', 'brouillon'].includes(r.vue) ? lire(`/api/${r.vue}`) : null,
+    scenarios: r.vue === 'scenarios' && !r.creation && etat.index ? chargerScenarios(r) : null,
+  };
+  avance.miseAJour?.catch(() => {});
+  avance.scenarios?.catch(() => {});
   // Après une saisie de cette page (décision 16 du chantier 13) : l'index n'est relu que pour les modules touchés, en
   // même temps que le reste, puis recousu à l'index gardé ; un fichier hors des modules (app.json) le fait relire entier.
   const partiel = touches && !touches.global && touches.modules?.length && etat.index && !etat.index.partiel
@@ -262,28 +365,38 @@ export async function charger({ garderMessage = false, siChange = false, differe
   const index = etat.index && etat.index.empreinte === reduit.empreinte && etat.index.cible === reduit.cible ? etat.index : await appeler('GET', '/api/modele/index');
   // Anomalies de la vue, filtrées par le serveur (filtres gardés dans l'adresse).
   if (r.vue === 'anomalies') {
-    const q = new URLSearchParams(Object.entries(r.filtres).filter(([, v]) => v)).toString();
-    etat.anomalies = await appeler('GET', `/api/anomalies${q ? `?${q}` : ''}`);
+    const anomalies = await avance.anomalies;
+    if (cleDe(route()) !== cle) return;
+    etat.anomalies = anomalies;
+    for (const nom of lues.keys()) if (nom.startsWith('anomalies')) lues.delete(nom); // une seule liste est gardée
   }
   const projet = { ...reduit, modules: S.modulesDuModele(index), nombreDeScenarios: index.scenarios ?? 0, rolesApplicatifs: (index.rolesApplicatifs ?? []).map((x) => ({ nom: x.nom, label: x.label })), validation: { ...reduit.validation, anomalies: r.vue === 'anomalies' ? etat.anomalies.anomalies : [] } };
   etat.index = index;
   // Fiches de la vue du groupe « Modèle » (l'élément ouvert, ou le résumé d'un module) : relues seulement si
   // l'empreinte de l'espace a changé, et alors par leur empreinte (304 si ce qu'elles montrent n'a pas changé).
   const fiches = fichesDeLaRoute(r);
+  await avance.fiches;
   if (fiches.length) await lireFiches(fiches, index.empreinte);
   // Vue « Structures » : l'arbre du jeu d'essai, relu seulement quand l'empreinte de l'espace change.
-  if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await appeler('GET', '/api/modele/structures');
-  if (r.vue === 'scenarios') await chargerScenarios(r);
+  if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await (avance.structures ?? appeler('GET', '/api/modele/structures'));
+  if (r.vue === 'scenarios') {
+    await (avance.scenarios ?? chargerScenarios(r));
+    await chargerVocabulaire(r); // sans effet si le modèle n'a pas changé depuis
+  }
   // « Expliquer un droit » : la question est dans l'adresse, la réponse se recalcule sur l'état courant.
   if (r.element?.sorte === 'nouvelAutomatisme') etat.creationAutomatisme = await appeler('GET', `/api/automatismes/creation?${new URLSearchParams(r.element.module ? { module: r.element.module } : {})}`);
-  if (r.element?.sorte === 'explication') etat.explication = await appeler('GET', `/api/modele/explication?${location.hash.split('?')[1] ?? ''}`);
+  if (r.element?.sorte === 'explication') {
+    const explication = await avance.explication;
+    if (cleDe(route()) !== cle) return;
+    etat.explication = explication;
+  }
   let proposition = null;
   let vues = null;
   let vuesCle = null;
   const avant = etat.proposition?.id;
   const avantStatut = etat.proposition?.statut;
   if (r.vue === 'revue') {
-    try { proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { proposition = null; }
+    proposition = await avance.proposition;
     // Nouvelle proposition affichée, ou proposition qui repasse « en attente » sous les yeux de l'analyste
     // (retour en arrière dans le brouillon fait ailleurs) : aucun choix
     // n'est fait d'avance.
@@ -326,21 +439,28 @@ export async function charger({ garderMessage = false, siChange = false, differe
       vuesCle = cle;
     }
   }
-  const miseAJour = await effetDeLaVue(r, Boolean(reduit.brouillon));
-  if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
-  const brouillon = r.vue === 'brouillon' ? await appeler('GET', '/api/brouillon') : etat.brouillon;
-  const besoin = r.vue === 'besoin' ? await appeler('GET', '/api/besoin') : etat.besoin;
-  const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
+  const miseAJour = await (avance.miseAJour ?? effetDeLaVue(r, Boolean(reduit.brouillon)));
+  if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await avance.moteur;
+  const brouillon = r.vue === 'brouillon' ? await avance.page : etat.brouillon;
+  const besoin = r.vue === 'besoin' ? await avance.page : etat.besoin;
+  const bon = r.vue === 'bon' ? await avance.page : etat.bon;
+  // L'adresse a changé pendant la lecture : le chargement de la nouvelle page est déjà en route, celui-ci s'efface.
+  if (cleDe(route()) !== cle) return;
+  chargee = cle;
+  attendue = null;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
   const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, miseAJour, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.element?.sorte === 'nouvelAutomatisme' ? etat.creationAutomatisme : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
-  const signatureProjet = JSON.stringify(projet);
+  // Sans la liste des anomalies, lue sur sa seule page : y passer ne périme pas l'aperçu d'un écran.
+  const signatureProjet = JSON.stringify({ ...projet, validation: reduit.validation });
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
   Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, miseAJour, signatureProjet });
+  const lecture = r.vue === 'anomalies' ? lectureDesAnomalies(r) : ['besoin', 'bon', 'brouillon', 'scenarios'].includes(r.vue) ? r.vue : null;
+  if (lecture) lues.set(lecture, etatDuModele());
   if (siChange && signature === etat.signature) { majConversation(); return; }
   etat.signature = signature;
   if (!garderMessage) etat.message = null;
-  if ((siChange || differer) && saisieEnCours()) { etat.aRedessiner = true; return; }
+  if ((siChange || (typeof differer === 'function' ? differer() : differer)) && saisieEnCours()) { etat.aRedessiner = true; return; }
   dessiner();
   chargerApercu();
   chargerRejeu();

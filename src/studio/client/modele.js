@@ -6,7 +6,7 @@
 // Chaque élément a une adresse faite de son nom (../adresses.js) ; toute mention d'un élément devient un lien.
 import { adresseDe } from '../adresses.js';
 import { appelerFiche } from './api.js';
-import { cellule, echapper, elementListe, messages, pluriel } from './commun.js';
+import { cellule, echapper, elementListe, messages, pluriel, silhouette } from './commun.js';
 import { etat, sansAssistant } from './etat.js';
 
 /** Le modèle montré : le projet, ou le brouillon ouvert (comme l'état de la barre du haut). */
@@ -116,20 +116,32 @@ export const ficheDe = (e) => etat.fiches.get(cleFiche(e))?.fiche ?? null;
  * si ce qu'elle montre n'a pas changé (docs/conception-studio-echelle.md, section 6, « Flux »).
  */
 export async function lireFiches(elements, empreinte) {
-  await Promise.all(elements.map(async (e) => {
-    const cle = cleFiche(e);
-    const garde = etat.fiches.get(cle);
-    if (garde && garde.empreinte === empreinte) return;
-    const q = new URLSearchParams(PARAMETRES_FICHE.filter((k) => typeof e[k] === 'string').map((k) => [k, e[k]])).toString();
-    try {
-      const r = await appelerFiche(`/api/modele/element?${q}`, garde?.fiche?.empreinte ? `"${garde.fiche.empreinte}"` : null);
-      etat.fiches.set(cle, { empreinte, fiche: r.inchangee ? garde.fiche : r.fiche });
-    } catch (x) {
-      etat.fiches.set(cle, { empreinte, fiche: { erreur: x.message, status: x.status ?? null } });
-    }
+  await Promise.all(elements.map((e) => {
+    if (ficheAJour(e, empreinte)) return null;
+    // Déjà demandée (lien survolé, puis ouvert) : la même réponse sert aux deux.
+    const vol = `${cleFiche(e)}@${empreinte}`;
+    if (!fichesEnVol.has(vol)) fichesEnVol.set(vol, lireFiche(e, empreinte).finally(() => fichesEnVol.delete(vol)));
+    return fichesEnVol.get(vol);
   }));
   // Les fiches d'un autre état du modèle ne servent plus qu'à une demande conditionnelle : on n'en garde que 60.
   while (etat.fiches.size > 60) etat.fiches.delete(etat.fiches.keys().next().value);
+}
+const fichesEnVol = new Map();
+/** Fiche déjà lue sur cet état du modèle ; une lecture manquée (réseau, serveur) ne compte pas, un refus (404, 409) si. */
+export function ficheAJour(e, empreinte) {
+  const garde = etat.fiches.get(cleFiche(e));
+  return Boolean(garde && garde.empreinte === empreinte && (!garde.fiche.erreur || [404, 409].includes(garde.fiche.status)));
+}
+async function lireFiche(e, empreinte) {
+  const cle = cleFiche(e);
+  const garde = etat.fiches.get(cle);
+  const q = new URLSearchParams(PARAMETRES_FICHE.filter((k) => typeof e[k] === 'string').map((k) => [k, e[k]])).toString();
+  try {
+    const r = await appelerFiche(`/api/modele/element?${q}`, garde?.fiche?.empreinte ? `"${garde.fiche.empreinte}"` : null);
+    etat.fiches.set(cle, { empreinte, fiche: r.inchangee ? garde.fiche : r.fiche });
+  } catch (x) {
+    etat.fiches.set(cle, { empreinte, fiche: { erreur: x.message, status: x.status ?? null } });
+  }
 }
 
 // ---- Liste groupée (colonne d'objet) ---------------------------------------------------------------------
@@ -217,7 +229,7 @@ ${colonne}
 <section class="studio-revue-detail studio-fiche-modele" aria-label="${echapper(libelleDetail)}" data-modele-detail>${detail}</section>
 </div>`;
 
-export const ficheEnChargement = () => '<p class="studio-petit" data-fiche-chargement>Lecture de la fiche…</p>';
+export const ficheEnChargement = () => `<div data-fiche-chargement>${silhouette('Lecture de la fiche…')}</div>`;
 
 /** Fiche absente (élément renommé ou supprimé, adresse fausse) : on le dit, et on propose la recherche. */
 export function ficheIntrouvable(texte = 'Cet élément n\'existe pas dans le modèle actuel.') {

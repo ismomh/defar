@@ -32,6 +32,8 @@ function message() {
   return `<wf-alert variant="${m.variant}" title="${echapper(m.titre)}">${echapper(m.texte ?? '')}${detail}${liens ? `<div class="studio-actions">${liens}</div>` : ''}</wf-alert>`;
 }
 export const messages = () => `<div class="studio-messages" role="status">${message()}</div>`;
+/** Silhouette d'un contenu en cours de lecture : des lignes grises, et son annonce pour un lecteur d'écran. */
+export const silhouette = (annonce) => `<div class="studio-silhouette"><span class="wf-sr" role="status">${echapper(annonce)}</span>${'<span aria-hidden="true"></span>'.repeat(4)}</div>`;
 export const page = (contenu) => `<div class="studio-page">${messages()}${contenu}</div>`;
 export const entete = (titre, sousTitre, actions = '') => `<header class="studio-entete"><div><h1>${echapper(titre)}</h1>${sousTitre ? `<p>${echapper(sousTitre)}</p>` : ''}</div>${actions ? `<div class="studio-actions">${actions}</div>` : ''}</header>`;
 export const lienLigne = (href, ic, titre, detail, accent = false) => `<a class="studio-lien-ligne${accent ? ' est-accent' : ''}" href="${echapper(href)}"><span class="studio-icone"><wf-icon name="${ic}"></wf-icon></span><span><strong>${echapper(titre)}</strong><span class="studio-petit">${echapper(detail)}</span></span><wf-icon class="studio-chevron" name="chevron-right"></wf-icon></a>`;
