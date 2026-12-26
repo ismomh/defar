@@ -447,10 +447,12 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-surface-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--atelier-space-2); min-width: 0; }
 .studio-surface-tete h3 { margin: 0; }
 .studio-surface-membre { padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
-.studio-formulaire-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--atelier-space-3); min-width: 0; }
-.studio-formulaire-champs > * { min-width: 0; }
+.studio-formulaire-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--atelier-space-4) var(--atelier-space-3); min-width: 0; }
+.studio-formulaire-champs > * { min-width: 0; margin: 0; } /* l'écart vient de la grille seule */
+.studio-formulaire-champs > wf-checkbox { align-self: center; }
 .studio-formulaire-champs wf-input[rows], .studio-formulaire-champs .studio-groupe-cases, .studio-formulaire-champs > p { grid-column: 1 / -1; }
-.studio-groupe-cases { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin: 0; padding: var(--atelier-space-2) var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); }
+.studio-groupe-cases > wf-checkbox { margin: 0; }
+.studio-groupe-cases { display: flex; flex-direction: column; gap: var(--atelier-space-3); margin: 0; padding: var(--atelier-space-2) var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); }
 .studio-groupe-cases legend { padding: 0 var(--atelier-space-1); font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); }
 .studio-formulaire { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-surface-muted); min-width: 0; }
 .studio-formulaire > :is(h3, h4) { margin: 0; font: var(--atelier-body); font-weight: 600; }
@@ -471,6 +473,7 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-menu-geste[disabled] { opacity: .5; cursor: default; }
 /* Confirmation : posée dans la fiche, à la place du geste ; chiffre ce que la saisie touche. */
 .studio-confirmation { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-removed); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-app .studio-confirmation:has(> h4) { align-items: stretch; margin: 0; }
 .studio-confirmation h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
 .studio-confirmation-texte { margin: 0; padding-left: 1.2em; }
 /* Ligne d'état d'une fiche (aria-live) : ce que la dernière saisie a écrit. */
@@ -487,6 +490,7 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-surface-tete h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
 .studio-surface-tete .studio-actions { margin: 0; }
 .studio-case-matrice .wf-check { justify-content: center; }
+.studio-app .wf-table td wf-checkbox { margin: 0; vertical-align: middle; }
 .studio-case-texte { display: inline-flex; align-items: center; gap: var(--atelier-space-2); }
 .studio-case-texte .studio-case-matrice, .studio-case-texte .wf-check { margin: 0; }
 .studio-champ-cache .wf-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -497,6 +501,8 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-groupe-relecture > summary { cursor: pointer; padding: var(--atelier-space-1) 0; }
 .studio-groupe-relecture { margin: 0 0 var(--atelier-space-2); }
 .studio-groupe-element { margin-left: var(--atelier-space-3); }
+/* Matrice d'un module : le retour à « Qui fait quoi » et le menu « Actions » sur une même ligne. */
+@media (min-width: 721px) { [data-modele-droits] p.studio-petit:has(+ .studio-actions-fiche.est-droite) { float: left; margin: 6px 0; } }
 .studio-droits-entite + .studio-droits-entite { margin-top: var(--atelier-space-5); }
 .studio-droits-entite .studio-detail-modele-tete { margin-bottom: var(--atelier-space-2); }
 .studio-modele-ecrans .studio-revue-corps { padding: var(--atelier-space-2) var(--atelier-space-4) var(--atelier-space-5); gap: 0; }
@@ -523,7 +529,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-groupe > .wf-accordion { border: 0; box-shadow: none; background: transparent; border-radius: var(--atelier-radius-md); }
 .studio-groupe > .wf-accordion > summary { padding: var(--atelier-space-2) var(--atelier-space-3); font: var(--atelier-label); color: var(--atelier-ink); border-radius: var(--atelier-radius-md); }
 .studio-groupe > .wf-accordion > summary:hover { background: var(--atelier-surface-muted); }
-.studio-groupe .wf-accordion-sub { color: var(--atelier-ink-secondary); }
+.studio-groupe .wf-accordion-sub { font: var(--atelier-caption); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--atelier-ink-secondary); }
 .studio-groupe .wf-accordion-body { padding: 0 0 var(--atelier-space-2); }
 .studio-liste.studio-liste-objets { border: 0; border-radius: 0; background: transparent; overflow: visible; gap: 1px; }
 .studio-liste.studio-liste-objets > * + * { border-top: 0; }
@@ -536,6 +542,13 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-ligne-objet[hidden], .studio-sous-titre[hidden], wf-accordion.studio-groupe[hidden], .studio-recherche-resultats[hidden] { display: none !important; }
 .studio-fiche-modele h3 { margin: var(--atelier-space-5) 0 var(--atelier-space-2); font: var(--atelier-label); }
 .studio-fiche-modele .studio-fiche > * + * { margin-top: var(--atelier-space-3); }
+.studio-fiche-modele .studio-fiche > * + h3 { margin-top: var(--atelier-space-5); }
+.studio-fiche-modele .studio-fiche > h3 + * { margin-top: var(--atelier-space-2); }
+/* Transitions : les colonnes de phrases gardent une largeur lisible, la table défile dans son cadre. */
+[data-transitions] .wf-table :is(td, th):is(:nth-child(2), :nth-child(3)) { min-width: 120px; }
+[data-transitions] .wf-table :is(td, th):is(:nth-child(4), :nth-child(5)) { min-width: 150px; }
+[data-transitions] .wf-table :is(td, th):nth-child(6) { min-width: 260px; }
+[data-transitions] .wf-table td { vertical-align: top; }
 .studio-fiche-modele wf-table, .studio-fiche-modele wf-flow { position: relative; display: block; max-width: 100%; overflow-x: auto; }
 .studio-liens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .studio-liens > li { line-height: 1.6; }
@@ -554,7 +567,12 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
   .studio-modele-liste { flex-wrap: nowrap; align-items: flex-start; }
   .studio-modele-liste > .studio-revue-lignes { flex: 0 0 var(--atelier-size-column); position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); box-sizing: border-box; }
   .studio-modele-liste > .studio-revue-lignes > .studio-revue-corps { min-height: 0; overflow-y: auto; }
-  .studio-modele-liste > .studio-revue-detail { position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); overflow-y: auto; }
+  .studio-modele-liste > .studio-revue-detail { flex-basis: 0; position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); overflow-y: auto; }
+}
+/* Fenêtre moyenne : la liste cède de la place à la fiche, où se lit et se saisit le modèle. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .studio-modele-liste > .studio-revue-lignes { flex-basis: 280px; }
+  .studio-modele-liste > .studio-revue-detail { padding-inline: var(--atelier-space-5); }
 }
 @media (max-width: 900px) {
   .studio-modele-liste > .studio-revue-lignes { flex: 1 1 100%; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--atelier-hairline); }
@@ -767,7 +785,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-note.est-rang { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--atelier-space-3); padding: 12px 16px; margin-bottom: 24px; }
 .studio-note.est-rang p { margin: 0; }
 p.studio-note { margin: 0; padding: 12px 16px; }
-.studio-carte-confirmation { background: var(--atelier-bg); box-shadow: var(--atelier-shadow-window); }
+.studio-carte-confirmation { background: var(--atelier-bg); }
 .studio-carte-confirmation :is(h2, h3) { margin: 0; font: var(--atelier-heading); letter-spacing: 0; overflow-wrap: anywhere; }
 .studio-puces { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font: var(--atelier-body); overflow-wrap: anywhere; }
 .studio-controles, .studio-versions ul:not(.studio-puces) { list-style: none; margin: 0; padding: 0; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); font: var(--atelier-body); }
@@ -1131,7 +1149,7 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 .studio-bon-detail .studio-entete > div:first-child { flex: 1 1 320px; }
 .studio-bon-detail > * + * { margin-top: var(--atelier-space-5); }
 .studio-bon-detail > .studio-messages:empty + * { margin-top: 0; }
-.studio-bon-carte { display: flex; flex-direction: column; gap: var(--atelier-space-4); padding: 20px; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-2xl); background: var(--atelier-bg); box-shadow: var(--atelier-shadow-window); }
+.studio-bon-carte { display: flex; flex-direction: column; gap: var(--atelier-space-4); padding: 20px; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-2xl); background: var(--atelier-bg); }
 .studio-bon-carte p { margin: 0; }
 .studio-bon-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--atelier-space-1) var(--atelier-space-4); }
 .studio-bon-carte h2, .studio-bon-section h2 { margin: 0; font: var(--atelier-heading); }
@@ -1190,7 +1208,7 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 /* ---- Expliquer un droit (maquette UX-B) : onglets de la vue « Droits », question, réponse, raisonnement ----------- */
 .studio-droits-onglets { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--atelier-radius-lg); background: var(--atelier-surface-control, var(--atelier-surface-muted)); }
 .studio-revue-detail > .studio-droits-onglets { margin-bottom: var(--atelier-space-4); }
-.studio-droits-onglets a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--atelier-space-3); border-radius: var(--atelier-radius-md); color: var(--atelier-ink-secondary); font: var(--atelier-body-strong); text-decoration: none; }
+.studio-droits-onglets a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--atelier-space-3); border-radius: var(--atelier-radius-md); color: var(--atelier-ink-tertiary); font: var(--atelier-body-strong); text-decoration: none; }
 .studio-droits-onglets a[aria-current] { background: var(--atelier-bg); color: var(--atelier-ink); box-shadow: 0 0 0 1px var(--atelier-hairline); }
 .studio-expliquer { margin-left: var(--atelier-space-2); white-space: nowrap; }
 .studio-explication { max-width: 1180px; }
@@ -1318,6 +1336,8 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
   .studio-app :is(.studio-proposer, .studio-bouton-ordre) { min-width: var(--atelier-size-control); justify-content: center; }
   .studio-app :is(.studio-membres, .studio-comparer, .studio-phrase, .studio-maj-champ) :is(select, input:not([type="checkbox"], [type="radio"], [type="file"])) { min-height: var(--atelier-size-control); }
   .studio-app :is(.wf-check, .studio-coche, .studio-ligne-objet, .wf-accordion > summary) { min-height: var(--atelier-size-control); box-sizing: border-box; }
+  .studio-app :is(.studio-droits-onglets a, .studio-fiche details > summary, .studio-section > details > summary) { min-height: var(--atelier-size-control); box-sizing: border-box; }
+  .studio-app :is(.studio-fiche, .studio-section) details > summary { padding-block: 12px; }
   .studio-app .wf-check:not(.has-hint) { align-items: center; }
   .studio-app .studio-ligne-objet { justify-content: center; }
   .studio-app .wf-accordion > summary { align-items: center; }
