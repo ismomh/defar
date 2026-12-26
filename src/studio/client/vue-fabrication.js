@@ -88,6 +88,7 @@ function echecsDe(r) {
 }
 function titreDEchec({ echecs: x }) {
   if (!x?.total) return 'La fabrication s\'est interrompue';
+  if (x.rang === 1 && x.lignes.every((l) => !l.scenario)) return 'La version n\'est pas prête : aucun scénario ne la vérifie';
   const quoi = x.rang === 0 ? pluriel(x.total, 'erreur du modèle', 'erreurs du modèle') : `${pluriel(x.total, [1, 3].includes(x.rang) ? 'scénario' : 'vérification')} ${x.total > 1 ? 'ont' : 'a'} échoué`;
   return `La version n'est pas prête : ${quoi}`;
 }

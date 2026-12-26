@@ -139,9 +139,12 @@ try {
   const archive = Buffer.from((await reussi('GET', `/studio/projets/${projet.id}/archive`)).octets);
   assert.ok(ouvrirZip(archive).noms.includes(`${projet.id}/modules/prets/module.json`));
 
+  let demandes = null; // projet dont l'application est fabriquée : celui des prêts n'a aucun scénario, ce qui la ferait refuser
   if (!CLOUDFLARE) {
     dire('application fabriquée sans réseau, téléchargée, mise en service');
-    const F = `/studio/projets/${projet.id}/fabrication`;
+    demandes = (await reussi('POST', '/studio/projets', { libelle: 'Demandes', depart: 'modele', modele: 'demande-a-valider' })).corps;
+    await reussi('POST', `/p/${demandes.id}/api/brouillon/publier`, { phrase: 'Reprend le modèle' });
+    const F = `/studio/projets/${demandes.id}/fabrication`;
     await reussi('POST', F, { version: '1.0.0' });
     let vu;
     for (let i = 0; i < 300; i += 1) {
@@ -150,7 +153,7 @@ try {
       await attendre(2000);
     }
     assert.equal(vu.resultat?.etat, 'prete', JSON.stringify(vu));
-    await page.goto(`${STUDIO}${P}/#/livrees`);
+    await page.goto(`${STUDIO}/p/${demandes.id}/#/livrees`);
     const [telecharge] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('link', { name: 'Télécharger', exact: true }).click()]);
     const paquet = join(sauvegardes, 'paquet.zip');
     await telecharge.saveAs(paquet);
@@ -159,8 +162,9 @@ try {
     lancer('sha256sum', ['--check', '--quiet', 'SHA256SUMS'], { cwd: livraison });
     assert.ok(readdirSync(livraison).includes('compose.yaml'), readdirSync(livraison).join(', '));
     for (const f of [paquet, livraison]) rmSync(f, { recursive: true });
-    await page.goto(`${STUDIO}/pages.css`);
     await reussi('POST', `${F}/en-service`, { version: '1.0.0' });
+    await page.goto(`${STUDIO}${P}/`); // la page où l'on était, retrouvée après la restauration
+    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
   }
 
   dire('sauvegarde, perte des données, restauration');
@@ -177,10 +181,10 @@ try {
   await page.getByRole('link', { name: 'Reprendre Prêt de matériel' }).waitFor();
   await page.goto(`${STUDIO}/pages.css`);
   const { corps: { versions } } = await reussi('GET', `/studio/projets/${projet.id}/versions`);
-  assert.deepEqual(versions.map((v) => v.phrase), [...(CLOUDFLARE ? [] : ['Version mise en service', 'Version préparée']), 'Ajoute le module des prêts']);
-  if (!CLOUDFLARE) {
+  assert.deepEqual(versions.map((v) => v.phrase), ['Ajoute le module des prêts']);
+  if (demandes) {
     // Le fichier n'est pas dans la sauvegarde ; ce qu'on en sait, si.
-    const { corps: { enService } } = await reussi('GET', `/studio/projets/${projet.id}/fabrication`);
+    const { corps: { enService } } = await reussi('GET', `/studio/projets/${demandes.id}/fabrication`);
     assert.deepEqual([enService.version, enService.present], ['1.0.0', false]);
   }
   assert.deepEqual(erreurs, []);
