@@ -151,8 +151,9 @@ export function ecrirePersonaDansLAdresse(id) {
   if (nouvelle !== location.hash) history.replaceState(history.state, '', nouvelle);
 }
 
-export const route = () => {
-  const h = sansPersona(location.hash.replace(/^#/, '') || '/');
+/** Route de l'adresse ouverte, ou d'une autre (celle d'un lien survolé). */
+export const route = (ancre = location.hash) => {
+  const h = sansPersona(ancre.replace(/^#/, '') || '/');
   const m = /^\/propositions\/(p\d+)$/.exec(h);
   if (m) return { vue: 'revue', id: m[1] };
   const a = /^\/anomalies(?:\?(.*))?$/.exec(h);

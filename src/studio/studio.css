@@ -107,6 +107,14 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-app a { color: var(--atelier-accent-ink); }
 .studio-app :focus-visible { outline: 2px solid var(--atelier-accent); outline-offset: 2px; }
 .studio-chargement { padding: var(--atelier-space-5); font-family: system-ui, sans-serif; }
+/* Contenu en cours de lecture : des lignes grises à sa place, qui respirent lentement. */
+.studio-silhouette { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; animation: studio-silhouette 1.4s ease-in-out infinite; }
+.studio-silhouette > [aria-hidden] { height: 14px; max-width: 520px; border-radius: var(--atelier-radius-sm); background: var(--atelier-surface-control); }
+.studio-silhouette > [aria-hidden]:nth-of-type(2) { width: 38%; height: 18px; }
+.studio-silhouette > [aria-hidden]:nth-of-type(4) { width: 82%; }
+.studio-silhouette > [aria-hidden]:nth-of-type(5) { width: 64%; }
+@keyframes studio-silhouette { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .studio-silhouette { animation: none; } }
 .studio-app h1, .studio-app h2, .studio-app h3 { letter-spacing: -0.01em; }
 .studio-app .wf-heading-title { font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
 .studio-app wf-heading[level="2"] .wf-heading-title { font: var(--atelier-heading); letter-spacing: 0; }

@@ -31,6 +31,7 @@ export async function chargerScenarios(r) {
   const e = r.element?.sorte === 'scenario' ? r.element : null;
   const q = e ? new URLSearchParams({ module: e.module, fonctionnalite: e.fonctionnalite, nom: e.nom }) : null;
   const [scenarios, passage] = await Promise.all([appeler('GET', '/api/scenarios'), q ? appeler('GET', `/api/scenarios/passage?${q}`).catch(() => null) : null, chargerVocabulaire(r)]);
+  if (JSON.stringify(route()) !== JSON.stringify(r)) return; // la personne a déjà ouvert une autre page
   etat.scenarios = scenarios;
   etat.passage = passage && { ...passage, pour: idDe(e) };
 }

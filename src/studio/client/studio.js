@@ -10,7 +10,7 @@ import { brancherLesClics } from './clics.js';
 import { nommerReperes } from './cadre.js';
 import { echapper, estEtroit, etroit, telephone } from './commun.js';
 import { premierAvis } from './contexte.js';
-import { charger, dessiner } from './dessin.js';
+import { charger, dessiner, naviguer, preparer } from './dessin.js';
 import { ecrirePersonaDansLAdresse, etat, racine, route } from './etat.js';
 import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
@@ -273,8 +273,18 @@ window.addEventListener('hashchange', () => {
   etat.valeursPanneau = null;
   etat.panneauRegle = null;
   fermerRecherche({ vider: true });
-  charger({ garderMessage }).catch(afficherErreur);
+  naviguer({ garderMessage }).catch(afficherErreur);
 });
+// Lien vers un élément du modèle, survolé un instant, touché ou atteint au clavier : ses fiches sont lues d'avance.
+let survol = null;
+const viserLien = (delai) => (ev) => {
+  clearTimeout(survol);
+  const lien = ev.target.closest?.('a[href^="#/modele/"]');
+  if (lien) survol = setTimeout(() => preparer(lien.getAttribute('href')), delai);
+};
+document.addEventListener('pointerover', viserLien(60));
+document.addEventListener('pointerdown', viserLien(0));
+document.addEventListener('focusin', viserLien(60));
 
 /**
  * Le serveur n'a pas pu servir l'état du modèle : on le dit, en français, à la place de la page. La signature du
