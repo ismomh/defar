@@ -1,7 +1,6 @@
 // Studio, client : vue « Fonctionnalités et règles » du groupe « Modèle » (docs/conception-studio-echelle.md,
-// décision 3 : une adresse par élément ; décision 11 : l'étiquette `when` mène à la fiche de sa règle). Sans entrée
-// au menu : on y vient par les liens (« Utilisé par », données visibles d'un rôle), la recherche et l'adresse
-// (#/modele/regles/<module>/<fonctionnalité>[/<règle>]). La colonne d'objet liste les fonctionnalités groupées par
+// décision 3 : une adresse par élément ; décision 11 : l'étiquette `when` mène à la fiche de sa règle), entrée
+// « Fonctionnalités » du menu : un écran ou un cycle de vie naît dans une fonctionnalité (#/modele/regles/<module>/<fonctionnalité>[/<règle>]). La colonne d'objet liste les fonctionnalités groupées par
 // module ; le détail montre la fiche d'une fonctionnalité (son cycle de vie, ou de quoi le créer ; ses règles, ses
 // écrans), celle d'une règle (usage, objet, niveau, « Utilisé par »), ou le résumé d'un module.
 import { echapper, pluriel } from './commun.js';
@@ -45,8 +44,8 @@ export function vueRegles() {
   }));
   const total = groupes.reduce((n, g) => n + Number(g.nombre), 0);
   const colonne = colonneObjets({
-    vue: 'regles', titre: 'Fonctionnalités et règles', compte: pluriel(total, 'fonctionnalité'), groupes, ouvert: moduleCourant(r, aDesFonctionnalites),
-    vide: '<wf-empty title="Aucune fonctionnalité" icon="list-check">Le modèle ne décrit encore aucune fonctionnalité.</wf-empty>',
+    vue: 'regles', titre: 'Fonctionnalités', compte: pluriel(total, 'fonctionnalité'), groupes, ouvert: moduleCourant(r, aDesFonctionnalites),
+    vide: '<wf-empty title="Aucune fonctionnalité" icon="list-check">Une fonctionnalité réunit les écrans, les règles et le cycle de vie d\'un même travail : créez la première à côté.</wf-empty>',
   });
   return listeEtFiche('regles', colonne, detailRegles(r), 'Fiche de la fonctionnalité ou de la règle');
 }

@@ -44,8 +44,8 @@ ${c.options.map((o) => champ({ cle: `${cle}:${JSON.stringify(o.valeur)}`, nom: `
     return champ({ ...base, type: 'choix', valeur: x.valeur, options: x.options, placeholder: c.placeholder ?? (c.type === 'choix' ? undefined : 'Non renseigné') });
   }
   if (['nombre', 'integer', 'decimal', 'amount'].includes(c.type)) return champ({ ...base, type: 'nombre', valeur: c.valeur });
-  const [motif, messageMotif, exemple] = FORMES[c.type] ?? [];
-  return champ({ ...base, type: c.long ? 'zone' : 'texte', valeur: c.valeur, motif, messageMotif, aide: [aide, exemple].filter(Boolean).join('. ') || undefined });
+  const [type = c.long ? 'zone' : 'texte', motif, messageMotif] = FORMES[c.type] ?? [];
+  return champ({ ...base, type, valeur: c.valeur, motif, messageMotif, aide });
 }
 
 /** Champs d'une étape, par groupes : le geste, les valeurs, puis ce qu'on attend, replié tant que rien n'y est écrit. */
@@ -127,8 +127,8 @@ export function menuEtape(d, position) {
     actions: [
       ...(d.etapes[position].lecture ? [] : [{ action: 'panneau-ouvrir', libelle: 'Modifier l\'étape', icone: 'edit', donnees: { panneau: `etape:${position}` } }]),
       { action: 'panneau-ouvrir', libelle: 'Ajouter une étape après', icone: 'plus', donnees: { panneau: `etape-apres:${position}` } },
-      ...(position ? [{ action: 'saisie-envoyer', libelle: 'Monter', icone: 'arrow-left', donnees: deplacer(position - 1) }] : []),
-      ...(position < n - 1 ? [{ action: 'saisie-envoyer', libelle: 'Descendre', icone: 'arrow-right', donnees: deplacer(position + 1) }] : []),
+      ...(position ? [{ action: 'saisie-envoyer', libelle: 'Monter', icone: 'chevron-down', donnees: { ...deplacer(position - 1), sens: 'monter' } }] : []),
+      ...(position < n - 1 ? [{ action: 'saisie-envoyer', libelle: 'Descendre', icone: 'chevron-down', donnees: { ...deplacer(position + 1), sens: 'descendre' } }] : []),
       ...(n > 1 ? [{ action: 'saisie-geste', libelle: 'Retirer l\'étape…', icone: 'trash', danger: true, donnees: { geste: JSON.stringify({ cle: `etape:${position}`, element: element(d), op: { op: 'retirerEtape', ...base }, titre: `Retirer l'étape ${position + 1} ?`, verbe: 'Retirer', sansUtilise: true }) } }] : []),
     ],
   });

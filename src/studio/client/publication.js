@@ -154,7 +154,7 @@ ${repartirDemande && !raison ? `<section class="studio-carte-confirmation" role=
 }
 
 export function vueVersions() {
-  const titre = entete('Versions', 'Chaque publication reste ici. La plus récente est la version de référence du projet.', etat.projetWeb.droit === 'responsable' && !etat.projetWeb.archive ? `<a class="studio-bouton" href="/importer/${etat.projetWeb.id}">Importer dans ce projet…</a>` : '');
+  const titre = entete('Versions publiées', 'Chaque publication reste ici. La plus récente est la version de référence du projet.', etat.projetWeb.droit === 'responsable' && !etat.projetWeb.archive ? `<a class="studio-bouton" href="/importer/${etat.projetWeb.id}">Importer dans ce projet…</a>` : '');
   if (!versions || versions.projet !== etat.projetWeb.id) return page(`${titre}<p role="status">Lecture des versions…</p>`);
   if (versions.erreur) return page(`${titre}<section class="studio-note est-attention" role="alert"><p>${echapper(versions.erreur)}</p></section>`);
   const { liste } = versions;

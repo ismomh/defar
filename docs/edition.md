@@ -548,10 +548,10 @@ Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément 
 
 | Fiche | Opérations envoyées |
 |---|---|
-| Module | `ajouterEntite`, `modifierVersionCatalogue` sur sa fiche ; `ajouterFonctionnalite` et `ajouterParametre` depuis les vues du module (« Fonctionnalités et règles », « Paramètres ») |
+| Module | `ajouterEntite` sur sa fiche ; `ajouterFonctionnalite` et `ajouterParametre` depuis les vues du module (« Fonctionnalités », « Paramètres ») |
 | Objet géré, attribut, relation, contrainte | `modifierEntite`, `ajouterAttribut`, `modifierAttribut`, `ajouterRelation`, `modifierRelation`, `ajouterContrainte`, `modifierContrainte`, `retirerContrainte`, `renommer`, `supprimerEntite`, `supprimerAttribut`, `supprimerRelation`, `ajouterEnumeration` (« Créer une liste pour cet attribut ») |
 | Liste de valeurs | `modifierEnumeration`, `modifierValeurEnumeration`, `ajouterValeurEnumeration`, `supprimerEnumeration` |
-| Application (studio sans l'assistant, décembre 2026) | `ajouterModule`, `ajouterDependance`, `activerCapacite`, `desactiverCapacite`, `definirAuthentification`, `ajouterGroupeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` |
+| Application (studio sans l'assistant, décembre 2026) | `ajouterModule`, `ajouterDependance`, `modifierVersionCatalogue`, `activerCapacite`, `desactiverCapacite`, `definirAuthentification`, `ajouterGroupeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` |
 | Jeu d'essai, données d'un objet | `definirHorloge`, `ajouterPersona`, `modifierPersona`, `supprimerPersona` ; `ajouterEnregistrement`, `modifierEnregistrement`, `supprimerEnregistrement` |
 | Fonctionnalité | `modifierFonctionnalite`, `ajouterWorkflow`, `ajouterRegle`, `ajouterEntreeMenu` (avec `ajouterGroupeMenu` pour la ranger), `modifierEntreeMenu`, `supprimerEntreeMenu` |
 | Cycle de vie, transition | `modifierCycle`, `ajouterEtat`, `modifierEtat`, `ajouterTransition`, `modifierTransition`, `supprimerTransition` |

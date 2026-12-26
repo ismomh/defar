@@ -10,7 +10,7 @@
 // applicatifs.
 import { APPLICATION } from '../adresses.js';
 import { cellule, echapper, elementListe, pluriel } from './commun.js';
-import { etat, route, sansAssistant } from './etat.js';
+import { etat, route } from './etat.js';
 import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, erreurDeFiche, ficheDe, ficheEnChargement, ficheIntrouvable, libelleModule, lienCellule, lienElement, ligneObjet, listeEtFiche,
   listeLiens, modulesIndex,
@@ -133,24 +133,10 @@ ${m.fonctionnalites.map((f) => `    ${cellule(f.label)} | ${f.cases.map((c) => c
   return `<div class="studio-fiche" data-matrice-application>
 ${enteteFiche('Qui fait quoi', echapper(`${pluriel(d.colonnes.length, 'rôle applicatif', 'rôles applicatifs')} en colonnes, fonctionnalités en lignes`))}
 ${surfacesRolesApplicatifs(d)}
-${proposerRolesApplicatifs(d.colonnes)}
 <p class="studio-petit">Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités.</p>
 <div class="studio-matrice">${modules}</div>
 ${sans}
 </div>`;
-}
-
-/**
- * « Proposer un changement » pour chaque rôle applicatif de la matrice transverse (section 14 de la conception de
- * l'édition directe) : un bouton par colonne, nommé par le rôle.
- */
-function proposerRolesApplicatifs(colonnes) {
-  if (!colonnes?.length || sansAssistant()) return '';
-  const boutons = colonnes.map((c) => {
-    const element = { sorte: 'roleApplicatif', nom: c.nom, libelle: `Rôle applicatif ${c.label}` };
-    return `<button type="button" class="studio-proposer" data-action="proposer" data-element="${echapper(JSON.stringify(element))}" aria-label="${echapper(`Proposer un changement : ${element.libelle}`)}"><wf-icon name="message"></wf-icon><span>${echapper(c.label)}</span></button>`;
-  }).join('');
-  return `<div class="studio-proposer-roles" role="group" aria-label="Proposer un changement à un rôle applicatif" data-proposer-roles><span class="studio-petit">Proposer un changement :</span>${boutons}</div>`;
 }
 
 /** Matrice d'un module : rôles et fonctionnalités (avec « Portée » et « Paramètres » si un rôle en porte), puis niveaux d'accès de chaque rôle à chaque objet. */

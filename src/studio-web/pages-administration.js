@@ -105,6 +105,7 @@ export function phraseDeLActe(a, noms) {
     'mot-de-passe-choisi': () => 'A choisi son mot de passe',
     'mot-de-passe-change': () => 'A changé son mot de passe',
     'projet-cree': () => 'A créé le projet',
+    'projet-renomme': () => 'A renommé le projet',
     'projet-archive': () => 'A archivé le projet',
     'projet-rouvert': () => 'A rouvert le projet',
     'membre-defini': () => [a.droit ? `A donné le droit ${LIBELLES_DROITS[a.droit]} à ${qui}` : '', a.assistant === undefined ? '' : `${a.droit ? 'et ' : 'A '}${a.assistant ? 'autorisé' : 'retiré'} l'assistant à ${qui}`].filter(Boolean).join(' '),

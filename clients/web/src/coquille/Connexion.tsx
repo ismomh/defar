@@ -39,7 +39,7 @@ export function Connexion() {
         {expiree ? <Alert className="df-connexion-expiree" type="warning" showIcon title="Votre session a expiré" description="Reconnectez-vous pour reprendre là où vous en étiez ; une saisie non enregistrée a été perdue." /> : null}
         {essai ? (
           <>
-            <p className="df-connexion-texte"><Tag color="gold">Mode essai</Tag> Choisissez le persona avec lequel essayer l'application.</p>
+            <p className="df-connexion-texte"><Tag color="gold">Mode essai</Tag> Choisissez la personne avec laquelle essayer l'application.</p>
             {personas.isPending ? <div className="df-attente"><Spin /></div> : null}
             {personas.isError ? <Alert type="error" showIcon title="Les personas n'ont pas pu être lus" description={estErreurApi(personas.error) ? personas.error.detail : undefined} action={<Button size="small" onClick={() => void personas.refetch()}>Réessayer</Button>} /> : null}
             <ul className="df-personas">

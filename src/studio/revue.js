@@ -131,16 +131,16 @@ function sectionApercu({ apercu, vues, sujet = 'la proposition' }) {
     ? `<h3>${echapper(`Écrans touchés indirectement (${apercu.indirects.reduce((n, g) => n + g.ecrans.length, 0)})`)}</h3>${apercu.indirects.map((g) => `<details class="r-groupe"><summary>${echapper(g.texte)}</summary>${g.ecrans.map(rendu).join('\n')}</details>`).join('\n')}` : '';
   const enPlus = (apercu.personasEnPlus ?? []).map(({ persona, ecrans }) => `<section class="r-persona">
   <h3>${echapper(`Vu aussi par ${persona.label}${libelleRoles(persona)}`)} <span class="r-petit">${echapper(pluriel(ecrans.length, 'écran touché', 'écrans touchés'))}</span></h3>
-  ${ecrans.length ? ecrans.map((e) => (e.html !== undefined ? ecranRendu(e, { vuPar: persona, composants: ecransVues.get(e.ref)?.composants ?? [] }) : `<ul class="r-nommes">${ecranNomme({ ...e, autres: [persona.label] })}</ul>`)).join('\n') : '<p class="r-petit">Ce persona ne voit aucun écran touché.</p>'}
+  ${ecrans.length ? ecrans.map((e) => (e.html !== undefined ? ecranRendu(e, { vuPar: persona, composants: ecransVues.get(e.ref)?.composants ?? [] }) : `<ul class="r-nommes">${ecranNomme({ ...e, autres: [persona.label] })}</ul>`)).join('\n') : '<p class="r-petit">Cette personne ne voit aucun écran touché.</p>'}
 </section>`).join('\n');
   const vus = apercu.ecrans.length + (apercu.indirects ?? []).reduce((n, g) => n + g.ecrans.length, 0);
-  return `<p class="r-petit">Le modèle après ${echapper(sujet === 'la proposition' ? 'la proposition entière' : sujet)} est exécuté par le moteur de référence avec le jeu d'essai${apercu.horloge ? ` (horloge au ${echapper(S.horlogeEnClair(apercu.horloge))})` : ''}. ${echapper(`${pluriel(apercu.touches, 'écran touché', 'écrans touchés')}, ${pluriel(vus, 'montré', 'montrés')} une fois chacun, tel que le voit un persona qui le voit ; les autres personas qui le voient sont nommés. Liens retirés.`)}</p>
+  return `<p class="r-petit">Le modèle après ${echapper(sujet === 'la proposition' ? 'la proposition entière' : sujet)} est exécuté par le moteur de référence avec le jeu d'essai${apercu.horloge ? ` (horloge au ${echapper(S.horlogeEnClair(apercu.horloge))})` : ''}. ${echapper(`${pluriel(apercu.touches, 'écran touché', 'écrans touchés')}, ${pluriel(vus, 'montré', 'montrés')} une fois chacun, tel que le voit une personne qui le voit ; les autres personas qui le voient sont nommés. Liens retirés.`)}</p>
 ${modifies}
 ${nonMontres}
 ${indirects}
 ${enPlus}
-${apercu.caches?.length ? `<p class="r-petit">${echapper(`Écrans touchés qu'aucun persona ne voit : ${apercu.caches.join(', ')}.`)}</p>` : ''}
-${apercu.personasSansEcran?.length ? `<p class="r-petit">${echapper(`Personas qui ne voient aucun écran touché : ${S.listeBornee(apercu.personasSansEcran, 12)}.`)}</p>` : ''}`;
+${apercu.caches?.length ? `<p class="r-petit">${echapper(`Écrans touchés qu'aucune personne ne voit : ${apercu.caches.join(', ')}.`)}</p>` : ''}
+${apercu.personasSansEcran?.length ? `<p class="r-petit">${echapper(`Personnes qui ne voient aucun écran touché : ${S.listeBornee(apercu.personasSansEcran, 12)}.`)}</p>` : ''}`;
 }
 
 // ---- Vues métier ------------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ function ficheEntite(e) {
     a.obligatoire ? 'oui' : '—',
     `${marque(a.marque) || '—'}${a.details?.length ? ` <span class="r-petit">${echapper(a.details.join(' ; '))}</span>` : ''}`,
   ]))}
-  ${e.proprietes?.length ? `<p class="r-petit">Entité : ${echapper(e.proprietes.join(' ; '))}</p>` : ''}
+  ${e.proprietes?.length ? `<p class="r-petit">Objet : ${echapper(e.proprietes.join(' ; '))}</p>` : ''}
 </section>`;
 }
 
@@ -218,9 +218,9 @@ function sectionVues(v, sujet = 'la proposition') {
   if (v.indisponible) return `<div class="w-alerte est-info"><strong>Vues métier indisponibles.</strong> ${echapper(v.indisponible)}</div>`;
   const ecrans = v.ecrans ?? [];
   const lesDroits = v.droits ?? [];
-  if (!v.entites.length && !v.workflows.length && !ecrans.length && !lesDroits.length) return `<p class="r-petit">${echapper(S.majuscule(sujet))} ne touche ni entité, ni cycle de vie, ni écran, ni droit.</p>`;
+  if (!v.entites.length && !v.workflows.length && !ecrans.length && !lesDroits.length) return `<p class="r-petit">${echapper(S.majuscule(sujet))} ne touche ni objet, ni cycle de vie, ni écran, ni droit.</p>`;
   const groupe = (titre, html) => (html ? `<h3>${echapper(titre)}</h3><div class="r-cartes">${html}</div>` : '');
-  return `<p class="r-petit">Entités, cycles de vie, écrans et droits touchés, avant et après, calculés par la plateforme à partir du modèle.</p>
+  return `<p class="r-petit">Objets, cycles de vie, écrans et droits touchés, avant et après, calculés par la plateforme à partir du modèle.</p>
 ${groupe('Objets gérés', v.entites.map(ficheEntite).join(''))}
 ${groupe('Cycles de vie', v.workflows.map(cycle).join(''))}
 ${groupe('Écrans', ecrans.map(ecran).join(''))}

@@ -151,7 +151,7 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
     assert.ok(e.masques.condition >= 1, JSON.stringify(e.masques));
     assert.ok(e.conditions.some((c) => c.sorte === 'when' && c.regle.nom === 'devisExige' && c.masque), 'la condition fausse est dans la légende, notée masquée');
     assert.doesNotMatch(e.html, /<wf-marker/, 'pas de pastille de maquette pour une condition');
-    assert.match(S.phraseMasques(e.masques), /pour ce persona : .*sous condition$/);
+    assert.match(S.phraseMasques(e.masques), /pour cette personne : .*sous condition$/);
     // epreuve-cloisonnement : un persona qui n'est pas responsable du site Nord ne voit pas les composants réservés.
     const cloison = ouvrir('epreuve-cloisonnement');
     const tous = await apercuEcran(cloison, { module: 'acces', fonctionnalite: 'demander-acces', ecran: 'demande-detail' }, { catalogue: CATALOGUE });
@@ -164,8 +164,8 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
       assert.ok(r.masques.roles >= 1, JSON.stringify(r.masques));
       assert.doesNotMatch(r.html, /Réservé à : Responsable du site Nord/);
     }
-    assert.equal(S.phraseMasques({ roles: 2, condition: 1 }), '3 composants ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition');
-    assert.equal(S.phraseMasques({ roles: 0, condition: 1 }), '1 composant n\'est pas affiché pour ce persona : 1 sous condition');
+    assert.equal(S.phraseMasques({ roles: 2, condition: 1 }), '3 composants ne sont pas affichés pour cette personne : 2 réservés à un autre rôle, 1 sous condition');
+    assert.equal(S.phraseMasques({ roles: 0, condition: 1 }), '1 composant n\'est pas affiché pour cette personne : 1 sous condition');
     assert.equal(S.phraseMasques({ roles: 0, condition: 0 }), '');
   });
 

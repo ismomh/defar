@@ -474,7 +474,7 @@ test('navigateur : page Besoin sur gestion-salles (exigence, liens par la recher
   }, { wf: WF });
 });
 
-test('navigateur : règle créée depuis la condition d\'une transition et depuis le filtre d\'un accès, sur guichet-epreuve ; « Proposer » sur la matrice transverse', { skip: raison }, async (t) => {
+test('navigateur : règle créée depuis la condition d\'une transition et depuis le filtre d\'un accès, sur guichet-epreuve', { skip: raison }, async (t) => {
   const dossier = copie('guichet-epreuve');
   await avecStudio(dossier, async ({ studio }) => {
     const nav = await navigateur(t);
@@ -531,12 +531,11 @@ test('navigateur : règle créée depuis la condition d\'une transition et depui
       await page.locator('[data-plan-reglages]').waitFor();
       await deuxLargeurs(page);
 
-      // Matrice transverse : un bouton « Proposer un changement » par rôle applicatif.
+      // Matrice transverse : « Proposer un changement » est sur la fiche de chaque rôle applicatif, pas sous la matrice.
       await page.goto(`${studio.adresse}#/modele/droits`);
-      await page.locator('[data-proposer-roles]').waitFor();
+      await page.locator('[data-matrice-application]').waitFor();
       await calme(page);
-      const app = lireJson(join(racine, 'examples/guichet-epreuve/app.json'));
-      assert.equal(await page.locator('[data-proposer-roles] button[data-action="proposer"]').count(), Object.keys(app.roles).length);
+      assert.equal(await page.locator('[data-matrice-application] button[data-action="proposer"]').count(), 0);
       await deuxLargeurs(page);
       assert.deepEqual(problemes, []);
     } finally { await nav.close(); }

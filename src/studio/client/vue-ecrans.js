@@ -44,6 +44,8 @@ export function vueEcrans() {
   const total = groupes.reduce((n, g) => n + Number(g.nombre), 0);
   const colonne = colonneObjets({
     vue: 'ecrans', titre: 'Écrans', compte: pluriel(total, 'écran'), groupes, ouvert: moduleCourant(r, aDesEcrans),
+    // Planches annotées de tous les écrans, à montrer ou à imprimer ; l'application, elle, s'essaie (barre du haut).
+    ajouter: total ? '<div class="studio-actions"><wf-button ghost icon="image" data-action="maquettes">Maquettes à montrer ou à imprimer</wf-button></div>' : '',
     vide: '<wf-empty title="Aucun écran" icon="monitor">Un écran appartient à une fonctionnalité : <a href="#/modele/regles">créez-en une</a> d\'abord.</wf-empty>',
   });
   return listeEtFiche('ecrans', colonne, detailEcrans(r, ouvert), 'Écran choisi');
@@ -93,9 +95,9 @@ ${rendu ? `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(re
   ${fenetreInerte(rendu.html, e.label)}
   ${legendeConditions(rendu.conditions)}
   ${masques ? `<p class="studio-petit" data-masques>${echapper(`${masques}.`)}</p>` : ''}
-  ${rendu.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche n'apparaît pas ici. Essayez un autre persona.`)}</p>` : ''}
+  ${rendu.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche n'apparaît pas ici. Essayez une autre personne.`)}</p>` : ''}
   ${panneauHistorique(rendu.historique, { ref: rendu.ref, persona: a.persona, qui: persona?.label ?? a.persona })}
-</section>` : nonMontre ? `<wf-alert variant="info" title="${echapper(`${persona?.label ?? a.persona} voit cet écran, mais il n'y a pas de page à lui montrer`)}" data-non-montre>${echapper(`${S.majuscule(nonMontre.raison)}.${nonMontre.autres.length ? ` ${S.phraseVoientAussi(nonMontre)}` : ''}`)}</wf-alert>${sansDonnees}` : `<wf-empty title="${echapper(`${persona?.label ?? a.persona} ne voit pas cet écran`)}" icon="shield">Ses rôles n'ouvrent pas la fonctionnalité de cet écran. Choisissez un autre persona.</wf-empty>`}
+</section>` : nonMontre ? `<wf-alert variant="info" title="${echapper(`${persona?.label ?? a.persona} voit cet écran, mais il n'y a pas de page à lui montrer`)}" data-non-montre>${echapper(`${S.majuscule(nonMontre.raison)}.${nonMontre.autres.length ? ` ${S.phraseVoientAussi(nonMontre)}` : ''}`)}</wf-alert>${sansDonnees}` : `<wf-empty title="${echapper(`${persona?.label ?? a.persona} ne voit pas cet écran`)}" icon="shield">Ses rôles n'ouvrent pas la fonctionnalité de cet écran. Choisissez une autre personne.</wf-empty>`}
 <p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés.</p>`;
 }
 

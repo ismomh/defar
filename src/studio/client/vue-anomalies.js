@@ -37,6 +37,8 @@ export function vueAnomalies() {
   const options = optionsFiltres(filtres);
   const filtre = Object.values(filtres).some(Boolean);
   const tri = [...(a?.anomalies ?? [])].sort((x, y) => (x.gravite === y.gravite ? 0 : x.gravite === 'erreur' ? -1 : 1));
+  if (a && !a.total && !filtre) return page(`${entete('Anomalies', etat.projet.brouillon ? `Brouillon ${etat.projet.brouillon.id}` : 'Ce que le contrôle du modèle signale')}
+<wf-empty title="Aucune anomalie" icon="check" data-sans-anomalie>Le modèle est valide. Il est contrôlé de nouveau à chaque changement.</wf-empty>`);
   return page(`${entete('Anomalies', `${pluriel(v.erreurs, 'erreur')}, ${pluriel(v.avertissements, 'point')} d'attention${etat.projet.brouillon ? ` · brouillon ${etat.projet.brouillon.id}` : ''}`)}
 <div class="studio-filtres" role="group" aria-label="Filtrer les anomalies">
   ${liste('gravite', 'Gravité', options.gravite, filtres.gravite)}

@@ -101,7 +101,7 @@ ${b.historique.map((h) => `  ${cellule(h.id)} | ${cellule(h.nom)} | <wf-badge va
     : '';
   if (!b.ouvert) {
     return page(`${entete('Brouillon', 'Une copie de travail du projet, pour essayer des changements avant de les publier')}
-<wf-empty title="Aucun brouillon ouvert" icon="git-branch">Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
+<wf-empty title="Aucun brouillon ouvert" icon="git-branch">Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (application à l'essai, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
 ${historique}`);
   }
   const f = b.ouvert;
@@ -120,8 +120,7 @@ ${historique}`);
   ${v.erreurs ? `<a class="studio-etat est-erreur" href="#/anomalies">${echapper(`Le brouillon a ${pluriel(v.erreurs, 'erreur')}`)}</a>` : `<span class="studio-etat">${echapper(`Le brouillon est valide${v.avertissements ? `, ${pluriel(v.avertissements, 'point')} d'attention` : ''}`)}</span>`}
   <div class="studio-actions">
     <wf-button secondary icon="play" data-action="essayer">Essayer l'application</wf-button>
-    <wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button>
-    <wf-button ghost icon="list-check" href="#/besoin">Jouer les scénarios</wf-button>
+    <wf-button ghost icon="list-check" href="#/modele/scenarios">Jouer les scénarios</wf-button>
   </div>
   <hr>
   ${boutonPublier(v.erreurs)}

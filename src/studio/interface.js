@@ -11,8 +11,8 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
-  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', bon: 'check', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'play', essai: 'users',
-  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'clock', livrees: 'copy', membres: 'users', nouvelle: 'plus',
+  accueil: 'grid', besoin: 'edit', anomalies: 'warning', bon: 'check', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'download', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'list-check', essai: 'users', regles: 'folder',
+  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'copy', livrees: 'upload', membres: 'users', nouvelle: 'plus',
 };
 
 /**
@@ -33,6 +33,7 @@ function modulesDuModele(index) {
       roles: (m.roles ?? []).map((r) => ({ nom: r.nom, label: r.label, fonctionnalites: (r.fonctionnalites ?? []).map((x) => (typeof x === 'number' ? fonctionnalites[x]?.nom : x)) })),
       cycles: parFonctionnalite('cycles', (c) => ({ nom: c.nom, label: c.label, etats: c.etats })),
       automatismes: parFonctionnalite('automatismes', (a) => ({ nom: a.nom, type: a.type, label: a.label })),
+      ...(fonctionnalites.some((f) => f.reactions?.length) ? { reactions: fonctionnalites.reduce((n, f) => n + (f.reactions ?? []).length, 0) } : {}),
       ...(m.numeros?.length ? { numeros: m.numeros.map((n) => ({ entite: n.entite, nom: n.nom, label: n.label })) } : {}),
       parametres: (m.parametres ?? []).map((p) => ({ nom: p.nom, label: p.label })),
       documents: (m.documents ?? []).map((d) => ({ nom: d.nom, label: d.label })),
@@ -54,9 +55,11 @@ function comptesModele(projet) {
   const reprises = somme((m) => (m.reprises ?? []).length);
   return {
     objets: somme((m) => (m.entites ?? []).length),
+    fonctionnalites: somme((m) => (m.fonctionnalites ?? []).length),
     cycles: somme((m) => (m.cycles ?? []).length),
     ecrans: somme((m) => (m.fonctionnalites ?? []).reduce((n, f) => n + (f.ecrans ?? 0), 0)),
     droits: (projet?.rolesApplicatifs ?? []).length || somme((m) => (m.roles ?? []).length),
+    automatismes: somme((m) => (m.automatismes ?? []).length + (m.numeros ?? []).length + (m.reactions ?? 0)),
     parametres: somme((m) => (m.parametres ?? []).length),
     ...(documents ? { documents } : {}),
     ...(reprises ? { reprises } : {}),
@@ -64,19 +67,19 @@ function comptesModele(projet) {
 }
 
 /**
- * Entrées du menu latéral (attribut items de wf-sidebar), groupées : Projet, Modèle, puis Travail. Les
- * compteurs viennent du projet et des propositions (jamais inventés).
- * @param {{ projet, propositions, conversation, vue }} e
+ * Entrées du menu latéral (attribut items de wf-sidebar), groupées selon le travail : Projet, Modèle,
+ * Vérification, Changements, puis Livraison (docs/studio.md, « Revue d'ensemble »). `assistant` : faux quand il est éteint
+ * ou fermé à cette personne. Les compteurs viennent du projet et des propositions (jamais inventés).
+ * @param {{ projet, propositions, conversation, vue, web, assistant }} e
  * @returns {string[]}
  */
-function itemsMenu({ projet, propositions = [], conversation = null, vue, web = false }) {
+function itemsMenu({ projet, propositions = [], conversation = null, vue, web = false, assistant = true }) {
   const enAttente = propositions.filter((x) => x.statut === 'en attente').length;
   const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
   const b = projet?.besoin;
   const f = projet?.brouillon;
   const actif = vue === 'revue' ? 'propositions' : ['relecture', 'publier'].includes(vue) ? 'brouillon' : vue === 'effet' ? 'livrees' : vue;
   const k = comptesModele(projet);
-  const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length + (m.numeros ?? []).length, 0);
   // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
   // leurs éléments n'est pas activée et que le modèle n'en décrit aucun (projet.vues, calculé par le serveur ;
   // sans lui, tout est montré comme avant).
@@ -86,43 +89,49 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
     '# Projet',
     entree('accueil', 'Vue d\'ensemble', '#/'),
     entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
-    entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
-    // Bon de livraison (maquette UX-A) : les réserves qui restent à lire avant de signer.
-    entree('bon', 'Bon de livraison', '#/bon', projet?.bon?.conforme && !projet.bon.perime && !projet.bon.enCours && projet.bon.lues < projet.bon.total ? projet.bon.total - projet.bon.lues : ''),
-    ...(web ? [entree('membres', 'Membres', '#/membres')] : []),
-    '# Modèle',
     // Page « Application » : ses modules, son menu, sa connexion et ses capacités, d'où part un projet vide.
     entree('application', 'Application', '#/modele/application'),
+    ...(web ? [entree('membres', 'Membres', '#/membres')] : []),
+    // Le modèle, dans l'ordre où il se construit : ce qu'on gère, à quoi cela sert, comment cela avance, ce qu'on voit,
+    // qui y a droit ; puis ce qui ne sert qu'à certains projets.
+    '# Modèle',
     entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
+    // Une fonctionnalité précède tout écran et tout cycle de vie : elle a son entrée.
+    entree('regles', 'Fonctionnalités', '#/modele/regles', String(k.fonctionnalites)),
     ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),
     entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
     entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
-    // Paramètres : l'entrée est toujours là, le premier paramètre s'ajoutant depuis sa page (relecture de l'étape 9 du
-    // chantier 13). Structures : l'entrée n'apparaît que si le modèle en déclare (projet.vues.structures, calculé par le
-    // serveur : capacité organization activée, ou un rôle conditionné ou porteur d'une portée).
-    entree('parametres', 'Paramètres', '#/modele/parametres', String(k.parametres ?? 0)),
+    // Traitements planifiés, services externes, numéros automatiques (maquette UX-L5) et réactions aux événements :
+    // l'entrée est toujours là, le premier s'ajoutant depuis sa page.
+    entree('automatismes', 'Automatismes', '#/modele/automatismes', String(k.automatismes)),
     // Documents (docs/conception-documents.md, étape 7) : l'entrée n'apparaît que si le modèle en déclare, ou si la
     // capacité documents est activée (projet.vues.documents).
     ...(k.documents || projet?.vues?.documents ? [entree('documents', 'Documents', '#/modele/documents', String(k.documents ?? 0))] : []),
     // Reprises de données (docs/conception-reprise.md, étape 5) : de même, avec la capacité import.
     ...(k.reprises || projet?.vues?.reprises ? [entree('reprises', 'Reprises', '#/modele/reprises', String(k.reprises ?? 0))] : []),
+    // Structures : l'entrée n'apparaît que si le modèle en déclare (projet.vues.structures, calculé par le serveur :
+    // capacité organization activée, ou un rôle conditionné ou porteur d'une portée). Paramètres : l'entrée est toujours
+    // là, le premier paramètre s'ajoutant depuis sa page (relecture de l'étape 9 du chantier 13).
     ...(projet?.vues?.structures ? [entree('structures', 'Structures', '#/modele/structures')] : []),
-    // Traitements planifiés, services externes, numéros automatiques (maquette UX-L5) : l'entrée est toujours là, le
-    // premier s'ajoutant depuis sa page.
-    entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes)),
-    // Scénarios : l'entrée est toujours là, le premier s'écrivant depuis sa page.
-    entree('scenarios', 'Scénarios', '#/modele/scenarios', String(projet?.nombreDeScenarios ?? 0)),
-    // Jeu d'essai : l'entrée est toujours là, la première personne s'ajoutant depuis sa page.
+    entree('parametres', 'Paramètres', '#/modele/parametres', String(k.parametres ?? 0)),
+    // Ce qui éprouve le modèle : l'essai et les scénarios ont leur entrée même vides, tout s'y ajoute depuis la page.
+    '# Vérification',
     entree('essai', 'Jeu d\'essai', '#/modele/essai'),
-    '# Travail',
-    entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
-    entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
+    entree('scenarios', 'Scénarios', '#/modele/scenarios', String(projet?.nombreDeScenarios ?? 0)),
+    entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
+    '# Changements',
+    ...(assistant ? [entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : '')] : []),
+    // Les propositions viennent de l'assistant : sans lui, l'entrée ne reste que s'il en existe déjà.
+    ...(assistant || propositions.length || actif === 'propositions' ? [entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : '')] : []),
     entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
     // Studio Web : chaque publication y est une version.
-    ...(web ? [entree('versions', 'Versions', '#/versions')] : []),
-    entree('livrees', 'Versions livrées', '#/livrees'),
+    ...(web ? [entree('versions', 'Versions publiées', '#/versions')] : []),
     // « Saisir une proposition » (opérations en JSON) a quitté le menu au chantier 13 (conception-edition-directe.md,
     // décision 3) : les fiches ont leurs surfaces de saisie. La page reste à son adresse (#/nouvelle), hors menu.
+    '# Livraison',
+    // Bon de livraison (maquette UX-A) : les réserves qui restent à lire avant de signer.
+    entree('bon', 'Bon de livraison', '#/bon', projet?.bon?.conforme && !projet.bon.perime && !projet.bon.enCours && projet.bon.lues < projet.bon.total ? projet.bon.total - projet.bon.lues : ''),
+    entree('livrees', 'Mise en service', '#/livrees'),
   ];
 }
 
@@ -130,7 +139,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
 
 /** Libellé de chaque opération typée (docs/edition.md). */
 const OPERATIONS = {
-  ajouterEntite: 'Ajouter une entité', supprimerEntite: 'Supprimer une entité', ajouterAttribut: 'Ajouter un attribut',
+  ajouterEntite: 'Ajouter un objet géré', supprimerEntite: 'Supprimer un objet géré', ajouterAttribut: 'Ajouter un attribut',
   modifierAttribut: 'Modifier un attribut', supprimerAttribut: 'Supprimer un attribut', ajouterRelation: 'Ajouter une relation',
   supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
   accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
@@ -142,11 +151,11 @@ const OPERATIONS = {
   modifierEtape: 'Modifier une étape de scénario', deplacerEtape: 'Déplacer une étape de scénario', retirerEtape: 'Retirer une étape de scénario', modifierDroits: 'Modifier des droits',
   ajouterParametre: 'Ajouter un paramètre applicatif', modifierParametre: 'Modifier un paramètre applicatif', supprimerParametre: 'Supprimer un paramètre applicatif',
   accorderParametre: 'Permettre de modifier un paramètre', retirerParametre: 'Retirer le droit de modifier un paramètre',
-  cloisonnerEntite: 'Cloisonner une entité par structure', decloisonnerEntite: 'Décloisonner une entité',
+  cloisonnerEntite: 'Cloisonner un objet par structure', decloisonnerEntite: 'Décloisonner un objet',
   ajouterModule: 'Créer un module', ajouterDependance: 'Utiliser un autre module', activerCapacite: 'Activer une capacité', desactiverCapacite: 'Désactiver une capacité',
   ajouterEntreeMenu: 'Ajouter une entrée de menu', modifierEntreeMenu: 'Modifier une entrée de menu', supprimerEntreeMenu: 'Supprimer une entrée de menu',
   ajouterGroupeMenu: 'Ajouter au menu de l\'application', modifierGroupeMenu: 'Modifier un groupe du menu', supprimerGroupeMenu: 'Supprimer un groupe du menu',
-  definirAuthentification: 'Définir qui se connecte', ajouterPersona: 'Ajouter un persona', modifierPersona: 'Modifier un persona', supprimerPersona: 'Supprimer un persona',
+  definirAuthentification: 'Définir qui se connecte', ajouterPersona: 'Ajouter une personne d\'essai', modifierPersona: 'Modifier une personne d\'essai', supprimerPersona: 'Supprimer une personne d\'essai',
   definirHorloge: 'Fixer la date du jeu d\'essai', ajouterEnregistrement: 'Ajouter un enregistrement d\'essai', modifierEnregistrement: 'Modifier un enregistrement d\'essai', supprimerEnregistrement: 'Supprimer un enregistrement d\'essai',
   'job.planifier': 'Planifier un traitement', 'job.modifierPlanification': 'Modifier un traitement planifié', 'service.modifierService': 'Modifier les réglages d\'un service',
   definirReferenceSequentielle: 'Numéroter automatiquement', retirerReferenceSequentielle: 'Retirer une numérotation', attribuerReference: 'Attribuer un numéro à une transition', retirerAttributionDeReference: 'Ne plus attribuer un numéro à une transition',
@@ -199,7 +208,7 @@ function perimetreTexte(perimetre) {
   if (!perimetre?.length) return 'aucun (tout changement est hors de la demande)';
   return perimetre.map((p) => {
     if (p.application) return 'toute l\'application';
-    const precision = ['entite', 'fonctionnalite', 'role', 'regle', 'enumeration'].map((k) => p[k] && `${{ entite: 'entité', fonctionnalite: 'fonctionnalité', role: 'rôle', regle: 'règle', enumeration: 'liste' }[k]} ${p[k]}`).filter(Boolean).join(', ');
+    const precision = ['entite', 'fonctionnalite', 'role', 'regle', 'enumeration'].map((k) => p[k] && `${{ entite: 'objet', fonctionnalite: 'fonctionnalité', role: 'rôle', regle: 'règle', enumeration: 'liste' }[k]} ${p[k]}`).filter(Boolean).join(', ');
     return `module ${p.module}${precision ? ` (${precision})` : ' (tout le module)'}`;
   }).join(' ; ');
 }
@@ -415,7 +424,7 @@ function listeExigences(total, { max = 7 } = {}) {
 
 /**
  * Composants d'un écran rendu qu'un persona ne voit pas (docs/conception-studio-echelle.md, section 9) : « 3 composants
- * ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition », ou '' s'il les voit tous.
+ * ne sont pas affichés pour cette personne : 2 réservés à un autre rôle, 1 sous condition », ou '' s'il les voit tous.
  * masques : { roles, condition }.
  */
 function phraseMasques(masques) {
@@ -424,7 +433,7 @@ function phraseMasques(masques) {
   const total = roles + condition;
   if (!total) return '';
   const parts = [roles ? `${roles} réservé${roles > 1 ? 's' : ''} à un autre rôle` : '', condition ? `${condition} sous condition` : ''].filter(Boolean);
-  return `${total > 1 ? `${total} composants ne sont pas affichés` : '1 composant n\'est pas affiché'} pour ce persona : ${parts.join(', ')}`;
+  return `${total > 1 ? `${total} composants ne sont pas affichés` : '1 composant n\'est pas affiché'} pour cette personne : ${parts.join(', ')}`;
 }
 
 /**

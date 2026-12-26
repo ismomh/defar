@@ -128,7 +128,7 @@ test('navigateur : régler, essayer et supprimer un traitement, un service et un
   await avecPage(dossier, async ({ page, champ, choisir, bouton, enregistre, debordement, aller }) => {
     await aller({ sorte: 'automatisme', module: M, fonctionnalite: 'demander-fournitures', nom: 'classement' });
     await page.locator('.studio-passages li').nth(2).waitFor();
-    assert.deepEqual(await page.locator('[data-colonne="automatismes"] [data-groupe]').evaluateAll((gs) => gs.map((g) => g.dataset.groupe)), ['job', 'service']);
+    assert.deepEqual(await page.locator('[data-colonne="automatismes"] [data-groupe]').evaluateAll((gs) => gs.map((g) => g.dataset.groupe)), ['job', 'service', 'reaction']);
     await page.locator('[data-date-essai] input').fill('2020-01-01');
     await page.locator('[data-resultat-essai]', { hasText: 'aucun enregistrement concerné' }).waitFor();
     await debordement('traitement');
@@ -181,7 +181,7 @@ test('navigateur : d\'un projet sans automatisme à un traitement et un numéro,
   const dossier = copie('gestion-salles', 'creer');
   await avecPage(dossier, async ({ page, champ, choisir, bouton, enregistre, debordement, adresse }) => {
     await page.goto(`${adresse}#/modele/automatismes`);
-    await page.locator('[data-aucun-automatisme] [data-ajouter-automatisme]').click();
+    await page.locator('[data-ajouter-automatisme]').first().click();
     // La planification n'est pas au projet : l'activer est un geste à part.
     await page.locator('[data-capacite-absente] button', { hasText: 'Activer dans le brouillon' }).click();
     await champ('nom').fill('Rappeler les réservations');

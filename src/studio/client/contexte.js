@@ -13,7 +13,7 @@ import { saisieEnCours } from './flux.js';
 const GARDEE = 'defar-saisie-gardee';
 const TRACES = {
   grille: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', bas: 'M6 9l6 6 6-6', crayon: 'M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3',
-  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01', jouer: 'M7 4.5v15l12-7.5z',
+  jouer: 'M7 4.5v15l12-7.5z',
 };
 const trace = (nom, taille = 18) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[nom]}"></path></svg>`;
 export const heure = (iso) => { const d = new Date(iso); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -100,7 +100,6 @@ ${page ? `<a class="studio-page-web" href="${echapper(page.lien)}">${echapper(pa
 <span class="studio-ressort"></span>
 ${recherche}
 ${etatModele}
-<button type="button" class="studio-ctl" data-action="maquettes" aria-label="Maquettes" title="Maquettes">${trace('image')}<strong class="studio-large">Maquettes</strong></button>
 <button type="button" class="studio-bouton est-essai" data-action="essayer" aria-label="Essayer">${trace('jouer', 12)}<span class="studio-pas-telephone">Essayer</span></button>
 ${suite}
 <div class="studio-menu-web">${bouton('compte', menu === 'compte', `<span class="studio-avatar" aria-hidden="true">${echapper(initiales(moi.nom))}</span>`, `class="studio-ctl" aria-label="Compte de ${echapper(moi.nom)}"`)}${menu === 'compte' ? menuCompte() : ''}</div>`;

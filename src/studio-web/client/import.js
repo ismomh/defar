@@ -45,10 +45,10 @@
   const boutonAutre = (texte, classe = 'b') => { const b = el('button', { type: 'button', classe, texte }); b.addEventListener('click', recommencer); return b; };
 
   const REFUS = {
-    'pas-un-projet': () => ['Ce n\'est pas un projet exporté', 'Le fichier ne contient pas de projet du studio.', null, 'Dans le projet d\'origine, ouvrez « Versions », choisissez une version, puis « Exporter ».'],
+    'pas-un-projet': () => ['Ce n\'est pas un projet exporté', 'Le fichier ne contient pas de projet du studio.', null, 'Dans le projet d\'origine, ouvrez « Versions publiées », choisissez une version, puis « Exporter ».'],
     'contient-du-code': (d) => ['Le fichier contient du code', 'Des parties de ce projet ont été écrites par un développeur. Ce code s\'exécuterait dans le studio : il n\'entre pas par un import.', d, 'L\'administrateur du studio peut installer ce projet pour vous, après l\'avoir vérifié.'],
     'module-absent': (d) => [d.length > 1 ? 'Des modules manquent dans ce studio' : 'Un module manque dans ce studio', `Le projet s'appuie sur ${d.length > 1 ? 'des modules partagés' : 'un module partagé'} que ce studio n'a pas :`, d, `Demandez à l'administrateur de ${d.length > 1 ? 'les' : 'l\''}${d.length > 1 ? ' ' : ''}ajouter, puis importez de nouveau le même fichier.`],
-    'archive-refusee': (d, erreur) => ['Ce fichier ne peut pas être importé', erreur, d, 'Exportez de nouveau le projet depuis « Versions », sans modifier le fichier obtenu.'],
+    'archive-refusee': (d, erreur) => ['Ce fichier ne peut pas être importé', erreur, d, 'Exportez de nouveau le projet depuis « Versions publiées », sans modifier le fichier obtenu.'],
     taille: (d, erreur) => ['Le fichier est trop gros', erreur, null, 'Retirez des fichiers joints dans le projet d\'origine puis exportez-le de nouveau, ou demandez à l\'administrateur de relever la limite.'],
     'session-terminee': () => ['Votre session a expiré', 'Rechargez la page pour vous reconnecter, puis choisissez de nouveau le fichier.', null, null],
     autre: (d, erreur) => ['L\'import n\'a pas abouti', erreur, d, null],

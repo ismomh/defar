@@ -152,7 +152,7 @@ test('navigateur : d\'un projet sans module à une application ouverte par une p
     assert.deepEqual(Object.entries(personas()).map(([nom, p]) => [nom, p.label, p.login]), [['khady-exemple', 'Khady Exemple', 'Z900']]);
     const horloge = page.locator('[data-cle-champ="essai:horloge"] input');
     await horloge.fill('2027-01-04T08:00');
-    await saisie(() => horloge.press('Tab'));
+    await saisie(() => horloge.blur()); // une date ne s'enregistre qu'à la sortie du champ
     assert.equal(lire('trial.json').clock, '2027-01-04T08:00');
 
     // Le dernier persona ne se supprime pas tant qu'il reste des données ; avec un second, il part après confirmation.
@@ -177,6 +177,14 @@ test('navigateur : d\'un projet sans module à une application ouverte par une p
     // Rien de ce que la page a écrit ne laisse d'erreur.
     const anomalies = await page.evaluate(() => fetch('/api/anomalies', { headers: { 'x-defar-jeton': new URLSearchParams(location.search).get('jeton') } }).then((r) => r.json()));
     assert.equal(anomalies.erreurs, 0, JSON.stringify(anomalies.anomalies));
+
+    // « Par où commencer » suit l'avancement : ce qui est fait, ce qui reste.
+    await page.goto(`${studio.adresse}#/`);
+    await page.locator('[data-arrivee]').waitFor();
+    const depart = await page.locator('[data-depart][data-fait]').evaluateAll((l) => Object.fromEntries(l.map((e) => [e.dataset.depart, e.dataset.fait === 'true'])));
+    assert.deepEqual([depart.module, depart.connexion, depart.personnes], [true, true, true], JSON.stringify(depart));
+    assert.ok(Object.values(depart).includes(false), 'il reste une étape');
+    assert.equal(await page.locator('[data-carte-bon]').count(), 0, 'le bon attend une application utilisable');
 
     // Téléphone : aucune des pages ne déborde.
     await page.setViewportSize({ width: 390, height: 844 });

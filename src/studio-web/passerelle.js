@@ -519,6 +519,14 @@ export function creerPasserelle(config) {
       return ecrireDans(projet, personne, 'modifier', async () => ({ status: 201, corps: { demande: await publications.demander(projet, personne, phrase) } }));
     }
     if (geste === 'DELETE demande') { publications.retirer(projet, personne, droit); return { corps: { retiree: true } }; }
+    if (geste === 'POST nom') {
+      const { libelle } = await lireJson(req);
+      exiger('gerer', 'seul un responsable renomme le projet');
+      registre.exigerOuvert(projet);
+      const r = registre.renommerProjet(projet, libelle, personne);
+      pousser(projet, 'contexte', {});
+      return { corps: r };
+    }
     if (geste === 'POST reglages') {
       const corps = await lireJson(req);
       exiger('gerer', 'seul un responsable règle la publication du projet');
@@ -657,7 +665,7 @@ export function creerPasserelle(config) {
       } else throw new Refus(400, 'action attendue : prendre, rendre ou reprendre');
       return { corps: { main: mains.lire(projet) } };
     }
-    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(publication|demande|reglages)$/.exec(chemin);
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(publication|demande|reglages|nom)$/.exec(chemin);
     if (m) return servirPublication(req, m, personne);
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/versions(?:\/([0-9a-f]{40})\/(changements|repartir))?$/.exec(chemin);
     if (m) return servirVersions(req, m, { personne, recherche });

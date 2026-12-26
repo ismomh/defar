@@ -207,6 +207,9 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-liste { display: flex; flex-direction: column; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); overflow: hidden; background: var(--atelier-bg); }
 .studio-liste > * + * { border-top: 1px solid var(--atelier-hairline-soft); }
 .studio-lien-ligne { display: flex; align-items: center; gap: var(--atelier-space-3); padding: var(--atelier-space-3) var(--atelier-space-4); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-depart { margin: 0; padding: 0; list-style: none; }
+.studio-depart [data-fait="true"] strong { color: var(--atelier-ink-secondary); font-weight: 400; }
+.studio-depart [data-fait="true"] .studio-icone { color: var(--atelier-added); }
 .studio-lien-ligne:hover { background: var(--atelier-surface-muted); }
 .studio-lien-ligne .studio-icone { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--atelier-surface-muted); color: var(--atelier-ink-tertiary); }
 .studio-lien-ligne.est-accent .studio-icone { background: var(--atelier-accent-soft); color: var(--atelier-accent-ink); }
@@ -732,7 +735,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 @media (max-width: 720px) {
   .studio-barre.est-web { gap: 2px; padding: 0 var(--atelier-space-2); }
   .studio-menu-web:has(> [data-web-menu="projets"]) { flex: 1 1 auto; min-width: 72px; }
-  .studio-ressort, .studio-pas-telephone, .studio-page-web, .studio-quoi, .est-web .studio-etat:not(.est-erreur), .est-web [data-action="maquettes"] { display: none; }
+  .studio-ressort, .studio-pas-telephone, .studio-page-web, .studio-quoi, .est-web .studio-etat:not(.est-erreur) { display: none; }
   .studio-bulle:not(.est-a-droite) { position: fixed; top: calc(var(--atelier-size-header) + 4px); left: 16px; right: 16px; width: auto !important; }
   .est-web .studio-recherche:focus-within { position: absolute; left: 8px; right: 8px; z-index: 2; }
 }
@@ -810,6 +813,8 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
 .studio-ajout > div { display: flex; flex-direction: column; gap: 6px; font: var(--atelier-body); }
 .studio-ajout label { font-weight: 500; }
 .studio-ajout #ajout-personne { min-width: 220px; }
+.studio-ajout > .est-large { flex: 1 1 260px; max-width: 420px; }
+.studio-ajout input { height: var(--atelier-size-control); box-sizing: border-box; width: 100%; padding: 6px 10px; border: 1px solid var(--atelier-field-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink); font: var(--atelier-body); }
 .studio-membres dl { margin: 0; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 16px; max-width: 720px; font: var(--atelier-body); }
 .studio-membres dt { font-weight: 500; }
 .studio-membres dd { margin: 0; }
@@ -850,6 +855,7 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
   .studio-barre { padding: var(--atelier-space-2) var(--atelier-space-3); }
   .studio-hypothese .studio-actions, .studio-motif, .studio-retrait { padding-left: 0; }
   .studio-vu-par wf-select { min-width: 0; width: 100%; }
+  .studio-app wf-segmented { max-width: 100%; overflow-x: auto; }
   .studio-fenetre { padding: 14px; border-radius: 10px; }
 }
 
@@ -857,7 +863,8 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
 .studio-marque-composant { display: inline-block; margin-left: var(--atelier-space-1); padding: 0 6px; border-radius: var(--atelier-radius-md); background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); }
 .studio-panneau-exigence, .studio-regle-imbriquee { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline-soft); border-radius: var(--atelier-radius-md); min-width: 0; }
 .studio-panneau-exigence .studio-actions { margin: 0; }
-.studio-menu-geste[data-sens="monter"] wf-icon { transform: rotate(180deg); }
+.studio-menu-geste[data-sens="monter"] wf-icon, .studio-app wf-button[data-sens="monter"] .wf-ico { transform: rotate(180deg); }
+.studio-entrees-menu li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--atelier-space-1) var(--atelier-space-3); }
 .studio-creer-regle { margin: 0; }
 /* Phrase guidée « le champ est (ou n'est pas) une valeur » : trois champs côte à côte, l'un sous l'autre au téléphone. */
 .studio-phrase-guidee { display: flex; flex-wrap: wrap; gap: var(--atelier-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1044,7 +1051,7 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 .studio-plan-vue { padding: var(--atelier-space-1) 0; border-bottom: 1px solid var(--atelier-hairline-soft); }
 .studio-plan-vue summary { cursor: pointer; overflow-wrap: anywhere; }
 .studio-plan-vue-reglages { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-2) 0 var(--atelier-space-2) var(--atelier-space-3); min-width: 0; }
-.studio-plan [data-sens="monter"] wf-icon, .studio-plan [data-position="monter"] wf-icon { transform: rotate(180deg); }
+.studio-plan button[data-sens="monter"] wf-icon, .studio-plan [data-position="monter"] wf-icon { transform: rotate(180deg); }
 .studio-ecran-organise [data-modele-apercu] .studio-fenetre { cursor: pointer; }
 .studio-ecran-organise .est-noeud-choisi { outline: 2px solid var(--atelier-accent); outline-offset: 3px; border-radius: var(--atelier-radius-md); background: var(--atelier-accent-soft); }
 .studio-ecran-organise .est-noeud-choisi:is(wf-tab, wf-step, wf-card, wf-accordion) { background: none; }

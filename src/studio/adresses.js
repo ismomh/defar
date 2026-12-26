@@ -26,8 +26,8 @@ const CHOIX_EXPLICATION = ['personne', 'role', 'objet', 'action', 'enregistremen
 /**
  * Adresse (ancre du studio) d'un élément, ou null pour une sorte qui n'a pas de vue où s'ouvrir (écran d'un module
  * du catalogue, règle dont on ne connaît pas la fonctionnalité…). Élément : { sorte, module, nom, fonctionnalite?,
- * cycle?, entite? (membre) }. Une fonctionnalité et ses règles s'ouvrent dans la vue « Fonctionnalités et règles »
- * (#/modele/regles), qui n'a pas d'entrée au menu : on y vient par les liens, la recherche et l'adresse.
+ * cycle?, entite? (membre) }. Une fonctionnalité et ses règles s'ouvrent dans la vue « Fonctionnalités »
+ * (#/modele/regles).
  */
 export function adresseDe(e) {
   if (!e || typeof e !== 'object') return null;

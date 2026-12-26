@@ -53,6 +53,11 @@ export function elementsDuModele(espace) {
       if (RESERVES.test(x) || typeof d?.type !== 'string' || d.type === 'workflow') continue;
       elements.push({ sorte: 'automatisme', module, fonctionnalite: f, nom: x.slice(0, -5), label: d.label ?? x.slice(0, -5), type: d.type, empreinte: court(d) });
     }
+    // Réactions aux événements (messages, transitions, appels) : elles agissent d'elles-mêmes, comme un traitement.
+    for (const [f, x, d] of fichiersTypes) {
+      if (x !== 'subscriptions.json') continue;
+      for (const a of d?.subscriptions ?? []) if (typeof a?.id === 'string') elements.push({ sorte: 'reaction', module, fonctionnalite: f, nom: a.id, label: a.label ?? a.id, empreinte: court(a) });
+    }
     const roles = lire(`modules/${module}/roles.json`)?.roles ?? {};
     for (const [nom, d] of Object.entries(m.roles)) {
       elements.push({ sorte: 'role', module, nom, label: d.label, fonctionnalites: d.fonctionnalites, empreinte: court(roles[nom]) });
@@ -113,7 +118,7 @@ export function scenariosDuModele(espace) {
  *     roles: [{ nom, label, empreinte, fonctionnalites: [rangs dans fonctionnalites] }], parametres?: [{ nom, label, empreinte }],
  *     numeros?: [{ entite, nom, label, exemple, empreinte }], documents?: [{ nom, label, empreinte }], reprises?: [{ nom, label, empreinte }],
  *     fonctionnalites: [{ nom, label, cycles?: [{ nom, label, empreinte, etats }],
- *       automatismes?: [{ nom, label, empreinte, type }], ecrans: [{ nom, label, empreinte }] }] }]
+ *       automatismes?: [{ nom, label, empreinte, type }], reactions?: [{ nom, label, empreinte }], ecrans: [{ nom, label, empreinte }] }] }]
  */
 export function indexDuModele(espace, { cible = 'projet', brouillon = null, elements = elementsDuModele(espace) } = {}) {
   const modules = new Map();
@@ -132,7 +137,7 @@ export function indexDuModele(espace, { cible = 'projet', brouillon = null, elem
     else if (e.sorte === 'reprise') (m.reprises ??= []).push(sans(e));
     else {
       const f = m.fonctionnalites.find((x) => x.nom === e.fonctionnalite);
-      const liste = { cycle: 'cycles', automatisme: 'automatismes', ecran: 'ecrans' }[e.sorte];
+      const liste = { cycle: 'cycles', automatisme: 'automatismes', reaction: 'reactions', ecran: 'ecrans' }[e.sorte];
       (f[liste] ??= []).push(sans(e));
     }
   }
@@ -152,10 +157,11 @@ export function elementsDeLIndex(index) {
   for (const { entites, roles, parametres, numeros, documents, reprises, fonctionnalites, ...m } of index?.modules ?? []) {
     const module = m.nom;
     sortie.push({ sorte: 'module', module, ...m });
-    for (const { cycles, automatismes, ecrans, ...f } of fonctionnalites) sortie.push({ sorte: 'fonctionnalite', module, ...f });
+    for (const { cycles, automatismes, reactions, ecrans, ...f } of fonctionnalites) sortie.push({ sorte: 'fonctionnalite', module, ...f });
     for (const e of entites) sortie.push({ sorte: 'entite', module, ...e });
     for (const f of fonctionnalites) for (const e of f.cycles ?? []) sortie.push({ sorte: 'cycle', module, fonctionnalite: f.nom, ...e });
     for (const f of fonctionnalites) for (const e of f.automatismes ?? []) sortie.push({ sorte: 'automatisme', module, fonctionnalite: f.nom, ...e });
+    for (const f of fonctionnalites) for (const e of f.reactions ?? []) sortie.push({ sorte: 'reaction', module, fonctionnalite: f.nom, ...e });
     for (const e of roles) sortie.push({ sorte: 'role', module, ...e, fonctionnalites: (e.fonctionnalites ?? []).map((f) => (typeof f === 'number' ? fonctionnalites[f]?.nom : f)) });
     for (const f of fonctionnalites) for (const e of f.ecrans ?? []) sortie.push({ sorte: 'ecran', module, fonctionnalite: f.nom, ...e });
     for (const e of parametres ?? []) sortie.push({ sorte: 'parametre', module, ...e });
@@ -187,7 +193,7 @@ export function compteursParModule(elements) {
  */
 export const SORTES_RECHERCHE = [
   ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
-  ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'], ['numero', 'Numéros automatiques'],
+  ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'], ['numero', 'Numéros automatiques'], ['reaction', 'Réactions aux événements'],
   ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['scenario', 'Scénarios'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
 ];
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */

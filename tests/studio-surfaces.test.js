@@ -71,7 +71,7 @@ test('fiche d\'une liste de valeurs : valeurs, forme, « Utilisé par » (attrib
   });
 });
 
-test('fiche d\'une entité : définition, listes du module et valeurs des seules listes que prennent ses attributs ; fiche d\'un module : listes et versions du catalogue', async () => {
+test('fiche d\'une entité : définition, listes du module et valeurs des seules listes que prennent ses attributs ; fiche d\'un module : ses listes ; versions du catalogue dans l\'application', async () => {
   await avecStudio(copie(), async ({ fiche }) => {
     const r = await fiche({ sorte: 'entite', module: 'reservations', nom: 'Reservation' });
     assert.equal(r.definition.attributes.statut.enum, 'StatutReservation');
@@ -81,7 +81,10 @@ test('fiche d\'une entité : définition, listes du module et valeurs des seules
     assert.equal(s.listes.find((l) => l.nom === 'StatutReservation').valeurs, undefined, 'la salle ne prend pas cette liste');
     const m = await fiche({ sorte: 'module', module: 'reservations' });
     assert.deepEqual(m.enumerations.map((x) => x.nom), ['StatutReservation']);
-    assert.ok(Array.isArray(m.versionsCatalogue));
+    // Les versions du catalogue valent pour tout le projet : elles se règlent sur la page « Application ».
+    assert.equal(m.versionsCatalogue, undefined);
+    const a = await fiche({ sorte: 'application' });
+    assert.ok(a.catalogue.some((c) => c.declare && c.version), 'version suivie de chaque module déclaré');
   });
 });
 

@@ -143,8 +143,8 @@ describe('données d\'essai et personas', () => {
     const tout = resumes.join('\n');
     assert.match(tout, /Ligne « Salle Baobab, REUNION » ajoutée des données d'essai « salles »/);
     assert.match(tout, /Données propres du jeu d'essai : 1 ligne ajoutée pour « Agent »/);
-    assert.match(tout, /Ajout du persona « Khady Sarr, directrice adjointe » \(connexion « A010 »\), rôles « directeur »/);
-    assert.match(tout, /Modification du persona « Awa Diop, agent des études »/);
+    assert.match(tout, /Ajout de la personne d'essai « Khady Sarr, directrice adjointe » \(connexion « A010 »\), rôles « directeur »/);
+    assert.match(tout, /Modification de la personne d'essai « Awa Diop, agent des études »/);
     refus({ op: 'ajouterEnregistrement', module: M, jeu: 'nouveau', valeurs: {} }, /précisez l'entité/);
     refus({ op: 'ajouterEnregistrement', entite: 'Agent', valeurs: {} }, /qualifiée/);
     refus({ op: 'ajouterPersona', persona: 'awa', label: 'x', roles: [] }, /existe déjà/);

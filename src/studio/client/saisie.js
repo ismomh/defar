@@ -43,6 +43,16 @@ export const SEUIL_RECHERCHE = 20;
 export const enCellule = (html) => html.replace(/\n/g, ' ').replace(/<[^>]*>|\|/g, (m) => (m === '|' ? '\\|' : m));
 
 /**
+ * Champs de date et d'heure du navigateur (calendrier, clavier numérique au téléphone). Une valeur déjà écrite que ce
+ * champ ne sait pas montrer (secondes, fuseau) reste dans un champ de texte, pour ne pas la perdre.
+ */
+const NATIFS = {
+  date: { type: 'date', forme: /^\d{4}-\d{2}-\d{2}$/ },
+  heure: { type: 'time', forme: /^\d{2}:\d{2}$/ },
+  dateHeure: { type: 'datetime-local', forme: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/ },
+};
+
+/**
  * Champ d'une fiche (composant « Champ ») : un wf-input, wf-select ou wf-checkbox avec son libellé métier.
  * - type : texte, zone (plusieurs lignes), nombre, case, choix ;
  * - cle : clé stable du champ dans la page (focus rendu après un redessin, message d'erreur) ;
@@ -84,7 +94,8 @@ export function champ({ cle, type = 'texte', label, valeur, aide, requis = false
     return `${recherche}<wf-select class="studio-champ${cache ? ' studio-champ-cache' : ''}" ${donnees} data-valeurs="${attr([...(placeholder ? [null] : []), ...options.map((o) => o.valeur)])}" label="${echapper(label)}" options="${echapper(liste)}"${placeholder ? ` placeholder="${echapper(placeholder)}"` : ''}${requis ? ' required' : ''}${lecture ? ' readonly' : ''}${aideAttr}${erreurAttr}></wf-select>`;
   }
   const valeurTexte = valeur === null || valeur === undefined ? '' : String(valeur);
-  const typeInput = type === 'nombre' ? ' type="number"' : '';
+  const natif = NATIFS[type];
+  const typeInput = type === 'nombre' ? ' type="number"' : natif && (!valeurTexte || natif.forme.test(valeurTexte)) ? ` type="${natif.type}"` : '';
   const lignes = type === 'zone' ? ' rows="3"' : '';
   return `<wf-input class="studio-champ" ${donnees} label="${echapper(label)}" value="${echapper(valeurTexte)}"${typeInput}${lignes}${requis ? ' required' : ''}${lecture ? ' readonly' : ''}${aideAttr}${erreurAttr}></wf-input>`;
 }
@@ -104,8 +115,10 @@ export function lireChamp(hote) {
     if (v === null && hote.hasAttribute('data-requis')) return { erreur: 'Choisissez une valeur.' };
     return { valeur: v };
   }
-  const brut = (hote.querySelector('input, textarea')?.value ?? '').trim();
+  const controle = hote.querySelector('input, textarea');
+  const brut = (controle?.value ?? '').trim();
   if (!brut) {
+    if (NATIFS[type] && controle?.validity?.badInput) return { erreur: 'La saisie est incomplète.' };
     if (hote.hasAttribute('data-requis') || hote.dataset.vide === 'refus') return { erreur: 'Ce champ est obligatoire.' };
     return { valeur: null };
   }
@@ -125,7 +138,7 @@ export function lireChamp(hote) {
 export function marquerChamp(hote, message) {
   if (!hote?.isConnected) return;
   const type = hote.dataset.typeChamp;
-  if (type === 'texte' || type === 'zone' || type === 'nombre') {
+  if (type === 'texte' || type === 'zone' || type === 'nombre' || NATIFS[type]) {
     const valeur = hote.querySelector('input, textarea')?.value;
     if (valeur !== undefined) hote.setAttribute('value', valeur);
   }
@@ -679,8 +692,8 @@ export function boutonGeste({ libelle, icone = 'trash', danger = true, sujet, ..
  * Bouton d'une saisie directe sans confirmation (data-action="saisie-envoyer"), ex. monter une étape ; `sujet` complète
  * son nom pour le lecteur d'écran (« Monter l'étape « Chef de service » »).
  */
-export function boutonSaisie({ libelle, icone, element, op, construire, args, sujet }) {
-  return `<wf-button ghost${icone ? ` icon="${icone}"` : ''} data-action="saisie-envoyer" data-saisie="${attr({ element, op, construire, args })}"${enLecture() ? ' disabled' : ''}>${echapper(libelle)}${suffixeSr(sujet)}</wf-button>`;
+export function boutonSaisie({ libelle, icone, element, op, construire, args, sujet, sens }) {
+  return `<wf-button ghost${icone ? ` icon="${icone}"` : ''}${sens ? ` data-sens="${sens}"` : ''} data-action="saisie-envoyer" data-saisie="${attr({ element, op, construire, args })}"${enLecture() ? ' disabled' : ''}>${echapper(libelle)}${suffixeSr(sujet)}</wf-button>`;
 }
 
 export function annulerConfirmation() {

@@ -215,6 +215,18 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
       return { actes, reste: i >= 0 };
     },
 
+    /** Change le nom affiché du projet ; son identifiant, donc son adresse et son dossier, ne bouge pas. */
+    renommerProjet(id, libelle, par = null) {
+      const label = texte(libelle, 'nom du projet', 80);
+      const change = changer((r) => {
+        const p = projetOuRefus(r, id);
+        const avant = p.libelle;
+        p.libelle = label;
+        return avant !== label;
+      });
+      if (change) journaliser('projet-renomme', { par, projet: id });
+      return { id, libelle: label };
+    },
     /** Réglages du projet. `autrePersonne` : qui a modifié le brouillon ne le publie pas. */
     reglages: (id) => ({ autrePersonne: projetOuRefus(lire(), id).autrePersonne === true }),
     definirReglages(id, { autrePersonne }, par = null) {

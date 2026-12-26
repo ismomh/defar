@@ -79,7 +79,7 @@ const PROPRIETES_DIVERSES = {
   entity: ['entité', 'f'], fields: ['champs', 'mp'], visibility: ['visibilité', 'f'], screen: ['écran', 'm'], icon: ['icône', 'f'],
   category: ['catégorie', 'f'], transition: ['transition', 'f'], filter: ['filtre', 'm'],
   exports: ['éléments exportés', 'mp'], uses: ['éléments utilisés', 'mp'], dependsOn: ['dépendances', 'fp'], features: ['fonctionnalités', 'fp'],
-  modules: ['modules', 'mp'], elementTypes: ['types d\'éléments', 'mp'], notifications: ['notifications', 'fp'], personas: ['personas', 'mp'],
+  modules: ['modules', 'mp'], elementTypes: ['types d\'éléments', 'mp'], notifications: ['notifications', 'fp'], personas: ['personnes d\'essai', 'fp'],
   clock: ['horloge', 'f'], steps: ['étapes', 'fp'], given: ['situation de départ', 'f'], covers: ['éléments couverts', 'mp'], holdout: ['tenu à l\'écart', 'm'],
 };
 const PROPRIETES_NOTIFICATION = {
@@ -944,17 +944,17 @@ const COMPARATEURS = {
     const emettre = (c) => sortie({ bloc, fichier, ...c });
     const roles = (p) => enumerer(p.roles ?? []);
     if (!avant.personas && apres.personas && !Object.keys(apres.personas).length && !apres.data && !apres.clock) {
-      emettre({ nature: 'ajout', chemin: '', resume: 'Création du jeu d\'essai, encore sans persona.' });
+      emettre({ nature: 'ajout', chemin: '', resume: 'Création du jeu d\'essai, encore sans personne.' });
       return;
     }
     if (!egal(avant.clock, apres.clock)) {
       emettre({ nature: avant.clock === undefined ? 'ajout' : 'modification', chemin: '/clock', resume: `Horloge du jeu d'essai : ${avant.clock ?? 'non fixée'} → ${apres.clock ?? 'non fixée'}.` });
     }
     parCle(avant.personas, apres.personas, {
-      ajout: (id, p) => emettre({ nature: 'ajout', chemin: pointeur('personas', id), resume: `Ajout du persona ${guillemets(p.label ?? id)}${p.login ? ` (connexion ${guillemets(p.login)})` : ''}, rôles ${roles(p) || 'aucun'}.` }),
-      suppression: (id, p) => emettre({ nature: 'suppression', chemin: pointeur('personas', id), resume: `Suppression du persona ${guillemets(p.label ?? id)}.` }),
+      ajout: (id, p) => emettre({ nature: 'ajout', chemin: pointeur('personas', id), resume: `Ajout de la personne d\'essai ${guillemets(p.label ?? id)}${p.login ? ` (connexion ${guillemets(p.login)})` : ''}, rôles ${roles(p) || 'aucun'}.` }),
+      suppression: (id, p) => emettre({ nature: 'suppression', chemin: pointeur('personas', id), resume: `Suppression de la personne d\'essai ${guillemets(p.label ?? id)}.` }),
       modification: (id, a, b) => emettre({ nature: 'modification', chemin: pointeur('personas', id),
-        resume: `Modification du persona ${guillemets(b.label ?? id)}${deuxPoints(phrasesProprietes({ ...COMMUNES, login: ['connexion', 'f'], roles: ['rôles', 'mp'] }, a, b))}.`, technique: technique(a, b, 'personas', id) }),
+        resume: `Modification de la personne d\'essai ${guillemets(b.label ?? id)}${deuxPoints(phrasesProprietes({ ...COMMUNES, login: ['connexion', 'f'], roles: ['rôles', 'mp'] }, a, b))}.`, technique: technique(a, b, 'personas', id) }),
     });
     // Données propres du jeu d'essai, par entité.
     const parEntite = (d) => Object.fromEntries((d.data ?? []).map((j, i) => [j.entity, { ...j, i }]));

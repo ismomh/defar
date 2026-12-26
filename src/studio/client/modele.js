@@ -9,10 +9,10 @@ import { appelerFiche } from './api.js';
 import { cellule, echapper, elementListe, messages, pluriel, silhouette } from './commun.js';
 import { etat, sansAssistant } from './etat.js';
 
-/** Le modèle montré : le projet, ou le brouillon ouvert (comme l'état de la barre du haut). */
+/** Ce que montre la colonne quand un brouillon est ouvert ; rien sinon : le projet est ce qu'on attend. */
 export const quelModele = () => {
   const b = etat.index?.brouillon ?? etat.projet.brouillon;
-  return b ? `Modèle actuel : brouillon ${b.id} (« ${b.nom} »)` : 'Modèle actuel : le projet publié';
+  return b ? `brouillon « ${b.nom} »` : '';
 };
 export const nomFichier = (f) => String(f ?? '').split('/').at(-1).replace(/\.json$/, '');
 // Légendes des diagrammes de cycle de vie : ce que l'analyste voit dans le rendu de wf-flow (wf.css), pas la
@@ -51,7 +51,7 @@ export function libelleDansIndex(e) {
     case 'ecran': return m?.fonctionnalites.find((f) => f.nom === e.fonctionnalite)?.ecrans?.find((c) => c.nom === e.nom)?.label ?? e.nom;
     case 'automatisme': return m?.fonctionnalites.find((f) => f.nom === e.fonctionnalite)?.automatismes?.find((c) => c.nom === e.nom)?.label ?? e.nom;
     case 'numero': return m?.numeros?.find((n) => n.entite === e.entite && n.nom === e.nom)?.label ?? e.nom;
-    case 'reaction': return ficheDe(e)?.label ?? e.nom;
+    case 'reaction': return m?.fonctionnalites.find((f) => f.nom === e.fonctionnalite)?.reactions?.find((c) => c.nom === e.nom)?.label ?? e.nom;
     case 'nouvelAutomatisme': return 'Ajouter un automatisme';
     case 'role': return m?.roles.find((r) => r.nom === e.nom)?.label ?? e.nom;
     case 'roleApplicatif': return etat.index?.rolesApplicatifs?.find((r) => r.nom === e.nom)?.label ?? e.nom;
@@ -190,7 +190,7 @@ export function colonneObjets({ vue, titre, compte, groupes, ouvert, vide, ajout
     return `<wf-accordion class="studio-groupe" data-groupe="${echapper(g.cle)}"${g.catalogue ? ' data-groupe-catalogue' : ''} title="${echapper(g.titre)}" subtitle="${echapper(g.nombre)}"${estOuvert ? ' open' : ''}${f && !dansGroupe ? ' hidden' : ''}><div class="studio-liste studio-liste-objets">${corps}</div></wf-accordion>`;
   }).join('\n');
   return `<section class="studio-revue-lignes studio-colonne-objets" aria-label="${echapper(titre)}" data-colonne="${echapper(vue)}">
-  <div class="studio-revue-entete"><h1>${echapper(titre)}</h1><p class="studio-petit">${echapper(`${compte} · ${quelModele()}`)}</p>${ajouter}
+  <div class="studio-revue-entete"><h1>${echapper(titre)}</h1><p class="studio-petit">${echapper([compte, quelModele()].filter(Boolean).join(' · '))}</p>${ajouter}
   ${groupes.length ? `<wf-input type="search" class="studio-filtre" data-filtre-colonne="${echapper(vue)}" label="${echapper(`Filtrer : ${titre}`)}" placeholder="Filtrer cette liste" value="${echapper(filtre)}"></wf-input><p class="wf-sr" role="status" aria-live="polite" data-filtre-annonce>${f ? echapper(pluriel(trouves, 'élément correspond', 'éléments correspondent')) : ''}</p>` : ''}</div>
   <div class="studio-revue-corps studio-liste-groupee" data-liste-groupee>${messages()}${groupes.length ? html : vide}${f && !trouves && groupes.length ? '<p class="studio-petit" data-filtre-vide>Aucun élément ne correspond au filtre.</p>' : ''}</div>
 </section>`;
@@ -329,7 +329,7 @@ const COMPTES = [
 export function comptesDuModule(m) {
   const f = m?.fonctionnalites ?? [];
   const somme = (cle) => f.reduce((n, x) => n + (x[cle] ?? []).length, 0);
-  return { entites: (m?.entites ?? []).length, fonctionnalites: f.length, cycles: somme('cycles'), ecrans: somme('ecrans'), roles: (m?.roles ?? []).length, automatismes: somme('automatismes') + (m?.numeros ?? []).length, parametres: (m?.parametres ?? []).length };
+  return { entites: (m?.entites ?? []).length, fonctionnalites: f.length, cycles: somme('cycles'), ecrans: somme('ecrans'), roles: (m?.roles ?? []).length, automatismes: somme('automatismes') + somme('reactions') + (m?.numeros ?? []).length, parametres: (m?.parametres ?? []).length };
 }
 
 /**
@@ -353,7 +353,7 @@ ${f?.description ? `<p class="studio-phrase">${echapper(f.description)}</p>` : '
 <p data-comptes-module>${comptes || '<span class="studio-petit">Ce module ne décrit encore rien.</span>'}</p>
 ${contenu}
 ${deps}
-${f ? blocUtilisePar(f.utilisePar) : fiche?.erreur ? `<wf-alert variant="error" title="Fiche du module illisible">${echapper(fiche.erreur)}</wf-alert>` : ficheEnChargement()}
+${f ? (f.utilisePar?.length ? blocUtilisePar(f.utilisePar) : '') : fiche?.erreur ? `<wf-alert variant="error" title="Fiche du module illisible">${echapper(fiche.erreur)}</wf-alert>` : ficheEnChargement()}
 </div>`;
 }
 
