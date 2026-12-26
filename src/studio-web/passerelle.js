@@ -13,13 +13,13 @@ import { fileURLToPath } from 'node:url';
 import { archiverProjet } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
-import { FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
+import { ecranDeChargement, FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
 import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerAdministration } from './administration.js';
 import { creerMains } from './main.js';
-import { accueilEnDeux, pageAccueil, pageEtat, pageImporter, pageNouveau, POLITIQUE_IMPORT } from './pages-projets.js';
+import { accueilEnDeux, pageAccueil, pageEtat, pageImporter, pageNouveau, pageOuverture, POLITIQUE_IMPORT } from './pages-projets.js';
 import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
 import { pageEssai, POLITIQUE_ESSAI } from './page-essai.js';
 import { copierModele, MODELES, nommerProjet } from './modeles.js';
@@ -250,12 +250,12 @@ export function creerPasserelle(config) {
       if (req.headers['sec-fetch-dest'] === 'document' && !processus.ouvert(projet)?.annonce && !await processus.pretSous(projet, limites.patience)) {
         const o = processus.ouvert(projet);
         if (o) o.annonce = true;
-        return html(res, 200, pageEtat({ ...req.connecte, titre: registre.projet(projet).libelle, texte: 'Le projet s\'ouvre.', ouverture: true }));
+        return html(res, 200, pageOuverture(registre.projet(projet).libelle));
       }
       const cible = await processus.ouvrir(projet);
       resumes.prevoir(projet);
-      // Le thème choisi dans le menu du compte s'applique avant le dessin.
-      return transmettre(req, res, { ...cible, chemin: '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>') });
+      // Le thème choisi dans le menu du compte s'applique avant le dessin ; l'écran de chargement porte le nom du projet.
+      return transmettre(req, res, { ...cible, chemin: '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
     }
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle) throw new Refus(404, 'introuvable');

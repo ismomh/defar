@@ -134,7 +134,12 @@ form:has(input[name="depart"]):not(:has(input[value="importe"]:checked)) .import
 }
 
 /* Page d'essai : un en-tête, l'application dans son cadre, une phrase. */
-select { font: inherit; color: var(--ink); height: 32px; padding: 0 8px; border: 1px solid var(--field-border); border-radius: 7px; background: var(--bg); }
+/* Chevron dessiné en dégradés (la politique de ces pages n'admet aucune image), comme dans src/studio/studio.css : celui du navigateur se colle au bord droit. */
+select {
+  font: inherit; color: var(--ink); height: 32px; padding: 0 32px 0 8px; border: 1px solid var(--field-border); border-radius: 7px; background: var(--bg); appearance: none; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent calc(50% - 0.8px), currentColor calc(50% - 0.3px) calc(50% + 0.3px), transparent calc(50% + 0.8px)), linear-gradient(-45deg, transparent calc(50% - 0.8px), currentColor calc(50% - 0.3px) calc(50% + 0.3px), transparent calc(50% + 0.8px));
+  background-repeat: no-repeat; background-size: 5px 5px; background-position: right 17px center, right 12px center;
+}
 .b:disabled { color: var(--ink-secondary); cursor: not-allowed; }
 body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--surface-sidebar); }
 .essai-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 24px; border-bottom: 1px solid var(--hairline); background: var(--bg); }

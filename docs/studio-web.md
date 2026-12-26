@@ -55,7 +55,7 @@ Quand le domaine est géré par Cloudflare, un **tunnel** (`compose.cloudflare.y
 - **Ce que Cloudflare voit.** Il déchiffre le trafic, mots de passe compris, comme tout frontal qui porte HTTPS. À peser avant toute donnée réelle.
 - L'adresse du visiteur n'est ni lue ni gardée par le studio.
 
-`essai.mjs --cloudflare` rejoue l'essai d'installation dans cette forme, Cloudflare simulé ; le vrai tunnel demande un compte et n'est pas joué par l'intégration continue.
+`essai.mjs --cloudflare` rejoue l'essai d'installation dans cette forme, Cloudflare simulé ; le vrai tunnel demande un compte et n'est pas joué par l'intégration continue. Il a servi à la première mise en ligne, le 26 décembre 2026 (connexion et « Essayer » vérifiés).
 
 ## Réglages
 
@@ -160,7 +160,7 @@ La page « Membres » (`src/studio/client/membres.js`) montre à chacun qui voit
 
 ## États du studio
 
-- **Attente.** Au-delà de 400 ms, l'accueil envoie d'abord son en-tête et un squelette, et un projet qui démarre montre son nom et « Le projet s'ouvre » ; la page se redemande et attend alors la réponse.
+- **Attente.** Au-delà de 400 ms, l'accueil envoie d'abord son en-tête et un squelette, et un projet qui démarre montre son nom et « Ouverture du projet… », au centre d'un écran de chargement ; la page se redemande et attend alors la réponse. La page du studio garde le même écran jusqu'à son premier dessin (`src/studio/chargement.css`).
 - **Refus.** Projet introuvable (même page qu'il n'existe pas ou qu'on n'en soit pas membre), trop de projets ouverts, projet qui n'a pas pu s'ouvrir : chaque page dit ce qui est gardé et quoi faire.
 - **Studio arrêté.** Caddy sert `deploiement/studio-web/indisponible.html`, qui réessaie toutes les 10 secondes, à la même adresse.
 - **Panne pendant un travail.** La page d'un projet garde ce qui s'écrit et réessaie toutes les 10 secondes (`/sante`). Au retour, la saisie part d'elle-même, après le mot de passe si le studio a été relancé, puisque les sessions ne survivent pas à une relance. Seules sont refaites les lectures et les saisies, qu'une empreinte empêche de s'appliquer deux fois. Tout autre geste resté sans réponse est signalé, jamais refait.
