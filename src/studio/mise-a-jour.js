@@ -84,7 +84,7 @@ const repetitionDe = ({ rapport, perimee }, aJour) => ({
  * @param {{ modele: object, copie?: string, catalogue?: string }} etat voir miseAJourAVenir
  */
 export function vueMiseAJour(dossierProjet, etat) {
-  const { enService, preparee, aJour, plan, modeles } = miseAJourAVenir(dossierProjet, etat);
+  const { enService, preparee, aJour, inchange, plan, modeles } = miseAJourAVenir(dossierProjet, etat);
   const lignes = (effet) => (plan?.lines ?? []).filter((l) => l.effect === effet && !l.question).map((l) => typographie(l.text));
   const deposee = repetitionDeposee(dossierProjet);
   const touches = new Map(deposee?.rapport.questions.map((q) => [q.question, q.records]));
@@ -92,8 +92,10 @@ export function vueMiseAJour(dossierProjet, etat) {
     version: etat.modele.app.version,
     enService: enService && { version: enService.version, depuis: enService.inServiceAt },
     preparee: preparee && { version: preparee.version, le: preparee.preparedAt, aJour },
+    inchange,
     questions: (plan?.lines ?? []).filter((l) => l.question).map((l) => questionDe(l, modeles, touches)),
-    repetition: deposee && repetitionDe(deposee, aJour),
+    // valable : pour la version préparée elle-même, même si le projet a changé depuis.
+    repetition: deposee && { ...repetitionDe(deposee, aJour), valable: deposee.valable },
     enAttente: plan?.pending ?? 0, automatiques: lignes('automatic'), sansEffet: lignes('none'),
   };
 }

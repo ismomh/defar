@@ -93,8 +93,12 @@ export function rendre(texte, valeurs) {
   });
 }
 
-/** Lance Maven ; sa sortie n'est montrée qu'en cas d'échec. */
-function maven(args) {
+/**
+ * Lance Maven ; sa sortie n'est montrée qu'en cas d'échec. DEFAR_MAVEN_HORS_LIGNE=oui : rien n'est téléchargé, le dépôt
+ * local et l'image de base de Jib ont été remplis d'avance (deploiement/studio-web/Dockerfile.fabrique).
+ */
+function maven(demandes) {
+  const args = process.env.DEFAR_MAVEN_HORS_LIGNE === 'oui' && !demandes.includes('-o') ? ['-o', ...demandes] : demandes;
   try {
     execFileSync('mvn', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   } catch (e) {

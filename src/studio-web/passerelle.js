@@ -6,9 +6,10 @@
 // projet, route connue et droit (droits.js), origine de la page pour une écriture, main.
 import { execFile } from 'node:child_process';
 import { createServer, request } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { archiverProjet } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
@@ -18,6 +19,7 @@ import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerAdministration } from './administration.js';
+import { creerFabrications } from './fabrications.js';
 import { creerMains } from './main.js';
 import { accueilEnDeux, pageAccueil, pageEtat, pageImporter, pageNouveau, pageOuverture, POLITIQUE_IMPORT } from './pages-projets.js';
 import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
@@ -109,6 +111,7 @@ export function creerPasserelle(config) {
   const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, plafonds: registre.limites, relais });
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
   const publications = creerPublications({ registre, revisions, mains, processus, appeler, prevenir: (projet) => pousser(projet, 'contexte', {}) });
+  const fabrications = config.fabrique ? creerFabrications({ donnees: config.donnees, dossier: config.fabrique, dossierDuProjet: registre.dossierDuProjet, registre, revisions, processus, appeler, ecrire: ecrireSansGarder, prevenir: (projet) => pousser(projet, 'contexte', {}) }) : null;
   const resumes = creerResumes({ donnees: config.donnees, calculer: resumer });
   const positions = creerPositions(config);
   const flux = new Set(); // flux ouverts : { projet, valide, couper, pousser }
@@ -258,7 +261,7 @@ export function creerPasserelle(config) {
       return transmettre(req, res, { ...cible, chemin: '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
     }
     const regle = regleDeLaRoute(req.method, chemin);
-    if (!regle) throw new Refus(404, 'introuvable');
+    if (!regle || (regle.sansFabrique && fabrications)) throw new Refus(404, 'introuvable');
     if (req.method !== 'GET') verifierOrigine(req);
     if (!permet(droit, regle.acte)) throw new Refus(403, regle.acte === 'publier' ? 'seul un responsable du projet peut publier' : `votre droit sur ce projet (${LIBELLES_DROITS[droit]}) ne permet pas de le modifier`, 'droit-insuffisant');
     const empeche = regle.acte === 'assistant' ? assistantEmpeche(projet, personne) : null;
@@ -317,6 +320,13 @@ export function creerPasserelle(config) {
     await revisions.terminer(projet);
     try { return await f(); } finally { resumes.prevoir(projet); }
   });
+
+  /** Écriture d'un responsable qui ne modifie pas le modèle : la main, prise pour elle, est aussitôt rendue. */
+  async function ecrireSansGarder(projet, personne, f) {
+    const avait = mains.lire(projet)?.id === personne.id;
+    prendreLaMain(projet, personne, { garderLaDemande: true });
+    try { return await ecrireDans(projet, personne, 'publier', f); } finally { if (!avait) mains.rendre(projet, personne.id); }
+  }
 
   /** Version livrée préparée ou rouverte : son archive entre dans l'historique du projet, comme une publication. */
   async function livrer(res, { cible, projet, personne, chemin, corps, phrase }) {
@@ -538,6 +548,21 @@ export function creerPasserelle(config) {
     throw new Refus(405, 'méthode non permise');
   }
 
+  /** Fabrication d'une version à télécharger : tout membre la suit et la télécharge, un responsable la demande. */
+  async function servirFabrication(req, [, projet, quoi], { personne, recherche }) {
+    const droit = registre.droit(projet, personne.id);
+    if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
+    if (!fabrications) throw new Refus(404, 'introuvable');
+    if (req.method === 'GET' && !quoi) return { corps: await fabrications.voir(projet) };
+    if (req.method === 'GET' && quoi === 'fichier') return { fichier: fabrications.fichier(projet, recherche.get('version'), personne) };
+    if (req.method !== 'POST' || quoi === 'fichier') throw new Refus(405, 'méthode non permise');
+    const { version } = await lireJson(req);
+    if (!permet(droit, 'publier')) throw new Refus(403, 'seul un responsable du projet peut fabriquer une version ou la déclarer en service', 'droit-insuffisant');
+    registre.exigerOuvert(projet);
+    const refus = quoi === 'arreter' ? fabrications.arreter(projet, personne) : quoi === 'en-service' ? await fabrications.mettreEnService(projet, personne, version) : await fabrications.demander(projet, personne, version);
+    return refus ?? { corps: await fabrications.voir(projet) };
+  }
+
   /** Lien à transmettre à la personne ; il n'est montré qu'ici, une fois. */
   function inviter(p, par) {
     const { secret, jusqua } = comptes.inviter(p.id);
@@ -632,7 +657,7 @@ export function creerPasserelle(config) {
       const { autrePersonne } = registre.reglages(m[1]);
       const p = registre.projet(m[1]);
       // Archivé, un projet se lit : les gestes qui l'écriraient ne sont offerts à personne.
-      return { corps: { ...p, droit: p.archive ? 'lecteur' : droit, autrePersonne, demande: registre.demande(m[1]), assistant: !p.archive && assistantActif() && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
+      return { corps: { ...p, droit: p.archive ? 'lecteur' : droit, autrePersonne, demande: registre.demande(m[1]), fabrique: Boolean(fabrications), assistant: !p.archive && assistantActif() && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer|controler)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
@@ -667,6 +692,8 @@ export function creerPasserelle(config) {
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(publication|demande|reglages|nom)$/.exec(chemin);
     if (m) return servirPublication(req, m, personne);
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/fabrication(?:\/(arreter|en-service|fichier))?$/.exec(chemin);
+    if (m) return servirFabrication(req, m, { personne, recherche });
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/versions(?:\/([0-9a-f]{40})\/(changements|repartir))?$/.exec(chemin);
     if (m) return servirVersions(req, m, { personne, recherche });
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/membres\/(u[0-9a-f]{12})$/.exec(chemin);
@@ -953,6 +980,11 @@ export function creerPasserelle(config) {
     if (chemin.startsWith('/studio/')) {
       const r = await servirPasserelle(req, chemin, { personne, session: secret, recherche: url.searchParams });
       if (r.octets) return envoyer(res, 200, r.octets, 'application/zip', r.entetes);
+      if (r.fichier) {
+        // Une application pèse plus de cent Mo : lue et envoyée au fil de l'eau.
+        res.writeHead(200, { 'content-type': 'application/zip', 'content-length': r.fichier.taille, 'content-disposition': `attachment; filename="${r.fichier.nom}"`, 'cache-control': 'no-store', ...SURS });
+        return pipeline(createReadStream(r.fichier.chemin), res, () => {});
+      }
       return json(res, r.status ?? 200, r.corps, r.entetes);
     }
     const m = /^\/p\/([a-z0-9-]{1,60})(\/.*)$/.exec(chemin);
@@ -1010,6 +1042,7 @@ export function creerPasserelle(config) {
     async demarrer() { await relais?.demarrer(); return { port: await ecouter(studio, config.port), portEssai: await ecouter(essai, config.portEssai) }; },
     async fermer() {
       clearInterval(horloge);
+      fabrications?.fermer();
       mains.fermer();
       await Promise.all([arreter(studio), arreter(essai)]);
       await Promise.all(files.values());

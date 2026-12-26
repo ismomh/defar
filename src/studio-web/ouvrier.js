@@ -7,6 +7,7 @@ import { brouillonOuvert, dossierBrouillon, repartirDUneVersion } from '../assis
 import { comparer } from '../comparaison.js';
 import { ErreurEdition } from '../edition.js';
 import { estImplementation, ouvrirEspace } from '../espace.js';
+import { declarerEnService, lireMigrations } from '../mise-a-jour/versions.js';
 import { demarrerStudio } from '../studio/serveur.js';
 
 const { dossier, catalogue, wf, assistant } = JSON.parse(process.argv[2]);
@@ -37,6 +38,14 @@ const COMMANDES = {
     studio.veille.verifier();
     return { brouillon: { id: r.fiche.id, nom: r.fiche.nom }, changements: r.etape.changements };
   },
+  /** Bon de livraison d'une version fabriquée pour la production, avec le projet qu'elle contient. */
+  recevoirBon: (donnees) => studio.bons.recevoir(donnees),
+  /** La version fabriquée est installée : son archive ne change plus et garde l'historique de ses migrations. */
+  mettreEnService: async ({ version, migrations, acteur }) => {
+    const fiche = await avecActeur(acteur, () => studio.session.section(() => declarerEnService(dossier, version, { migrations: lireMigrations(migrations) })));
+    studio.veille.verifier();
+    return { version: fiche.version, depuis: fiche.inServiceAt };
+  },
 };
 
 const arreter = () => { studio.fermer().finally(() => process.exit(0)); };
@@ -47,7 +56,7 @@ process.on('message', async ({ id, commande, donnees }) => {
     process.send({ id, rendu: await COMMANDES[commande](donnees) });
   } catch (e) {
     // Un refus est dit à la personne ; le reste va au journal du serveur.
-    const refus = e?.name === 'ErreurEdition' || e?.name === 'ErreurEcriture';
+    const refus = ['ErreurEdition', 'ErreurEcriture', 'ErreurMiseAJour'].includes(e?.name);
     if (!refus) console.error(e);
     process.send({ id, refus: { message: refus ? e.message : 'erreur inattendue du studio', code: refus ? e.code ?? null : null, status: refus ? 409 : 500 } });
   }

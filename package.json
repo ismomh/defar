@@ -20,7 +20,8 @@
     "ecrans-wf": "node bin/ecrans-wf.js",
     "deposer": "node bin/deposer.js",
     "studio": "node bin/studio.js",
-    "studio-web": "node bin/studio-web.js"
+    "studio-web": "node bin/studio-web.js",
+    "fabrique": "node bin/fabrique.js"
   },
   "engines": {
     "node": ">=20"

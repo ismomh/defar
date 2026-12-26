@@ -99,6 +99,8 @@ export function lireConfiguration(env = process.env) {
     administrateur: env.DEFAR_STUDIO_ADMINISTRATEUR?.trim() || null,
     catalogue,
     wf: env.DEFAR_WF?.trim() || null,
+    // Dossier partagé avec la fabrique (docs/conception-telechargement.md) ; absent : aucune application à télécharger.
+    fabrique: env.DEFAR_STUDIO_FABRIQUE?.trim() ? resolve(env.DEFAR_STUDIO_FABRIQUE) : null,
     limites: LIMITES,
   };
 }

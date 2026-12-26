@@ -25,8 +25,16 @@ function fichiersDe(dossier) {
   return readdirSync(dossier, { recursive: true }).filter((f) => statSync(join(dossier, f)).isFile()).sort();
 }
 
-/** Identité du code de la fabrique : le commit, et s'il décrit bien les fichiers présents. */
+/**
+ * Identité du code de la fabrique : le commit, et s'il décrit bien les fichiers présents. Une image de conteneur n'a pas de
+ * dépôt Git : sa construction l'a écrite dans source.json (deploiement/studio-web/Dockerfile.fabrique).
+ */
 export function sourceDeLaFabrique(depot = DEPOT) {
+  const fichier = join(depot, 'source.json');
+  if (!existsSync(join(depot, '.git')) && existsSync(fichier)) {
+    const { commit, modifie } = lireJson(fichier);
+    return { commit: /^[0-9a-f]{40}$/.test(commit) ? commit : null, modifie: modifie !== false };
+  }
   const git = (...args) => execFileSync('git', ['-C', depot, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   try {
     return { commit: git('rev-parse', 'HEAD'), modifie: git('status', '--porcelain', '--untracked-files=no') !== '' };
@@ -74,11 +82,12 @@ function copier(source, destination) {
 
 /**
  * Vérifie, construit et réunit une livraison dans <sortie>/<application>-<version>/.
- * @param {{ dossierProjet: string, catalogue?: string, sortie: string, travail?: string, migrations: string, profil?: 'production'|'essai', imageBase?: string, dire?: (texte: string) => void }} options
+ * @param {{ dossierProjet: string, catalogue?: string, sortie: string, travail?: string, migrations: string, profil?: 'production'|'essai', imageBase?: string, dire?: (texte: string) => void, suivre?: (ligne: object) => void }} options
+ *   suivre : reçoit chaque ligne de la vérification (src/fabrication/chaine.js) ; une livraison refusée porte son bon (erreur.bon) ;
  *   profil « essai » : sans bon ni contrôle de la fabrique, pour éprouver l'installation ; refusé par le serveur par défaut.
- * @returns {Promise<{ dossier: string, manifeste: object, empreinte: string }>}
+ * @returns {Promise<{ dossier: string, manifeste: object, bon: object|null, empreinte: string }>}
  */
-export async function livrer({ dossierProjet, catalogue, sortie, travail, migrations, profil = 'production', imageBase, dire = () => {} }) {
+export async function livrer({ dossierProjet, catalogue, sortie, travail, migrations, profil = 'production', imageBase, dire = () => {}, suivre = () => {} }) {
   const production = profil === 'production';
   const projet = await chargerProjet(dossierProjet, { catalogue });
   const { name: nom, label: libelle, version } = projet.app;
@@ -93,7 +102,7 @@ export async function livrer({ dossierProjet, catalogue, sortie, travail, migrat
   let bon = null;
   if (production) {
     dire('vérification de l\'application (bon de livraison)');
-    bon = await fabriquer({ dossierProjet, catalogue, cible: cible.nom, sortie: join(atelier, 'verification'), jusquA: 5, suivre: (e) => { if (e.statut !== 'en cours') dire(`  rang ${e.rang} : ${e.statut}, ${e.resume}`); } });
+    bon = await fabriquer({ dossierProjet, catalogue, cible: cible.nom, sortie: join(atelier, 'verification'), jusquA: 5, suivre: (e) => { suivre(e); if (e.statut !== 'en cours') dire(`  rang ${e.rang} : ${e.statut}, ${e.resume}`); } });
   }
 
   dire('construction de l\'image de production');
@@ -105,7 +114,7 @@ export async function livrer({ dossierProjet, catalogue, sortie, travail, migrat
   const empreinteModele = sha256(JSON.stringify(modele));
   if (production) {
     const refus = refusDeLivrer({ source, bon, empreinteModele, aDecider: migration.aDecider, interfaceWeb });
-    if (refus.length) throw new Error(`rien n'est livré :\n${refus.map((r) => `  - ${r}`).join('\n')}`);
+    if (refus.length) throw Object.assign(new Error(`rien n'est livré :\n${refus.map((r) => `  - ${r}`).join('\n')}`), { refus, bon });
   }
   const construit = await cible.construire({ dossier: assemblage, image: { base: imageBase } });
 
@@ -143,5 +152,5 @@ export async function livrer({ dossierProjet, catalogue, sortie, travail, migrat
   writeFileSync(join(provisoire, 'SHA256SUMS'), sommes);
   execFileSync('mv', ['-T', provisoire, dossier]);
   // L'empreinte de SHA256SUMS identifie la livraison entière : c'est elle qu'on approuve, et qu'on recopie d'un environnement à l'autre.
-  return { dossier, manifeste, empreinte: sha256(sommes) };
+  return { dossier, manifeste, bon, empreinte: sha256(sommes) };
 }

@@ -10,6 +10,8 @@
 //   releases/<version>/update.json    décisions de l'analyste pour y passer depuis la version en service (./decisions.js)
 //   releases/<version>/rehearsal.json compte rendu de sa répétition sur une copie de la base (./repetition.js) ; il
 //                                     attend dans releases/rehearsal.json jusqu'à la mise en service
+//   releases/<version>/migrations/    historique des migrations de sa base, écrit à la mise en service par le Studio Web
+//                                     (docs/conception-telechargement.md) : la version suivante part de lui
 //   releases/decisions.json           réponses données dans le studio, reprises par la prochaine préparation
 //   releases/<version>/renames.json   trace des renommages à ce moment ; ce qui s'y ajoute ensuite concerne la version suivante
 //
@@ -38,6 +40,9 @@ const FICHIER_REPETITION = 'rehearsal.json';
 const FICHIER_A_VENIR = 'decisions.json';
 const FICHIER_ESSAI = 'trial.json';
 export const FICHIER_SCENARIOS = 'scenarios.json';
+const DOSSIER_MIGRATIONS = 'migrations';
+/** Fichiers d'un historique de migrations (cibles/spring-react/cible.js). */
+const NOM_DE_MIGRATION = /^V\d+(__[A-Za-z0-9_]+\.sql|\.(modele|renommages|livraison)\.json)$/;
 
 export class ErreurMiseAJour extends Error {
   constructor(message, code, details = {}) {
@@ -50,6 +55,20 @@ export class ErreurMiseAJour extends Error {
 
 const empreinte = (texte) => createHash('sha256').update(texte).digest('hex');
 const enTexte = (v) => `${JSON.stringify(v, null, 2)}\n`;
+/** Empreinte d'un historique de migrations : Map nom → texte. */
+const empreinteDesMigrations = (fichiers) => empreinte([...fichiers.keys()].sort().map((f) => `${empreinte(fichiers.get(f))}  ${f}\n`).join(''));
+/** Historique de migrations lu dans un dossier : Map nom → texte ; tout autre fichier est refusé. */
+export function lireMigrations(dossier) {
+  const noms = readdirSync(dossier, { withFileTypes: true });
+  const etranger = noms.find((e) => !e.isFile() || !NOM_DE_MIGRATION.test(e.name));
+  if (etranger) throw new ErreurMiseAJour(`fichier inattendu dans l'historique des migrations : ${etranger.name}`, 'migrations-illisibles');
+  return new Map(noms.map((e) => [e.name, readFileSync(join(dossier, e.name), 'utf8')]));
+}
+/** Dossier de l'historique des migrations d'une version en service, ou null s'il n'a pas été gardé avec elle. */
+export const migrationsDe = (dossierProjet, version) => {
+  const dossier = join(dossierProjet, DOSSIER_VERSIONS, version, DOSSIER_MIGRATIONS);
+  return existsSync(dossier) ? dossier : null;
+};
 const complete = (texte) => {
   const v = lireVersion(texte);
   return { ...v, mineure: v.mineure ?? 0, correctif: v.correctif ?? 0 };
@@ -83,6 +102,10 @@ function verifierArchive(racine, nom) {
     const chemin = join(racine, nom, fichier);
     if ((existsSync(chemin) ? empreinte(readFileSync(chemin, 'utf8')) : undefined) !== fiche.fingerprints[cle]) refuser(`a un ${fichier} absent ou modifié`);
   }
+  const migrations = migrationsDe(join(racine, '..'), nom);
+  let lues;
+  try { lues = migrations ? empreinteDesMigrations(lireMigrations(migrations)) : undefined; } catch { lues = null; }
+  if (lues !== fiche.fingerprints.migrations) refuser('a un historique de migrations absent ou modifié');
   return fiche;
 }
 
@@ -187,7 +210,8 @@ function decisionsConnues(dossierProjet, versions) {
  * Mise à jour qu'apporterait un modèle, sans rien écrire.
  * @param {{ modele: object, copie?: string, catalogue?: string }} etat modèle résolu du projet ou de son brouillon ; copie : dossier de ce brouillon ;
  *   catalogue : son dossier, dont les modules tracent aussi leurs renommages
- * @returns {{ enService, preparee, aJour, plan, modeles, decisions }} aJour : la version préparée porte ce modèle et ces réponses ;
+ * @returns {{ enService, preparee, aJour, inchange, plan, modeles, decisions }} aJour : la version préparée porte ce modèle et ces réponses ;
+ *   inchange : le modèle est celui de la version en service ;
  *   plan null sans version en service
  */
 export function miseAJourAVenir(dossierProjet, { modele, copie, catalogue }) {
@@ -195,10 +219,11 @@ export function miseAJourAVenir(dossierProjet, { modele, copie, catalogue }) {
   const enService = versionEnService(versions);
   const preparee = versions.find((v) => v.status === 'prepared') ?? null;
   const aJour = preparee?.fingerprints.model === empreinte(enTexte(modele)) && !decisionsAVenir(dossierProjet, enService).length;
-  if (!enService) return { enService, preparee, aJour, plan: null, modeles: null, decisions: [] };
+  const inchange = enService?.fingerprints.model === empreinte(enTexte(modele));
+  if (!enService) return { enService, preparee, aJour, inchange, plan: null, modeles: null, decisions: [] };
   const decisions = decisionsConnues(dossierProjet, versions);
   const arrivee = { modele, renommages: renommagesDuProjet(dossierProjet, { copie, catalogue, modele }).renommages };
-  return { enService, preparee, aJour, decisions, ...planEntre(lireArchive(dossierProjet, enService.version), arrivee, decisions, gardesDe(dossierProjet, enService.version)) };
+  return { enService, preparee, aJour, inchange, decisions, ...planEntre(lireArchive(dossierProjet, enService.version), arrivee, decisions, gardesDe(dossierProjet, enService.version)) };
 }
 
 /** Enregistre la réponse de l'analyste à une question que pose ce modèle, avant toute préparation. Même règle que deciderMiseAJour. */
@@ -344,8 +369,9 @@ export function deposerRepetition(dossierProjet, rapport) {
 /**
  * Déclare en service une version préparée, dont toutes les décisions sont prises : elle ne bouge plus. Une mise à jour a
  * été répétée sans écart sur une copie de la base, ou l'exploitant dit pourquoi il s'en passe.
+ * @param {{ migrations?: Map<string, string> }} options historique des migrations livré avec elle, gardé dans son archive
  */
-export function declarerEnService(dossierProjet, version, { maintenant = () => new Date(), sansRepetition } = {}) {
+export function declarerEnService(dossierProjet, version, { maintenant = () => new Date(), sansRepetition, migrations = null } = {}) {
   return transaction(dossierProjet, (tx) => {
     const fiche = versionsArchivees(dossierProjet).find((v) => v.version === version);
     if (!fiche) throw new ErreurMiseAJour(`la version ${version} n'est pas préparée`, 'version-inconnue');
@@ -376,6 +402,10 @@ export function declarerEnService(dossierProjet, version, { maintenant = () => n
         tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, FICHIER_SCENARIOS), texte);
       }
       tx.supprimer(scenarios);
+    }
+    if (migrations) {
+      declaree.fingerprints = { ...declaree.fingerprints, migrations: empreinteDesMigrations(migrations) };
+      for (const [nom, texte] of migrations) tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, DOSSIER_MIGRATIONS, nom), texte);
     }
     tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, 'release.json'), enTexte(declaree));
     return declaree;
