@@ -122,6 +122,9 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-app .wf-btn-primary { border-color: var(--atelier-accent); }
 .studio-app .wf-btn-secondary { background: var(--atelier-bg); }
 .studio-app .wf-btn-ghost { border-color: transparent; }
+/* Bouton nu en tête d'un groupe de gestes : son texte s'aligne sur la colonne, son fond de survol la déborde. */
+.studio-app :is(.studio-actions, .wf-table td, .wf-table td > span) > wf-button:first-child > .wf-btn-ghost,
+.studio-app .studio-surface-membre > wf-button > .wf-btn-ghost { margin-left: calc(-1 * var(--atelier-space-3) - 1px); }
 /* Bouton noir (jeton primary) : confirmation dans une alerte (retour à une étape, rejet d'une hypothèse). */
 .studio-app wf-button.studio-confirmer .wf-btn { background: var(--atelier-primary); border-color: var(--atelier-primary); color: var(--atelier-on-primary); }
 .studio-app .wf-btn:disabled { opacity: 1; background: var(--atelier-hairline); border-color: var(--atelier-hairline); color: var(--atelier-ink-secondary); }
@@ -129,7 +132,7 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-app .wf-alert { border: 0; border-radius: 10px; } /* 10 px : rayon du point à trancher dans le système */
 .studio-app .wf-card { border-color: var(--atelier-hairline); }
 .studio-app .wf-table th { text-transform: none; letter-spacing: 0; font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); background: var(--atelier-bg); }
-.studio-app .wf-check input, .studio-app input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--atelier-accent); }
+.studio-app .wf-check input, .studio-app input[type="checkbox"] { width: 16px; height: 16px; flex: none; accent-color: var(--atelier-accent); }
 .studio-app .wf-control { border-color: var(--atelier-field-border); border-radius: 8px; }
 .studio-app .wf-switch-track { border-color: var(--atelier-field-border); }
 /* Case à cocher : la case native de Chromium et de Firefox a déjà un contour de plus de 3:1 ; seule la couleur de la
@@ -179,12 +182,15 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 /* Erreurs du modèle : la pastille prend la couleur d'erreur (l'accent est réservé à l'action et à la sélection). */
 .studio-app .wf-sidebar-link[href="#/anomalies"] .wf-sidebar-badge.is-alert { background: var(--atelier-removed); }
 .studio-app .wf-sidebar-badge.is-alert { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--atelier-radius-lg); font-size: 11px; font-weight: 500; line-height: 1; color: var(--atelier-on-accent); }
-.studio-app .wf-sidebar-toggle { height: var(--atelier-size-control); padding: 0 10px; margin-top: auto; border-radius: var(--atelier-radius-md); color: var(--atelier-ink-tertiary); }
+.studio-app .wf-layout-sidebar .wf-sidebar { min-height: max-content; }
+/* Le bouton de repli reste en bas du menu, même quand la liste défile derrière lui. */
+.studio-app .wf-sidebar-toggle { position: sticky; bottom: 0; z-index: 1; background: var(--atelier-surface-sidebar); flex: none; height: var(--atelier-size-control); padding: 0 10px; margin-top: auto; border-radius: var(--atelier-radius-md); color: var(--atelier-ink-tertiary); }
 .studio-app .wf-sidebar-toggle:hover { background: var(--atelier-surface-control); }
 .studio-app .wf-sidebar-toggle kbd { font-size: 11px; color: var(--atelier-ink-secondary); }
 .studio-app .wf-sidebar.is-collapsed { padding: 14px var(--atelier-space-2); }
 .studio-app .wf-sidebar.is-collapsed .wf-sidebar-items { align-self: stretch; align-items: center; }
-.studio-app .wf-sidebar.is-collapsed .wf-sidebar-link { width: 100%; max-width: 44px; padding: 0; justify-content: center; }
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-items > li:not(.wf-sidebar-group) { width: 100%; max-width: 44px; }
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-link { width: 100%; padding: 0; justify-content: center; }
 .studio-app .wf-sidebar.is-collapsed .wf-sidebar-group { align-self: stretch; height: 1px; margin: 10px 10px 9px; border: 0; font-size: 0; background: var(--atelier-hairline); } /* filet : le texte caché n'élargit pas le rail */
 .studio-app .wf-sidebar.is-collapsed .wf-sidebar-toggle { width: 100%; max-width: 44px; padding: 0; align-self: center; }
 .studio-app .wf-sidebar.is-collapsed .wf-sidebar-badge.is-alert { top: 5px; right: 8px; width: 7px; height: 7px; min-width: 0; padding: 0; }
@@ -217,6 +223,9 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-lien-ligne strong { font-weight: 500; }
 .studio-lien-ligne .studio-chevron { color: var(--atelier-ink-secondary); }
 .studio-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--atelier-space-3); }
+/* Quatre tuiles : quatre de front, ou deux et deux ; jamais trois et une seule en dessous. */
+@media (max-width: 1108px) { .studio-tuiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .studio-tuiles:has(> :nth-child(4):last-child) { grid-template-columns: minmax(0, 1fr); } }
 .studio-tuile { display: flex; flex-direction: column; gap: 2px; padding: 14px var(--atelier-space-4); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
 .studio-tuile .studio-nombre { font: var(--atelier-figure); letter-spacing: var(--atelier-figure-tracking); }
 .studio-tuile strong { font-weight: 500; }
@@ -698,6 +707,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-menu-web:has(> [data-web-menu="projets"]) { flex-shrink: 1; }
 [data-web-menu="projets"] strong { font-weight: 600; }
 .studio-page-web { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--atelier-ink-secondary) !important; text-decoration: none; }
+.studio-page-web + .studio-menu-web { margin-left: var(--atelier-space-1); }
 .studio-page-web::before { content: '\203A' / ''; margin-right: var(--atelier-space-2); color: var(--atelier-ink-faint); }
 .studio-ressort { flex: 1 1 0; }
 .est-web .studio-recherche { flex: 0 1 220px; min-width: 120px; order: 0; }
@@ -798,6 +808,7 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
 .studio-membres thead th { padding: 10px 14px; font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); }
 .studio-membres thead :is(th:nth-child(2), th:nth-child(3)) { width: 26%; }
 .studio-membres tbody :is(th, td) { border-top: 1px solid var(--atelier-hairline); }
+.studio-membres :is(th, td):last-child { text-align: right; }
 .studio-membres strong { font-weight: 500; overflow-wrap: anywhere; }
 .studio-membres #membres-seul { margin: -12px 0 0; }
 .studio-membre { display: flex; align-items: center; gap: 10px; }
@@ -823,7 +834,7 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
   .studio-membres thead { display: none; }
   .studio-membres tr { display: grid; gap: 10px; padding: 14px; }
   .studio-membres tr + tr { border-top: 1px solid var(--atelier-hairline); }
-  .studio-membres tbody :is(th, td) { display: block; padding: 0; border: 0; }
+  .studio-membres tbody :is(th, td), .studio-membres tbody td:last-child { display: block; padding: 0; border: 0; text-align: left; }
   .studio-membres table, .studio-membres tbody { display: block; }
   .studio-membres td[data-titre]::before { content: attr(data-titre); display: block; font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
   .studio-membres dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -958,6 +969,7 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 }
 
 
+[data-section-application] > :is(.studio-liens, .studio-petit) + .studio-actions { margin-top: var(--atelier-space-2); }
 /* Page « Application » : un formulaire ouvert ne colle pas au titre de la section suivante. */
 [data-section-application] + [data-section-application] { margin-top: 28px; }
 
@@ -1297,4 +1309,17 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 .studio-app select.wf-control:disabled:not([multiple], .is-readonly *) {
   background-image: var(--studio-chevron), repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--atelier-control-border) 22%, transparent) 6px 7px);
   background-repeat: no-repeat, no-repeat, repeat; background-size: 5px 5px, 5px 5px, auto; background-position: right 17px center, right 12px center, 0 0;
+}
+
+/* ---- Téléphone : toute commande a 44 px de haut (système Atelier, « Cible tactile »). En dernier, pour l'emporter. ---- */
+@media (max-width: 720px) {
+  [data-wf-theme~="atelier"] { --atelier-size-control: 44px; }
+  .studio-app :is(.wf-btn, .wf-control, .studio-bouton, .studio-bouton-lien, .studio-ctl, .studio-proposer, .studio-menu-bouton, .studio-lien-bouton, .studio-bouton-ordre, .wf-seg-btn, .wf-sidebar-toggle), .studio-app .is-segmented > .wf-tab-btn { min-height: var(--atelier-size-control); }
+  .studio-app :is(.studio-proposer, .studio-bouton-ordre) { min-width: var(--atelier-size-control); justify-content: center; }
+  .studio-app :is(.studio-membres, .studio-comparer, .studio-phrase, .studio-maj-champ) :is(select, input:not([type="checkbox"], [type="radio"], [type="file"])) { min-height: var(--atelier-size-control); }
+  .studio-app :is(.wf-check, .studio-coche, .studio-ligne-objet, .wf-accordion > summary) { min-height: var(--atelier-size-control); box-sizing: border-box; }
+  .studio-app .wf-check:not(.has-hint) { align-items: center; }
+  .studio-app .studio-ligne-objet { justify-content: center; }
+  .studio-app .wf-accordion > summary { align-items: center; }
+  .studio-app .studio-avatar:is(button), .studio-app button:has(> .studio-avatar) { min-width: var(--atelier-size-control); min-height: var(--atelier-size-control); }
 }
