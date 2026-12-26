@@ -121,3 +121,7 @@
 ## 4. Remplissage, pas des écarts
 
 Les nombres affichés (50 Mo, 10 essais, 30 personnes, 50 USD) ne sont pas des décisions, comme le dit la maquette. Les trois premiers sont les valeurs de départ, réglables dans l'administration ; le plafond validé est de 20 USD par mois.
+
+## 5. Projet qui s'ouvre (26 décembre 2026)
+
+Demande d'Ismaël : un écran de chargement moderne à la place d'un texte en haut à gauche. L'ouverture d'un projet quitte donc la maquette (en-tête, titre et barre) : la marque du studio, animée, avec le nom du projet, au centre de la page, dans la page d'ouverture puis dans celle du studio (`src/studio/chargement.css`).

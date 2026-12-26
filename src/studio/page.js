@@ -76,7 +76,7 @@ export const MODULES_CLIENT = [
   'vues-metier',
 ];
 /** Fichiers servis tels quels par le studio, à la racine (feuille de style, modules partagés avec le serveur). */
-export const FICHIERS_RACINE = ['studio.css', 'interface.js', 'adresses.js'];
+export const FICHIERS_RACINE = ['studio.css', 'chargement.css', 'interface.js', 'adresses.js'];
 
 const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -101,6 +101,13 @@ export function politiqueStudio({ baseWf }) {
   ].join('; ');
 }
 
+/**
+ * Écran montré le temps que la page se charge, remplacé par le premier dessin (chargement.css). Le studio local n'y met
+ * pas de nom ; le Studio Web y écrit celui du projet, sur la page qui s'ouvre comme sur celle-ci (src/studio-web/).
+ * `titre` : la balise du nom, un titre quand l'écran est toute la page.
+ */
+export const ecranDeChargement = (nom = null, titre = 'p') => `<div class="chargement"><span class="chargement-marque" aria-hidden="true"><i></i><i></i><i></i><i></i></span><${titre} class="chargement-nom">${echapper(nom ?? 'Studio defar')}</${titre}><p class="chargement-texte" role="status">${nom === null ? 'Ouverture du studio…' : 'Ouverture du projet…'}</p></div>`;
+
 /** Page du studio ; depuis le CDN, wf.js et wf.css portent leur empreinte (integrity, crossorigin). */
 export function pageStudio({ baseWf }) {
   return `<!doctype html>
@@ -111,11 +118,13 @@ export function pageStudio({ baseWf }) {
   <title>Studio defar</title>
   <link rel="stylesheet" href="${echapper(baseWf)}wf.css"${attributsIntegrite(baseWf, 'wf.css')}>
   <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/chargement.css">
+  <noscript><style>.chargement { display: none; }</style></noscript>
   <script src="${echapper(baseWf)}wf.js"${attributsIntegrite(baseWf, 'wf.js')} defer></script>
 ${['/interface.js', '/adresses.js', ...MODULES_CLIENT.map((m) => `/client/${m}.js`)].map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('')}  <script type="module" src="/client/studio.js"></script>
 </head>
 <body class="studio-app">
-  <div id="studio"><p class="studio-chargement">Chargement du studio…</p></div>
+  <div id="studio">${ecranDeChargement()}</div>
   <noscript>Le studio a besoin de JavaScript.</noscript>
 </body>
 </html>

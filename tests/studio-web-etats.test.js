@@ -48,8 +48,12 @@ test('introuvable, projet qui s\'ouvre, accueil qui attend, trop de projets : ch
     // Un navigateur voit que le projet s'ouvre ; sa seconde demande attend la réponse.
     const ouverture = await awa.aller(`${P}/`, { entetes: NAVIGATION });
     assert.ok(ouverture.texte.length < 3000, 'la page du studio est venue tout de suite');
-    assert.match(ouverture.texte, /<main class="etat" data-ouverture aria-busy="true"><h1>gestion-salles<\/h1><p role="status">Le projet s&#39;ouvre\./);
-    assert.match((await awa.aller(`${P}/`, { entetes: NAVIGATION })).texte, /\/theme\.js/);
+    assert.match(ouverture.texte, /<main data-ouverture aria-busy="true"><div class="chargement">.*<h1 class="chargement-nom">gestion-salles<\/h1><p class="chargement-texte" role="status">Ouverture du projet…/);
+    // La page du studio montre ensuite le même écran, au nom du projet.
+    const studio = (await awa.aller(`${P}/`, { entetes: NAVIGATION })).texte;
+    assert.match(studio, /\/theme\.js/);
+    assert.match(studio, /<div id="studio"><div class="chargement">.*<p class="chargement-nom">gestion-salles<\/p><p class="chargement-texte" role="status">Ouverture du projet…/);
+    assert.equal((await awa.aller('/chargement.css')).status, 200);
     assert.ok(!(await awa.aller(`${P}/`, { entetes: NAVIGATION })).texte.includes('data-ouverture'));
 
     // Un projet que quelqu'un regarde ne cède pas sa place.

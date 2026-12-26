@@ -106,7 +106,6 @@
 body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-font-smoothing: antialiased; }
 .studio-app a { color: var(--atelier-accent-ink); }
 .studio-app :focus-visible { outline: 2px solid var(--atelier-accent); outline-offset: 2px; }
-.studio-chargement { padding: var(--atelier-space-5); font-family: system-ui, sans-serif; }
 .studio-app h1, .studio-app h2, .studio-app h3 { letter-spacing: -0.01em; }
 .studio-app .wf-heading-title { font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
 .studio-app wf-heading[level="2"] .wf-heading-title { font: var(--atelier-heading); letter-spacing: 0; }
