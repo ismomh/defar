@@ -95,10 +95,11 @@ export function rendre(texte, valeurs) {
 
 /**
  * Lance Maven ; sa sortie n'est montrée qu'en cas d'échec. DEFAR_MAVEN_HORS_LIGNE=oui : rien n'est téléchargé, le dépôt
- * local et l'image de base de Jib ont été remplis d'avance (deploiement/studio-web/Dockerfile.fabrique).
+ * local et l'image de base de Jib ont été remplis d'avance (deploiement/studio-web/Dockerfile.fabrique). « enLigne » : le greffon refuse l'option « -o » même
+ * quand il trouve tout dans le dépôt local.
  */
-function maven(demandes) {
-  const args = process.env.DEFAR_MAVEN_HORS_LIGNE === 'oui' && !demandes.includes('-o') ? ['-o', ...demandes] : demandes;
+function maven(demandes, { enLigne = false } = {}) {
+  const args = process.env.DEFAR_MAVEN_HORS_LIGNE === 'oui' && !enLigne && !demandes.includes('-o') ? ['-o', ...demandes] : demandes;
   try {
     execFileSync('mvn', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   } catch (e) {
@@ -166,7 +167,7 @@ export function publierSocle(version) {
  */
 export function listerComposants({ dossier, client }) {
   const sortie = join(dossier, 'target', 'composants');
-  maven(['-q', '-f', join(dossier, 'pom.xml'), 'org.cyclonedx:cyclonedx-maven-plugin:makeBom', '-DoutputFormat=json', `-DoutputDirectory=${sortie}`, '-DoutputName=serveur']);
+  maven(['-q', '-f', join(dossier, 'pom.xml'), 'org.cyclonedx:cyclonedx-maven-plugin:makeBom', '-DoutputFormat=json', `-DoutputDirectory=${sortie}`, '-DoutputName=serveur'], { enLigne: true });
   return {
     'composants-serveur.cdx.json': readFileSync(join(sortie, 'serveur.json'), 'utf8'),
     'composants-client.cdx.json': `${JSON.stringify(composantsDuVerrou(JSON.parse(readFileSync(join(client, 'package-lock.json'), 'utf8'))), null, 2)}\n`,

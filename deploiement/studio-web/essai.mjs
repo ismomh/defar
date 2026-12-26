@@ -1,5 +1,5 @@
 // Essai d'installation du Studio Web (docs/studio-web.md) : image, HTTPS par Caddy, premier accès, projet, publication,
-// essai, export, sauvegarde, perte des données et restauration, dans de vrais conteneurs et un vrai navigateur.
+// essai, export, fabrication et téléchargement d'une application, sauvegarde, perte des données et restauration, dans de vrais conteneurs et un vrai navigateur.
 //   node deploiement/studio-web/essai.mjs [--garder] [--cloudflare]     Docker et Playwright nécessaires ; ports 80 et 443 libres
 // --cloudflare : installation derrière un tunnel, Cloudflare simulé (compose.essai-cloudflare.yaml).
 // Personnes et projets fictifs. Tourne sous un nom de projet compose à part : une installation réelle n'est pas touchée.
@@ -19,7 +19,7 @@ const FICHIERS = ['compose.yaml', ...(CLOUDFLARE ? ['compose.cloudflare.yaml', '
 const PHRASE = 'trois baobabs au bord';
 const sauvegardes = mkdtempSync(join(tmpdir(), 'defar-essai-sauvegardes-'));
 const env = {
-  ...process.env, COMPOSE_PROJECT_NAME: 'defar-studio-essai', COMPOSE_FILE: FICHIERS.map((f) => join(ICI, f)).join(delimiter), COMPOSE_DISABLE_ENV_FILE: '1', DEFAR_IMAGE_STUDIO: 'defar-studio-web:essai',
+  ...process.env, COMPOSE_PROJECT_NAME: 'defar-studio-essai', COMPOSE_FILE: FICHIERS.map((f) => join(ICI, f)).join(delimiter), COMPOSE_DISABLE_ENV_FILE: '1', DEFAR_IMAGE_STUDIO: 'defar-studio-web:essai', DEFAR_IMAGE_FABRIQUE: 'defar-studio-fabrique:essai',
   DEFAR_NOM_STUDIO: 'studio.localhost', DEFAR_NOM_ESSAI: 'essai-studio.localhost', DEFAR_CERTIFICAT: 'interne', DEFAR_CLOUDFLARE_JETON: 'jeton-fictif',
   DEFAR_STUDIO_ADMINISTRATEUR: ADMIN, DEFAR_MEMOIRE: '3g', DEFAR_SAUVEGARDES: sauvegardes,
 };
@@ -139,6 +139,30 @@ try {
   const archive = Buffer.from((await reussi('GET', `/studio/projets/${projet.id}/archive`)).octets);
   assert.ok(ouvrirZip(archive).noms.includes(`${projet.id}/modules/prets/module.json`));
 
+  if (!CLOUDFLARE) {
+    dire('application fabriquée sans réseau, téléchargée, mise en service');
+    const F = `/studio/projets/${projet.id}/fabrication`;
+    await reussi('POST', F, { version: '1.0.0' });
+    let vu;
+    for (let i = 0; i < 300; i += 1) {
+      vu = (await reussi('GET', F)).corps;
+      if (!vu.demande) break;
+      await attendre(2000);
+    }
+    assert.equal(vu.resultat?.etat, 'prete', JSON.stringify(vu));
+    await page.goto(`${STUDIO}${P}/#/livrees`);
+    const [telecharge] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('link', { name: 'Télécharger', exact: true }).click()]);
+    const paquet = join(sauvegardes, 'paquet.zip');
+    await telecharge.saveAs(paquet);
+    lancer('unzip', ['-q', paquet, '-d', sauvegardes]);
+    const livraison = join(sauvegardes, telecharge.suggestedFilename().replace(/\.zip$/, ''));
+    lancer('sha256sum', ['--check', '--quiet', 'SHA256SUMS'], { cwd: livraison });
+    assert.ok(readdirSync(livraison).includes('compose.yaml'), readdirSync(livraison).join(', '));
+    for (const f of [paquet, livraison]) rmSync(f, { recursive: true });
+    await page.goto(`${STUDIO}/pages.css`);
+    await reussi('POST', `${F}/en-service`, { version: '1.0.0' });
+  }
+
   dire('sauvegarde, perte des données, restauration');
   lancer('./sauvegarder.sh', []);
   const [fichier] = readdirSync(sauvegardes);
@@ -153,7 +177,12 @@ try {
   await page.getByRole('link', { name: 'Reprendre Prêt de matériel' }).waitFor();
   await page.goto(`${STUDIO}/pages.css`);
   const { corps: { versions } } = await reussi('GET', `/studio/projets/${projet.id}/versions`);
-  assert.deepEqual(versions.map((v) => v.phrase), ['Ajoute le module des prêts']);
+  assert.deepEqual(versions.map((v) => v.phrase), [...(CLOUDFLARE ? [] : ['Version mise en service', 'Version préparée']), 'Ajoute le module des prêts']);
+  if (!CLOUDFLARE) {
+    // Le fichier n'est pas dans la sauvegarde ; ce qu'on en sait, si.
+    const { corps: { enService } } = await reussi('GET', `/studio/projets/${projet.id}/fabrication`);
+    assert.deepEqual([enService.version, enService.present], ['1.0.0', false]);
+  }
   assert.deepEqual(erreurs, []);
   console.log('✔ installation éprouvée');
 } catch (e) {

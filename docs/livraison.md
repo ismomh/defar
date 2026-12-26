@@ -27,6 +27,10 @@ Le manifeste est à côté de l'image, pas dedans : l'empreinte d'une image ne p
 
 Le projet garde aussi le modèle de chaque version, dans `releases/` ([`fabrication.md`](fabrication.md), « Versions livrées ») : `npm run mettre-a-jour -- <projet> --preparer` avant de livrer dit ce que la nouvelle version change aux données ; `--en-service <version>` après l'installation en production. `livrer` ne le fait pas encore d'office.
 
+## Depuis le Studio Web
+
+La page « Mise en service » d'un projet en ligne fabrique la même livraison et la rend en un `.zip` ([`studio-web.md`](studio-web.md), « Fabriquer et télécharger une application »). Il se décompresse sur le serveur (`unzip`, qui garde les droits d'exécution), et la suite est la même.
+
 ## Environnements
 
 La même livraison, aux mêmes empreintes, va de la recette à la production. On ne reconstruit jamais entre les deux ; seuls `.env` et `local/` diffèrent.

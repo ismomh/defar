@@ -76,8 +76,9 @@ export function creerFabrique({ racine, travailleur = TRAVAILLEUR, grappe = true
     enfant = null;
     if (arret) return ecrireJson(suivi, { ...etat, essais: essais - 1 }); // arrêt voulu : la demande sera reprise
     if (!existsSync(demande(id))) return rmSync(suivi, { force: true });
-    if (lireJson(join(sortie, 'resultat.json'))) return rendre(id, sortie);
-    if (erreurs) console.error(`fabrication ${id} : ${erreurs}`);
+    const resultat = lireJson(join(sortie, 'resultat.json'));
+    if (erreurs && resultat?.etat !== 'prete') console.error(`fabrication ${id} : ${erreurs}`);
+    if (resultat) return rendre(id, sortie);
     return echouer(id, depasse ? 'la fabrication a dépassé le temps permis' : 'la fabrication s\'est interrompue');
   }
 

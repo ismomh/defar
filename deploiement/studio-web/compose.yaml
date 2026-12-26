@@ -1,4 +1,4 @@
-# Studio Web sur un petit serveur : le studio, et Caddy qui porte HTTPS (docs/studio-web.md, « Installer sur un serveur »).
+# Studio Web sur un petit serveur : le studio, sa fabrique d'applications, et Caddy qui porte HTTPS (docs/studio-web.md, « Installer sur un serveur »).
 # Réglages dans un fichier .env à côté de celui-ci (modèle : reglages.env.exemple). Aucun autre service.
 name: defar-studio
 
@@ -27,17 +27,43 @@ services:
       DEFAR_STUDIO_IA_PLAFOND_MOIS: ${DEFAR_STUDIO_IA_PLAFOND_MOIS:-}
       DEFAR_STUDIO_IA_PLAFOND_PROJET: ${DEFAR_STUDIO_IA_PLAFOND_PROJET:-}
       DEFAR_STUDIO_IA_MODELE: ${DEFAR_STUDIO_IA_MODELE:-}
+      DEFAR_STUDIO_FABRIQUE: /fabrique
     volumes:
       - donnees:/donnees
+      - fabrique:/fabrique
     # Rien n'est écrit hors des données et du dossier temporaire ; aucun privilège du noyau.
     read_only: true
     tmpfs: ["/tmp:size=1g,mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     init: true
-    mem_limit: ${DEFAR_MEMOIRE:-6g}
+    mem_limit: ${DEFAR_MEMOIRE:-4g}
     pids_limit: 1024
     stop_grace_period: 30s
+    logging: *journaux
+    restart: unless-stopped
+
+  # Fabrique les applications à télécharger (docs/conception-telechargement.md). Aucun réseau, aucun secret, aucun accès aux
+  # données du studio : il lui dépose une copie du projet dans « fabrique », et y trouve le fichier.
+  fabrique:
+    build:
+      context: ../..
+      dockerfile: deploiement/studio-web/Dockerfile.fabrique
+      args:
+        DEFAR_IMAGE_NODE: ${DEFAR_IMAGE_NODE:-node:22-bookworm-slim}
+        DEFAR_IMAGE_MAVEN: ${DEFAR_IMAGE_MAVEN:-maven:3.9-eclipse-temurin-21-noble}
+    image: ${DEFAR_IMAGE_FABRIQUE:-defar-studio-fabrique}
+    network_mode: none
+    volumes:
+      - fabrique:/fabrique
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: ${DEFAR_MEMOIRE_FABRIQUE:-3g}
+    shm_size: 256m
+    # Le studio passe devant quand les deux travaillent (1024 pour les autres services).
+    cpu_shares: 256
+    pids_limit: 1024
     logging: *journaux
     restart: unless-stopped
 
@@ -60,4 +86,5 @@ services:
 
 volumes:
   donnees:
+  fabrique:
   certificats:

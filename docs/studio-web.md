@@ -2,7 +2,7 @@
 
 Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieurs projets, dans un navigateur. Raisons et suite : [`conception-studio-web.md`](conception-studio-web.md) (DA-25). Le studio local (`npm run studio`) ne change pas.
 
-**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import, l'assistant partagé (éteint sans clé).
+**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import, la fabrication d'une application à télécharger (DA-38), l'assistant partagé (éteint sans clé).
 **Pas encore :** accueil et écrans des membres, des versions et de l'import (maquette UX-E) ; d'ici là, ils passent par l'API ci-dessous. **Contenu fictif seulement** tant que le studio n'est pas chez l'organisation.
 
 ## Lancer
@@ -22,7 +22,7 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 
 ## Installer sur un serveur
 
-Il faut un serveur Linux (4 processeurs, 8 Go de mémoire et 50 Go de disque ; 2 processeurs et 4 Go suffisent pour deux ou trois personnes), les ports 80 et 443 ouverts, et **deux noms** qui mènent à son adresse. Rien d'autre : ni base de données, ni Keycloak, ni service payant. Fichiers : [`deploiement/studio-web/`](../deploiement/studio-web/).
+Il faut un serveur Linux (4 processeurs, 8 Go de mémoire et 50 Go de disque ; la première construction des images prend une dizaine de minutes), les ports 80 et 443 ouverts, et **deux noms** qui mènent à son adresse. Rien d'autre : ni base de données, ni Keycloak, ni service payant. Fichiers : [`deploiement/studio-web/`](../deploiement/studio-web/).
 
 ```bash
 curl -fsSL https://get.docker.com | sh
@@ -34,12 +34,12 @@ docker compose exec studio node bin/studio-web.js inviter vous@exemple.org   # l
 
 Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, pour un essai, `studio.203-0-113-7.sslip.io` et `essai-studio.203-0-113-7.sslip.io` mènent à l'adresse `203.0.113.7` (service gratuit d'un tiers).
 
-- **Mettre à jour :** `./sauvegarder.sh`, puis `git pull` et `docker compose up -d --build --wait`. Les sessions sont fermées ; les brouillons restent.
-- **Sauvegarder :** `./sauvegarder.sh`, sans arrêt, 14 gardées. Tous les jours par `crontab -e` : `0 3 * * * /chemin/defar/deploiement/studio-web/sauvegarder.sh`. **Copier ces fichiers ailleurs** : sur le même disque, ils se perdent avec lui. Ils contiennent les empreintes des mots de passe et les conversations.
+- **Mettre à jour :** `./sauvegarder.sh`, puis `git pull` et `docker compose up -d --build --wait`. Les sessions sont fermées ; les brouillons restent. Une fabrication en cours reprend. Les anciennes images prennent de la place : `docker image prune` les retire.
+- **Sauvegarder :** `./sauvegarder.sh`, sans arrêt, 14 gardées. Tous les jours par `crontab -e` : `0 3 * * * /chemin/defar/deploiement/studio-web/sauvegarder.sh`. **Copier ces fichiers ailleurs** : sur le même disque, ils se perdent avec lui. Ils contiennent les empreintes des mots de passe et les conversations. Les applications fabriquées n'y sont pas : garder à part le fichier d'une version installée.
 - **Restaurer :** `./restaurer.sh <fichier> --remplacer`.
 - **Autres commandes :** `docker compose exec studio node bin/studio-web.js admettre|inviter|installer …`.
 
-`deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, sauvegarde, perte des données, restauration. L'intégration continue le rejoue. Il ne publie ses ports que sur 127.0.0.1 (`compose.essai.yaml`).
+`deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, application fabriquée et téléchargée, sauvegarde, perte des données, restauration. L'intégration continue le rejoue. Il ne publie ses ports que sur 127.0.0.1 (`compose.essai.yaml`).
 
 ### Derrière Cloudflare
 
@@ -91,6 +91,7 @@ Deux serrures, vérifiées par deux programmes : **Cloudflare Access** arrête t
 | `DEFAR_STUDIO_IA_CLE` | clé d'un compte commercial Anthropic ; absente, l'assistant est éteint (voir plus bas avant de la poser) |
 | `DEFAR_STUDIO_IA_PLAFOND_MOIS`, `_PLAFOND_PROJET` | dépense mensuelle maximale en USD, pour le studio (obligatoire avec une clé) et par projet (la même à défaut) |
 | `DEFAR_STUDIO_IA_MODELE` | modèle, parmi ceux dont le tarif est connu (`src/assistant/moteurs/api.js`) |
+| `DEFAR_STUDIO_FABRIQUE` | dossier partagé avec la fabrique ; absent, le studio ne fabrique pas (`compose.yaml` le règle) |
 | `DEFAR_STUDIO_HOTE`, `_PORT`, `_PORT_ESSAI` | écoute (défaut `127.0.0.1`, 8780 et 8781) |
 | `DEFAR_STUDIO_CATALOGUE`, `DEFAR_WF` | catalogue des modules ; copie locale de wf (sinon le CDN) |
 
@@ -126,6 +127,8 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `POST /studio/projets/<p>/versions/<id>/repartir` | responsable ; refusé si un brouillon est ouvert |
 | `GET /studio/projets/<p>/assistant` ; `GET /studio/assistant` (dépense de tous les projets) | membre ; administrateur |
 | `GET /studio/projets/<p>/archive[?version=<id>]` | membre |
+| `GET /studio/projets/<p>/fabrication`, `GET …/fabrication/fichier?version=<v>` | membre |
+| `POST /studio/projets/<p>/fabrication` (`{ version }`), `POST …/fabrication/arreter`, `POST …/fabrication/en-service` (`{ version }`) | responsable |
 | `POST /studio/projets/controler`, `POST /studio/projets/<p>/controler` (corps `application/zip`) | comme l'import ; dit le contenu du fichier et, dans un projet, ce qui changerait, sans rien créer |
 | `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
 | `POST /studio/projets/<p>/importer` (corps `application/zip`) | responsable ; brouillon à relire, refusé si un brouillon est ouvert |
@@ -213,9 +216,19 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 - Les fichiers `.md` et `.txt`, et les versions livrées (`releases/`), sont laissés de côté. Un modèle incomplet est admis, et le nombre d'erreurs est rendu.
 - Le contrôle se fait dans un processus à part, borné en temps et en mémoire.
 
+## Fabriquer et télécharger une application
+
+Conception : [`conception-telechargement.md`](conception-telechargement.md) (DA-38). Page « Mise en service » d'un projet :
+
+1. **Fabriquer la version.** Un responsable choisit un numéro. Le studio prend la dernière version publiée, joue toutes les vérifications du bon de livraison sur la vraie application, puis réunit le fichier. Compter quelques minutes ; on peut fermer la page. Une seule fabrication à la fois pour tout le studio, les autres attendent leur tour.
+2. **Télécharger.** Tout membre obtient `<application>-<version>.zip` : l'image de l'application, de quoi l'installer, la sauvegarder et la mettre à jour, un mode d'emploi, le bon de livraison et les empreintes ([`livraison.md`](livraison.md)). Une vérification en échec ne donne aucun fichier ; la page dit ce qui a échoué.
+3. **Mise en service.** L'exploitant installe le fichier sur son serveur, puis un responsable le déclare. La version ne change plus, et la suivante se fabrique comme une mise à jour, qui part de sa base. Elle demande en plus un essai sans écart sur une copie des données.
+
+La fabrique est un conteneur à part (`Dockerfile.fabrique`), sans réseau ni secret, qui ne voit que les copies qu'on lui confie. Arrêtée, le reste du studio fonctionne, et la page le dit. Son état : `docker compose ps fabrique`, ses erreurs : `docker compose logs fabrique`. Hors de Docker : `DEFAR_STUDIO_FABRIQUE=<dossier> npm run fabrique`, avec Java 21, Maven, PostgreSQL 16, `zip` et l'interface web construite.
+
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `administration.js` et `pages-administration.js` (administration), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `administration.js` et `pages-administration.js` (administration), `file-fabrique.js`, `fabrications.js`, `fabrique.js` et `fabrique-travailleur.js` (applications à télécharger), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-essai.test.js` la page d'essai dans un navigateur (demande `clients/web/dist`) ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web-publication.test.js` la demande, la publication, la règle de l'autre personne, les versions et leur parcours à deux navigateurs ; `tests/studio-web-membres.test.js` les membres, de même ; `tests/studio-web-administration.test.js` l'administration, les projets archivés et les limites ; `tests/studio-web-etats.test.js` les attentes, les refus, la panne et le retrait ; `tests/studio-web-import.test.js` l'import dans un navigateur ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-essai.test.js` la page d'essai dans un navigateur (demande `clients/web/dist`) ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web-publication.test.js` la demande, la publication, la règle de l'autre personne, les versions et leur parcours à deux navigateurs ; `tests/studio-web-membres.test.js` les membres, de même ; `tests/studio-web-fabrication.test.js` la fabrication et le téléchargement, avec un travailleur d'essai, et leur parcours à deux navigateurs ; `tests/studio-web-administration.test.js` l'administration, les projets archivés et les limites ; `tests/studio-web-etats.test.js` les attentes, les refus, la panne et le retrait ; `tests/studio-web-import.test.js` l'import dans un navigateur ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.
