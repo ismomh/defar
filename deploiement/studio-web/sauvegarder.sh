@@ -14,7 +14,9 @@ trap 'rm -f "$fichier.partiel"' EXIT
 # Code 1 de tar : un fichier a changé pendant la lecture. Chaque fichier est remplacé d'un seul geste, et une écriture de
 # plusieurs fichiers laisse son intention : le studio la termine ou l'annule à la relance.
 docker compose exec -T studio sh -c 'tar -C /donnees -czf - . || [ $? -eq 1 ]' </dev/null >"$fichier.partiel"
-tar -tzf "$fichier.partiel" | grep -qx './studio/registre.json' || { echo "sauvegarde illisible ou incomplète" >&2; exit 1; }
+# Pas de « grep -q » : il s'arrête à la première ligne trouvée, tar échoue alors d'écrire la suite, et pipefail refuse une
+# sauvegarde bonne.
+tar -tzf "$fichier.partiel" | grep -x './studio/registre.json' >/dev/null || { echo "sauvegarde illisible ou incomplète" >&2; exit 1; }
 sync
 mv "$fichier.partiel" "$fichier"
 ls -1 "$dossier"/studio-*Z.tar.gz | sort -r | tail -n +"$((gardees + 1))" | while read -r ancien; do rm -f -- "$ancien"; done
