@@ -129,6 +129,7 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-app wf-button.studio-confirmer .wf-btn { background: var(--atelier-primary); border-color: var(--atelier-primary); color: var(--atelier-on-primary); }
 .studio-app .wf-btn:disabled { opacity: 1; background: var(--atelier-hairline); border-color: var(--atelier-hairline); color: var(--atelier-ink-secondary); }
 .studio-app .wf-badge { border: 0; padding: 1px var(--atelier-space-2); font-weight: 600; font-size: 11px; }
+.studio-app .wf-alert .studio-actions { margin-top: var(--atelier-space-3); }
 .studio-app .wf-alert { border: 0; border-radius: 10px; } /* 10 px : rayon du point à trancher dans le système */
 .studio-app .wf-card { border-color: var(--atelier-hairline); }
 .studio-app .wf-table th { text-transform: none; letter-spacing: 0; font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); background: var(--atelier-bg); }
@@ -437,6 +438,7 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-detail-modele-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--atelier-space-3); flex-wrap: wrap; margin-bottom: var(--atelier-space-4); }
 .studio-detail-modele-tete h2 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
 .studio-detail-modele-tete p { margin: 2px 0 0; }
+.studio-detail-modele-tete > :first-child { flex: 1 1 180px; min-width: 0; } /* le menu « Actions » reste à droite du titre */
 .studio-detail-modele-tete wf-heading { margin: 0; }
 
 /* ---- Saisie directe (chantier 13, étape 6) : composants Champ, Formulaire de fiche, Menu d'actions, Confirmation
@@ -657,6 +659,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-lignes-repetees summary { margin-bottom: var(--atelier-space-2); }
 .studio-vu-par-document { flex-direction: column; align-items: stretch; margin-bottom: var(--atelier-space-3); }
 .studio-vu-par-document wf-select { min-width: 0; width: 100%; }
+.studio-vu-par-document .wf-field { flex-direction: column; align-items: stretch; gap: var(--atelier-space-1); }
 .studio-valeurs-document { grid-template-columns: fit-content(50%) minmax(0, 1fr); margin: var(--atelier-space-3) 0; font: var(--atelier-caption); }
 .studio-valeurs-document dt { min-width: 0; font-family: var(--atelier-mono); overflow-wrap: anywhere; }
 .studio-valeurs-document dd { overflow-wrap: anywhere; }
@@ -667,11 +670,13 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-depot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); margin: var(--atelier-space-3) 0; }
 .studio-depot-libelle { font: var(--atelier-body-strong); flex: 1 0 100%; }
 .studio-depot input[type="file"] { font: var(--atelier-body); color: var(--atelier-ink); max-width: 100%; }
-@media (max-width: 1280px) {
+/* Les colonnes suivent la largeur de la fiche, pas celle de la fenêtre : trois, deux avec l'aperçu dessous, une. */
+.studio-fiche:has(.studio-document-trois) { container-type: inline-size; }
+@container (max-width: 639px) {
   .studio-document-trois { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .studio-document-trois > [data-colonne-apercu] { grid-column: 1 / -1; }
 }
-@media (max-width: 900px) {
+@container (max-width: 519px) {
   .studio-document-trois { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -914,7 +919,7 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
 .studio-historique-liste > li + li { margin-top: var(--atelier-space-1); }
 
 /* Reprises de données (docs/conception-reprise.md, étape 5 ; maquette UX-R2) */
-.studio-compte-rendu-reprise .studio-tuiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.studio-compte-rendu-reprise .studio-tuiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .studio-inventaire-reprise { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--atelier-space-3); }
 .studio-colonne-inventaire { border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-sm, 6px); padding: var(--atelier-space-2) var(--atelier-space-3); }
 .studio-colonne-inventaire p { margin: var(--atelier-space-1) 0; overflow-wrap: anywhere; }
@@ -1339,7 +1344,8 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
   .studio-app :is(.studio-droits-onglets a, .studio-fiche details > summary, .studio-section > details > summary) { min-height: var(--atelier-size-control); box-sizing: border-box; }
   .studio-app :is(.studio-fiche, .studio-section) details > summary { padding-block: 12px; }
   .studio-app .wf-check:not(.has-hint) { align-items: center; }
-  .studio-app .studio-ligne-objet { justify-content: center; }
+  .studio-app :is(.studio-ligne-objet, .studio-plan-ligne > button) { justify-content: center; }
+  .studio-app .studio-plan-ligne > button { min-height: var(--atelier-size-control); }
   .studio-app .wf-accordion > summary { align-items: center; }
   .studio-app .studio-avatar:is(button), .studio-app button:has(> .studio-avatar) { min-width: var(--atelier-size-control); min-height: var(--atelier-size-control); }
 }

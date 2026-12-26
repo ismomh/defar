@@ -61,6 +61,6 @@ export function amenerEnHaut(el) {
   if (!el) return;
   const barre = document.querySelector('.wf-layout-header');
   const collante = barre && getComputedStyle(barre).position === 'sticky';
-  const marge = collante ? barre.getBoundingClientRect().height + 8 : 0;
+  const marge = collante ? barre.getBoundingClientRect().height + 16 : 16;
   scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - marge) });
 }
