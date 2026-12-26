@@ -1,6 +1,7 @@
 // Pages de la passerelle, une fois connecté : « Mes projets » et « Nouveau projet », d'après la maquette UX-E
 // (docs/design/maquettes/UX-E/). Elles marchent sans script ; client/entree.js y ajoute la recherche, les filtres et les
 // heures à l'horloge de la personne.
+import { ecranDeChargement } from '../studio/page.js';
 import { LIBELLES_DROITS } from './droits.js';
 import { MODELES } from './modeles.js';
 import { document, echapper, GRILLE, icone, POLITIQUE_PAGES } from './pages.js';
@@ -94,11 +95,14 @@ export function accueilEnDeux(personne, motDePasse) {
 }
 
 /**
- * Page d'un état du studio (projet introuvable, trop de projets ouverts, projet qui s'ouvre…). `ouverture` : la page se
- * redemande aussitôt affichée, et le navigateur la garde jusqu'à ce que le projet réponde (client/entree.js).
+ * Projet qui s'ouvre : la page se redemande aussitôt affichée, et le navigateur la garde jusqu'à ce que le projet réponde
+ * (client/entree.js). La page du studio montre ensuite le même écran, le temps de se charger.
  */
-export function pageEtat({ personne, motDePasse, titre, texte, detail = null, lien = null, ouverture = false }) {
-  return pageConnectee({ titre, personne, motDePasse, corps: `<main class="etat"${ouverture ? ' data-ouverture aria-busy="true"' : ''}><h1>${echapper(titre)}</h1><p${ouverture ? ' role="status"' : ''}>${echapper(texte)}</p>${detail ? `<p class="det">${echapper(detail)}</p>` : ''}${ouverture ? '<span class="os est-accent" aria-hidden="true"></span>' : ''}${lien ? `<p class="gestes"><a class="b est-accent" href="${echapper(lien.adresse)}">${echapper(lien.libelle)}</a></p>` : ''}</main>` });
+export const pageOuverture = (libelle) => document(libelle, `<main data-ouverture aria-busy="true">${ecranDeChargement(libelle, 'h1')}</main>`, '', [], ['/chargement.css']);
+
+/** Page d'un état du studio (projet introuvable, trop de projets ouverts…). */
+export function pageEtat({ personne, motDePasse, titre, texte, detail = null, lien = null }) {
+  return pageConnectee({ titre, personne, motDePasse, corps: `<main class="etat"><h1>${echapper(titre)}</h1><p>${echapper(texte)}</p>${detail ? `<p class="det">${echapper(detail)}</p>` : ''}${lien ? `<p class="gestes"><a class="b est-accent" href="${echapper(lien.adresse)}">${echapper(lien.libelle)}</a></p>` : ''}</main>` });
 }
 
 /** « Mes projets ». `position` : dernier projet et dernière page de la personne, montrés si elle en est encore membre. */
