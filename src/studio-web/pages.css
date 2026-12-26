@@ -252,7 +252,9 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
 .tab.adm thead th { width: auto; }
 .tab.adm tbody th > span { display: block; font-weight: 400; }
 .tab.adm tbody th > .fort, .tab.adm tbody th.fort { font-weight: 500; }
-.tab.adm .gestes { flex-wrap: nowrap; gap: 8px; }
+.tab.adm { font-variant-numeric: tabular-nums; }
+.tab.adm .gestes { flex-wrap: nowrap; justify-content: flex-end; gap: 8px; }
+.tab.adm-projets td:last-child { text-align: right; }
 .tab.adm-personnes thead th:nth-child(2) { width: 18%; }
 .tab.adm-personnes thead th:nth-child(3) { width: 24%; }
 .tab.adm-personnes thead th:nth-child(4) { width: 286px; }
@@ -281,8 +283,8 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
 @media (max-width: 1100px) { .administration { padding-left: 24px; padding-right: 24px; } }
 @media (max-width: 760px) {
   .administration { padding: 24px 16px 48px; }
-  .administration .seg { max-width: 100%; overflow-x: auto; }
-  .seg a { height: 44px; }
+  .administration .seg { width: 100%; overflow-x: auto; }
+  .seg a { flex: 1 0 auto; justify-content: center; height: 44px; padding: 0 6px; }
   .administration .b, .administration input:not([type="checkbox"]), .administration select { min-height: 44px; }
   .ligne-ajout .champ, .ligne-ajout .champ + .champ { flex: 1 0 100%; }
   /* Une personne, un projet ou un acte par carte : chaque valeur garde le nom de sa colonne. */
@@ -292,5 +294,5 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
   .tab.adm tr:last-child { border-bottom: 0; }
   .tab.adm tbody th, .tab.adm td { padding: 2px 0; border: 0; }
   .tab.adm td[data-titre]::before { content: attr(data-titre) " : "; color: var(--ink-secondary); }
-  .tab.adm td .gestes, .tab.adm-projets td:last-child { padding-top: 8px; }
+  .tab.adm td .gestes, .tab.adm-projets td:last-child { padding-top: 8px; justify-content: flex-start; text-align: left; }
 }
