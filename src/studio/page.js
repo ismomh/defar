@@ -72,6 +72,7 @@ export const MODULES_CLIENT = [
   'surfaces-vues',
   'vue-saisie',
   'vue-structures',
+  'vue-fabrication',
   'vue-versions',
   'vues-metier',
 ];

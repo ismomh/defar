@@ -1,0 +1,52 @@
+# Image de la fabrique du Studio Web (docs/conception-telechargement.md) : tout ce que demande une livraison, pris une fois
+# à la construction de l'image, car la fabrique tourne ensuite sans réseau. Contexte : la racine du dépôt, .git compris.
+ARG DEFAR_IMAGE_NODE=node:22-bookworm-slim
+ARG DEFAR_IMAGE_MAVEN=maven:3.9-eclipse-temurin-21-noble
+
+FROM ${DEFAR_IMAGE_MAVEN} AS outils
+RUN apt-get update && apt-get install -y --no-install-recommends git postgresql-16 zip && rm -rf /var/lib/apt/lists/*
+
+# Les sources, et ce qui les identifie : une livraison dit de quel commit elle vient, et se refuse si un fichier a été modifié.
+FROM outils AS source
+WORKDIR /depot
+COPY . .
+RUN git config --global --add safe.directory /depot \
+  && commit=$(git rev-parse HEAD) \
+  && changes=$(git status --porcelain -- package.json package-lock.json bin src schemas cibles/spring-react clients/web examples/catalogue) \
+  && if [ -z "$changes" ]; then modifie=false; else modifie=true; echo "$changes"; fi \
+  && printf '{ "commit": "%s", "modifie": %s }\n' "$commit" "$modifie" > /source.json \
+  && rm -rf .git && chmod -R a+rX .
+
+FROM ${DEFAR_IMAGE_NODE} AS client
+WORKDIR /client
+COPY clients/web/package.json clients/web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY clients/web/ ./
+RUN npx vite build
+
+FROM ${DEFAR_IMAGE_NODE} AS node
+
+FROM outils
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+  && if id 1000 >/dev/null 2>&1; then usermod --home /maison "$(id -nu 1000)"; else useradd --uid 1000 --user-group --no-create-home --home-dir /maison fabrique; fi \
+  && mkdir /maison /fabrique && chown 1000:1000 /maison /fabrique && chmod 700 /fabrique
+WORKDIR /defar
+COPY --from=source /depot/package.json /depot/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY --from=source /depot/ ./
+COPY --from=client /client/dist/ clients/web/dist/
+RUN mkdir -p cibles/spring-react/socle/target && chown 1000:1000 cibles/spring-react/socle/target
+USER 1000:1000
+ENV HOME=/maison MAVEN_CONFIG=/maison/.m2 NODE_ENV=production
+# Une livraison d'essai remplit le dépôt Maven, et le cache de l'image de base des applications.
+RUN node cibles/spring-react/livrer.js examples/gestion-salles --catalogue examples/catalogue --profil essai --migrations /tmp/migrations --sortie /tmp/livraison \
+  && rm -rf /tmp/livraison /tmp/migrations
+COPY --from=source /source.json ./
+# Le socle, sous la version que porteront les applications livrées.
+RUN DEFAR_MAVEN_HORS_LIGNE=oui node --input-type=module -e "import { publierSocle } from './cibles/spring-react/cible.js'; import cible from './cibles/spring-react/cible.js'; import { sourceDeLaFabrique, versionPubliee } from './cibles/spring-react/livraison.js'; publierSocle(versionPubliee(cible.versionSocle, sourceDeLaFabrique()));"
+ENV DEFAR_MAVEN_HORS_LIGNE=oui DEFAR_STUDIO_FABRIQUE=/fabrique
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 CMD ["node", "bin/fabrique.js", "--etat"]
+ENTRYPOINT []
+CMD ["node", "bin/fabrique.js"]

@@ -7,6 +7,7 @@ import { dessiner } from './dessin.js';
 import { etat, racine, route } from './etat.js';
 import { saisieEnCours } from './flux.js';
 import { lireMembres, quitterMembres } from './membres.js';
+import { lireFabrication, quitterFabrication } from './vue-fabrication.js';
 
 const adresse = () => `/studio/projets/${etat.projetWeb.id}`;
 const TRACES = { bon: 'M5 12.500l4.500 4.500L19 7.500', attention: 'M12 4l9 16H3zM12 10v4M12 17h.01', rien: 'M6 12h12' };
@@ -174,12 +175,13 @@ export function lireLaPage() {
   if (vue === 'publier') lirePublication();
   if (vue === 'versions') lireVersions();
   if (vue === 'membres') lireMembres();
+  if (vue === 'livrees') lireFabrication();
 }
 /** Événement « contexte » du flux : demande de publication, règle ou nouvelle version. */
 export async function surContexte() { await lireContexte(); lireLaPage(); }
 
 /** Une page ouverte repart d'une saisie neuve. */
-export function quitterLaPage() { lue = null; phrase = null; manque = false; confirme = false; repartirDemande = false; exportee = null; choix = null; avec = null; quitterMembres(); }
+export function quitterLaPage() { lue = null; phrase = null; manque = false; confirme = false; repartirDemande = false; exportee = null; choix = null; avec = null; quitterMembres(); quitterFabrication(); }
 
 /** Ouvre une page en y portant un message. */
 function aller(ancre, titre, texte) {

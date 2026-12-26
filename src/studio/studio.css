@@ -944,6 +944,16 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 .studio-version-preparer { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--atelier-space-3); }
 .studio-version-preparer wf-input, .studio-maj wf-input { margin: 0; max-width: 320px; }
 .studio-version-preparer .studio-maj-effet { padding-bottom: 9px; }
+.studio-bon-frise[data-longue] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.studio-paquet { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: var(--atelier-space-4); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-2xl); }
+.studio-paquet > div { display: flex; flex: 1 1 260px; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.studio-paquet > wf-icon { flex: none; }
+.studio-version details > * + * { margin-top: var(--atelier-space-2); }
+.studio-version summary { width: fit-content; cursor: pointer; color: var(--atelier-link); }
+@media (max-width: 720px) {
+  .studio-bon-frise[data-longue] { grid-template-columns: minmax(0, 1fr); }
+  .studio-paquet > .wf-btn, .studio-version .studio-actions > .wf-btn { width: 100%; }
+}
 
 
 /* Page « Application » : un formulaire ouvert ne colle pas au titre de la section suivante. */

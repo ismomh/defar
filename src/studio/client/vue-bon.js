@@ -26,8 +26,8 @@ function phraseVerdict(b, signe) {
 }
 
 const pastille = (etat_, i) => `<span class="studio-bon-rang est-${etat_}">${ICONES[etat_] ? `<wf-icon name="${ICONES[etat_]}"></wf-icon>` : i + 1}<span class="wf-sr">${LUS[etat_] ?? ''}</span></span>`;
-/** Frise des six vérifications : [{ court, etat, bilan? }]. */
-const frise = (rangs) => `<ol class="studio-bon-frise">${rangs.map((r, i) => `<li${r.etat === 'en-cours' ? ' aria-current="step"' : ''}>${pastille(r.etat, i)}<span><strong>${echapper(r.court)}</strong>${r.bilan ? `<span class="studio-petit">${echapper(r.bilan)}</span>` : ''}</span></li>`).join('')}</ol>`;
+/** Frise des vérifications : [{ court, etat, bilan? }]. */
+export const frise = (rangs) => `<ol class="studio-bon-frise"${rangs.length > 6 ? ' data-longue' : ''}>${rangs.map((r, i) => `<li${r.etat === 'en-cours' ? ' aria-current="step"' : ''}>${pastille(r.etat, i)}<span><strong>${echapper(r.court)}</strong>${r.bilan ? `<span class="studio-petit">${echapper(r.bilan)}</span>` : ''}</span></li>`).join('')}</ol>`;
 const statut = (e, t) => `<span class="studio-bon-statut est-${e}">${echapper(t)}</span>`;
 const PHRASE_EN_COURS = 'Vous pouvez continuer à travailler : le bon décrira le modèle tel qu\'il était au lancement.';
 
@@ -40,7 +40,7 @@ export function carteBon(p) {
   if (b?.enCours) return boite(statut('en-cours', 'Fabrication en cours'), `<p>${PHRASE_EN_COURS}</p>${frise(b.enCours.verifications.map(([court, e]) => ({ court, etat: e })))}`, '<wf-button secondary href="#/bon">Suivre</wf-button>');
   if (!b?.id) return boite('', `<p>${b?.erreur ? 'La dernière fabrication s\'est interrompue avant de rendre un bon.' : 'Fabriquer vérifie l\'application entière à partir du modèle, puis rend un bon à lire et à signer.'}</p>`, '<wf-button primary data-action="bon-fabriquer">Fabriquer</wf-button>');
   const [t, e] = verdict(b);
-  return boite(statut(e, t), `<p>${echapper(phraseVerdict(b, b.signe > 0))}</p>${frise(b.verifications.map(([court, x]) => ({ court, etat: x })))}`, `<wf-button primary href="#/bon">Lire le bon</wf-button><wf-button secondary data-action="bon-fabriquer">Fabriquer à nouveau</wf-button><span class="studio-petit">Fabriqué le ${echapper(dateLongue(b.date))}</span>`);
+  return boite(statut(e, t), `<p>${echapper(phraseVerdict(b, b.signe > 0))}</p>${frise(b.verifications.map(([court, x]) => ({ court, etat: x })))}`, `<wf-button primary href="#/bon">Lire le bon</wf-button><wf-button secondary data-action="bon-fabriquer">Fabriquer à nouveau</wf-button><span class="studio-petit">Fabriqué le ${echapper(dateLongue(b.date))}</span>${etat.projetWeb?.fabrique ? '<a href="#/livrees">Télécharger l\'application</a>' : ''}`);
 }
 
 /** Premières réserves du bon, sur la vue d'ensemble ; rien si le bon n'a plus cours. */

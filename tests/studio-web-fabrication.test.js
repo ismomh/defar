@@ -6,8 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { creerComptes } from '../src/studio-web/comptes.js';
 import { creerFabrique } from '../src/studio-web/fabrique.js';
-import { ouvrirBanc } from './studio-web/banc.js';
+import { ouvrirBanc, RACINE } from './studio-web/banc.js';
 
 const travailleur = fileURLToPath(new URL('./studio-web/travailleur-d-essai.js', import.meta.url));
 
@@ -149,4 +150,121 @@ describe('Studio Web : fabriquer et télécharger', () => {
     for (const a of ['fabrication', 'fabrication-arretee', 'telechargement', 'mise-en-service']) assert.ok(actes.includes(a), a);
     assert.equal(existsSync(join(racine, 'travail')), false);
   });
+});
+
+// ---- Dans un navigateur ----
+const wf = [process.env.DEFAR_WF, join(RACINE, '..', 'wf')].find((d) => d && existsSync(join(d, 'lib/wf.js'))) ?? null;
+let chromium = null;
+try { ({ chromium } = (await import('playwright')).default ?? await import('playwright')); } catch { /* absent : test sauté */ }
+const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
+
+test('dans deux navigateurs : fabriquer, suivre, corriger un échec, télécharger, déclarer en service ; 1 360 et 390 px', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
+  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
+  const racine = mkdtempSync(join(tmpdir(), 'defar-test-fabrique-'));
+  mkdirSync(join(racine, 'consignes'));
+  const consigne = (nom, posee) => { const f = join(racine, 'consignes', nom); if (posee) writeFileSync(f, ''); else rmSync(f, { force: true }); };
+  const banc = await ouvrirBanc({ wf, comptes: true, fabrique: racine });
+  const navigateur = await chromium.launch();
+  const erreurs = [];
+  let fabrique;
+  try {
+    for (const [n, nom] of [['awa', 'Awa Exemple'], ['binta', 'Binta Exemple']]) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom });
+    const projet = await banc.installer('gestion-salles', { awa: 'responsable', binta: 'lecteur' });
+    const page = `${banc.config.adresse}/p/${projet}/#/livrees`;
+    const [a, b] = await Promise.all(['awa', 'binta'].map(async (nom) => {
+      const p = await (await navigateur.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
+      p.setDefaultTimeout(15000);
+      p.on('pageerror', (e) => erreurs.push(e.message));
+      await p.goto(`${banc.config.adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe(nom)).secret}`);
+      for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await p.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
+      await Promise.all([p.waitForNavigation(), p.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
+      await p.goto(page.replace('livrees', 'versions'));
+      await p.getByRole('heading', { name: 'Version de départ' }).waitFor();
+      await p.goto(page);
+      await p.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+      return p;
+    }));
+    const capture = async (p, nom) => { if (process.env.DEFAR_CAPTURES) await p.screenshot({ path: join(process.env.DEFAR_CAPTURES, `${nom}.png`), fullPage: true }); };
+    const debordement = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const lancer = a.getByRole('button', { name: 'Fabriquer la version', exact: true });
+
+    // La fabrique ne tourne pas : la page le dit, et le bouton attend.
+    await a.getByText('La fabrique du studio ne répond pas').waitFor();
+    assert.equal(await lancer.isDisabled(), true);
+    await capture(a, 'fabrique-arretee');
+    fabrique = creerFabrique({ racine, travailleur, grappe: false, pas: 50 });
+    await a.waitForTimeout(300);
+    await a.reload();
+    await a.getByText('« Version de départ »').waitFor();
+    assert.equal(await a.getByText('La fabrique du studio ne répond pas').count(), 0);
+    await capture(a, 'pret');
+
+    // Une fabrication échoue sur un scénario : il est nommé, et rien ne se télécharge.
+    consigne('scenario', true);
+    await lancer.click();
+    await a.getByText('La version n\'est pas prête : 1 scénario a échoué').waitFor();
+    await a.getByText('Une réservation soumise est validée par le chef de service').waitFor();
+    assert.equal(await a.getByRole('link', { name: 'Télécharger', exact: true }).count(), 0);
+    await capture(a, 'echec');
+    consigne('scenario', false);
+
+    // On suit la suivante, et un lecteur la voit aussi, sans pouvoir l'arrêter.
+    consigne('lent', true);
+    await a.getByRole('button', { name: 'Fabriquer de nouveau' }).click();
+    await a.getByRole('button', { name: 'Arrêter la fabrication' }).waitFor();
+    await a.locator('.studio-bon-frise[data-longue] .est-reussi').first().waitFor();
+    await b.getByText('Fabrication de la version').waitFor();
+    assert.equal(await b.getByRole('button', { name: 'Arrêter la fabrication' }).count(), 0);
+    await capture(a, 'en-cours');
+    consigne('lent', false);
+    const telecharger = (p) => p.getByRole('link', { name: 'Télécharger', exact: true });
+    await Promise.all([a, b].map((p) => telecharger(p).waitFor()));
+    await b.getByText('Votre droit sur ce projet est Lecteur').waitFor();
+    assert.equal(await b.getByRole('button', { name: 'La version est installée' }).count(), 0);
+    const [fichier] = await Promise.all([b.waitForEvent('download'), telecharger(b).click()]);
+    assert.match(fichier.suggestedFilename(), /^gestion-salles-\d+\.\d+\.\d+\.zip$/);
+    await a.getByRole('link', { name: 'Lire le bon de livraison' }).waitFor();
+    await capture(a, 'prete');
+    await a.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await debordement(a) <= 0, 'rien ne déborde à 390 px');
+    await capture(a, 'prete-390');
+    await a.setViewportSize({ width: 1360, height: 900 });
+
+    // Déclarer en service se confirme ; Échap renonce et rend le bouton.
+    const installee = a.getByRole('button', { name: 'La version est installée' });
+    await installee.click();
+    await a.getByRole('alertdialog').waitFor();
+    await capture(a, 'confirmer');
+    await a.keyboard.press('Escape');
+    assert.equal(await a.evaluate(() => document.activeElement.dataset.fabrication), 'installer-demander');
+    await installee.click();
+    await a.getByRole('button', { name: 'Oui, elle est en service' }).click();
+    await a.getByText('Déclarée en service le').waitFor();
+    await telecharger(a).waitFor();
+    await capture(a, 'en-service');
+    await b.getByText('Déclarée en service le').waitFor();
+
+    // Un changement publié ensuite se prépare comme une mise à jour, en six étapes ; le fichier en service reste à portée.
+    const appeler = async (chemin, corps) => {
+      const r = await a.evaluate(async ([c, x]) => { const y = await fetch(c, { method: 'POST', headers: { 'content-type': 'application/json', 'x-defar-jeton': '' }, body: JSON.stringify(x) }); return { status: y.status, corps: await y.json() }; }, [chemin, corps]);
+      assert.ok(r.status < 300, JSON.stringify(r));
+      return r.corps;
+    };
+    const chemin = `/p/${projet}/api`;
+    const p = await appeler(`${chemin}/propositions`, { demande: 'x', resume: 'x', operations: [{ op: 'remplacer', fichier: 'app.json', chemin: '/label', valeur: 'Salles et équipements', pourquoi: 'essai' }] });
+    await appeler(`${chemin}/propositions/${p.id}/accepter`, { indices: [0], brouillon: true, version: p.version });
+    await appeler(`${chemin}/brouillon/publier`, { phrase: 'Change le nom' });
+    await a.getByRole('heading', { name: /^Ce qui change depuis la version/ }).waitFor();
+    assert.equal(await a.locator('[data-version] > li').count(), 6);
+    await lancer.click();
+    await telecharger(a).first().waitFor();
+    await a.getByText('Se déclare ici une fois l\'essai sans écart').waitFor();
+    await capture(a, 'mise-a-jour');
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await navigateur.close();
+    await fabrique?.fermer();
+    await banc.fermer();
+    rmSync(racine, { recursive: true, force: true });
+  }
 });
