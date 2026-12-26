@@ -55,7 +55,7 @@ Quand le domaine est géré par Cloudflare, un **tunnel** (`compose.cloudflare.y
 - **Ce que Cloudflare voit.** Il déchiffre le trafic, mots de passe compris, comme tout frontal qui porte HTTPS. À peser avant toute donnée réelle.
 - L'adresse du visiteur n'est ni lue ni gardée par le studio.
 
-`essai.mjs --cloudflare` rejoue l'essai d'installation dans cette forme, Cloudflare simulé ; le vrai tunnel demande un compte et n'est pas joué par l'intégration continue.
+`essai.mjs --cloudflare` rejoue l'essai d'installation dans cette forme, Cloudflare simulé ; le vrai tunnel demande un compte et n'est pas joué par l'intégration continue. Il a servi à la première mise en ligne, le 26 décembre 2026 (connexion et « Essayer » vérifiés).
 
 ## Réglages
 
