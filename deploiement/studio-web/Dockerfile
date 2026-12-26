@@ -25,7 +25,8 @@ COPY --from=client /client/dist/ clients/web/dist/
 # Composants d'écran, à la version du registre (src/wf-registre.json) : le studio n'appelle aucun CDN.
 ADD --chmod=644 --checksum=sha256:5dbc3fdadb8414bcff71a603675d0dd1c9b4b5118a763fd9a63930159d3d8784 https://raw.githubusercontent.com/ismomh/wf/v0.11.1/lib/wf.js wf/lib/wf.js
 ADD --chmod=644 --checksum=sha256:b487f511b1c7119f396810a51f4ff626b8dd6d0860276d665e454bac8f3394cc https://raw.githubusercontent.com/ismomh/wf/v0.11.1/lib/wf.css wf/lib/wf.css
-RUN chmod -R a+rX wf && mkdir /donnees && chown node:node /donnees && chmod 700 /donnees
+# Le dépôt peut avoir été mis à jour sous un umask strict : le studio, qui n'est pas root, doit lire tous ces fichiers.
+RUN chmod -R a+rX bin src schemas examples clients wf && mkdir /donnees && chown node:node /donnees && chmod 700 /donnees
 ENV NODE_ENV=production DEFAR_STUDIO_DONNEES=/donnees DEFAR_STUDIO_HOTE=0.0.0.0 DEFAR_STUDIO_CATALOGUE=/defar/examples/catalogue DEFAR_WF=/defar/wf
 USER node
 EXPOSE 8780 8781

@@ -8,7 +8,7 @@ if [ $# -ne 2 ] || [ "$2" != --remplacer ] || [ ! -f "$1" ]; then
 fi
 fichier=$(realpath "$1")
 cd "$(dirname "$0")"
-tar -tzf "$fichier" | grep -qx './studio/registre.json' || { echo "ce fichier n'est pas une sauvegarde du studio" >&2; exit 1; }
+tar -tzf "$fichier" | grep -x './studio/registre.json' >/dev/null || { echo "ce fichier n'est pas une sauvegarde du studio" >&2; exit 1; }
 if [ -n "$(docker compose ps -q --status running studio)" ]; then DEFAR_SAUVEGARDES_GARDEES=1000 ./sauvegarder.sh; fi
 docker compose stop studio
 # Extraite à côté puis mise en place : une sauvegarde coupée ne vide pas le studio.
