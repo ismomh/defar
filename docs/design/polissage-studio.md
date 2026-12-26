@@ -9,7 +9,7 @@ Chaque écran est vu avant et après en clair et en sombre à 1360 et 1024 px, e
 | Lot | Écrans | État |
 |---|---|---|
 | 1 | Connexion (et refus), invitation, mot de passe, mes projets, nouveau projet, importer, projet introuvable | fait |
-| 2 | Administration : personnes, projets, limites, assistant, journal, retrait | à faire |
+| 2 | Administration : personnes, projets, limites, assistant, journal, retrait | fait |
 | 3 | Cadre commun (barre, menu), vue d'ensemble, besoin, application, membres, recherche | à faire |
 | 4 | Objets gérés, fiche d'un objet, fonctionnalités et règles, cycles de vie, droits, matrice d'un module, expliquer un droit | à faire |
 | 5 | Écrans, créer un écran, automatismes, documents, reprises, structures, paramètres | à faire |
@@ -21,3 +21,4 @@ Chaque écran est vu avant et après en clair et en sombre à 1360 et 1024 px, e
 Quand un choix était ambigu, l'option la plus discrète a été prise.
 
 - **Lot 1.** Un bouton sans contour, premier de son groupe, aligne son texte sur la colonne ; son fond de survol la déborde. Le titre d'une section de l'import passe à 15 px, la taille `heading` du système. Sur téléphone, toute commande a 44 px de haut.
+- **Lot 2.** Les gestes d'une ligne se rangent à droite du tableau ; les chiffres ont une largeur fixe. Sur téléphone, les cinq onglets se partagent la largeur au lieu de sortir de l'écran.
