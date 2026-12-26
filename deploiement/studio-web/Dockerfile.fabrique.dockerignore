@@ -1,0 +1,16 @@
+*
+!.git/
+!package.json
+!package-lock.json
+!bin/
+!src/
+!schemas/
+!examples/catalogue/
+!examples/gestion-salles/
+!cibles/spring-react/
+!clients/web/
+**/target/
+**/node_modules/
+clients/web/dist/
+**/.defar/
+**/*.log

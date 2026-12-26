@@ -11,11 +11,15 @@ const EXIGES = { lire: 'lecteur', modifier: 'concepteur', publier: 'responsable'
 
 export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXIGES && DROITS.indexOf(droit) >= DROITS.indexOf(EXIGES[acte]);
 
+/** Versions du projet que fait la livraison, et non une publication. */
+export const PHRASES_DE_LIVRAISON = { preparer: 'Version préparée', rouvrir: 'Préparation rouverte', repetition: 'Compte rendu de répétition déposé', service: 'Version mise en service' };
+
 /**
  * Routes de l'API d'un projet : [méthode, chemin, acte, options]. « lire » n'écrit ni le modèle ni le brouillon, même
  * en POST (jouer les scénarios, essayer). `brouillon` : l'acte écrirait dans le projet publié s'il n'y avait pas de
  * brouillon ; la passerelle en ouvre donc un d'abord, et seule la publication change le projet. `version` : l'acte
- * écrit l'archive d'une version livrée, gardée comme une publication, sous cette phrase.
+ * écrit l'archive d'une version livrée, gardée comme une publication, sous cette phrase. `sansFabrique` : avec une
+ * fabrique (fabrications.js), l'archive et le fichier à télécharger se font d'un même geste, et la route est fermée.
  */
 export const ROUTES = [
   ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|saisies|besoin)$/, 'lire'],
@@ -47,7 +51,8 @@ export const ROUTES = [
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
   ['GET', /^\/api\/mise-a-jour$/, 'lire'],
   ['POST', /^\/api\/mise-a-jour\/decider$/, 'modifier'],
-  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir|repetition)$/, 'publier', { version: { preparer: 'Version préparée', rouvrir: 'Préparation rouverte', repetition: 'Compte rendu de répétition déposé' } }],
+  ['POST', /^\/api\/mise-a-jour\/repetition$/, 'publier', { version: { repetition: PHRASES_DE_LIVRAISON.repetition } }],
+  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir)$/, 'publier', { sansFabrique: true, version: PHRASES_DE_LIVRAISON }],
   ['POST', /^\/api\/conversation$/, 'assistant'],
   ['POST', /^\/api\/conversation\/arreter$/, 'modifier'],
 ];

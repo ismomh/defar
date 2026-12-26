@@ -13,13 +13,13 @@ export const RACINE = fileURLToPath(new URL('../..', import.meta.url));
 const portLibre = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 export const compte = (nom) => ({ sub: `sujet-${nom}`, email: `${nom}@exemple.test`, email_verified: true, name: `${nom[0].toUpperCase()}${nom.slice(1)} Exemple` });
 
-export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, organisation = true, ia = null } = {}) {
+export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, organisation = true, ia = null, fabrique = null } = {}) {
   const donnees = mkdtempSync(join(tmpdir(), 'defar-test-studio-web-'));
   const fournisseur = await demarrerFournisseur();
   const [port, portEssai] = [await portLibre(), await portLibre()];
   const config = {
     donnees, adresse: `http://127.0.0.1:${port}`, adresseEssai: `http://localhost:${portEssai}`, hote: '127.0.0.1', port, portEssai,
-    comptes, ia,
+    comptes, ia, fabrique,
     oidc: organisation ? { emetteur: fournisseur.emetteur, client: 'studio', secret: 'secret-d-essai', identifiant: 'email', portee: 'openid profile email' } : null,
     administrateur: 'oumar@exemple.test', catalogue: join(RACINE, 'examples/catalogue'), wf, limites: { ...LIMITES, ...limites },
   };

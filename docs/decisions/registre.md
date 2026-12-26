@@ -458,6 +458,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves :** tests du studio et du Studio Web, cibles du studio à l'échelle tenues.
 
+### DA-38 — Fabriquer et télécharger une application depuis le Studio Web
+- **Statut :** **demandée par Ismaël le 26 déc. 2026**, maquette UX-T **validée** le même jour ; choix de détail **par délégation**, réalisée ([conception](../conception-telechargement.md)).
+- **Contexte :** livrer une application demandait un poste de développeur (Java, Maven, PostgreSQL) ; un membre d'un projet en ligne ne pouvait obtenir que le modèle.
+- **Options :** (a) fabriquer dans le processus du studio ; (b) un service à part, sans réseau, qui échange des fichiers ; (c) un service extérieur d'intégration continue. Pour le fichier : la livraison de production, ou une version d'essai allégée.
+- **Recommandation et raison :** (b) : la fabrique exécute l'application, elle ne doit atteindre ni les secrets ni les autres projets ; (c) sortirait les modèles du serveur. La livraison de production seule, pour qu'un fichier sans bon conforme ne circule jamais.
+- **Conséquences :** une seconde image sur le serveur ; l'historique de la base de la version en service est gardé dans `releases/<version>/migrations/` ; dans un studio qui a une fabrique, « Préparer » et « Rouvrir » disparaissent, compris dans « Fabriquer ». Rien ne change dans le studio local ni dans les applications.
+- **Principes :** aucun n'est modifié.
+- **Preuves :** section 5 de la conception.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

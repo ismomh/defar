@@ -96,7 +96,7 @@ function resultatDe(ligne, numero) {
 }
 
 /** Frise des vérifications d'un bon, ou d'une fabrication en cours (lignes déjà connues). */
-const verifications = (lignes = []) => VERIFICATIONS.map((v, i) => ({ ...v, ...resultatDe(lignes.find((l) => l.rang === i), i) }));
+export const verifications = (lignes = []) => VERIFICATIONS.map((v, i) => ({ ...v, ...resultatDe(lignes.find((l) => l.rang === i), i) }));
 
 /** Échecs de la première vérification manquée : { titre, scenario, detail }. */
 function echecsDe(bon, espace, ecartes) {
@@ -361,6 +361,22 @@ export function creerBons({ racine, catalogue = null, section, etat, publier = (
     for (const nom of readdirSync(dossier)) if (nom.startsWith('projet-') && nom !== `projet-${fiche.id}`) rmSync(join(dossier, nom), { recursive: true, force: true });
   }
 
+  /**
+   * Range un bon rendu par la fabrique du Studio Web pour la cible de production (docs/conception-telechargement.md) :
+   * `source`, le projet tel qu'il a été fabriqué. Rend le bon décrit.
+   */
+  async function recevoir({ bon, id, lance, source }) {
+    if (enCours) await enCours.fin;
+    const copie = join(dossier, `projet-${id}`);
+    await section(() => {
+      copierSansCaches(source, copie);
+      ranger({ format: FORMAT_BON_STUDIO, id, lance, brouillon: null, empreinte: empreinteEspace(ouvrirEspace(copie, { catalogue, tolerant: true })), ...appuis(copie), lues: [], signatures: {}, bon });
+    });
+    erreur = null;
+    publier();
+    return lire().bon;
+  }
+
   /** Change la fiche du bon que montre la page (`id`), dans une section d'écriture ; refusé si ce n'est plus le dernier. */
   const changer = (id, f) => section(() => {
     lu = null;
@@ -406,6 +422,7 @@ export function creerBons({ racine, catalogue = null, section, etat, publier = (
     lire,
     resumer,
     fabriquer,
+    recevoir,
     marquer,
     signer,
     /** Le bon rangé et l'espace qu'il décrit (page exportée, bon détaillé), ou un refus. */
