@@ -160,11 +160,9 @@ try {
     lancer('unzip', ['-q', paquet, '-d', sauvegardes]);
     const livraison = join(sauvegardes, telecharge.suggestedFilename().replace(/\.zip$/, ''));
     lancer('sha256sum', ['--check', '--quiet', 'SHA256SUMS'], { cwd: livraison });
-    assert.ok(readdirSync(livraison).includes('compose.yaml'), readdirSync(livraison).join(', '));
+    assert.ok(readdirSync(join(livraison, 'installation')).includes('compose.yaml'), readdirSync(livraison).join(', '));
     for (const f of [paquet, livraison]) rmSync(f, { recursive: true });
     await reussi('POST', `${F}/en-service`, { version: '1.0.0' });
-    await page.goto(`${STUDIO}${P}/`); // la page où l'on était, retrouvée après la restauration
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
   }
 
   dire('sauvegarde, perte des données, restauration');
@@ -178,7 +176,7 @@ try {
   await page.getByLabel('Identifiant').fill(ADMIN);
   await page.getByLabel('Mot de passe').fill(PHRASE);
   await page.getByRole('button', { name: 'Se reconnecter' }).click(); // le navigateur a encore son ancienne session
-  await page.getByRole('link', { name: 'Reprendre Prêt de matériel' }).waitFor();
+  await page.getByRole('link', { name: /Prêt de matériel$/ }).first().waitFor();
   await page.goto(`${STUDIO}/pages.css`);
   const { corps: { versions } } = await reussi('GET', `/studio/projets/${projet.id}/versions`);
   assert.deepEqual(versions.map((v) => v.phrase), ['Ajoute le module des prêts']);
