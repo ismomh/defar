@@ -119,7 +119,8 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-app wf-heading[level="2"] .wf-heading-title { font: var(--atelier-heading); letter-spacing: 0; }
 .studio-app wf-heading[level="3"] .wf-heading-title { font: var(--atelier-body-strong); font-weight: 600; letter-spacing: 0; }
 .studio-app .wf-btn { min-height: var(--atelier-size-control); padding: var(--atelier-space-1) var(--atelier-space-3); border-radius: var(--atelier-radius-md); border-color: var(--atelier-control-border); font-weight: 500; }
-.studio-app .wf-btn-primary { border-color: var(--atelier-accent); }
+.studio-app a.wf-btn { color: var(--atelier-ink); text-decoration: none; }
+.studio-app .wf-btn-primary, .studio-app a.wf-btn-primary { border-color: var(--atelier-accent); color: var(--atelier-on-accent); }
 .studio-app .wf-btn-secondary { background: var(--atelier-bg); }
 .studio-app .wf-btn-ghost { border-color: transparent; }
 /* Bouton nu en tête d'un groupe de gestes : son texte s'aligne sur la colonne, son fond de survol la déborde. */
@@ -246,7 +247,7 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 
 /* ---- Revue d'une proposition : lignes, points à trancher, aperçu --------------------------------- */
 .studio-revue { display: flex; flex-wrap: wrap; min-height: calc(100vh - var(--atelier-size-header)); }
-.studio-revue-lignes { flex: 0 1 var(--atelier-size-column); min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--atelier-hairline); }
+.studio-revue-lignes { flex: 1 1 var(--atelier-size-column); min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--atelier-hairline); }
 .studio-revue-entete { display: flex; flex-direction: column; gap: 10px; padding: 22px var(--atelier-space-5) 18px; border-bottom: 1px solid var(--atelier-hairline-soft); }
 .studio-revue-entete h1 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
 .studio-revue-entete blockquote { margin: 0; color: var(--atelier-ink-tertiary); }
@@ -330,6 +331,8 @@ body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-
 .studio-fenetre a { pointer-events: none; color: inherit; }
 /* Étiquettes « Réservé à » et « Affiché sous condition » posées sur un composant de l'écran rendu (composant Etiquette :
    un mot en label, sans fond ; le composant conditionné garde sa place, souligné d'un filet en tirets). */
+.studio-app :is(.wf-flow-node, .wf-flow-label).is-active { color: var(--atelier-accent-ink); }
+.studio-app .wf-flow-label { font-size: 11px; }
 defar-etiquette { display: block; margin: 0 0 var(--atelier-space-1); font: var(--atelier-label); color: var(--atelier-ink-secondary); }
 defar-conditionne { display: flex; flex-direction: column; min-width: 0; padding-left: var(--atelier-space-2); border-left: 2px dashed var(--atelier-control-border); }
 .studio-vues > * + * { margin-top: var(--atelier-space-4); }
@@ -822,6 +825,8 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
 .studio-versions li > button[aria-current] { background: var(--atelier-surface-active); }
 .studio-versions li strong { font-weight: 500; }
 .studio-versions .est-reference { color: var(--atelier-link); font-weight: 500; }
+.studio-versions li > button[aria-current] .studio-petit:not(.est-attention, .est-reference) { color: var(--atelier-ink-tertiary); }
+.studio-versions li > button[aria-current] .est-reference { color: var(--atelier-accent-ink); }
 .studio-versions .est-attention.studio-petit { color: var(--atelier-changed); }
 .studio-titre-version { margin: 0 0 2px; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); overflow-wrap: anywhere; }
 .studio-comparer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2) var(--atelier-space-3); font: var(--atelier-body); }
@@ -1207,7 +1212,8 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 .studio-bon-signature p { margin: 0; }
 .studio-bon-signature wf-input { width: 100%; margin: 0; }
 @media (max-width: 1180px) {
-  .studio-bon-sommaire { position: static; height: auto; flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; padding: var(--atelier-space-3); border-right: 0; border-bottom: 1px solid var(--atelier-hairline); }
+  .studio-revue:has(> .studio-bon-sommaire) { align-content: flex-start; background: var(--atelier-surface-detail); }
+  .studio-bon-sommaire { position: static; height: auto; background: var(--atelier-bg); flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; padding: var(--atelier-space-3); border-right: 0; border-bottom: 1px solid var(--atelier-hairline); }
   .studio-bon-sommaire > div { flex: 1 0 100%; padding-bottom: var(--atelier-space-1); }
 }
 @media (max-width: 720px) {
