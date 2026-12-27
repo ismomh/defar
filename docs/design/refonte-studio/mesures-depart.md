@@ -39,7 +39,7 @@ Relevé le 27 décembre 2026 dans le nouveau studio, mêmes règles de compte. L
 
 | Parcours | Avant | Après, 1 360 px | Après, 390 px |
 |---|---|---|---|
-| 1. Projet vide, demande avec un circuit d'approbation, scénario vert | 117 clics, 35 saisies, 40 pages | 73 clics, 17 saisies, 34 pages | |
+| 1. Projet vide, demande avec un circuit d'approbation, scénario vert | 117 clics, 35 saisies, 40 pages | 73 clics, 17 saisies, 33 pages | |
 | 2. Champ obligatoire ajouté et montré sur la fiche | 11 clics | 10 | 11 |
 | 3. Pourquoi une personne ne voit pas un dossier | 5 clics | 5 | 6 |
 | 4. Proposition d'un agent acceptée en partie | 6 clics | 5 | 5 |
