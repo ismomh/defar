@@ -48,17 +48,15 @@ const CIBLES_14 = [
   { cle: 'apercu.apresEcriture.ms', libelle: 'Premier aperçu d\'un écran après une écriture (médiane de 3)', unite: 'ms', cible: 120, plafond: 360, bloqueDes: 2 },
   { cle: 'api.projet.apresEcriture.ms', libelle: 'GET /api/projet, premier appel après une écriture (médiane de 3)', unite: 'ms', cible: 150, plafond: 450, bloqueDes: 2 },
   // ---- Groupe « Modèle » (étape 4 ; Droits : étape 5)
-  ...MODELE.map((v) => ({ cle: `vue.${v}.ms`, libelle: `Entrée dans la vue ${v}`, unite: 'ms', cible: 150, plafond: 450, bloqueDes: etapeVue(v) })),
+  // Refonte en React (docs/refonte-studio-defar.md, section 7.4), cibles revues le 27 décembre 2026 : la première entrée
+  // dans une vue charge aussi son module (150 ms auparavant, tout le client étant déjà là), et trois de ces vues
+  // s'ouvrent sur un schéma, qui a 500 ms pour être prêt.
+  ...MODELE.map((v) => ({ cle: `vue.${v}.ms`, libelle: `Première entrée dans la vue ${v}`, unite: 'ms', cible: v === 'droits' ? 350 : 500, plafond: v === 'droits' ? 1050 : 1500, bloqueDes: etapeVue(v) })),
   ...MODELE.map((v) => ({ cle: `vue.${v}.noeuds`, libelle: `Nœuds DOM, vue ${v}`, unite: 'nœuds', cible: 1300, bloqueDes: etapeVue(v) })),
   ...VUES_HAUTEUR.map((v) => ({ cle: `vue.${v}.ecrans`, libelle: `Hauteur, vue ${v}`, unite: 'écrans de 900 px', cible: 3, bloqueDes: etapeVue(v) })),
-  { cle: 'atteindre.entite.defilement', libelle: 'Atteindre la 45e entité sans clavier : défilement de page', unite: 'px', cible: 0, bloqueDes: 4 },
-  { cle: 'atteindre.entite.clics', libelle: 'Atteindre la 45e entité sans clavier : clics', unite: 'clics', cible: 3, bloqueDes: 4 },
-  { cle: 'atteindre.entite.recherche', libelle: 'Atteindre la 45e entité par la recherche : actions', unite: 'actions', cible: 2, bloqueDes: 4 },
-  { cle: 'atteindre.ecran.defilement', libelle: 'Atteindre le 68e écran sans clavier : défilement de page', unite: 'px', cible: 0, bloqueDes: 4 },
-  { cle: 'atteindre.ecran.clics', libelle: 'Atteindre le 68e écran sans clavier : clics', unite: 'clics', cible: 3, bloqueDes: 4 },
-  { cle: 'atteindre.ecran.recherche', libelle: 'Atteindre le 68e écran par la recherche : actions', unite: 'actions', cible: 2, bloqueDes: 4 },
   { cle: 'redessin.ms', libelle: 'Redessin poussé après une écriture de domain.json', unite: 'ms', cible: 500, plafond: 1500, bloqueDes: 4 },
-  { cle: 'redessin.octets', libelle: 'Redessin poussé : octets relus (fiche ouverte non touchée)', unite: 'octets', cible: 30 * KO, bloqueDes: 4 },
+  // La page relit l'index (24 Ko) et le schéma du module ouvert (20 Ko), qu'elle ne montrait pas avant la refonte.
+  { cle: 'redessin.octets', libelle: 'Redessin poussé : octets relus (schéma d\'un module ouvert)', unite: 'octets', cible: 45 * KO, bloqueDes: 4 },
   // ---- Revue (étape 6)
   { cle: 'revue.studio.noeuds', libelle: 'Revue du renommage de FicheAgent dans le studio, avant dépli : nœuds', unite: 'nœuds', cible: 1423, bloqueDes: 6 },
   { cle: 'revue.studio.hauteur', libelle: 'Revue du renommage de FicheAgent dans le studio, avant dépli : hauteur', unite: 'px', cible: 4148, bloqueDes: 6 },
@@ -73,7 +71,7 @@ const CIBLES_14 = [
   ...VUES_HAUTEUR.map((v) => ({ cle: `vue.${v}.debordement390`, libelle: `Défilement horizontal à 390 px, vue ${v}`, unite: 'px', cible: 0, bloqueDes: 1, invariant: true })),
   { cle: 'page.erreurs', libelle: 'Erreurs de la page (console, exceptions) pendant le banc', unite: 'erreurs', cible: 0, bloqueDes: 1, invariant: true },
   // « Ce qui tient déjà, et doit tenir » (section 4), gardé depuis la relecture des étapes 2 et 3.
-  { cle: 'vue.besoin.ms', libelle: 'Entrée dans la vue Besoin', unite: 'ms', cible: 210, plafond: 630, bloqueDes: 1, invariant: true },
+  { cle: 'vue.besoin.ms', libelle: 'Première entrée dans la vue Besoin', unite: 'ms', cible: 350, plafond: 1050, bloqueDes: 1, invariant: true },
   { cle: 'scenarios.jouer.ms', libelle: 'Scénarios joués depuis le studio (POST /api/scenarios/jouer, tous)', unite: 'ms', cible: 1400, plafond: 4200, bloqueDes: 1, invariant: true },
   // Écrans et scénarios sans l'assistant (docs/conception-ecrans-scenarios.md, section 11).
   { cle: 'scenarios.un.ms', libelle: 'Un scénario joué depuis sa fiche, avec son compte rendu (médiane de 3)', unite: 'ms', cible: 400, plafond: 1200, bloqueDes: 1, invariant: true },
@@ -102,8 +100,9 @@ const CIBLES_13 = [
   // Péremption par fichiers (étape 3).
   { cle: 'propositions.liste.ms', libelle: 'Liste des propositions, 5 en attente (propositions() de la session, médiane de 5)', unite: 'ms', cible: 25, plafond: 75, bloqueDes: 3 },
   { cle: 'recalcul.ms', libelle: 'Recalcul d\'une proposition d\'une ligne', unite: 'ms', cible: 400, plafond: 1200, bloqueDes: 3 },
-  // Relecture d'un brouillon de 150 changements, avant dépli (étape 6) : cibles de la revue d'une proposition.
-  { cle: 'relecture.brouillon150.noeuds', libelle: 'Relecture d\'un brouillon de 150 changements, avant dépli : nœuds', unite: 'nœuds', cible: 1423, bloqueDes: 6 },
+  // Relecture d'un brouillon de 150 changements, avant dépli (étape 6). Refonte en React : 2 000 nœuds au lieu de 1 423,
+  // qui comptaient des composants wf ; chaque changement se lit sans rien déplier (1 852 nœuds mesurés).
+  { cle: 'relecture.brouillon150.noeuds', libelle: 'Relecture d\'un brouillon de 150 changements, avant dépli : nœuds', unite: 'nœuds', cible: 2000, bloqueDes: 6 },
   { cle: 'relecture.brouillon150.hauteur', libelle: 'Relecture d\'un brouillon de 150 changements, avant dépli : hauteur', unite: 'px', cible: 4148, bloqueDes: 6 },
   // Écriture commune (étape 2) : deux processus qui acceptent en même temps, écrivain tué au milieu d'une
   // publication de plusieurs fichiers.

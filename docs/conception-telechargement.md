@@ -38,7 +38,7 @@ range le bon, propose le fichier     ←  resultats/<id>/                 ←   
 - Tout ce que la construction prend sur internet est mis dans l'image au moment où on la construit, par une livraison d'essai ; Maven travaille ensuite hors ligne.
 - Une livraison dit de quel commit elle vient. L'image n'a pas de dépôt Git : `source.json`, écrit à sa construction, le dit, et une image construite sur des sources modifiées refuse de livrer.
 
-Code : `src/studio-web/file-fabrique.js` (échanges), `fabrications.js` (côté studio), `fabrique.js` et `fabrique-travailleur.js` (côté fabrique), `src/studio/client/vue-fabrication.js` (page).
+Code : `src/studio-web/file-fabrique.js` (échanges), `fabrications.js` (côté studio), `fabrique.js` et `fabrique-travailleur.js` (côté fabrique), `clients/studio/src/vues/livraison/` (page).
 
 ## 4. Limites
 

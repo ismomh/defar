@@ -6,7 +6,7 @@ import { Refus } from './registre.js';
 
 const OUVRIER = fileURLToPath(new URL('./ouvrier.js', import.meta.url));
 /** Variables transmises à un processus de projet : aucun secret de la passerelle n'en fait partie. */
-const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot', 'DEFAR_STUDIO_ANCIEN'];
+const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot'];
 export const environnementDUnProjet = (env = process.env) => Object.fromEntries(TRANSMISES.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
 
 /** Essai sans requête depuis ce temps : il cède sa place quand le studio est plein. */

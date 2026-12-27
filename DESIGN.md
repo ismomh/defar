@@ -122,7 +122,7 @@ Des filets, pas d'ombres. Deux exceptions : le bouton actif d'un contrôle segme
 
 ## Components
 
-Décrits un par un dans `docs/design/systeme-atelier/components/`, appliqués par `src/studio/studio.css` et `src/studio-web/pages.css`.
+Décrits un par un dans `docs/design/systeme-atelier/components/`, appliqués par le client du studio (`clients/studio/src/atelier/`) et `src/studio-web/pages.css`.
 
 Le nouveau studio (`clients/studio/`, refonte DA-40) porte ces composants en React : `src/atelier/` pour les composants, `src/gabarits/` pour les quatre gabarits d'écran, `src/schema/` pour le schéma. Sa galerie (`galerie.html`, en développement) les montre tous. Un écran nouveau s'y compose ; il n'ajoute ni couleur ni composant à lui. Un schéma ne montre que ce qui se lit à l'échelle où il est : de loin, les noms seuls ; un choix fait de loin rapproche le dessin.
 

@@ -3,12 +3,10 @@
 // nommé d'après l'élément, étape « Saisies directes » de source « analyste » complétée puis close par toute autre
 // écriture, journal des saisies, annuler et refaire, confirmation à blanc d'une suppression, garde pendant une
 // conversation Proposer, journal joint au message de l'assistant et aux réponses du serveur MCP lancé à part.
-// La partie navigateur (page Brouillon : l'étape de saisies, Annuler et Refaire, Ctrl+Z) est jouée par le job
-// « Studio dans un navigateur » avec DEFAR_NAVIGATEUR=obligatoire.
+// Les parcours : clients/studio/e2e/.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -751,59 +749,3 @@ test('flux : les événements qui suivent une saisie portent son identifiant d\'
   });
 });
 
-// ---- Navigateur ------------------------------------------------------------------------------------
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
-
-test('navigateur : page Brouillon, étape « Saisies directes » avec ses saisies, Annuler, Ctrl+Z et Refaire, sans défilement horizontal', { skip: raison }, async (t) => {
-  const dossier = copie();
-  await avecStudio(dossier, async ({ studio, libelle }) => {
-    assert.equal((await libelle('capacite', 'Places')).status, 200);
-    assert.equal((await libelle('localisation', 'Emplacement')).status, 200);
-    let nav;
-    try { nav = await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
-    try {
-      const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
-      const problemes = [];
-      page.on('pageerror', (e) => problemes.push(e.message));
-      page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-      await page.goto(`${studio.adresse}#/brouillon`);
-      const etape = page.locator('[data-saisies-etape="1"]');
-      await etape.waitFor();
-      assert.match(await page.locator('[data-etapes]').textContent(), /Étape 1 · saisies directes \(2 saisies\)/);
-      assert.match(await page.locator('[data-etapes]').textContent(), /Saisies directes de l'analyste/);
-      assert.equal(await etape.locator('> div').count(), 2);
-      const annuler = page.locator('wf-button[data-action="annuler-saisie"]');
-      assert.match(await annuler.textContent(), /^\s*Annuler la dernière saisie\s*$/);
-      assert.match(await page.locator('[data-geste="annuler-saisie"]').textContent(), /Emplacement/);
-      await annuler.locator('button').click();
-      await page.locator('wf-alert', { hasText: 'Saisie annulée' }).first().waitFor();
-      await page.locator('wf-button[data-action="refaire-saisie"]').waitFor();
-      assert.equal(await page.locator('[data-saisies-etape="1"] .studio-annulee').count(), 1);
-      // Ctrl+Z hors d'un champ : la saisie précédente est annulée à son tour.
-      await page.locator('h2#studio-etapes').click();
-      await page.keyboard.press('Control+z');
-      await page.waitForFunction(() => document.querySelectorAll('[data-saisies-etape="1"] .studio-annulee').length === 2);
-      assert.equal(await page.locator('wf-button[data-action="annuler-saisie"]').count(), 0, 'plus rien à annuler');
-      await page.locator('wf-button[data-action="refaire-saisie"] button').click();
-      await page.waitForFunction(() => document.querySelectorAll('[data-saisies-etape="1"] .studio-annulee').length === 1);
-      const label = lireJson(join(dossierBrouillon(dossier), DOMAINE)).entities.Salle.attributes;
-      assert.deepEqual([label.capacite.label, label.localisation.label === 'Emplacement'], ['Places', false]);
-      // La relecture du brouillon dit l'origine de l'étape.
-      await page.goto(`${studio.adresse}#/brouillon/revue`);
-      await page.locator('[data-etape-saisies]').waitFor();
-      assert.match(await page.locator('[data-etape-saisies]').textContent(), /saisies directes \(2 saisies\).*Saisies directes de l'analyste/);
-      // À 390 px : rien ne déborde sur la page Brouillon.
-      await page.goto(`${studio.adresse}#/brouillon`);
-      await page.locator('[data-saisies-etape="1"]').waitFor();
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(300);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
-      assert.deepEqual(problemes, []);
-    } finally { await nav.close(); }
-  }, { wf: WF });
-});

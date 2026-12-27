@@ -6,8 +6,7 @@
 // moteur simulé active planification puis planifie un job par l'opération du type, dans la même proposition.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -328,17 +327,6 @@ describe('sortie de l\'étape 6 : le moteur simulé active planification puis pl
 const json = (v) => JSON.parse(JSON.stringify(v));
 
 describe('studio : vues et opérations d\'une capacité non activée masquées', () => {
-  const projet = (vues, modules = []) => ({ validation: { erreurs: 0, avertissements: 0 }, modules, vues });
-  const entrees = (p) => json(S.itemsMenu({ projet: p, vue: 'accueil' })).filter((x) => /cycles/.test(x));
-
-  test('menu : « Cycles de vie » masqué sans capacité qui fournit les workflows ni cycle décrit ; gardé s\'il en décrit', () => {
-    assert.deepEqual(entrees(projet({ cycles: false, automatismes: false })), []);
-    assert.deepEqual(entrees(projet({ cycles: true, automatismes: false })), ['[flow]Cycles de vie@#/modele/cycles{0}']);
-    // Un cycle décrit reste visible (le modèle en parle, une anomalie le dit) ; sans « vues », tout est montré.
-    assert.deepEqual(entrees(projet({ cycles: false }, [{ cycles: [{}] }])), ['[flow]Cycles de vie@#/modele/cycles{1}']);
-    assert.deepEqual(entrees(projet(undefined)), ['[flow]Cycles de vie@#/modele/cycles{0}']);
-  });
-
   test('API : capacités, vues et opérations des seules capacités activées ; puis activées par une proposition', async () => {
     const studio = await demarrerStudio(copieSalles(), { catalogue: CATALOGUE });
     const appeler = async (methode, chemin, corps) => {
@@ -403,55 +391,3 @@ describe('studio : choix liés faits ensemble', () => {
 });
 
 // ---------------------------------------------------------------- page du studio (Playwright)
-
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const sansNavigateur = (playwright && existsSync(join(WF, 'lib', 'wf.js'))) || process.env.DEFAR_NAVIGATEUR === 'obligatoire' ? false : `wf (${WF}) ou Playwright absent`;
-
-test('page : carte des capacités, opérations des seules capacités activées, choix liés faits ensemble', { skip: sansNavigateur }, async (t) => {
-  const dossier = copieSalles();
-  const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
-  const p = await session.proposer(PROPOSITION);
-  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
-  let nav;
-  try { nav = await playwright.chromium.launch(); } catch (e) {
-    await studio.fermer();
-    if (process.env.DEFAR_NAVIGATEUR === 'obligatoire') throw e;
-    t.skip(`chromium indisponible : ${e.message}`);
-    return;
-  }
-  try {
-    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
-    const problemes = [];
-    page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-    page.on('pageerror', (e) => problemes.push(e.message));
-    await page.goto(`${studio.adresse}#/modele/application`);
-    const carte = page.locator('[data-section-application="capacites"]');
-    await carte.waitFor();
-    assert.match(await carte.textContent(), /Traitements planifiés.*non activée/s);
-    assert.match(await carte.textContent(), /Notifications.*activée/s);
-    await page.goto(`${studio.adresse}#/nouvelle`);
-    const ops = page.locator('[data-operations-types]');
-    await ops.waitFor();
-    assert.doesNotMatch(await ops.textContent(), /job\.planifier/);
-    assert.match(await ops.textContent(), /Traitements planifiés \(planification\).*activerCapacite/s);
-    // Revue : trois lignes dans le périmètre, sans choix ; écarter l'activation écarte le job, le garder la garde.
-    await page.goto(`${studio.adresse}#/propositions/${p.id}`);
-    await page.locator('wf-segmented[data-decision]').first().waitFor({ timeout: 10000 });
-    const choix = () => page.locator('wf-segmented[data-decision]').evaluateAll((l) => l.map((e) => e.querySelector('.is-active, [aria-checked="true"], [aria-pressed="true"]')?.textContent.trim() ?? null));
-    const choisir = (indice, texte) => page.locator(`wf-segmented[data-decision="${indice}"] button`, { hasText: texte }).click();
-    const attendreChoix = async (attendus) => { for (let i = 0; i < 100 && JSON.stringify(await choix()) !== JSON.stringify(attendus); i += 1) await page.waitForTimeout(50); assert.deepEqual(await choix(), attendus); };
-    assert.deepEqual(await choix(), [null, null, null], 'aucun choix fait d\'avance');
-    assert.match(await page.locator('[data-lien="0"]').textContent(), /Active la capacité « Traitements planifiés », dont se sert une ligne/);
-    assert.match(await page.locator('[data-lien="2"]').textContent(), /Se sert de la capacité « Traitements planifiés »/);
-    await choisir(0, 'Écarter');
-    await attendreChoix(['Écarter', null, 'Écarter']);
-    await choisir(2, 'Garder');
-    await attendreChoix(['Garder', null, 'Garder']);
-    assert.deepEqual(problemes, []);
-  } finally {
-    await nav.close();
-    await studio.fermer();
-  }
-});

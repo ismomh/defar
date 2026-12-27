@@ -354,6 +354,7 @@ test('suivi-achats : sortie déterministe', { skip: sansAchats }, async () => {
 
 let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
+if (playwright && !existsSync(playwright.chromium.executablePath())) playwright = null; // sans son navigateur
 const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js')) && existsSync(join(WF, 'scripts', 'generate.mjs'));
 
 test('dans un navigateur : pages sans erreur, applications wf acceptées par le générateur de wf', { skip: avecNavigateur ? false : `wf (${WF}) ou Playwright absent` }, async () => {

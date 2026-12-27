@@ -3,10 +3,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuSection, MenuTrigger, Header, Modal, ModalOverlay, Popover, Separator } from 'react-aria-components';
 import { Bouton, Bulle, heure, jour, pluriel, BoutonIcone } from '../atelier/base';
-import { ANCIEN } from '../../../../src/studio/refonte.js';
 import { Icone } from '../atelier/Icone';
 import { Confirmation, EtatSaisie } from '../atelier/saisie';
-import { appeler, appelerStudio, CHEMIN, JETON, PROJET_WEB } from '../api/client';
+import { appeler, appelerStudio, PROJET_WEB } from '../api/client';
 import { agirSurLaMain, lectureDe, liaison, message, useWeb } from '../api/etat';
 import { useConversation, useIndex, useProjet, usePropositions } from '../api/requetes';
 import { apresLesSaisies, direEchec, statut } from '../api/saisies';
@@ -75,8 +74,7 @@ function MenuLateral({ apres }: { apres?: () => void }) {
             </ul></section>
         );
       })}
-      {!apres && <button type="button" className="menu-ancien menu-replier" aria-keyshortcuts="Control+\\" onClick={basculerMenu}>Replier le menu</button>}
-      <button type="button" className="menu-ancien" onClick={() => void revenirALAncien()}>Ouvrir l'ancien studio</button>
+      {!apres && <button type="button" className="menu-bas menu-replier" aria-keyshortcuts="Control+\\" onClick={basculerMenu}>Replier le menu</button>}
     </nav>
   );
 }
@@ -175,17 +173,8 @@ export async function essayer() {
     const r = await appeler('POST', '/api/essayer', {});
     if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
     if (onglet) onglet.location.href = r.url;
-    message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet.', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
+    message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
   } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
-}
-
-/** Adresse de l'ancien studio, au même endroit. */
-export const adresseAncien = (ancre = location.hash) => `${CHEMIN}?${new URLSearchParams({ ...(JETON ? { jeton: JETON } : {}), [ANCIEN]: '1' })}${ancre || '#/'}`;
-
-/** Ouvre l'ancien studio sur la même page. */
-async function revenirALAncien() {
-  await apresLesSaisies();
-  location.assign(adresseAncien());
 }
 
 function Onglets({ vue }: { vue: string }) {

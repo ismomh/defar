@@ -240,9 +240,9 @@ Après la bascule (S11), dans cet ordre. Chaque point est utile seul, et celui q
 
 | # | Amélioration | Ce qu'elle apporte | Comment |
 |---|---|---|---|
-| 1 | **Dupliquer une fonctionnalité** | faire le deuxième formulaire à partir du premier, au lieu de tout refaire | objet, cycle, écrans, droits et scénarios repris sous de nouveaux noms, en une proposition à relire. Les membres communs gardent le même nom, ce qui prépare le chantier 22 |
-| 2 | **Faire un scénario depuis l'essai** | montrer un cas au lieu de l'écrire | « Essayer », agir comme une personne, puis « En faire un scénario » : les gestes deviennent des étapes, ce qu'on a vu devient les attentes à confirmer |
-| 3 | **Corriger une anomalie en un clic** | ne plus chercher où agir | prévu au parcours 4 de `docs/studio.md`, jamais fait. Une correction = une opération typée, montrée avant. Seulement quand la bonne réponse est sûre ; sinon, un lien vers le bon champ |
+| 1 | **Dupliquer une fonctionnalité** (fait, 27 décembre 2026 : menu « Actions » de sa fiche) | faire le deuxième formulaire à partir du premier, au lieu de tout refaire | objet, cycle, écrans, droits et scénarios repris sous de nouveaux noms, en une proposition à relire. Les membres communs gardent le même nom, ce qui prépare le chantier 22 |
+| 2 | **Faire un scénario depuis l'essai** (fait, 27 décembre 2026 : « En faire un scénario », dans « Scénarios ») | montrer un cas au lieu de l'écrire | « Essayer », agir comme une personne, puis « En faire un scénario » : les gestes deviennent des étapes, ce qu'on a vu devient les attentes à confirmer |
+| 3 | **Corriger une anomalie en un clic** (fait, 27 décembre 2026 : bouton « Corriger… » de la page « Anomalies ») | ne plus chercher où agir | prévu au parcours 4 de `docs/studio.md`, jamais fait. Une correction = une opération typée, montrée avant. Seulement quand la bonne réponse est sûre ; sinon, un lien vers le bon champ |
 | 4 | **Partir d'un formulaire existant** | décrire une application depuis le document qu'on utilise déjà | un PDF à champs se lit sans IA, l'inventaire des champs existe. Un Word, un ODT ou un scan passe par l'assistant, dans les limites de `docs/usage-ia.md`. Tout ce qui est deviné est une hypothèse |
 | 5 | **Coller un tableau** (Excel ou CSV) | créer des objets et leurs attributs d'un geste | types devinés, montrés comme hypothèses, puis une proposition |
 | 6 | **Dossier de l'application** | faire valider par une direction qui n'ouvrira pas le studio | document à imprimer, calculé depuis le modèle : objets, circuits, droits et règles en phrases, avec les schémas. Daté, avec la version |
@@ -289,7 +289,7 @@ Ils ont coûté cher et ne se voient pas sur une capture :
 | Ajout | Contenu |
 |---|---|
 | `GET /api/modele/schema?vue=…&module=…` | `{ empreinte, noeuds, liens }` pour objets, écrans, automatismes, modules. Le schéma d'impact n'a pas de route : il se dessine de l'« Utilisé par » que la fiche porte déjà |
-| Rendu statique d'un écran | en plus du HTML wf, dans `/api/modele/apercu`, `/api/propositions/<id>/apercu` et `/vues`, `/api/brouillon/apercu` et `/vues` ; l'ancien champ part avec l'ancien client |
+| Rendu statique d'un écran | en plus du HTML wf, dans `/api/modele/apercu`, `/api/propositions/<id>/apercu` et `/vues`, `/api/brouillon/apercu` et `/vues` ; l'ancien champ est parti avec l'ancien client (S10) |
 | Vues métier d'un cycle | états et transitions avant et après **en données**, en plus du texte pour `wf-flow` |
 | Auteur d'une proposition dans l'événement `propositions` du flux | pour nommer l'agent sans relire la liste |
 | `GET /api/scenarios` | `franchit` de chaque scénario et `nonVerifiees` (S7) ; `roles` de chaque personne dans `/api/scenarios/vocabulaire` ; `element` de chaque élément cité par `GET /api/besoin` |
@@ -309,6 +309,8 @@ Celles de `tests/studio-echelle/cibles.js` restent, sauf celles qui comptent des
 | Schéma des objets d'un module de `guichet-epreuve`, prêt à l'emploi | 500 ms |
 | Défilement horizontal à 390, 1024 et 1360 px, hors canevas | 0 |
 | Erreurs d'accessibilité graves (axe), clair et sombre | 0 |
+
+Cibles de `cibles.js` revues le 27 décembre 2026, avec la raison à côté de chacune : la première entrée dans une vue charge aussi son module et trois de ces vues s'ouvrent sur un schéma (500 ms pour objets, cycles et écrans, 350 ms pour les droits, au lieu de 150) ; un redessin relit l'index et le schéma du module ouvert (45 Ko). Les signatures du DOM, qui comparaient deux états de l'ancien client, sont parties avec lui.
 
 Ce sont des propositions. Si une mesure montre qu'une cible est mal choisie, la corriger **en l'écrivant**, jamais en silence.
 
@@ -330,7 +332,7 @@ Un lot, une ou plusieurs PR, `main` toujours livrable. Le nouveau client est ser
 | **S7** Vérifier | besoin, jeu d'essai, scénarios, anomalies | parité ; trajet d'un scénario sur son cycle, et transitions qu'aucun scénario ne franchit |
 | **S8** Changer | assistant, propositions, revue, brouillon, publication, versions ; **schémas avant et après** ; lot D | parité ; toutes les gardes de la revue prouvées |
 | **S9** Livrer et accueil | bon, mise en service, membres, accueil, prochaine étape, **carte du projet** | table de parité entièrement verte |
-| **S10** Bascule | nouveau client par défaut ; ancien gardé un lot ; puis retrait de son code, de ses tests et des champs wf de l'API. La CI garde wf pour les maquettes | la page du studio ne charge plus wf |
+| **S10** Bascule | nouveau client par défaut ; ancien gardé un lot ; puis retrait de son code, de ses tests et des champs wf de l'API. La CI garde wf pour les maquettes | la page du studio ne charge plus wf ; **fait** le 27 décembre 2026 |
 | **S11** Aller plus loin | section 6.2 et schémas de priorité 3 | un par un, chacun utile seul |
 
 **S2 sert de preuve.** À sa fin, comparer avec l'ancien client et corriger la section 4 si elle gêne, avant de l'appliquer partout.

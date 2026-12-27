@@ -30,12 +30,6 @@ const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** Attributs jamais recopiés d'un écran vers le rendu : liens, style, identifiants, ouverture de fenêtres. */
 const ECARTES = new Set(['id', 'class', 'style', 'href', 'target', 'opens', 'closes', 'slot', 'lang', 'hidden', 'link']);
-/**
- * Attributs que wf lit comme une liste d'entrées « Libellé@lien » (barre de navigation, fil d'Ariane, menu,
- * onglets…) : écrits en chaîne, leurs liens sont neutralisés (« @ » → « \@ », que wf affiche comme un @).
- */
-const LISTES = new Set(['items', 'options', 'columns', 'steps', 'series']);
-const sansLiens = (v) => String(v).replace(/(?<!\\)@/g, '\\@');
 const TYPES_SAISIE = {
   integer: 'number', decimal: 'number', amount: 'number', date: 'date', datetime: 'datetime-local', time: 'time',
   email: 'email', phone: 'tel', url: 'url', file: 'file',
@@ -172,8 +166,7 @@ function traduireComposant(n, [nom, corps], ctx) {
       const attrs = {};
       for (const [k, v] of Object.entries(corps)) {
         if (k === 'content' || k === 'slots' || ECARTES.has(k) || AJOUTS_PLATEFORME.includes(k) || !connus.has(k)) continue;
-        if (typeof v === 'string' && LISTES.has(k)) attrs[k] = sansLiens(v);
-        else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') attrs[k] = v;
+        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') attrs[k] = v;
         else if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) attrs[k] = v.map((x) => elementDeListe(x));
       }
       let cible = nom;
@@ -258,32 +251,31 @@ function lecteur(espace) {
 }
 
 /**
- * HTML wf d'une version d'un écran, avec ses pastilles et ses étiquettes. marques : Map nœud → { n, nature, titre }.
+ * HTML simple d'une version d'un écran (wf-statique.js), avec ses pastilles et ses étiquettes. marques : Map nœud → { n, nature, titre }.
  * Rend aussi les conditions de l'écran (rôles et règles de `when`, chacune une fois) pour la légende liée.
  */
-function rendreEcran(espace, fichier, doc, marques, reperes = false, statique = reperes) {
-  const [, module, , id] = RE_ECRAN.exec(fichier);
+function rendreEcran(espace, fichier, doc, marques, reperes = false) {
+  const [, module] = RE_ECRAN.exec(fichier);
   const lire = lecteur(espace);
   const conditions = [];
   const ctx = { L: libelles(lire), lire, module, entite: typeof doc.entity === 'string' ? doc.entity : null, marques, ongletOuvert: null, etiquettes: lecteurEtiquettes(lire), conditions };
   const source = Array.isArray(doc.content) ? doc.content : listeDe(doc.content);
   const contenu = traduireContenu(reperes ? avecReperes(source) : source, ctx) ?? [];
   const problemes = [];
-  const html = serialiser({ device: { type: 'desktop', url: `${module}/${id}`, content: contenu } }, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
-  return { html, problemes, conditions, ...(statique ? { rendu: rendreAvecReperes(contenu) } : {}) };
+  // Écrit une fois en balises wf pour relever ce que le registre ne connaît pas ; seul le HTML simple est rendu.
+  serialiser(contenu, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
+  return { html: rendreAvecReperes(contenu), problemes, conditions };
 }
 
 /** Résumés des changements portant sur l'écran lui-même (titre, entité, rôles…). */
 const proprietesEcran = (changements, fichier) => changements.filter((c) => c.fichier === fichier && c.chemin === '').map((c) => c.resume);
 
 /**
- * Écrans touchés entre deux espaces : pour chacun, le rendu wf avant et après (HTML sûr), les composants
+ * Écrans touchés entre deux espaces : pour chacun, le rendu avant et après (HTML sûr), les composants
  * concernés numérotés comme leurs pastilles, et les changements de l'écran lui-même. Avec `tout` (vues de
- * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran. Avec `statique`,
- * chacun porte aussi ses deux versions en HTML simple (`statique` : { avant, apres }), pour la fenêtre isolée du
- * nouveau client.
+ * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran.
  */
-export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null, reperes = false, statique = false } = {}) {
+export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null, reperes = false } = {}) {
   const fichiers = [...new Set([...avant.fichiers.keys(), ...apres.fichiers.keys()])].filter((f) => RE_ECRAN.test(f) && (!filtre || filtre(f))).sort();
   const resultats = [];
   for (const fichier of fichiers) {
@@ -305,8 +297,8 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false, fil
         if (m.apres && !marquesApres.has(m.apres)) marquesApres.set(m.apres, { n, nature: m.nature, titre });
       }
     }
-    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant, reperes, reperes || statique) : null;
-    const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres, reperes, reperes || statique) : null;
+    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant, reperes) : null;
+    const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres, reperes) : null;
     const L = libelles(lecteurEspace(b ? apres : avant));
     resultats.push({
       fichier,
@@ -319,8 +311,6 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false, fil
       nature,
       avant: ra?.html ?? null,
       apres: rb?.html ?? null,
-      ...(rb?.rendu && !statique ? { rendu: rb.rendu } : {}),
-      ...(statique ? { statique: { avant: ra?.rendu ?? null, apres: rb?.rendu ?? null } } : {}),
       composants,
       // Conditions de l'écran (après, sinon avant) : légende liée sous le rendu, hors de la fenêtre inerte.
       conditions: (rb ?? ra)?.conditions ?? [],

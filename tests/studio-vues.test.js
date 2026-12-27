@@ -22,8 +22,8 @@ const ECRAN = 'modules/reservations/features/valider-reservation/screens/reserva
 const sansMotifs = (ops) => ops.map(({ pourquoi, hypothese, ...o }) => o);
 const espace = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue: CATALOGUE });
 const appliquer = (ops) => appliquerOperations(espace, sansMotifs(ops)).espace;
-/** Contenu d'un wf-marker de numéro n dans un HTML de rendu. */
-const marqueur = (html, n) => new RegExp(`<wf-marker(?: slot="[a-z]+")? n="${n}"[^>]*>([\\s\\S]*?)</wf-marker>`).exec(html);
+/** Nature, puis contenu qui suit la pastille numéro n dans un rendu ; null si elle n'y est pas. */
+const marqueur = (html, n) => new RegExp(`<div class="w-marque est-([a-z]+)"[^>]*><span class="w-numero"[^>]*>${n}</span>([\\s\\S]*)`).exec(html);
 
 describe('vue « écran »', () => {
   const apres = appliquer(OPERATIONS_ECRAN_DROITS);
@@ -38,25 +38,28 @@ describe('vue « écran »', () => {
     assert.deepEqual(e.composants.map((c) => [c.n, c.nature]), [[1, 'modification'], [2, 'suppression'], [3, 'ajout']]);
     assert.match(e.composants[0].resume, /Bouton « Valider » modifié.*« Confirmer »/);
     // Après : le bouton renommé (1) et le champ ajouté (3), rendu d'après le domaine (relation → liste).
-    assert.match(marqueur(e.apres, 1)[0], /class="studio-marque studio-marque-modification"[\s\S]*<wf-button[^>]*primary[^>]*>Confirmer<\/wf-button>/);
-    assert.match(marqueur(e.apres, 3)[1], /<wf-select label="Salle" required><\/wf-select>/);
+    assert.equal(marqueur(e.apres, 1)[1], 'modification');
+    assert.match(marqueur(e.apres, 1)[2], /^<span class="w-bouton est-principal"[^>]*>Confirmer<\/span>/);
+    assert.equal(marqueur(e.apres, 3)[1], 'ajout');
+    assert.match(marqueur(e.apres, 3)[2], /^<div class="w-champ"[^>]*><span class="w-libelle">Salle<span class="w-requis"/);
     assert.equal(marqueur(e.apres, 2), null, 'le champ retiré n\'est pas dans la version après');
     assert.doesNotMatch(e.apres, /Participants/);
     // Avant : le bouton d'origine (1) et le champ retiré (2).
-    assert.match(marqueur(e.avant, 1)[1], />Valider<\/wf-button>/);
-    assert.match(marqueur(e.avant, 2)[0], /studio-marque-suppression[\s\S]*<wf-input label="Participants" type="number">/);
+    assert.match(marqueur(e.avant, 1)[2], /^<span class="w-bouton est-principal"[^>]*>Valider<\/span>/);
+    assert.equal(marqueur(e.avant, 2)[1], 'suppression');
+    assert.match(marqueur(e.avant, 2)[2], /^<div class="w-champ"[^>]*><span class="w-libelle">Participants<\/span>/);
     assert.equal(marqueur(e.avant, 3), null);
     assert.equal(e.problemes, undefined, 'seuls des composants et attributs du registre wf');
   });
 
-  test('rendu tel qu\'écrit : ajouts de la plateforme traduits en composants wf, libellés du domaine', () => {
-    assert.match(e.apres, /^<wf-device type="desktop" url="reservations\/reservation-validation">/);
+  test('rendu tel qu\'écrit : ajouts de la plateforme traduits, libellés du domaine, boutons du pied d\'une carte', () => {
     // Colonnes du tableau d'après le domaine, y compris à travers une relation vers le catalogue (rh-socle:Agent).
-    assert.match(e.apres, /<wf-table selectable empty="Aucune réservation à valider" columns="Objet\|Salle\|Début\|Demandeur"><\/wf-table>/);
-    assert.match(e.apres, /<wf-input label="Début" required type="datetime-local"><\/wf-input>/);
-    assert.match(e.apres, /<wf-input label="Commentaire" rows="3" hint="Obligatoire en cas de rejet"><\/wf-input>/);
-    assert.match(e.apres, /<wf-button slot="footer" danger>Rejeter<\/wf-button>/);
-    for (const attribut of ['bind=', 'transition=', 'filter=', 'sort=', '<wf-field', 'roles=']) assert.ok(!e.apres.includes(attribut), attribut);
+    assert.match(e.apres, /<th scope="col">Objet<\/th><th scope="col">Salle<\/th><th scope="col">Début<\/th><th scope="col">Demandeur<\/th>/);
+    assert.match(e.apres, /Aucune réservation à valider/);
+    assert.match(e.apres, /<span class="w-libelle">Début<span class="w-requis" aria-label="obligatoire"> \*<\/span><\/span>/);
+    assert.match(e.apres, /<span class="w-libelle">Commentaire<\/span><div class="w-controle w-zone">&nbsp;<\/div><span class="w-aide">Obligatoire en cas de rejet<\/span>/);
+    assert.match(e.apres, /<div class="w-actions"><span class="w-bouton est-danger"[^>]*>Rejeter<\/span>/);
+    for (const attribut of ['bind=', 'transition=', 'filter=', 'sort=', '<wf-', 'roles=']) assert.ok(!e.apres.includes(attribut), attribut);
   });
 
   test('un changement dans un onglet fermé l\'ouvre ; fenêtre fermée montrée comme une carte', () => {
@@ -70,10 +73,10 @@ describe('vue « écran »', () => {
     doc.content[0].tabs.content[1].tab.content.push({ field: { bind: 'participants' } });
     const [r] = rendusEcrans(a, b);
     assert.deepEqual(r.composants.map((c) => c.nature), ['ajout']);
-    assert.match(r.apres, /<wf-tab label="Général">/);
-    assert.match(r.apres, /<wf-tab label="Suite" active>/);
-    assert.match(r.avant, /<wf-tab label="Général" active>/, 'sans changement dans un onglet, l\'onglet actif reste celui de l\'écran');
-    assert.match(r.apres, /<wf-card title="Rejet \(fenêtre\)">/);
+    assert.match(r.apres, /<span class="w-onglet"[^>]*>Général</);
+    assert.match(r.apres, /<span class="w-onglet est-actif"[^>]*>Suite</);
+    assert.match(r.avant, /<span class="w-onglet est-actif"[^>]*>Général</, 'sans changement dans un onglet, l\'onglet actif reste celui de l\'écran');
+    assert.match(r.apres, /<p class="w-carte-titre">Rejet \(fenêtre\)<\/p>/);
     assert.doesNotMatch(r.apres, /closed|id="rejet"/);
   });
 
@@ -89,11 +92,11 @@ describe('vue « écran »', () => {
     ] });
     const [r] = rendusEcrans(a, b);
     assert.ok(!/<script|<img|<b>|javascript:|onclick|style=|opens=/.test(r.apres), r.apres);
-    assert.match(r.apres, /title="&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;"/);
+    assert.match(r.apres, /<p class="w-titre-texte">&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/p>/);
     assert.match(r.apres, /&lt;img src=x onerror=alert\(2\)&gt;/);
-    assert.match(r.apres, /<wf-placeholder label="Composant app-inconnu"><\/wf-placeholder>/);
-    assert.match(r.apres, /<wf-input label="inconnu \(attribut inconnu\)" readonly><\/wf-input>/);
-    assert.match(r.apres, /label="&lt;b&gt;gras&lt;\/b&gt;"/);
+    assert.match(r.apres, /<div class="w-cadre">Composant app-inconnu<\/div>/);
+    assert.match(r.apres, /<span class="w-libelle">inconnu \(attribut inconnu\)<\/span><div class="w-controle est-lecture">/);
+    assert.match(r.apres, /<span class="w-libelle">&lt;b&gt;gras&lt;\/b&gt;/);
     assert.equal(r.problemes, undefined);
   });
 
@@ -104,7 +107,7 @@ describe('vue « écran »', () => {
     const r = rendusEcrans(espace, b);
     assert.deepEqual(r.map((x) => [x.ecran, x.nature, Boolean(x.avant), Boolean(x.apres), x.composants.length]), [
       ['nouvel-ecran', 'ajout', false, true, 0], ['reservation-validation', 'suppression', true, false, 0]]);
-    assert.match(r[0].apres, /<wf-input label="Nom" required/);
+    assert.match(r[0].apres, /<span class="w-libelle">Nom<span class="w-requis"/);
   });
 });
 

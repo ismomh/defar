@@ -7,6 +7,7 @@ import { Formulaire } from '../../atelier/saisie';
 import { SelonFiche } from '../../gabarits';
 import { libelleEtat } from '../../metier/cycles';
 import { cheminVers, elementScenario, identifiant, quiPeut } from '../../metier/scenarios';
+import { DepuisEssai, DepuisMonEssai } from './DepuisEssai';
 import { useScenarios, useVocabulaire, type Vocabulaire } from './commun';
 import { ChampsEtape, decrire, erreursDe, type Lues } from './Etape';
 import { SansPersonne } from './Jouer';
@@ -14,7 +15,7 @@ import { SansPersonne } from './Jouer';
 const AMORCES = [['Parcours nominal', 'Tout se passe comme prévu'], ['Refus', 'L\'application dit non, et pourquoi'], ['Personne sans droit', 'Quelqu\'un essaie ce qui ne lui est pas permis']] as const;
 const SUITE = 'suite_';
 
-export function Creation({ module, fonctionnalite, transition }: { module: string; fonctionnalite: string; transition: string | null }) {
+export function Creation({ module, fonctionnalite, transition, essai }: { module: string; fonctionnalite: string; transition: string | null; essai: boolean }) {
   const [cycle, nom] = transition?.split('/') ?? [];
   const element = { sorte: 'fonctionnalite', module, nom: fonctionnalite };
   const fiche = useFiche(element);
@@ -23,9 +24,10 @@ export function Creation({ module, fonctionnalite, transition }: { module: strin
   return (
     <SelonFiche requete={fiche} retour="#/modele/scenarios">{(f) => (
       <article className="fiche" aria-labelledby="titre-fiche">
-        <header className="fiche-tete"><a className="fiche-retour" href="#/modele/scenarios">Scénarios</a><p className="aide">{f.label}</p><h2 id="titre-fiche" tabIndex={-1}>Écrire un scénario</h2></header>
-        <SelonFiche requete={vocabulaire}>{(voc) => (!voc.personas.length ? <SansPersonne />
-          : cycle ? <SelonFiche requete={duCycle}>{(c) => <Ecrire element={element} voc={voc} cycle={c} transition={nom!} />}</SelonFiche> : <Ecrire element={element} voc={voc} />)}</SelonFiche>
+        <header className="fiche-tete"><a className="fiche-retour" href="#/modele/scenarios">Scénarios</a><p className="aide">{f.label}</p><h2 id="titre-fiche" tabIndex={-1}>{essai ? 'Faire un scénario de votre essai' : 'Écrire un scénario'}</h2></header>
+        {!essai && !cycle && <div className="alertes-fiche"><DepuisMonEssai ici={{ module, fonctionnalite }} /></div>}
+        {essai ? <DepuisEssai element={element} depart="#/modele/scenarios" /> : <SelonFiche requete={vocabulaire}>{(voc) => (!voc.personas.length ? <SansPersonne />
+          : cycle ? <SelonFiche requete={duCycle}>{(c) => <Ecrire element={element} voc={voc} cycle={c} transition={nom!} />}</SelonFiche> : <Ecrire element={element} voc={voc} />)}</SelonFiche>}
       </article>
     )}</SelonFiche>
   );

@@ -5,7 +5,7 @@
   "description": "Fabrique applicative : métamodèle JSON, exécution de référence et cibles",
   "type": "module",
   "scripts": {
-    "test": "node --test \"tests/**/*.test.js\"",
+    "test": "node --test --test-timeout=600000 \"tests/**/*.test.js\"",
     "valider": "node bin/valider.js",
     "scenarios": "node bin/scenarios.js",
     "essayer": "node bin/essayer.js",

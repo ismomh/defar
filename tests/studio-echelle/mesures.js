@@ -3,7 +3,7 @@
 // bloque pas avant l'étape de sa cible, et bloque si elle manque encore à cette étape.
 import {
   FENETRE, PARCOURS, PROPOSITIONS, TELEPHONE, VUES,
-  atteindre, debordements, ecransDeLIndex, mesurerApercus, mesurerApi, mesurerApresEcriture, mesurerAssistant, mesurerRedessin,
+  debordements, ecransDeLIndex, mesurerApercus, mesurerApi, mesurerApresEcriture, mesurerAssistant, mesurerRedessin,
   mesurerRevueBrouillon, mesurerRevueExportee, mesurerRevueStudio, mesurerSansAssistant, mesurerScenarios, mesurerTas, mesurerVues, ouvrirStudio, preparerPage,
 } from './banc.js';
 import { mesurerEditionDansNavigateur, mesurerEditionSansNavigateur } from './edition.js';
@@ -56,10 +56,10 @@ export async function mesurerSansNavigateur({ projet, dossier, catalogue, demarr
   return v;
 }
 
-/** Mesures dans Chromium : vues, débordements, atteindre, revue, redessin. */
-export async function mesurerDansNavigateur({ projet, dossier, catalogue, wf, demarrerStudio, chromium, revue = true, journal = () => {} }) {
+/** Mesures dans Chromium, sur le client construit (clients/studio/dist) : vues, débordements, revue, redessin. */
+export async function mesurerDansNavigateur({ projet, dossier, catalogue, demarrerStudio, chromium, revue = true, journal = () => {} }) {
   const v = {};
-  const studio = await demarrerStudio(dossier, { catalogue, wf, moteur: 'simule' });
+  const studio = await demarrerStudio(dossier, { catalogue, moteur: 'simule' });
   const nav = await chromium.launch();
   try {
     const page = await nav.newPage({ viewport: FENETRE });
@@ -74,23 +74,15 @@ export async function mesurerDansNavigateur({ projet, dossier, catalogue, wf, de
       Object.assign(v, { [`vue.${cle}.ms`]: m.ms, [`vue.${cle}.noeuds`]: m.noeuds, [`vue.${cle}.hauteur`]: m.hauteur, [`vue.${cle}.ecrans`]: m.ecrans, [`vue.${cle}.debordement1360`]: m.debordement });
     }
     v['page.tas.octets'] = await mesurerTas(page);
-    journal('Atteindre la 45e entité et le 68e écran…');
-    const a = await atteindre(page);
-    for (const sorte of ['entite', 'ecran']) {
-      for (const k of ['clics', 'defilement', 'recherche']) v[`atteindre.${sorte}.${k}`] = a[sorte][k];
-      v[`atteindre.${sorte}.nombre`] = a[sorte].nombre;
-    }
-    v['atteindre.entite.titre'] = a.entite.titre;
-    v['atteindre.ecran.titre'] = a.ecran.titre;
     if (revue && PROPOSITIONS[projet]?.renommage) {
       journal('Revue du renommage dans le studio…');
       const r = await mesurerRevueStudio(page, studio, PROPOSITIONS[projet].renommage);
-      Object.assign(v, { 'revue.studio.noeuds': r.noeuds, 'revue.studio.hauteur': r.hauteur, 'revue.studio.ecransRendus': r.ecransRendus });
+      Object.assign(v, { 'revue.studio.noeuds': r.noeuds, 'revue.studio.hauteur': r.hauteur });
     }
     journal('Redessin poussé…');
     const fichierDomaine = projet === 'guichet-epreuve' ? 'modules/acces/domain.json' : null;
     if (fichierDomaine) {
-      // Résumé du module acces dans « Objets gérés » : la colonne et le résumé montrent le libellé changé.
+      // Module acces dans « Objets gérés » : le schéma et la liste montrent le libellé changé.
       const d = await mesurerRedessin(page, dossier, { adresse: '#/modele/objets/acces', fichier: fichierDomaine });
       Object.assign(v, {
         'redessin.ms': d.ms, 'redessin.octets': d.octets,

@@ -1,9 +1,10 @@
-// « Anomalies » : ce que le contrôle du modèle signale, les erreurs d'abord ; chacune mène à l'élément concerné. Les
-// filtres sont dans l'adresse, qui se partage.
+// « Anomalies » : ce que le contrôle du modèle signale, les erreurs d'abord ; chacune mène à l'élément concerné, ou se
+// corrige d'un clic quand la réponse est sûre. Les filtres sont dans l'adresse, qui se partage.
 import { useAnomalies, useIndex } from '../../api/requetes';
 import type { Anomalie } from '../../api/types';
-import { Marque, pluriel, Silhouette, Vide } from '../../atelier/base';
+import { Bouton, Marque, pluriel, Silhouette, Vide } from '../../atelier/base';
 import { ChampChoix } from '../../atelier/champs';
+import { confirmer, useLecture } from '../../atelier/saisie';
 import { aller, useRoute } from '../../cadre/route';
 import { Page } from '../../gabarits';
 import { LienElement } from '../../metier/Liens';
@@ -39,6 +40,12 @@ export default function Anomalies() {
   );
 }
 
+/** Correction sûre : son effet est montré, calculé à blanc, avant d'être écrit dans le brouillon. */
+function Corriger({ phrase, element, operations }: NonNullable<Anomalie['correction']>) {
+  const fermee = useLecture();
+  return <Bouton empeche={fermee} onPress={() => void confirmer({ titre: 'Corriger cette anomalie', note: phrase, verbe: 'Corriger', danger: false, sansUtilise: true, element, op: { operations } })}>Corriger…</Bouton>;
+}
+
 export const Une = ({ a }: { a: Anomalie }) => (
   <li>
     <Marque ton={a.gravite === 'erreur' ? 'retire' : 'modifie'}>{a.gravite === 'erreur' ? 'Erreur' : 'À regarder'}</Marque>
@@ -47,5 +54,6 @@ export const Une = ({ a }: { a: Anomalie }) => (
       <p className="aide">{a.element ? <LienElement element={a.element}>{a.lieu ?? 'Ouvrir l\'élément'}</LienElement> : a.lieu}</p>
       <details className="technique"><summary>Détail technique</summary><p><code>{[a.fichier, a.chemin].filter(Boolean).join(' ')}</code></p><p>Code : <code>{a.code}</code></p></details>
     </div>
+    {a.correction && <Corriger {...a.correction} />}
   </li>
 );

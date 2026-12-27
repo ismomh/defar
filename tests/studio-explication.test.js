@@ -1,11 +1,10 @@
 // « Expliquer un droit » (maquette UX-B, docs/design/maquettes/UX-A-B-C-L5 ; docs/studio.md, « Expliquer un droit ») :
 // le raisonnement étape par étape tombe toujours sur la réponse du moteur de référence, pour chaque personne, objet,
-// action et enregistrement des projets d'exemple ; réponses connues, états particuliers, route ; dans Chromium (job
-// « Studio dans un navigateur »), le parcours depuis la matrice, à 1 440 et 390 px.
+// action et enregistrement des projets d'exemple ; réponses connues, états particuliers, route.
+// Les parcours : clients/studio/e2e/.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,56 +104,3 @@ test('la route : réponse, modèle invalide, jeu d\'essai absent', async () => {
   assert.equal((await lire(sans)).indisponible, 'essai');
 });
 
-// ---- Navigateur ---------------------------------------------------------------------------------------------------
-
-const EXIGE = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* pas de navigateur */ }
-const cheminWf = [process.env.DEFAR_WF, join(racine, '..', 'wf')].find((c) => c && existsSync(join(c, 'lib/wf.js')));
-const raison = !playwright ? 'Playwright absent' : !cheminWf ? 'clone de wf absent' : null;
-if (raison && EXIGE) test('navigateur obligatoire', () => assert.fail(raison));
-
-test('navigateur : de la matrice à l\'explication, le focus gardé, sans débordement', { skip: EXIGE ? false : raison ?? false, timeout: 120_000 }, async () => {
-  const studio = await demarrerStudio(copie('epreuve-cloisonnement', 'navigateur'), { catalogue: CATALOGUE, moteur: 'simule', wf: cheminWf });
-  const navigateur = await playwright.chromium.launch();
-  try {
-    const page = await navigateur.newPage({ viewport: { width: 1440, height: 1000 } });
-    const erreurs = [];
-    page.on('pageerror', (e) => erreurs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
-    await page.goto(`${studio.adresse}#/modele/droits/acces`);
-    await page.locator('.studio-expliquer').first().click();
-    const reponse = page.locator('[data-explication-reponse]');
-    await reponse.waitFor();
-    const choisir = async (cle, texte) => {
-      const liste = page.locator(`[data-explication-choix="${cle}"] select`);
-      const index = await liste.locator('option').evaluateAll((os, t) => os.findIndex((o) => o.textContent.includes(t)), texte);
-      await liste.focus();
-      await liste.selectOption({ index });
-      await page.waitForFunction(([c, t]) => document.querySelector(`[data-explication-choix="${c}"] select`)?.selectedOptions[0]?.textContent.includes(t), [cle, texte]);
-      // La page redessinée avec la réponse marque le choix d'une étoile : avant elle, les autres listes sont encore les anciennes.
-      await page.waitForFunction(([c, t]) => document.querySelector(`[data-explication-choix="${c}"]`)?.getAttribute('options').split('|').some((o) => o.startsWith('*') && o.includes(t)), [cle, texte]);
-      await page.waitForFunction((c) => document.activeElement?.closest('[data-explication-choix]')?.dataset.explicationChoix === c, cle);
-    };
-    await choisir('personne', 'Yann');
-    await choisir('objet', 'Équipement');
-    await choisir('action', 'Modifier');
-    await choisir('enregistrement', 'Radio');
-    await page.locator('[data-explication-reponse="non"]').waitFor();
-    assert.match(await reponse.innerText(), /Non, la structure est hors de sa portée/);
-    assert.equal(await page.locator('[data-etape="portee"]').getAttribute('data-etat'), 'non');
-    // La question tient dans l'adresse : rechargée, la page donne la même réponse.
-    await page.reload();
-    await page.locator('[data-explication-reponse="non"]').waitFor();
-    await page.locator('[data-explication-qui] a', { hasText: 'Zoé' }).click();
-    await page.locator('[data-explication-reponse="oui"]').waitFor();
-    await choisir('action', 'Créer');
-    assert.equal(await page.locator('[data-explication-choix="structure"]').count(), 1);
-    assert.equal(await page.locator('[data-explication-choix="enregistrement"]').count(), 0);
-    for (const largeur of [1440, 390]) {
-      await page.setViewportSize({ width: largeur, height: 900 });
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `débordement à ${largeur} px`);
-    }
-    assert.deepEqual(erreurs, []);
-  } finally { await navigateur.close(); await studio.fermer(); }
-});

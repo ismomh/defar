@@ -1,11 +1,10 @@
-// Studio Web : demander la publication, publier, versions (docs/design/maquettes/UX-E/). Côté serveur, puis un parcours à
-// deux personnes dans un navigateur. Personnes et projets fictifs.
+// Studio Web : demander la publication, publier, versions (docs/design/maquettes/UX-E/). Côté serveur. Personnes et
+// projets fictifs. Le parcours à deux : clients/studio/e2e/cadre-web.spec.ts et tests/studio-nouveau-web.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renommagesRepris } from '../src/assistant/brouillon.js';
-import { creerComptes } from '../src/studio-web/comptes.js';
 import { auteursDuBrouillon } from '../src/studio-web/publications.js';
 import { ouvrirBanc } from './studio-web/banc.js';
 
@@ -107,106 +106,3 @@ test('demander, publier, règle « une autre personne », mention d\'échec et c
   } finally { await banc.fermer(); }
 });
 
-const wf = process.env.DEFAR_WF;
-let chromium = null;
-try { ({ chromium } = (await import('playwright')).default ?? await import('playwright')); } catch { /* absent : test sauté */ }
-const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-
-test('dans deux navigateurs : demander, relire et publier, comparer, exporter, repartir', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true });
-  const navigateur = await chromium.launch();
-  const erreurs = [];
-  try {
-    for (const n of ['awa', 'moussa']) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom: NOMS[n] });
-    await banc.installer('gestion-salles', { awa: 'concepteur', moussa: 'responsable' });
-    const adresse = `${banc.config.adresse}/p/gestion-salles/`;
-    const [a, m] = await Promise.all(['awa', 'moussa'].map(async (nom) => {
-      const page = await (await navigateur.newContext()).newPage();
-      page.setDefaultTimeout(15000);
-      page.on('pageerror', (e) => erreurs.push(e.message));
-      await page.goto(`${banc.config.adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe(nom)).secret}`);
-      for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
-      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
-      await page.goto(adresse);
-      await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
-      return page;
-    }));
-    const phrase = (p) => p.getByLabel('Ce que cette version apporte, en une phrase (obligatoire)');
-
-    // Awa modifie, puis demande : sans phrase, la page le dit et rend le champ.
-    await a.goto(`${adresse}#/modele/objets/reservations/Salle`);
-    const champ = a.locator('[data-modele-detail] textarea').first();
-    await champ.fill('Salle du siège.');
-    const enregistree = a.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
-    await champ.blur();
-    await enregistree;
-    await a.goto(`${adresse}#/brouillon`);
-    await a.getByRole('link', { name: 'Demander la publication…' }).click();
-    await a.getByRole('heading', { name: 'Demander la publication' }).waitFor();
-    await a.getByText('Tous les scénarios réussis').waitFor();
-    await a.getByRole('button', { name: 'Demander la publication' }).click();
-    await a.getByText('Écrivez une phrase').waitFor();
-    assert.equal(await a.evaluate(() => document.activeElement.id), 'publier-phrase');
-    await a.keyboard.type('Décrit la salle');
-    assert.equal(await phrase(a).inputValue(), 'Décrit la salle', 'la faute disparaît sans gêner la frappe');
-    assert.equal(await a.getByText('Écrivez une phrase').count(), 0);
-    await a.getByRole('button', { name: 'Demander la publication' }).click();
-    await a.getByRole('heading', { name: 'Publication demandée' }).waitFor();
-
-    // Moussa l'apprend sans recharger, sur la vue d'ensemble ; l'accueil le dit aussi. Prendre la main ne lui est pas proposé.
-    await m.getByRole('link', { name: /Awa Exemple demande la publication/ }).waitFor();
-    assert.equal(await m.locator('.studio-avis').count(), 0);
-    const accueil = await m.context().newPage();
-    await accueil.goto(banc.config.adresse);
-    await accueil.getByRole('link', { name: 'Relire et publier' }).waitFor();
-    await accueil.close();
-    await m.getByRole('link', { name: /Awa Exemple demande la publication/ }).click();
-    await m.getByText('Proposée par Awa Exemple, vous pouvez la changer.').waitFor();
-    assert.equal(await phrase(m).inputValue(), 'Décrit la salle');
-
-    // Publier se confirme ; Échap revient au bouton ; la phrase changée ferme la confirmation.
-    await m.getByRole('button', { name: 'Publier…' }).click();
-    await m.getByRole('alertdialog', { name: 'Publier « Décrit la salle » ?' }).waitFor();
-    assert.equal(await m.evaluate(() => document.activeElement.dataset.publication), 'publier');
-    await m.keyboard.press('Escape');
-    assert.equal(await m.evaluate(() => document.activeElement.dataset.publication), 'demander');
-    await m.keyboard.press('Enter');
-    await phrase(m).press('End');
-    await m.keyboard.type(' du siège');
-    assert.equal(await m.getByRole('alertdialog').count(), 0);
-    await m.getByRole('button', { name: 'Publier…' }).click();
-    await m.getByRole('button', { name: 'Publier la version' }).click();
-    await m.getByText('Version publiée').waitFor();
-    await m.getByRole('heading', { name: 'Décrit la salle du siège' }).waitFor();
-    await m.locator('.studio-versions .studio-puces li').first().waitFor();
-
-    // Awa voit la version neuve ; repartir est réservé au responsable, et la raison est dite.
-    await a.goto(`${adresse}#/versions`);
-    await a.getByRole('button', { name: /Décrit la salle du siège.*Version de référence/ }).waitFor();
-    await a.getByText('c\'est réservé aux responsables du projet').waitFor();
-
-    // Exporter, puis repartir de la version de départ : un brouillon s'ouvre, et la comparaison au brouillon est offerte.
-    const [fichier] = await Promise.all([m.waitForEvent('download'), m.getByRole('button', { name: 'Exporter' }).click()]);
-    assert.match(fichier.suggestedFilename(), /^gestion-salles-\d{4}-\d\d-\d\d\.zip$/);
-    await m.getByText(`Fichier « ${fichier.suggestedFilename()} » préparé.`).waitFor();
-    await m.getByRole('button', { name: /Version de départ/ }).click();
-    await m.getByRole('button', { name: 'Repartir de cette version…' }).click();
-    await m.getByRole('button', { name: 'Ouvrir le brouillon' }).click();
-    await m.getByText('Brouillon ouvert').waitFor();
-    await m.goto(`${adresse}#/versions`);
-    await m.getByRole('button', { name: 'Repartir de cette version…', disabled: true }).waitFor();
-    await m.getByLabel('par rapport à').selectOption('brouillon');
-    await m.locator('.studio-versions .studio-puces li').first().waitFor();
-
-    for (const [page, largeur] of [[m, 390], [m, 900]]) {
-      await page.setViewportSize({ width: largeur, height: 844 });
-      for (const ancre of ['#/versions', '#/publier']) {
-        await page.goto(adresse + ancre);
-        await page.locator('.studio-versions, .studio-controles').first().waitFor();
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${ancre} ne dépasse pas à ${largeur} px`);
-      }
-    }
-    assert.deepEqual(erreurs, []);
-  } finally { await navigateur.close(); await banc.fermer(); }
-});

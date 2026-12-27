@@ -291,6 +291,7 @@
 .attentes.est-non-joue > li:not(:first-child) .marque { visibility: hidden; }
 .obtenu { display: block; color: var(--removed); }
 .echec-etape { display: grid; gap: var(--space-2); }
+.constats-geste { display: grid; gap: var(--space-2); padding-left: 26px; }
 .groupe-etape { display: grid; gap: var(--space-2); }
 .amorces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); }
 .amorces button { display: grid; gap: 2px; text-align: left; padding: var(--space-2) var(--space-3); border: 1px solid var(--field-border); border-radius: var(--radius-lg); }
@@ -315,7 +316,8 @@
 /* Anomalies et besoin : des lignes qui se lisent d'un trait, ce qui manque d'abord. */
 .filtres { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-3); }
 .filtres > a { padding: 8px 0; }
-.anomalies > li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); align-items: start; }
+.anomalies > li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; justify-items: start; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); align-items: start; }
+.anomalies > li > div { width: 100%; }
 .anomalies code { overflow-wrap: anywhere; }
 .technique { color: var(--ink-secondary); font: var(--type-caption); margin-top: 4px; }
 .technique summary { cursor: pointer; width: fit-content; }
@@ -457,3 +459,13 @@
 .deux-colonnes > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-3); padding: 6px 0; border-bottom: 1px solid var(--hairline-soft); }
 .deux-colonnes dt { color: var(--ink-secondary); }
 @media (max-width: 720px) { .prochaine { grid-template-columns: minmax(0, 1fr); justify-items: start; padding: var(--space-4); } }
+
+/* Copie d'une fonctionnalité : ce qui sera repris, puis ce qui ne le sera pas. */
+.copie { display: grid; gap: var(--space-4); }
+.copie-repris { display: grid; gap: var(--space-2); margin: 0; }
+.copie-repris > div { display: grid; grid-template-columns: 9rem 1fr; gap: var(--space-3); }
+.copie-repris dt { color: var(--ink-secondary); }
+.copie-repris dd { margin: 0; overflow-wrap: anywhere; }
+.copie-autres { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.copie-autres legend { padding: 0; margin-bottom: var(--space-2); }
+@media (max-width: 720px) { .copie-repris > div { grid-template-columns: 1fr; gap: 0; } }

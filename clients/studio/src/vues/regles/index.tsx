@@ -10,6 +10,7 @@ import { useMagasin } from '../../magasin';
 import { nomEnTirets } from '../../metier/noms';
 import { Fenetres as FenetresCycles } from '../cycles/Formulaires';
 import { fenetre, fermerFenetre } from './commun';
+import { Dupliquer } from './Dupliquer';
 import { AjouterAuMenu, FicheFonctionnalite } from './Fonctionnalite';
 import { FicheRegle } from './Regle';
 
@@ -38,8 +39,10 @@ function Fenetres() {
   const requete = useFiche(o?.sorte === 'menu' ? o.fonctionnalite : null);
   if (!o) return null;
   return (
-    <Fenetre titre={o.sorte === 'menu' ? 'Ajouter une entrée de menu' : 'Créer une fonctionnalité'} fermer={fermerFenetre}>
-      {o.sorte === 'menu' ? <SelonFiche frais requete={requete}>{(f) => <AjouterAuMenu f={f} />}</SelonFiche> : <CreerFonctionnalite module={o.module} />}
+    <Fenetre titre={{ menu: 'Ajouter une entrée de menu', dupliquer: 'Dupliquer une fonctionnalité', fonctionnalite: 'Créer une fonctionnalité' }[o.sorte]} fermer={fermerFenetre}>
+      {o.sorte === 'fonctionnalite' ? <CreerFonctionnalite module={o.module} />
+        : o.sorte === 'dupliquer' ? <Dupliquer key={o.fonctionnalite.nom} element={o.fonctionnalite} />
+          : <SelonFiche frais requete={requete}>{(f) => <AjouterAuMenu f={f} />}</SelonFiche>}
     </Fenetre>
   );
 }

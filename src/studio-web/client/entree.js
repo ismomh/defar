@@ -1,6 +1,6 @@
 // Pages du Studio Web hors d'un projet : ce que seul le navigateur connaît. Sans ce script, elles marchent quand même.
 // - L'ancre de la page demandée (#/modele/…) n'est jamais envoyée au serveur : elle est ajoutée à la suite du formulaire.
-// - La page du studio laisse dans l'onglet où l'on était (src/studio/client/seance.js) : la page le redit.
+// - La page du studio laisse dans l'onglet où l'on était (clients/studio/src/cadre/seance.ts) : la page le redit.
 // - « Mes projets » : la recherche, les filtres et les heures ; se déconnecter oublie où l'on était.
 // - Trop d'essais : l'heure du prochain essai, à l'heure de la personne, et les champs rendus à cette heure.
 (() => {

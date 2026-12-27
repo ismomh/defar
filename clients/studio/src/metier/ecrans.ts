@@ -1,7 +1,7 @@
 // Écrans d'une application, côté calcul : ce que dit un composant, et l'opération de chaque geste du plan
-// (docs/conception-ecrans-scenarios.md, section 5). Le plan et les places viennent de plan-ecran.js, partagé avec
-// l'ancien client. Aucun accès à la page ni au réseau.
-import { blocDe, deplacerDUnCran, natureDe, placeDe, placer, placerNouveau, planDeLEcran, recoit, typeDe } from '../../../../src/studio/client/plan-ecran.js';
+// (docs/conception-ecrans-scenarios.md, section 5). Le plan et les places viennent de src/studio/plan-ecran.js.
+// Aucun accès à la page ni au réseau.
+import { blocDe, deplacerDUnCran, natureDe, placeDe, placer, placerNouveau, planDeLEcran, recoit, typeDe } from '../../../../src/studio/plan-ecran.js';
 import type { Construite } from '../api/saisies';
 import type { Element, Fiche, Operation } from '../api/types';
 import type { Option } from '../atelier/champs';

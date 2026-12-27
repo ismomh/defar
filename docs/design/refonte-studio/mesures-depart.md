@@ -4,7 +4,7 @@ Relevées le 27 décembre 2026 sur le client de la PR #88, avant toute ligne de 
 
 ## Cinq parcours
 
-`node scripts/parcours-studio.mjs`, projets fictifs, écran de 1 360 px, tout part de l'accueil. Un clic : un bouton, un lien, une case, un menu, ou un choix dans une liste. Une saisie : un champ de texte rempli. Une page : un changement d'adresse.
+Mesuré sur l'ancien studio par un script retiré avec lui ; projets fictifs, écran de 1 360 px, tout part de l'accueil. Un clic : un bouton, un lien, une case, un menu, ou un choix dans une liste. Une saisie : un champ de texte rempli. Une page : un changement d'adresse.
 
 | Parcours | Clics | Saisies | Pages |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-// Adresse de la page (l'ancre #/…), partagée avec l'ancien client : mêmes adresses, lues par src/studio/adresses.js.
+// Adresse de la page (l'ancre #/…), lue par src/studio/adresses.js.
 // Une saisie composée non enregistrée n'est jamais perdue sans question : la navigation la demande d'abord.
 import { adresseDe, avecPanneau, avecVue, elementDeLAdresse, panneauDeLAdresse, vueDeLAdresse } from '../../../../src/studio/adresses.js';
 import { creerMagasin, useMagasin } from '../magasin';
@@ -104,7 +104,7 @@ export const profondeurPanneau = () => pile.length;
 /** Ouvre un élément dans le panneau de la page, ou y ajoute une étape s'il est déjà ouvert. */
 export function ouvrirPanneau(e: Element) {
   const ici = route.lire();
-  // Un attribut ou une transition de la fiche ouverte a sa propre adresse, que l'ancien client lit aussi.
+  // Un attribut ou une transition de la fiche ouverte a sa propre adresse.
   const parent = parentDe(e);
   const deLaPage = parent && ici.element && adresseDe(parent) === adresseDe(ici.element);
   const vers = deLaPage ? avecVue(adresseDe(e), ici.schema ? 'schema' : null) : avecPanneau(adresseDePage(ici), e);

@@ -11,9 +11,8 @@ let pont = null;
 function ouvrir() {
   if (pont) return pont;
   const { port1, port2 } = new MessageChannel();
-  // --input-type (node -e) est refusé au démarrage d'un travailleur, qui ne répondrait jamais : on ne le transmet pas.
-  const execArgv = process.execArgv.filter((a) => !a.startsWith('--input-type'));
-  const travailleur = new Worker(new URL('./travailleur.js', import.meta.url), { workerData: { port: port2 }, transferList: [port2], execArgv });
+  // Aucune option du processus n'est transmise : un travailleur en refuse certaines (node -e, node --test).
+  const travailleur = new Worker(new URL('./travailleur.js', import.meta.url), { workerData: { port: port2 }, transferList: [port2], execArgv: [] });
   travailleur.unref();
   port1.unref();
   travailleur.on('error', () => { if (pont?.travailleur === travailleur) pont = null; });

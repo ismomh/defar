@@ -20,6 +20,8 @@ export interface Anomalie {
   message: string;
   lieu?: string;
   element?: Element | null;
+  /** Correction sûre (src/studio/corrections.js) : des opérations typées, à montrer avant de les faire. */
+  correction?: { phrase: string; element: Element; operations: Operation[] };
   explication?: string;
 }
 

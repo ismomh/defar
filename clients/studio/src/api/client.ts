@@ -1,12 +1,11 @@
 // Appels au serveur du studio (src/studio/serveur.js), et à celui du Studio Web (src/studio-web/) quand la page en vient.
 // Le jeton de l'adresse part dans chaque requête ; une session expirée ou un studio muet met la requête en attente au
-// lieu de la perdre (cadre/seance.tsx pose ces deux gestes).
-import { DOSSIER_NOUVEAU } from '../../../../src/studio/refonte.js';
+// lieu de la perdre (cadre/seance.ts pose ces deux gestes).
 
 export const JETON = new URLSearchParams(location.search).get('jeton') ?? '';
 
-/** Chemin du projet : « / » en local, « /p/<projet>/ » dans le Studio Web ; le client est servi dans un sous-dossier. */
-export const CHEMIN = location.pathname.replace(/[^/]*$/, '').replace(new RegExp(`${DOSSIER_NOUVEAU}$`), '');
+/** Chemin du projet : « / » en local, « /p/<projet>/ » dans le Studio Web. */
+export const CHEMIN = location.pathname.replace(/[^/]*$/, '');
 export const adresseApi = (chemin: string) => `${CHEMIN.slice(0, -1)}${chemin}`;
 /** Projet du Studio Web ouvert par cette page, ou null dans le studio local. */
 export const PROJET_WEB = /^\/p\/([a-z0-9-]+)\/$/.exec(CHEMIN)?.[1] ?? null;

@@ -1,5 +1,5 @@
 // Jeu d'essai : les enregistrements d'un objet, tels qu'ils se désignent et se modifient. Calcul pur.
-import { nomTechnique } from '../../../../src/studio/client/etape-scenario.js';
+import { nomTechnique } from '../../../../src/studio/etape-scenario.js';
 import type { Fiche, Operation } from '../api/types';
 import { libre } from './noms';
 import type { ChampDecrit } from './Valeur';

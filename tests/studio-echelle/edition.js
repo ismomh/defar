@@ -395,11 +395,11 @@ export function propositionsDeRelecture(dossier, { total = 150, propositions = 3
  *   champ à la fiche redessinée (et jusqu'à l'état stable, consigné), octets relus par la page (trois tours) ;
  * - relecture d'un brouillon d'environ 150 changements, avant dépli : nœuds et hauteur.
  */
-export async function mesurerEditionDansNavigateur({ projet, dossier, catalogue, wf, demarrerStudio, chromium, journal = () => {} }) {
+export async function mesurerEditionDansNavigateur({ projet, dossier, catalogue, demarrerStudio, chromium, journal = () => {} }) {
   const saisie = SAISIES[projet];
   if (!saisie) return {};
   const v = {};
-  const studio = await demarrerStudio(dossier, { catalogue, wf, moteur: 'simule' });
+  const studio = await demarrerStudio(dossier, { catalogue, moteur: 'simule' });
   const nav = await chromium.launch();
   try {
     const page = await nav.newPage({ viewport: FENETRE });
@@ -425,7 +425,6 @@ export async function mesurerEditionDansNavigateur({ projet, dossier, catalogue,
     if (ouvert.status !== 200) throw new Error(`ouverture du brouillon refusée (${ouvert.status})`);
     await attendreStable(page);
     const adresseFiche = `#/modele/objets/${saisie.module}/${saisie.entite}?membre=${saisie.attribut}`;
-    const cleChamp = `membre:${saisie.module}:${saisie.entite}:${saisie.attribut}:label`;
     const tours = [];
     for (let i = 0; i < 3; i += 1) {
       await entrerDansVue(page, adresseFiche, { calme: 800 });
@@ -436,30 +435,23 @@ export async function mesurerEditionDansNavigateur({ projet, dossier, catalogue,
         try { relus[route] = (relus[route] ?? 0) + (await r.body()).length; } catch { /* réponse sans corps */ }
       };
       page.on('response', surReponse);
-      // L'analyste tape le libellé puis quitte le champ : la saisie part à la sortie (événement change), le champ
-      // perd le focus ; la mesure s'arrête quand la fiche est redessinée avec la nouvelle valeur (hôte du champ
-      // remplacé), puis attend 800 ms de calme (relectures poussées par le flux comprises dans les octets).
-      const m = await page.evaluate(async ({ cle, texte }) => {
-        const hote = document.querySelector(`[data-cle-champ="${cle}"]`);
-        const champ = hote?.querySelector('input');
-        if (!champ) throw new Error(`champ « ${cle} » absent de la fiche`);
-        champ.focus();
-        champ.value = texte;
+      // L'analyste tape le libellé puis quitte le champ : la saisie part à la sortie. La mesure s'arrête quand la page
+      // dit la saisie enregistrée, son panneau à jour, puis attend 800 ms de calme (relectures comprises dans les octets).
+      const texte = `Justification (page ${i})`;
+      const champ = page.locator('.panneau').getByRole('textbox', { name: 'Libellé' }).first();
+      await champ.fill(texte);
+      const m = await champ.evaluate(async (saisi, attendu) => {
+        const fini = () => /^(ecrit|attention)$/.test(document.querySelector('[data-etat-saisie]')?.getAttribute('data-etat-saisie') ?? '') && document.querySelector('.panneau')?.textContent.includes(attendu);
         let redessinee = null;
-        const vu = () => {
-          if (redessinee !== null) return;
-          const h = document.querySelector(`[data-cle-champ="${cle}"]`);
-          if (h && h !== hote && h.getAttribute('value') === texte && document.querySelector('[data-statut-saisie].est-succes, [data-statut-saisie].est-avertissement')) redessinee = performance.now();
-        };
+        const vu = () => { if (redessinee === null && parti && fini()) redessinee = performance.now(); };
+        let parti = false;
         const obs = new MutationObserver(vu);
-        obs.observe(document.body, { subtree: true, childList: true, attributes: true });
+        obs.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
         const debut = performance.now();
-        const { derniere } = await window.__defarBanc.attendre(debut, 800, () => { champ.dispatchEvent(new Event('change', { bubbles: true })); champ.blur(); });
+        const { derniere } = await window.__defarBanc.attendre(debut, 800, () => { saisi.blur(); parti = true; });
         obs.disconnect();
-        vu();
-        const statut = document.querySelector('[data-statut-saisie]')?.textContent ?? '';
-        return { redessinee: redessinee === null ? null : Math.round(redessinee - debut), stable: Math.round(derniere - debut), statut };
-      }, { cle: cleChamp, texte: `Justification (page ${i})` });
+        return { redessinee: redessinee === null ? null : Math.round(redessinee - debut), stable: Math.round(derniere - debut), statut: document.querySelector('[data-etat-saisie]')?.textContent ?? '' };
+      }, texte);
       page.off('response', surReponse);
       if (m.redessinee === null) throw new Error(`la fiche n'a pas été redessinée après la saisie (tour ${i} ; statut « ${m.statut} » ; ${erreurs.join(' ; ')})`);
       tours.push({ ...m, octets: Object.values(relus).reduce((a, b) => a + b, 0), routes: { ...relus } });
@@ -481,7 +473,6 @@ export async function mesurerEditionDansNavigateur({ projet, dossier, catalogue,
     try {
       const relecture = await appeler(studio, 'GET', '/api/brouillon/relecture');
       await entrerDansVue(page, '#/brouillon/revue', { calme: 400 });
-      await page.waitForFunction(() => !document.querySelector('[data-apercu-chargement]'), null, { timeout: 60000 });
       const r = await entrerDansVue(page, '#/brouillon/revue', { calme: 800 });
       Object.assign(v, { 'relecture.brouillon150.changements': relecture.corps.changements.length, 'relecture.brouillon150.noeuds': r.noeuds, 'relecture.brouillon150.hauteur': r.hauteur });
     } finally { await abandonner(studio); }

@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useLayoutEffect, type ComponentType, type Re
 import { Silhouette, Vide } from './atelier/base';
 import { useProjet } from './api/requetes';
 import { message } from './api/etat';
-import { adresseAncien, Cadre } from './cadre/Cadre';
+import { Cadre } from './cadre/Cadre';
 import { useRoute } from './cadre/route';
 
 /** Vues, chargées à leur ouverture. */
@@ -16,7 +16,7 @@ class Garde extends Component<{ children: ReactNode; cle: string }, { erreur: Er
   override componentDidUpdate(avant: { cle: string }) { if (avant.cle !== this.props.cle && this.state.erreur) this.setState({ erreur: null }); }
   override render() {
     if (!this.state.erreur) return this.props.children;
-    return <div className="page"><Vide titre="Cette page n'a pas pu s'afficher" action={<button type="button" className="bouton est-simple" onClick={() => location.reload()}>Recharger la page</button>}><p>Vos saisies enregistrées sont dans le brouillon. Rechargez la page ; si cela recommence, ouvrez-la dans l'ancien studio.</p><p><a href={adresseAncien()}>Ouvrir dans l'ancien studio</a></p><p className="aide">{this.state.erreur.message}</p></Vide></div>;
+    return <div className="page"><Vide titre="Cette page n'a pas pu s'afficher" action={<button type="button" className="bouton est-simple" onClick={() => location.reload()}>Recharger la page</button>}><p>Vos saisies enregistrées sont dans le brouillon. </p><p className="aide">{this.state.erreur.message}</p></Vide></div>;
   }
 }
 

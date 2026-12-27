@@ -3,13 +3,12 @@
 // l'opération deplacerComposant, sur les écrans de tous les projets d'exemple.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
 import { appliquerOperations } from '../src/edition.js';
 import { composantsDeLEcran } from '../src/studio/fiches-saisie.js';
-import { blocDe, deplacerDUnCran, natureDe, placer, planDeLEcran, typeDe } from '../src/studio/client/plan-ecran.js';
+import { blocDe, deplacerDUnCran, natureDe, placer, planDeLEcran, typeDe } from '../src/studio/plan-ecran.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
