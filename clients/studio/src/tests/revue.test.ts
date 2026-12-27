@@ -1,5 +1,6 @@
 // Calculs de la revue d'un changement : ce que dessinent les schémas, ce que deviennent les choix, ce que dit une demande.
 import { describe, expect, it } from 'vitest';
+import { cibleDuTrait, ciblesDuDessin, poserLesNotes } from '../metier/annotations';
 import { apresRecalcul, choisir, chronologie, demandeDeRefaire, demandePourAgent, dessinDesObjetsChange, dessinDuCycleChange, dollars, enClair, groupesDeLaRelecture, morceauxDeReponse, nomDeLigne, secondes } from '../metier/revue';
 import { sujetsDesSchemas } from '../vues/changements/Effet';
 import { resumeDeLEffet } from '../vues/changements/EffetDonnees';
@@ -73,4 +74,17 @@ it('l\'effet sur les données se résume en une phrase', () => {
   const m = (plus: object) => ({ questions: [], automatiques: [], enAttente: 0, ...plus });
   expect(resumeDeLEffet(m({}))).toBe('Aucun effet sur les données');
   expect(resumeDeLEffet(m({ questions: [{ decision: { perte: true } }], automatiques: ['x'] }))).toBe('Tout est décidé, 1 changement automatique, 1 perte de données');
+});
+
+describe('notes sur un schéma', () => {
+  const noeuds: any[] = [{ id: 'A', titre: 'Brouillon', sorte: 'État' }, { id: 'B', titre: 'Soumise', sorte: 'État' }];
+  const liens: any[] = [{ id: 't|A', groupe: 'transition:t', source: 'A', cible: 'B', libelle: 'Soumettre', phrase: 'x' }, { id: 't|B', groupe: 'transition:t', source: 'B', cible: 'B', libelle: 'Soumettre', phrase: 'x' }];
+  it('une transition de plusieurs états est une seule cible, numérotée sur chacun de ses traits', () => {
+    expect(ciblesDuDessin(noeuds, liens).map((c) => c.cle)).toEqual(['A', 'B', 'transition:t']);
+    const note = (n: number, cible: string): any => ({ n, cible });
+    const d = poserLesNotes({ noeuds, liens }, [note(1, 'A'), note(2, 'transition:t'), note(4, 'A')]);
+    expect(d.noeuds.map((n) => n.repere)).toEqual(['1, 4', undefined]);
+    expect(d.liens.map((l) => l.repere)).toEqual(['2', '2']);
+    expect(cibleDuTrait(liens, 't|B')).toBe('transition:t');
+  });
 });

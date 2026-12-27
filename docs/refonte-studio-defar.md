@@ -255,8 +255,8 @@ Après la bascule (S11), dans cet ordre. Chaque point est utile seul, et celui q
 | 5 | **Coller un tableau** (Excel ou CSV) (fait, 27 décembre 2026, même menu) | créer des objets et leurs attributs d'un geste | types devinés, montrés comme hypothèses, puis une proposition |
 | 6 | **Dossier de l'application** (fait, 27 décembre 2026 : « Dossier à imprimer », dans « Livraison ») | faire valider par une direction qui n'ouvrira pas le studio | document à imprimer, calculé depuis le modèle : objets, circuits, droits et règles en phrases, avec les schémas. Daté, avec la version |
 | 7 | **Questions cliquables de l'assistant** (fait, 27 décembre 2026 : dans la conversation) | répondre d'un clic | des choix, et deux variantes d'écran côte à côte quand la question porte dessus. Une variante est une proposition que le choix cite. Le choix se complète dans le message ; rien ne part avant « Envoyer » |
-| 8 | **Modifier à plusieurs** | appliquer un réglage à plusieurs attributs ou rôles | une proposition |
-| 9 | **Annoter un schéma** | guider le relecteur | dans la revue, jamais dans le modèle |
+| 8 | **Modifier à plusieurs** (fait, 27 décembre 2026 : « Régler plusieurs… », menu « Actions » d'un objet et des droits d'un module) | appliquer un réglage à plusieurs attributs ou rôles | une proposition |
+| 9 | **Annoter un schéma** (fait, 27 décembre 2026 : sous les schémas d'une proposition et de la relecture du brouillon) | guider le relecteur | dans la revue, jamais dans le modèle ; les notes sont reprises dans la page du relecteur |
 
 Une amélioration entre dès S7, parce que le schéma la rend presque gratuite : **montrer ce qu'aucun scénario ne vérifie**. Sur le cycle de vie, une transition jamais franchie porte la mention « non vérifiée » et propose d'écrire son scénario, déjà commencé.
 

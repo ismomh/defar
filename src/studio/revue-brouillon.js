@@ -159,7 +159,7 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
   const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;
   const L = { copie: libelles(lecteurEspace(copie)), projet: libelles(lecteurEspace(projet)) };
   return {
-    brouillon: { id: fiche.id, nom: fiche.nom, ouvert: fiche.ouvert, etape: etapeCourante(fiche), propositions: fiche.propositions ?? [], revues: fiche.revues ?? [] },
+    brouillon: { id: fiche.id, nom: fiche.nom, ouvert: fiche.ouvert, etape: etapeCourante(fiche), propositions: fiche.propositions ?? [], revues: fiche.revues ?? [], annotations: fiche.annotations ?? [] },
     etapes,
     changements: finale.map((c) => ({ ...changement(c), groupe: groupeDuChangement(c, copie, projet, L), ...(lieuxHors.has(`${c.fichier}|${c.chemin}`) ? { horsEtapes: true } : {}) })),
     horsEtapes: ecart ? { etape: ecart.etape, changements: hors ? hors.map(changement) : null } : null,

@@ -6,6 +6,7 @@ import { horlogeEnClair, listeBornee, majuscule, phraseMasques, phraseVoientAuss
 import { appeler } from '../../api/client';
 import { Alerte, Marque, pluriel, Replie, Segmente, Silhouette, Tableau, Vide, type Colonne } from '../../atelier/base';
 import { ChampChoix } from '../../atelier/champs';
+import { cibleDuTrait, ciblesDuDessin, poserLesNotes } from '../../metier/annotations';
 import { dessinDesObjetsChange, dessinDuCycleChange, type Lecture } from '../../metier/revue';
 import { DetailPersonne } from '../../metier/Personne';
 import { Rendu } from '../../metier/Rendu';
@@ -13,6 +14,7 @@ import { Schema } from '../../schema';
 import { Conditions, Historique } from '../ecrans/Apercu';
 import { libellePersonne } from '../ecrans/commun';
 import { MarqueNature } from './commun';
+import { Notes, type Annotable } from './Notes';
 
 /** Ce que l'effet décrit : une proposition et ses lignes gardées, ou le brouillon ouvert. */
 export interface Source { cle: readonly unknown[]; base: string; indices?: string; /** Rien à montrer : tout est écarté. */ vide?: boolean }
@@ -96,14 +98,17 @@ export function sujetsDesSchemas(v: any): Sujet[] {
   ];
 }
 
-export function EffetSchemas({ vues, cle }: { vues: any; cle: string }) {
+export function EffetSchemas({ vues, cle, annotable }: { vues: any; cle: string; annotable: Annotable }) {
   const sujets = useMemo(() => sujetsDesSchemas(vues), [vues]);
   const [choisi, setChoisi] = useState<string | null>(null);
   const [lecture, setLecture] = useState<Lecture>('ensemble');
   const [actif, setActif] = useState<string | null>(null);
   const s = sujets.find((x) => x.cle === choisi) ?? sujets[0];
-  const d = useMemo(() => (!s ? null : s.cycle ? dessinDuCycleChange(s.cycle, lecture) : dessinDesObjetsChange(s.objets!, lecture)), [s, lecture]);
-  if (!s || !d) return <Vide titre="Aucun schéma ne change"><p>Ni les objets, ni les cycles de vie ne sont touchés.</p></Vide>;
+  const d = useMemo(() => (!s ? null : poserLesNotes(s.cycle ? dessinDuCycleChange(s.cycle, lecture) : dessinDesObjetsChange(s.objets!, lecture), annotable.notes.filter((n) => n.schema === s.cle))), [s, lecture, annotable.notes]);
+  // Une note dont le schéma ne change plus (ligne écartée, proposition recalculée) reste lisible, et se retire.
+  const perdues = [...new Set(annotable.notes.map((n) => n.schema))].filter((x) => !sujets.some((y) => y.cle === x));
+  const ailleurs = perdues.map((x) => <Notes key={x} a={annotable} schema={x} titre={annotable.notes.find((n) => n.schema === x)!.titre} cibles={[]} actif={null} choisir={() => undefined} perdu />);
+  if (!s || !d) return <><Vide titre="Aucun schéma ne change"><p>Ni les objets, ni les cycles de vie ne sont touchés.</p></Vide>{ailleurs}</>;
   const trop = d.noeuds.length > BLOCS_AU_PLUS;
   return (
     <div className="effet-schemas">
@@ -114,9 +119,11 @@ export function EffetSchemas({ vues, cle }: { vues: any; cle: string }) {
       {trop ? <Vide titre="Trop d'objets changent pour un seul schéma"><p>{pluriel(d.noeuds.length, 'objet')} sont touchés : lisez-les dans l'onglet « Détail ».</p></Vide>
         : !d.noeuds.length ? <Vide titre={lecture === 'avant' ? 'Rien n\'existait avant ce changement' : 'Il n\'en reste rien après ce changement'} />
           : (
-            <Schema key={`${s.cle}:${lecture}`} nom={`${s.libelle}, ${{ ensemble: 'ce qui change', avant: 'avant', apres: 'après' }[lecture]}`} cle={`${cle}:${s.cle}:${lecture}`} noeuds={d.noeuds} liens={d.liens} actif={actif} ouvrirNoeud={setActif} ouvrirLien={setActif} sens={s.cycle ? 'TB' : 'LR'} hauteur={s.cycle ? 'clamp(420px, 62vh, 640px)' : 460}
+            <Schema key={`${s.cle}:${lecture}`} nom={`${s.libelle}, ${{ ensemble: 'ce qui change', avant: 'avant', apres: 'après' }[lecture]}`} cle={`${cle}:${s.cle}:${lecture}`} noeuds={d.noeuds} liens={d.liens} actif={actif} ouvrirNoeud={setActif} ouvrirLien={(id) => setActif(cibleDuTrait(d.liens, id))} sens={s.cycle ? 'TB' : 'LR'} hauteur={s.cycle ? 'clamp(420px, 62vh, 640px)' : 460}
               legende={lecture === 'ensemble' ? <><span>Vert : ajouté</span><span>Orange : modifié</span><span>Rouge : retiré</span></> : undefined} />
           )}
+      {!trop && <Notes key={s.cle} a={annotable} schema={s.cle} titre={s.libelle} cibles={ciblesDuDessin(d.noeuds, d.liens)} actif={actif} choisir={setActif} />}
+      {ailleurs}
     </div>
   );
 }
@@ -224,12 +231,12 @@ type Onglet = 'ecran' | 'schemas' | 'scenarios' | 'donnees' | 'detail';
  * Volets de l'effet. Le premier montré est ce que verront les gens ; sans écran ni objet touché, le schéma, puis le détail.
  * `fige` : la proposition est décidée, on ne rejoue plus rien.
  */
-export function Effet({ source, cle, persona, choisirPersonne, scenarios, donnees, fige, sur }: { source: Source; cle: string; persona: string | null; choisirPersonne: (id: string) => void; scenarios?: { contenu: ReactNode; echecs: number }; donnees?: { contenu: ReactNode; attente: number } | null; fige?: boolean; sur: string }) {
+export function Effet({ source, cle, persona, choisirPersonne, scenarios, donnees, annotable, fige, sur }: { source: Source; cle: string; persona: string | null; choisirPersonne: (id: string) => void; scenarios?: { contenu: ReactNode; echecs: number }; donnees?: { contenu: ReactNode; attente: number } | null; annotable: Annotable; fige?: boolean; sur: string }) {
   const { data: v, error, isPending } = useVues(source);
   const [choisi, setChoisi] = useState<Onglet | null>(null);
   const defaut: Onglet = !v || v.indisponible ? (fige ? 'detail' : 'ecran') : !fige && (v.ecrans?.length || v.entites?.length) ? 'ecran' : v.entites?.length || v.workflows?.length ? 'schemas' : 'detail';
   const options = [
-    ...(fige ? [] : [{ valeur: 'ecran' as const, libelle: 'À l\'écran' }]), { valeur: 'schemas' as const, libelle: 'Schémas' },
+    ...(fige ? [] : [{ valeur: 'ecran' as const, libelle: 'À l\'écran' }]), { valeur: 'schemas' as const, libelle: `Schémas${annotable.notes.length ? ` (${pluriel(annotable.notes.length, 'note')})` : ''}` },
     ...(scenarios ? [{ valeur: 'scenarios' as const, libelle: `Scénarios${scenarios.echecs ? ` (${pluriel(scenarios.echecs, 'échec')})` : ''}` }] : []),
     ...(donnees ? [{ valeur: 'donnees' as const, libelle: `Données${donnees.attente ? ` (${donnees.attente} à décider)` : ''}` }] : []), { valeur: 'detail' as const, libelle: 'Détail' },
   ];
@@ -241,7 +248,7 @@ export function Effet({ source, cle, persona, choisirPersonne, scenarios, donnee
         : onglet === 'scenarios' ? scenarios!.contenu
           : onglet === 'donnees' ? donnees!.contenu
             : error ? <Alerte ton="erreur" titre="L'effet ne peut pas être calculé"><p>{(error as Error).message}</p></Alerte>
-              : isPending || !v ? <Silhouette annonce="Calcul de ce qui change…" /> : onglet === 'schemas' ? <EffetSchemas vues={v} cle={cle} /> : <EffetDetail vues={v} />}
+              : isPending || !v ? <Silhouette annonce="Calcul de ce qui change…" /> : onglet === 'schemas' ? <EffetSchemas vues={v} cle={cle} annotable={annotable} /> : <EffetDetail vues={v} />}
     </>
   );
 }

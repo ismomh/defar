@@ -383,6 +383,7 @@
 .effet-indirects { padding-top: var(--space-4); display: grid; gap: var(--space-2); }
 .effet-schemas { display: grid; gap: var(--space-4); }
 .effet-schemas .filtres { margin-bottom: 0; }
+.notes-schema { display: grid; gap: var(--space-3); }
 .effet-detail, .effet-donnees, .rejeu { display: grid; gap: var(--space-3); align-content: start; }
 .rejeu-rouge { padding-block: var(--space-3); }
 .rejeu-rouge > * + * { margin-top: var(--space-1); }

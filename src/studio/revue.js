@@ -232,6 +232,16 @@ ${groupe('Droits', lesDroits.map(droits).join(''))}`;
 /** Politique de sécurité du contenu de la page exportée : rien d'autre que ses styles en ligne. */
 export const POLITIQUE = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
 
+/** Notes posées par l'analyste sur les schémas, avec le numéro qu'il a sous les yeux ; rien sans note. */
+const sectionNotes = (annotations) => {
+  if (!annotations?.length) return '';
+  const schemas = [...new Set(annotations.map((a) => a.schema))].map((s) => annotations.filter((a) => a.schema === s));
+  return `<section aria-labelledby="r-notes">
+  <h2 id="r-notes">Ce que l'analyste vous signale</h2>
+  ${schemas.map((notes) => `<h3>${echapper(notes[0].titre)}</h3><ul class="r-resumes">${notes.map((a) => `<li><strong>${echapper(`Note ${a.n}, sur « ${a.sur} »`)}</strong> : ${echapper(a.texte)}</li>`).join('')}</ul>`).join('\n')}
+</section>`;
+};
+
 /**
  * Page de revue d'une proposition.
  * @param {object} d
@@ -290,6 +300,7 @@ ${CSS_WF_STATIQUE}
   <p class="r-petit"><strong>Périmètre déclaré :</strong> ${echapper(S.perimetreTexte(p.perimetre))}</p>
   <p class="r-petit">${echapper(`${pluriel(p.lignes.length, 'ligne')} : ${pluriel(perimetre.length, 'dans le périmètre de la demande', 'dans le périmètre de la demande')}, ${pluriel(points.length, 'point à trancher', 'points à trancher')}.`)} Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant.</p>
 </section>
+${sectionNotes(p.annotations)}
 <section aria-labelledby="r-perimetre">
   <h2 id="r-perimetre">Dans le périmètre de la demande</h2>
   ${perimetre.length ? perimetre.map(ligne).join('\n') : '<p class="r-petit">Aucune ligne.</p>'}
@@ -393,6 +404,7 @@ ${CSS_WF_STATIQUE}
   ${corrigees}
   <p class="r-petit">${echapper(`${pluriel(r.changements.length, 'changement')} par rapport au projet : la différence entre le projet et le brouillon tel qu'il est, quelles que soient les étapes qui l'ont produite.`)} Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA.</p>
 </section>
+${sectionNotes(b.annotations)}
 <section aria-labelledby="r-etapes">
   <h2 id="r-etapes">${echapper(`Étapes (${actives.length})`)}</h2>
   <p class="r-petit">Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes de l'analyste. Elles sont données pour mémoire : la revue porte sur leur effet d'ensemble.</p>

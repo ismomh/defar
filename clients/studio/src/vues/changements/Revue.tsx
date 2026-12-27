@@ -228,6 +228,7 @@ function UneRevue({ p }: { p: any }) {
   // Une ligne entraînée dépend du dernier passage : tant qu'un nouveau tourne, ce qui serait écrit n'est pas encore sûr.
   const empeche = !r.pret ? `${r.libelle}.` : !aJour && entraines.length ? 'Vos derniers choix se vérifient…' : null;
 
+  const annotable = { notes: p.annotations ?? [], chemin: ouverte && !fermee ? `/api/propositions/${p.id}/annotations` : null };
   const changements = (
     <>
       <OuEnEst p={p} recalculer={() => void recalculer()} occupe={occupe === 'recalculer'} fermee={Boolean(fermee)} />
@@ -250,7 +251,7 @@ function UneRevue({ p }: { p: any }) {
         titre={p.demande ?? `Proposition ${p.id}`} etat={<>Proposition {p.id} · {libelleOrigine(p.source, p.acteur)} · {date(p.date)}{!ouverte && <> <Marque ton={p.statut === 'acceptée' ? 'ajoute' : p.statut === 'périmée' ? 'modifie' : 'neutre'}>{p.statut === 'refusée' ? 'Écartée' : majuscule(p.statut)}</Marque></>}{ouverte && p.revue?.demandes?.length > 0 && <> <Marque ton="accent">En relecture</Marque></>}</>}
         actions={[ouverte && !fermee && { libelle: 'Demander une relecture…', icone: 'image', faire: () => setRelecture(true) }, { libelle: 'Toutes les propositions', icone: 'liste', href: '#/propositions' }]}
         changements={changements}
-        effet={<Effet source={source} cle={`revue:${p.id}`} persona={persona} choisirPersonne={(x) => aller(`${adresse.split('?')[0]}?persona=${encodeURIComponent(x)}`, { remplacer: true })} fige={!ouverte} sur={ouverte ? 'Sans ce que vous écartez.' : 'Tel que figé à la décision.'}
+        effet={<Effet annotable={annotable} source={source} cle={`revue:${p.id}`} persona={persona} choisirPersonne={(x) => aller(`${adresse.split('?')[0]}?persona=${encodeURIComponent(x)}`, { remplacer: true })} fige={!ouverte} sur={ouverte ? 'Sans ce que vous écartez.' : 'Tel que figé à la décision.'}
           scenarios={ouverte ? { contenu: <Rejeu requete={rejeu} lignes={p.lignes} decisions={decisions} vide={!voulues} />, echecs: (voulues && rejeu.data?.rouges?.length) || 0 } : undefined} />}
         compte={!ouverte ? 'Cette proposition ne se décide plus ici.' : fermee ? `En lecture : ${fermee}` : <>{r.libelle}{rouges > 0 && <small className="sous-ligne">Vous pouvez continuer dans le brouillon. Le bon de livraison restera non conforme tant que {rouges > 1 ? 'ces scénarios échouent' : 'ce scénario échoue'}.</small>}</>}
         decision={ouverte && !fermee && <>

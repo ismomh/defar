@@ -24,6 +24,8 @@ export interface NoeudSchema {
   marque?: MarqueSchema;
   /** Un problème à regarder, en mots. */
   alerte?: string;
+  /** Numéro des notes posées sur ce bloc (relecture). */
+  repere?: string;
   largeur?: number;
   /** Place voulue. Quand tous les blocs en ont une, le schéma la suit au lieu de calculer la disposition. */
   place?: { x: number; y: number };
@@ -47,6 +49,8 @@ export interface LienSchema {
   note?: string;
   /** Un problème à regarder, que `note` dit en mots. */
   alerte?: boolean;
+  /** Numéro des notes posées sur ce lien (relecture). */
+  repere?: string;
 }
 
 /** Un geste sur un bloc, un lien ou le fond : le même au clic droit, dans la barre au-dessus du bloc et au clavier. */
