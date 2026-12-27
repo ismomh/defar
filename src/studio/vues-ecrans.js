@@ -20,6 +20,7 @@ import { libelleParDefaut } from '../resolution.js';
 import { cellule, echapper, elementDeListe, etiqueter, serialiser } from '../maquettes/html.js';
 import { AJOUTS_PLATEFORME, decomposer } from '../maquettes/ecran.js';
 import { avecReperes, reperer } from '../maquettes/reperes.js';
+import { rendreAvecReperes } from './wf-statique.js';
 import { ajouterConditions, lecteurEtiquettes } from './etiquettes.js';
 
 const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', import.meta.url), 'utf8'));
@@ -269,7 +270,7 @@ function rendreEcran(espace, fichier, doc, marques, reperes = false) {
   const contenu = traduireContenu(reperes ? avecReperes(source) : source, ctx) ?? [];
   const problemes = [];
   const html = serialiser({ device: { type: 'desktop', url: `${module}/${id}`, content: contenu } }, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
-  return { html, problemes, conditions };
+  return { html, problemes, conditions, ...(reperes ? { rendu: rendreAvecReperes(contenu) } : {}) };
 }
 
 /** Résumés des changements portant sur l'écran lui-même (titre, entité, rôles…). */
@@ -316,6 +317,7 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false, fil
       nature,
       avant: ra?.html ?? null,
       apres: rb?.html ?? null,
+      ...(rb?.rendu ? { rendu: rb.rendu } : {}),
       composants,
       // Conditions de l'écran (après, sinon avant) : légende liée sous le rendu, hors de la fenêtre inerte.
       conditions: (rb ?? ra)?.conditions ?? [],

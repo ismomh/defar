@@ -4,7 +4,7 @@ import { creerMagasin } from '../../magasin';
 
 /** Fenêtre ouverte par-dessus la page. `cycle` : le cycle qu'on modifie. */
 export type FenetreCycles =
-  | { sorte: 'cycle'; module: string; entite?: string }
+  | { sorte: 'cycle'; module: string; entite?: string; fonctionnalite?: string }
   | { sorte: 'etat'; cycle: Element; depuis?: string }
   | { sorte: 'transition'; cycle: Element; de?: string; vers?: string }
   | { sorte: 'circuit'; cycle: Element; transition?: string }

@@ -1,6 +1,6 @@
 // Cadre de la page : barre du haut (projet, version et main, recherche, essai, compte), menu, avis, contenu, panneau de
 // détail. Sur un téléphone, le menu s'ouvre par-dessus la page et le panneau prend tout l'écran.
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuSection, MenuTrigger, Header, Modal, ModalOverlay, Popover, Separator } from 'react-aria-components';
 import { Bouton, Bulle, heure, jour, pluriel, BoutonIcone } from '../atelier/base';
 import { CLE_NOUVEAU } from '../../../../src/studio/refonte.js';
@@ -15,9 +15,12 @@ import { useMagasin } from '../magasin';
 import { Avis } from './Avis';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
+import { regleACreer } from '../metier/LienCreerRegle';
 import { PanneauDetail } from './Panneau';
 import { abandonner, PAGES, question, useRoute } from './route';
 import { seDeconnecter } from './seance';
+
+const FenetreRegle = lazy(() => import('../metier/CreerRegle'));
 
 declare global { interface Window { defarTheme?: { sombre(): boolean; choix(): string; basculer(): void } } }
 
@@ -199,6 +202,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const { data: projet } = useProjet();
   const etat = useMagasin(liaison);
   const [tiroir, setTiroir] = useState(false);
+  const regle = useMagasin(regleACreer);
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (
@@ -221,6 +225,7 @@ export function Cadre({ children }: { children: ReactNode }) {
       <PanneauDetail />
       <EtatSaisie />
       <Confirmation /><Question /><Palette />
+      {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}
     </div>
   );
 }

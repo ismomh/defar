@@ -7,7 +7,10 @@ import { aller, route } from '../cadre/route';
 import { clientRequetes, CLES } from '../api/requetes';
 import type { Index } from '../api/types';
 import { fenetre as fenetreCycles } from './cycles/commun';
+import { fenetre as fenetreEcrans } from './ecrans/commun';
 import { fenetre } from './objets/commun';
+import { fenetre as fenetreRegles } from './regles/commun';
+import { creerUneRegle } from '../metier/LienCreerRegle';
 
 // ---- Objets gérés (lot S2) ----------------------------------------------------------------------------------------
 inscrireVue('objets', () => import('./objets/index'));
@@ -41,5 +44,28 @@ inscrireActions({
     if (!module) { aller('#/modele/application'); return; }
     if (r.vue !== 'cycles') aller('#/modele/cycles');
     fenetreCycles.poser({ sorte: 'cycle', module });
+  },
+});
+
+// ---- Écrans, fonctionnalités et règles (lot S4) -------------------------------------------------------------------
+const moduleOuvert = () => route.lire().element?.module ?? clientRequetes.getQueryData<Index>(CLES.index)?.modules[0]?.nom;
+inscrireVue('ecrans', () => import('./ecrans/index'));
+inscrirePanneau('ecran', () => import('./ecrans/Fiche').then((m) => ({ default: m.PanneauEcran })), { paresseux: true });
+inscrireVue('regles', () => import('./regles/index'));
+inscrirePanneau('regle', () => import('./regles/Regle').then((m) => ({ default: m.PanneauRegle })), { paresseux: true });
+inscrireActions({
+  libelle: 'Créer un écran', mots: 'page formulaire liste tableau de bord nouveau', icone: 'plus', ecrit: true,
+  faire: () => { if (route.lire().vue !== 'ecrans') aller('#/modele/ecrans'); fenetreEcrans.poser({ sorte: 'creer', module: moduleOuvert() }); },
+}, {
+  libelle: 'Créer une fonctionnalité', mots: 'nouvelle', icone: 'plus', ecrit: true,
+  faire: () => { const module = moduleOuvert(); if (!module) { aller('#/modele/application'); return; } if (route.lire().vue !== 'regles') aller('#/modele/regles'); fenetreRegles.poser({ sorte: 'fonctionnalite', module }); },
+}, {
+  libelle: 'Créer une règle', mots: 'condition contrôle nouvelle', icone: 'plus', ecrit: true,
+  faire: () => {
+    const { element } = route.lire();
+    const module = moduleOuvert();
+    if (!module) { aller('#/modele/application'); return; }
+    const fonctionnalite = element?.sorte === 'fonctionnalite' ? element.nom : element?.fonctionnalite;
+    creerUneRegle({ module, fonctionnalite, element: fonctionnalite ? { sorte: 'fonctionnalite', module, nom: fonctionnalite } : { sorte: 'module', module } });
   },
 });

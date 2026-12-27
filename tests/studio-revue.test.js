@@ -94,6 +94,12 @@ describe('rendu statique des composants wf', () => {
     assert.ok(COMPOSANTS_RENDUS.length >= 35);
   });
 
+  test('les vues d\'une liste : des onglets sans volet, le premier choisi', () => {
+    const html = rendreStatique([{ tabs: { items: ['*Toutes', 'En <retard>'], label: 'Vues de la liste' } }]);
+    assert.match(html, /est-actif" aria-current="true">Toutes</);
+    assert.match(html, /class="w-onglet">En &lt;retard&gt;</);
+  });
+
   test('texte du modèle échappé partout (attributs, contenus, listes)', () => {
     const html = rendreStatique([
       { heading: { title: PIEGE, subtitle: '"><script>alert(2)</script>' } },

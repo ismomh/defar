@@ -1,14 +1,12 @@
 // Un studio local sur une copie jetable d'un projet d'exemple, un par fichier de parcours.
 import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-// Module JavaScript du studio, sans types.
-import * as serveur from '../../../src/studio/serveur.js';
 
-const demarrerStudio = serveur.demarrerStudio as any;
 const RACINE = fileURLToPath(new URL('../../../', import.meta.url));
 export interface Studio { dossier: string; ouvrir: (page: Page, adresse?: string) => Promise<void>; api: (chemin: string, corps?: unknown) => Promise<any> }
 
@@ -17,15 +15,22 @@ export const test = base.extend<object, { projet: string; studio: Studio }>({
   studio: [async ({ projet }, use) => {
     const dossier = mkdtempSync(join(tmpdir(), 'defar-e2e-'));
     cpSync(join(RACINE, 'examples', projet), dossier, { recursive: true });
-    const studio = await demarrerStudio(dossier, { catalogue: join(RACINE, 'examples/catalogue'), port: 0, moteur: 'simule', wf: process.env.DEFAR_WF ?? null });
-    const url = new URL(studio.adresse);
+    // Le vrai programme, à part : dans celui de Playwright, les parties à implémenter d'un projet ne se chargent pas.
+    const programme = spawn(process.execPath, [join(RACINE, 'bin/studio.js'), dossier, '--catalogue', join(RACINE, 'examples/catalogue'), '--port', '0', '--moteur', 'simule'], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const url = await new Promise<URL>((dire, rater) => {
+      let lu = '';
+      programme.stdout.on('data', (morceau) => { lu += morceau; const m = /Ouvrez : (\S+)/.exec(lu); if (m) dire(new URL(m[1]!)); });
+      programme.once('exit', () => rater(new Error(`le studio ne démarre pas : ${lu}`)));
+    });
     const jeton = url.searchParams.get('jeton')!;
     await use({
       dossier,
       ouvrir: async (page, adresse = '#/') => { await page.goto(`${url.origin}/nouveau/?jeton=${jeton}${adresse}`); },
       api: async (chemin, corps) => (await fetch(`${url.origin}${chemin}`, { method: corps ? 'POST' : 'GET', headers: { 'x-defar-jeton': jeton, ...(corps ? { 'content-type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined })).json(),
     });
-    await studio.fermer();
+    const fini = new Promise((dire) => { programme.removeAllListeners('exit').once('exit', dire); });
+    programme.kill('SIGTERM');
+    await fini;
     rmSync(dossier, { recursive: true, force: true });
   }, { scope: 'worker' }],
 });

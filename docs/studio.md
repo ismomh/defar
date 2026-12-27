@@ -831,6 +831,20 @@ Fait au lot S3, les cycles de vie et les circuits d'approbation :
 ![Une transition choisie dans le schéma](captures/refonte-studio/s3-schema-panneau.png)
 ![Les circuits d'un cycle](captures/refonte-studio/s3-circuits.png)
 
+Fait au lot S4, les écrans, les fonctionnalités et les règles :
+
+- **Parcours des écrans.** Les écrans d'un module et ce qui mène de l'un à l'autre : un bouton, une ligne d'une liste. Un bloc dit comment on y arrive (menu, « Mes tâches », notification). Tirer un trait d'un écran à l'autre y met un bouton qui l'ouvre.
+- **Fiche d'un écran.** Le rendu pour une personne du jeu d'essai et le plan côte à côte : choisir un composant dans l'un le montre dans l'autre, son onglet ouvert. Dessous, les réglages du composant choisi ; plus bas, le parcours, qui y a droit, l'en-tête de fiche. Une ligne du plan se déplace à la souris ou par Alt et les flèches. À l'ajout d'un champ, ceux que l'écran ne montre pas encore viennent d'abord ; s'il n'en manque qu'un, il est déjà choisi.
+- **Rendu isolé.** Le HTML de `src/studio/wf-statique.js` dans une fenêtre où aucun script ne tourne ; l'essai du vrai client et pourquoi il n'est pas retenu : [`refonte-studio-defar.md`](refonte-studio-defar.md), section 6.1. Quand le modèle a une erreur, l'écran se montre sans données et le dit.
+- **Créer un écran.** L'objet, la forme, ce qu'il montre, qui l'ouvre et d'où, sur une page, l'écran rendu à côté ; rien n'est écrit avant « Créer ».
+- **Fonctionnalités.** La fiche réunit ses écrans, son cycle de vie, ses règles, ses entrées de menu, ses rôles et ses scénarios, et dit ce qui lui manque pour servir.
+- **Règles.** Une condition s'écrit en une phrase (un champ, une comparaison, une valeur), depuis la fonctionnalité ou à côté de la condition où elle sert ; elle y est alors choisie. Une expression de l'assistant se lit, sans se modifier.
+
+![Le parcours des écrans](captures/refonte-studio/s4-parcours.png)
+![Un écran et son plan](captures/refonte-studio/s4-ecran.png)
+![Créer un écran](captures/refonte-studio/s4-creation.png)
+![Une fonctionnalité](captures/refonte-studio/s4-fonctionnalite.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

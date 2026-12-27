@@ -198,6 +198,9 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
 .tableau thead th { font: var(--type-label); color: var(--ink-secondary); white-space: nowrap; border-bottom: 1px solid var(--hairline); }
 .tableau tbody tr { border-bottom: 1px solid var(--hairline-soft); }
 .tableau tbody th { font: var(--type-body-strong); }
+.tableau tbody th { min-width: 140px; }
+/* Dans une case, une liste à chercher prend la largeur de sa valeur, pas celle d'un champ. */
+.tableau td input { field-sizing: content; min-width: 60px; max-width: 100%; }
 .tableau .est-ouvrable { cursor: pointer; }
 .tableau .est-ouvrable:hover, .tableau [aria-current="true"] { background: var(--surface-muted); }
 .lien-discret { font: inherit; text-align: left; border-radius: 3px; }

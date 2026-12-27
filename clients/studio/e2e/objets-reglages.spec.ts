@@ -58,6 +58,8 @@ test('une liste de valeurs seule, depuis la fiche du module : créée, renommée
   await f.getByRole('textbox', { name: /Nom de la liste/ }).fill('Étage');
   await f.getByRole('textbox', { name: /Valeurs/ }).fill('Rez-de-chaussée\nPremier');
   await f.getByRole('button', { name: 'Créer la liste' }).click();
+  // Le champ du formulaire porte le même nom que le titre de la fiche : attendre qu'il ait laissé la place.
+  await expect(f).toBeHidden();
   const nom = page.getByRole('textbox', { name: 'Nom de la liste' });
   await expect(nom).toHaveValue('Étage');
   await nom.fill('Niveau');
