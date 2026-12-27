@@ -50,6 +50,7 @@ import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
 import { phrasesDuPassage } from './phrases-scenario.js';
 import { CDN_WF } from '../maquettes/index.js';
+import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE, pageNouveau, POLITIQUE_NOUVEAU } from './nouveau.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
 import { creerBons, RefusBon } from './bon.js';
@@ -1523,6 +1524,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
       if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
+      // Nouveau client (clients/studio), servi à côté de l'ancien pendant la refonte (nouveau.js).
+      if (chemin === PAGE_NOUVELLE && nouveauConstruit()) return envoyer(res, 200, pageNouveau(), TYPES['.html'], { 'content-security-policy': POLITIQUE_NOUVEAU });
+      const nouveau = fichierDuNouveau(chemin);
+      if (nouveau) return envoyer(res, 200, nouveau.octets, nouveau.type, nouveau.entetes);
       // Feuille de style et modules ES du client, par une liste fermée de chemins (page.js).
       if (FICHIERS_RACINE.includes(chemin.slice(1))) return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
       const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin);

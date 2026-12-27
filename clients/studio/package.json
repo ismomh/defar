@@ -1,0 +1,44 @@
+{
+  "name": "defar-client-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Client du studio defar (docs/refonte-studio-defar.md)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "jetons": "node scripts/jetons.mjs",
+    "typer": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "@tanstack/react-query": "5.108.4",
+    "@xyflow/react": "13.1.0",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1"
+  },
+  "overrides": {
+    "playwright-core": "1.63.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

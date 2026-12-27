@@ -1,0 +1,62 @@
+// Nouveau client du studio (clients/studio, docs/refonte-studio-defar.md, section 7.1), servi sous « nouveau/ » par le
+// studio local et par le Studio Web, à côté de l'ancien, jusqu'à la bascule. Seuls les fichiers que sa construction a
+// listés (dist/fichiers.json) sont servis ; leur nom porte leur empreinte, un navigateur les garde donc sans les redemander.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ecranDeChargement } from './page.js';
+import { DOSSIER_NOUVEAU } from './refonte.js';
+
+const CLIENT = fileURLToPath(new URL('../../clients/studio/', import.meta.url));
+const CONSTRUIT = join(CLIENT, 'dist');
+/** Modules du studio que le client emporte : les changer le périme. */
+const PARTAGES = ['adresses.js', 'interface.js', 'refonte.js'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+
+/** Chemin de la page, sous l'adresse du studio ou d'un projet. */
+export const PAGE_NOUVELLE = `/${DOSSIER_NOUVEAU}`;
+export const nouveauConstruit = (dossier = CONSTRUIT) => existsSync(join(dossier, 'index.html')) && existsSync(join(dossier, 'fichiers.json'));
+
+/** Tout vient du studio, aucun script ni feuille d'ailleurs ; les attributs de style restent permis (schémas, listes). */
+export const POLITIQUE_NOUVEAU = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self'",
+  "frame-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
+
+/** Page du client ; l'écran de chargement et sa feuille sont ceux de l'ancien. */
+export function pageNouveau(dossier = CONSTRUIT) {
+  return readFileSync(join(dossier, 'index.html'), 'utf8')
+    .replace('<!--defar-tete-->', '<link rel="stylesheet" href="/chargement.css">\n  <noscript><style>.chargement { display: none; }</style></noscript>')
+    .replace('<!--defar-chargement-->', () => ecranDeChargement());
+}
+
+/** Fichier du client à `chemin` (« /nouveau/assets/… »), { octets, type, entetes }, ou null hors de la liste. */
+export function fichierDuNouveau(chemin, dossier = CONSTRUIT) {
+  if (!chemin.startsWith(`${PAGE_NOUVELLE}assets/`) || !nouveauConstruit(dossier)) return null;
+  const nom = chemin.slice(PAGE_NOUVELLE.length);
+  if (!JSON.parse(readFileSync(join(dossier, 'fichiers.json'), 'utf8')).includes(nom)) return null;
+  return { octets: readFileSync(join(dossier, nom)), type: TYPES[extname(nom)] ?? 'application/octet-stream', entetes: { 'cache-control': 'public, max-age=31536000, immutable' } };
+}
+
+const plusRecent = (chemin) => {
+  const s = statSync(chemin);
+  return s.isDirectory() ? Math.max(0, ...readdirSync(chemin).map((f) => plusRecent(join(chemin, f)))) : s.mtimeMs;
+};
+
+/**
+ * Construit le client s'il manque ou s'il est plus vieux que ses sources (npm run studio). Rend null quand il est prêt,
+ * sinon la phrase à afficher : ses bibliothèques ne sont pas installées, ou sa construction échoue ; l'ancien studio sert.
+ */
+export function preparerNouveau({ client = CLIENT, partages = PARTAGES, construire = construireNouveau } = {}) {
+  const dossier = join(client, 'dist');
+  const sources = ['src', 'index.html', 'vite.config.ts', 'package-lock.json'].map((f) => join(client, f)).filter(existsSync);
+  const pret = nouveauConstruit(dossier);
+  if (pret && Math.max(...[...sources, ...partages].map(plusRecent)) <= statSync(join(dossier, 'index.html')).mtimeMs) return null;
+  const etat = pret ? 'périmé' : 'pas construit';
+  if (!existsSync(join(client, 'node_modules'))) return `Nouveau studio ${etat} : lancez « npm --prefix clients/studio ci », puis relancez le studio.`;
+  try { construire(client); return null; } catch (e) { return `Nouveau studio ${etat}, et sa construction échoue : ${String(e.stderr || e.message).trim().split('\n').at(-1)}`; }
+}
+function construireNouveau(client) {
+  execFileSync(process.execPath, [join(client, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error'], { cwd: client, stdio: ['ignore', 'ignore', 'pipe'] });
+}

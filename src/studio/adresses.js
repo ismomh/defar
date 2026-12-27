@@ -118,3 +118,28 @@ export function elementDeLAdresse(adresse) {
   }
   return null;
 }
+
+// ---- Vue et panneau (client React, docs/refonte-studio-defar.md, sections 4.4 et 7.3) --------------------------------
+// Deux paramètres facultatifs, ajoutés à n'importe quelle adresse : ?vue=schema (la même chose, dessinée) et
+// ?panneau=<élément> (l'élément ouvert à droite). Un lecteur qui ne les connaît pas les ignore.
+
+/** Adresse avec un paramètre posé, ou retiré (valeur vide) ; les autres restent. */
+function avecParametre(adresse, cle, valeur) {
+  const [base, requete] = String(adresse).split('?');
+  const q = new URLSearchParams(requete ?? '');
+  if (valeur) q.set(cle, valeur); else q.delete(cle);
+  const reste = q.toString();
+  return reste ? `${base}?${reste}` : base;
+}
+const parametre = (adresse, cle) => new URLSearchParams(String(adresse).split('?').slice(1).join('?')).get(cle);
+
+/** Adresse de la même page, dessinée (`schema`) ou en liste (null). */
+export const avecVue = (adresse, vue) => avecParametre(adresse, 'vue', vue);
+export const vueDeLAdresse = (adresse) => (parametre(adresse, 'vue') === 'schema' ? 'schema' : null);
+
+/** Adresse de la même page avec cet élément ouvert dans le panneau de détail, ou le panneau fermé (null). */
+export const avecPanneau = (adresse, element) => avecParametre(adresse, 'panneau', element ? adresseDe(element)?.slice('#/modele/'.length) : null);
+export function panneauDeLAdresse(adresse) {
+  const p = parametre(adresse, 'panneau');
+  return p ? elementDeLAdresse(`#/modele/${p}`) : null;
+}

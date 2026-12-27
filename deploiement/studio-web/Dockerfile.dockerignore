@@ -13,5 +13,9 @@
 !clients/web/
 clients/web/node_modules/
 clients/web/dist/
+!clients/studio/
+clients/studio/node_modules/
+clients/studio/dist/
+clients/studio/test-results/
 **/.defar/
 **/*.log

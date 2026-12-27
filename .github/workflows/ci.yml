@@ -134,6 +134,45 @@ jobs:
         env:
           DEFAR_CDN: obligatoire
 
+  client-studio:
+    # Nouveau client du studio (docs/refonte-studio-defar.md) : types, essais, construction, audit de ses bibliothèques, puis
+    # la galerie et les parcours dans un navigateur, avec axe, en clair et en sombre, à trois largeurs.
+    name: Client du studio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ismomh/wf
+          ref: v0.11.1
+          path: wf-clone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/studio/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: clients/studio
+      - run: npm audit --audit-level=high
+        working-directory: clients/studio
+      - run: npm run build
+        working-directory: clients/studio
+      - run: npm test
+        working-directory: clients/studio
+      - name: Service du client par le studio et par le Studio Web, poids du premier chargement
+        run: node --test tests/studio-nouveau.test.js
+        env:
+          DEFAR_NOUVEAU: obligatoire
+      - run: npx playwright install --with-deps chromium
+        working-directory: clients/studio
+      - run: npm run e2e
+        working-directory: clients/studio
+        env:
+          DEFAR_WF: ${{ github.workspace }}/wf-clone
+
   client-web:
     name: Client web générique
     runs-on: ubuntu-latest

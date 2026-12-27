@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { archiverProjet } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
+import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE } from '../studio/nouveau.js';
 import { ecranDeChargement, FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
 import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
@@ -248,7 +249,7 @@ export function creerPasserelle(config) {
   async function servirProjet(req, res, { personne, projet, chemin, recherche, session }) {
     const droit = registre.droit(projet, personne.id);
     if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
-    if (chemin === '/') {
+    if (chemin === '/' || (chemin === PAGE_NOUVELLE && nouveauConstruit())) {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'méthode non permise');
       // Un navigateur attend devant une page qui le dit, et la redemande : il patiente alors jusqu'à la réponse.
       if (req.headers['sec-fetch-dest'] === 'document' && !processus.ouvert(projet)?.annonce && !await processus.pretSous(projet, limites.patience)) {
@@ -259,7 +260,7 @@ export function creerPasserelle(config) {
       const cible = await processus.ouvrir(projet);
       resumes.prevoir(projet);
       // Le thème choisi dans le menu du compte s'applique avant le dessin ; l'écran de chargement porte le nom du projet.
-      return transmettre(req, res, { ...cible, chemin: '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
+      return transmettre(req, res, { ...cible, chemin, page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
     }
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle || (regle.sansFabrique && fabrications)) throw new Refus(404, 'introuvable');
@@ -362,6 +363,9 @@ export function creerPasserelle(config) {
     if (['/entree.js', '/theme.js', '/essai.js', '/administration.js', '/import.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
     const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
     if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
+    // Nouveau client : les fichiers sont les mêmes pour tous les projets, à une adresse relative à chacun.
+    const nouveau = fichierDuNouveau(chemin.replace(/^\/p\/[a-z0-9-]{1,60}(?=\/nouveau\/)/, ''));
+    if (nouveau) { envoyer(res, 200, nouveau.octets, nouveau.type, nouveau.entetes); return true; }
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
     if (wf && libWf && existsSync(join(libWf, wf))) fichier = join(libWf, wf);
     if (!fichier) return false;
@@ -966,7 +970,7 @@ export function creerPasserelle(config) {
     const personne = session ? registre.personne(session.personne) : null;
     if (!personne) {
       if (req.method === 'GET' && chemin === '/oauth/autoriser') return renvoyer(res, `/connexion?suite=${encodeURIComponent(`${chemin}${url.search}`)}`);
-      if (req.method === 'GET' && (chemin === '/' || chemin === '/agents' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || chemin.startsWith('/importer/') || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      if (req.method === 'GET' && (chemin === '/' || chemin === '/agents' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || chemin.startsWith('/importer/') || /^\/p\/[^/]+\/(nouveau\/)?$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
     req.connecte = { personne, motDePasse: aUnMotDePasse(personne) };

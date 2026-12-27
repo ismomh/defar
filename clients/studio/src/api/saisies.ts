@@ -1,0 +1,179 @@
+// Saisies directes (docs/conception-edition-directe.md, sections 5 et 9) : une opération typée par geste, envoyée avec
+// l'empreinte de la fiche qu'elle garde. Celles d'une page partent l'une après l'autre, chacune construite sur la fiche
+// que la précédente a rendue. L'état de la dernière se lit au même endroit partout (atelier/EtatSaisie.tsx).
+import { adresseDe } from '../../../../src/studio/adresses.js';
+import { creerMagasin } from '../magasin';
+import { appeler, ErreurApi } from './client';
+import { lireContexte, message, web } from './etat';
+import { clientRequetes, CLES, ficheConnue, perimer, rangerFiche, relireModules } from './requetes';
+import type { Anomalie, Element, Fiche, Operation } from './types';
+
+export interface Lien { libelle: string; href: string }
+export interface Statut { etat: 'encours' | 'ecrit' | 'attention' | 'refus' | 'info'; texte: string; liens?: Lien[]; annulable?: boolean }
+export const statut = creerMagasin<Statut | null>(null);
+
+/** Écriture en attente parce qu'une autre personne a la main (Studio Web) : gardée dans l'onglet, remise ensuite. */
+export interface Gardee { projet: string; personne: string; element: Element; empreinteElement: string | null; operation: Operation; suite?: Operation | Operation[] | null; libelle: string; valeur: string }
+const CLE_GARDEE = 'defar-saisie-gardee-2';
+export const gardee = creerMagasin<Gardee | null>(null);
+export function garder(g: Gardee | null) {
+  gardee.poser(g);
+  try { if (g) sessionStorage.setItem(CLE_GARDEE, JSON.stringify(g)); else sessionStorage.removeItem(CLE_GARDEE); } catch { /* gardée dans la page seulement */ }
+}
+export function retrouverGardee(projet: string, personne: string) {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(CLE_GARDEE) ?? 'null');
+    if (g?.projet === projet && g.personne === personne) gardee.poser(g);
+  } catch { /* rien de gardé */ }
+}
+
+// ---- Écritures de cette page, que le flux renverra ---------------------------------------------------------------
+const ecritures = new Set<string>();
+export const estPropre = (d: { ecriture?: string; ecritures?: string[] }) => {
+  const ids = d.ecritures ?? (d.ecriture ? [d.ecriture] : []);
+  return ids.length > 0 && ids.every((id) => ecritures.has(id));
+};
+export const enVol = { n: 0, apres: () => {} };
+async function ecrire(chemin: string, corps: unknown) {
+  enVol.n += 1;
+  try {
+    const r = await appeler('POST', chemin, corps);
+    if (r.ecriture) ecritures.add(r.ecriture);
+    return r;
+  } finally {
+    enVol.n -= 1;
+    if (!enVol.n) enVol.apres();
+  }
+}
+
+let file: Promise<unknown> = Promise.resolve();
+function enFile<T>(f: () => Promise<T>): Promise<T> {
+  const suite = file.then(f, f);
+  file = suite.catch(() => {});
+  return suite;
+}
+/** Tenue quand les saisies déjà parties ont leur réponse. */
+export const apresLesSaisies = () => enFile(async () => {});
+
+// ---- Envoi --------------------------------------------------------------------------------------------------------
+
+export type Construite = Operation | { operations: Operation[] } | { erreur: string };
+/** Opération toute faite, ou construite au moment de partir sur la fiche que la page tient alors. */
+export type AFaire = Construite | ((fiche: Fiche | undefined) => Construite);
+
+export interface Reponse {
+  ecrit?: boolean; sansEffet?: boolean; libelle?: string; resumes?: string[]; fiche?: Fiche | null; empreinte?: string; empreinteElement?: string;
+  touches?: { modules?: string[]; global?: boolean }; projet?: any; introduites?: Anomalie[]; corrigees?: Anomalie[];
+  utilisePar?: { texte: string; [autre: string]: any }; horsSurfaces?: { texte: string }; brouillon?: any; [autre: string]: any;
+}
+/** Refus d'une saisie, avec le champ en cause quand le serveur le nomme. */
+export class Refus extends Error {
+  constructor(message: string, readonly champ: string | null = null, readonly code: string | null = null) { super(message); }
+}
+
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const pluriel = (n: number, un: string, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
+
+function construire(aFaire: AFaire, element: Element): { operation: Operation; suite: Operation[] | null } {
+  const c = typeof aFaire === 'function' ? aFaire(ficheConnue(element)) : aFaire;
+  if ('erreur' in c && typeof c.erreur === 'string') throw new Refus(c.erreur);
+  const liste = 'operations' in c ? (c as { operations: Operation[] }).operations : [c as Operation];
+  return { operation: liste[0], suite: liste.length > 1 ? liste.slice(1) : null };
+}
+
+/** Empreinte que garde la saisie : celle de la fiche, ou de la page Besoin, qui n'a pas de fiche. */
+const empreinteDe = (element: Element): string | null => (element.sorte === 'besoin'
+  ? clientRequetes.getQueryData<any>(['besoin'])?.empreinteElement
+  : ficheConnue(element)?.empreinteElement) ?? null;
+
+const memeLieu = (a: Anomalie, e: Element) => Boolean(a.element) && a.element!.module === e.module && (a.element!.nom === e.nom || a.element!.entite === e.nom);
+
+function direLeResultat(r: Reponse, element: Element): Statut {
+  const introduites = r.introduites ?? [];
+  const ici = introduites.filter((a) => memeLieu(a, element));
+  const ailleurs = introduites.filter((a) => !memeLieu(a, element));
+  const textes = ['Enregistré dans le brouillon.'];
+  if (r.brouillon?.nouveau) textes.push(`Brouillon « ${r.brouillon.nom} » ouvert.`);
+  if (ici.length) textes.push(`À corriger ici : ${ici.map((a) => a.message).join(' ; ')}.`);
+  if (ailleurs.length) textes.push(`${pluriel(ailleurs.length, 'point d\'attention', 'points d\'attention')} ailleurs.`);
+  const corrigees = r.corrigees ?? [];
+  if (corrigees.length) textes.push(corrigees.length > 1 ? `${corrigees.length} anomalies sont corrigées.` : `L'anomalie « ${corrigees[0].message} » est corrigée.`);
+  const liens = ailleurs.slice(0, 3).map((a) => ({ libelle: a.lieu ?? a.message, href: (a.element && adresseDe(a.element)) || '#/anomalies' }));
+  if (ailleurs.length > 3) liens.push({ libelle: `et ${ailleurs.length - 3} autres`, href: '#/anomalies' });
+  return { etat: introduites.some((a) => a.gravite === 'erreur') ? 'attention' : 'ecrit', texte: textes.join(' '), liens, annulable: true };
+}
+
+/** Range ce qu'une écriture a rendu, puis ne relit que ce qu'elle a touché. */
+async function ranger(r: Reponse, element: Element | null) {
+  if (element && r.fiche) rangerFiche(element, r.fiche);
+  if (r.projet) clientRequetes.setQueryData(CLES.projet, r.projet);
+  const relire = r.touches && !r.touches.global ? relireModules(r.touches.modules ?? []) : clientRequetes.invalidateQueries({ queryKey: CLES.index });
+  const sauf: (readonly unknown[])[] = [CLES.index, CLES.conversation, CLES.propositions, ...(r.projet ? [CLES.projet] : []), ...(element && r.fiche ? [CLES.fiche(element)] : [])];
+  await Promise.all([relire.catch(() => {}), perimer(sauf)]);
+}
+
+/**
+ * Écrit une saisie. Rend la réponse, ou jette un `Refus` que le champ ou le formulaire montre à sa place ; la valeur
+ * tapée y reste. `libelle` et `valeur` disent, dans le Studio Web, ce qui est gardé si la main vient d'être reprise.
+ */
+export function saisir(element: Element, aFaire: AFaire, { libelle = '', valeur = '' } = {}): Promise<Reponse> {
+  return enFile(async () => {
+    let en: { operation: Operation; suite: Operation[] | null } | null = null;
+    const empreinteElement = empreinteDe(element);
+    try {
+      en = construire(aFaire, element);
+      statut.poser({ etat: 'encours', texte: 'Enregistrement…' });
+      const r: Reponse = await ecrire('/api/saisies', { element, empreinteElement, operation: en.operation, ...(en.suite ? { suite: en.suite } : {}) });
+      if (r.sansEffet) { statut.poser({ etat: 'info', texte: 'Rien ne change : rien n\'a été enregistré.' }); return r; }
+      statut.poser(direLeResultat(r, element));
+      // La réponse suffit à redessiner la fiche ; le reste se relit sans retenir la saisie suivante.
+      void ranger(r, element);
+      return r;
+    } catch (e) {
+      const api = e instanceof ErreurApi ? e : null;
+      const texte = majuscule((e as Error).message);
+      if (api?.code === 'element-change' && api.donnees.fiche) {
+        rangerFiche(element, api.donnees.fiche);
+        statut.poser({ etat: 'refus', texte: 'Non enregistré : cet élément a changé entre-temps. La fiche est à jour et votre saisie est gardée ; validez-la de nouveau si elle convient toujours.' });
+      } else statut.poser({ etat: 'refus', texte: `Non enregistré : ${texte}` });
+      const w = web.lire();
+      if (api?.code === 'main-prise' && en && w) {
+        garder({ projet: w.id, personne: w.moi.id, element, empreinteElement, operation: en.operation, suite: en.suite, libelle, valeur });
+        await lireContexte().catch(() => {});
+      } else if (api?.status === 409) void perimer();
+      if (e instanceof Refus) throw e;
+      const champ = api?.donnees.champ ? String(api.donnees.champ).split('.').at(-1)! : null;
+      throw new Refus(texte, champ, api?.code ?? null);
+    }
+  });
+}
+
+/** Joue une saisie à blanc : ce qu'elle toucherait, sans rien écrire. */
+export function saisirABlanc(element: Element, operation: Operation, cible?: Element, suite?: Operation[] | null): Promise<Reponse> {
+  return enFile(() => appeler('POST', '/api/saisies', { element, empreinteElement: empreinteDe(element), operation, ...(suite ? { suite } : {}), aBlanc: true, ...(cible ? { cible } : {}) }));
+}
+
+/** Construit une fois l'opération d'un geste à confirmer : on confirme celle qui a été jouée à blanc. */
+export const figer = (aFaire: AFaire, element: Element) => construire(aFaire, element);
+
+/** Annule la dernière saisie directe du brouillon, ou refait la dernière annulée. */
+export function defaire(sens: 'annuler' | 'refaire'): Promise<boolean> {
+  return enFile(async () => {
+    const pile = await clientRequetes.fetchQuery({ queryKey: CLES.saisies, queryFn: () => appeler('GET', '/api/saisies'), staleTime: 0 });
+    const geste = pile?.[sens];
+    if (!geste) { statut.poser({ etat: 'info', texte: sens === 'annuler' ? 'Aucune saisie directe à annuler dans ce brouillon.' : 'Aucune saisie à refaire.' }); return false; }
+    try {
+      const r: Reponse = await ecrire(`/api/saisies/${sens}`, { numero: geste.numero, brouillon: pile.brouillon });
+      statut.poser({ etat: 'info', texte: `${sens === 'annuler' ? 'Annulé' : 'Refait'} : ${(geste.libelle ?? r.libelle ?? '').replace(/\.$/, '')}.`, annulable: sens === 'refaire' });
+      await ranger(r, null);
+      return true;
+    } catch (e) {
+      statut.poser({ etat: 'refus', texte: `${majuscule((e as Error).message)}` });
+      void perimer();
+      return false;
+    }
+  });
+}
+
+/** Une action de page a échoué : elle le dit en tête du contenu. */
+export const direEchec = (titre: string) => (e: unknown) => message.poser({ ton: 'erreur', titre, texte: majuscule((e as Error).message) });

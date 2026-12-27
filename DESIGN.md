@@ -124,6 +124,8 @@ Des filets, pas d'ombres. Deux exceptions : le bouton actif d'un contrôle segme
 
 Décrits un par un dans `docs/design/systeme-atelier/components/`, appliqués par `src/studio/studio.css` et `src/studio-web/pages.css`.
 
+Le nouveau studio (`clients/studio/`, refonte DA-40) porte ces composants en React : `src/atelier/` pour les composants, `src/gabarits/` pour les quatre gabarits d'écran, `src/schema/` pour le schéma. Sa galerie (`galerie.html`, en développement) les montre tous. Un écran nouveau s'y compose ; il n'ajoute ni couleur ni composant à lui.
+
 ## Do's and Don'ts
 
 - **Do** garder une seule action `accent` par colonne, et le bouton noir `primary` pour la barre du haut et les confirmations.
