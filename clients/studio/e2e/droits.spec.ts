@@ -108,3 +108,18 @@ test('un rôle de l\'application : créé avec un rôle de module, complété, s
   await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
   await expect(page).toHaveURL(/#\/modele\/droits$/);
 });
+
+test('une fenêtre attend la fiche à jour : le rôle créé à l\'instant y est, même si la lecture tarde', async ({ page, studio }) => {
+  // La matrice de l'application a été lue avant la création du rôle.
+  await studio.ouvrir(page, '#/modele/droits');
+  await expect(page.getByRole('heading', { name: 'Qui fait quoi' })).toBeVisible();
+  await page.goto(page.url().replace(/#.*/, '#/modele/droits/achats'));
+  await page.route(/\/api\/modele\/element\?sorte=droitsApplication/, async (r) => { await new Promise((ok) => { setTimeout(ok, 1500); }); await r.continue(); });
+  await page.getByRole('button', { name: 'Créer un rôle', exact: true }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: /Nom/ }).fill('Témoin');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
+  await expect(page).toHaveURL(/achats\/temoin$/);
+  await page.getByRole('button', { name: 'Créer un rôle de l\'application' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
+  await expect(page).toHaveURL(/@application\/temoin$/);
+});

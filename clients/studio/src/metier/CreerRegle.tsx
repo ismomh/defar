@@ -26,7 +26,7 @@ export default function FenetreRegle() {
   return (
     <Fenetre key={JSON.stringify([p.element, p.sujet])} titre="Créer une règle" fermer={fermer}>
       {index && !source ? <p>Une règle se range dans une fonctionnalité, et ce module n'en a pas encore. Créez-la sur la page <a href={`#/modele/regles/${p.module}`} onClick={fermer}>Fonctionnalités</a>.</p>
-        : <SelonFiche requete={requete}>{(f) => <Saisie p={p} choix={f} fonctionnalites={fonctionnalites.map((x) => ({ valeur: x.nom, libelle: x.label }))} fermer={fermer} />}</SelonFiche>}
+        : <SelonFiche frais requete={requete}>{(f) => <Saisie p={p} choix={f} fonctionnalites={fonctionnalites.map((x) => ({ valeur: x.nom, libelle: x.label }))} fermer={fermer} />}</SelonFiche>}
     </Fenetre>
   );
 }

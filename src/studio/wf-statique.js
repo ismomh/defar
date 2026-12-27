@@ -123,7 +123,7 @@ function table(entetes, lignes, { vide = 'Aucune ligne', legende = '' } = {}) {
 
 const COMPOSANTS = {
   heading: (c) => `<div class="w-titre"><div><p class="w-titre-texte">${attr(c.title)}</p>${c.subtitle ? `<p class="w-sous-titre">${attr(c.subtitle)}</p>` : ''}</div>${c.content ? `<div class="w-actions">${contenu(c)}</div>` : ''}</div>`,
-  card: (c) => `<section class="w-carte">${c.title || c.subtitle || c.slots?.actions ? `<div class="w-carte-tete"><div>${c.title ? `<p class="w-carte-titre">${attr(c.title)}</p>` : ''}${c.subtitle ? `<p class="w-sous-titre">${attr(c.subtitle)}</p>` : ''}</div>${actions(c)}</div>` : ''}<div class="w-pile">${contenu(c)}</div></section>`,
+  card: (c) => `<section class="w-carte">${c.title || c.subtitle || c.slots?.actions ? `<div class="w-carte-tete"><div>${c.title ? `<p class="w-carte-titre">${attr(c.title)}</p>` : ''}${c.subtitle ? `<p class="w-sous-titre">${attr(c.subtitle)}</p>` : ''}</div>${actions(c)}</div>` : ''}<div class="w-pile">${contenu(c)}</div>${c.slots?.footer ? `<div class="w-actions">${rendreStatique(c.slots.footer)}</div>` : ''}</section>`,
   columns: (c) => `<div class="w-colonnes">${contenu(c)}</div>`,
   col: (c) => `<div class="w-pile">${c.title ? `<p class="w-carte-titre">${attr(c.title)}</p>` : ''}${contenu(c)}</div>`,
   row: (c) => `<div class="w-rangee">${contenu(c)}</div>`,
@@ -137,8 +137,8 @@ const COMPOSANTS = {
   dropdown: (c) => `<span class="w-bouton${c.ghost ? ' est-discret' : ''}">${attr(c.label || 'Menu')}<span class="w-signe" aria-hidden="true">▾</span></span>`,
   badge: (c) => `<span class="w-pastille est-${variante(c.variant)}">${typeof c.content === 'string' ? texte(c.content) : contenu(c)}</span>`,
   alert: (c) => `<div class="w-alerte est-${variante(c.variant ?? 'info')}">${c.title ? `<strong>${attr(c.title)}</strong> ` : ''}${contenu(c)}</div>`,
-  toast: (c) => `<div class="w-alerte est-${variante(c.variant ?? 'info')}">${c.title ? `<strong>${attr(c.title)}</strong> ` : ''}${contenu(c)}</div>`,
-  empty: (c) => `<div class="w-cadre">${c.title ? `<strong>${attr(c.title)}</strong>` : ''}${c.content ? `<span>${contenu(c)}</span>` : ''}</div>`,
+  toast: (c) => `<div class="w-alerte est-${variante(c.variant ?? 'info')}">${c.title ? `<strong>${attr(c.title)}</strong> ` : ''}${contenu(c)}${actions(c)}</div>`,
+  empty: (c) => `<div class="w-cadre">${c.title ? `<strong>${attr(c.title)}</strong>` : ''}${c.content ? `<span>${contenu(c)}</span>` : ''}${actions(c)}</div>`,
   placeholder: (c) => `<div class="w-cadre">${attr(c.label ?? c.kind ?? '')}</div>`,
   avatar: (c) => `<span class="w-option"><span class="w-avatar" aria-hidden="true">${echapper(initiales(c.name))}</span>${attr(c.name)}</span>`,
   icon: () => '',
@@ -182,6 +182,8 @@ const COMPOSANTS = {
       return `<li${premier.marque ? ' class="est-courante" aria-current="step"' : ''}><strong>${premier.html}</strong>${reste.map((x) => ` <span class="w-aide">${x.html}</span>`).join('')}</li>`;
     }).join('')}</ol>`;
   },
+  // Fil d'Ariane d'une page : le chemin en une ligne, le dernier élément est la page.
+  breadcrumb: (c) => { const l = liste(c.items); return l.length ? `<p class="w-aide">${l.map((x) => echapper(x.texte)).join(' › ')}</p>` : ''; },
   stepper: (c) => etapes(liste(c.steps).map((e) => e.texte), Number(c.current) || 1),
   tabs: (c) => {
     // Onglets sans volet (les vues d'une liste) : leur nom seul, le premier choisi.

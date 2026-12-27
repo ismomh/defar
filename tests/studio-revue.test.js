@@ -94,6 +94,19 @@ describe('rendu statique des composants wf', () => {
     assert.ok(COMPOSANTS_RENDUS.length >= 35);
   });
 
+  test('les boutons du bas d\'une carte, ceux d\'un cadre vide et le fil d\'Ariane se voient', () => {
+    const bouton = (content) => [{ button: { content } }];
+    const html = rendreStatique([
+      { card: { title: 'Détail', content: ['corps'], slots: { footer: bouton('Valider') } } },
+      { empty: { title: 'Rien', slots: { actions: bouton('Ajouter') } } },
+      { breadcrumb: { items: ['Demandes@liste.html', 'Fiche'] } },
+    ]);
+    assert.match(html, /corps<\/span><\/div><div class="w-actions"><span class="w-bouton">Valider</);
+    assert.match(html, /<span class="w-bouton">Ajouter</);
+    assert.match(html, />Demandes › Fiche</);
+    assertInerte(html);
+  });
+
   test('les vues d\'une liste : des onglets sans volet, le premier choisi', () => {
     const html = rendreStatique([{ tabs: { items: ['*Toutes', 'En <retard>'], label: 'Vues de la liste' } }]);
     assert.match(html, /est-actif" aria-current="true">Toutes</);

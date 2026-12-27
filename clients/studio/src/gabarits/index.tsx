@@ -59,9 +59,12 @@ export function ListeEtFiche({ titre, groupes, actif, ajouter, vide, children, t
 }
 
 /** Lecture d'une fiche : silhouette, introuvable, ou son contenu. */
-export function SelonFiche<T>({ requete, children, retour }: { requete: { data?: T; error: unknown; isPending: boolean; refetch?: () => unknown }; children: (donnees: T) => ReactNode; retour?: string }) {
+export function SelonFiche<T>({ requete, children, retour, frais = false }: { requete: { data?: T; error: unknown; isPending: boolean; isFetching?: boolean; refetch?: () => unknown }; children: (donnees: T) => ReactNode; retour?: string; /** Une fenêtre part de la fiche à jour : sa saisie se prépare en s'ouvrant, elle attend donc la relecture en cours. */ frais?: boolean }) {
   const { data, error } = requete;
-  if (data !== undefined && !(error instanceof ErreurApi && error.status === 404)) return <>{children(data)}</>;
+  const [prete, setPrete] = useState(!frais);
+  const aJour = prete || !requete.isFetching;
+  useEffect(() => { if (aJour && data !== undefined) setPrete(true); }, [aJour, data]);
+  if (data !== undefined && aJour && !(error instanceof ErreurApi && error.status === 404)) return <>{children(data)}</>;
   if (error) {
     const absent = error instanceof ErreurApi && error.status === 404;
     return (

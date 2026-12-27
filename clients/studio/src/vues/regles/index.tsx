@@ -39,7 +39,7 @@ function Fenetres() {
   if (!o) return null;
   return (
     <Fenetre titre={o.sorte === 'menu' ? 'Ajouter une entrée de menu' : 'Créer une fonctionnalité'} fermer={fermerFenetre}>
-      {o.sorte === 'menu' ? <SelonFiche requete={requete}>{(f) => <AjouterAuMenu f={f} />}</SelonFiche> : <CreerFonctionnalite module={o.module} />}
+      {o.sorte === 'menu' ? <SelonFiche frais requete={requete}>{(f) => <AjouterAuMenu f={f} />}</SelonFiche> : <CreerFonctionnalite module={o.module} />}
     </Fenetre>
   );
 }
