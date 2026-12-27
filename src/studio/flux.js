@@ -118,7 +118,7 @@ const typeDeStatut = (statut) => ({ 'acceptée': 'decidee', 'refusée': 'decidee
  * Veille sur l'état du projet que lit la page. `publier(type, donnees)` reçoit les différences :
  *   projet       { type: 'modifie', cible: 'projet' | 'brouillon', fichiers: [chemins ajoutés, retirés ou changés] }
  *   brouillon    { type: 'ouvert' | 'etape' | 'retour' | 'publie' | 'abandonne', id, etape }
- *   propositions { type: 'nouvelle' | 'decidee' | 'perimee' | 'reprise' | 'revue', id, statut, source? }
+ *   propositions { type: 'nouvelle' | 'decidee' | 'perimee' | 'reprise' | 'revue', id, statut, source?, acteur? }
  * `demarrer()` prend l'état de référence et surveille le dossier ; `verifier()` compare tout de suite ;
  * `declencher()` compare un peu plus tard (regroupe les écritures rapprochées) ; `arreter()`.
  */
@@ -141,7 +141,7 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       empreinte: empreinteEspace(lecture.espace),
       // Empreinte de chaque fichier (décision 14 du chantier 14) : l'événement « projet » dit les fichiers changés.
       fichiers: empreintesFichiers(lecture.espace),
-      propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source, revue: p.revue ? `${p.revue.demandes}/${p.revue.retours}` : '' }])),
+      propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source, acteur: p.acteur ?? null, revue: p.revue ? `${p.revue.demandes}/${p.revue.retours}` : '' }])),
       // `journal` : compteur des écritures du journal des saisies (saisie, annulation, reprise).
       brouillon: fiche ? { id: fiche.id, etape: etapeCourante(fiche), etapes: fiche.etapes?.length ?? 0, retours: fiche.retours?.length ?? 0, derniere: fiche.etapes?.at(-1)?.numero ?? 0, journal: fiche.journal ?? 0 } : null,
     };
@@ -163,7 +163,7 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
     else if (b && (b.journal ?? 0) > (depart.journal ?? 0)) sortie.push(['brouillon', { type: 'saisie', id: b.id, etape: b.derniere }]);
     for (const [id, p] of apres.propositions) {
       const q = avant.propositions.get(id);
-      if (!q) sortie.push(['propositions', { type: 'nouvelle', id, statut: p.statut, source: p.source }]);
+      if (!q) sortie.push(['propositions', { type: 'nouvelle', id, statut: p.statut, source: p.source, ...(p.acteur ? { acteur: { nom: p.acteur.nom } } : {}) }]);
       else if (q.statut !== p.statut) sortie.push(['propositions', { type: typeDeStatut(p.statut), id, statut: p.statut }]);
       // Revue demandée, ou retour d'un relecteur enregistré (attribut `revue`, sans changement de statut).
       else if (q.revue !== p.revue) sortie.push(['propositions', { type: 'revue', id, statut: p.statut }]);

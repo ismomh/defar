@@ -293,7 +293,7 @@ function raisonSansPage(s) {
  * conditions de l'écran (légende liée) et composants qu'il ne voit pas (réservés à un autre rôle, masqués par une
  * condition fausse ici).
  */
-function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = false }) {
+function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = false, statique = reperes }) {
   const trouvee = pageDeLEcran(pagesPersona.pages, ref);
   if (!trouvee) return null;
   const { fichier, page } = trouvee;
@@ -317,7 +317,7 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = fa
     sansEnregistrement: modele.screens[ref].template === 'masterDetail' && !/--/.test(fichier),
     html: reperes ? html : sansReperes(html),
     // Le même, en HTML simple, pour la fenêtre isolée du nouveau client (clients/studio, section 6.1 de la refonte).
-    ...(reperes ? { rendu: rendreAvecReperes(contenu) } : {}),
+    ...(statique ? { rendu: rendreAvecReperes(contenu) } : {}),
     conditions: [...ajouterConditions([], page.legende ?? []), ...masquesParRole],
     masques: { roles: reserves.length, condition: page.masques?.condition ?? 0 },
     // Arbre des nœuds wf (option `noeuds`) : pour un rendu statique, sans wf.js (page de revue exportée).
@@ -424,7 +424,7 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
     for (const t of touches) {
       if (!choisi.meta.screens[t.ref]) continue;
       const s = modele.screens[t.ref];
-      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds, reperes: t.nature === 'modele' });
+      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds, reperes: t.nature === 'modele', statique: !noeuds });
       const base = { ref: t.ref, module: s.module, ecran: s.id, titre: titre(t.ref), direct: t.direct, nature: t.nature };
       if (t.direct) {
         if (rendu) ecrans.push({ ...base, ...rendu });

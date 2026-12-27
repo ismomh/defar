@@ -144,7 +144,11 @@ const COMPOSANTS = {
   icon: () => '',
   note: () => '',
   specs: () => '',
-  marker: (c) => contenu(c),
+  // Pastille d'une vue avant / après (vues-ecrans.js) : la nature du changement par une classe connue, son numéro.
+  marker: (c) => {
+    const nature = /\bstudio-marque-(ajout|modification|suppression|deplacement)\b/.exec(String(c.class ?? ''))?.[1];
+    return nature ? `<div class="w-marque est-${nature}"><span class="w-numero" title="${attr(c.title)}">${echapper(String(c.n ?? ''))}</span>${contenu(c)}</div>` : contenu(c);
+  },
   // Étiquettes « Réservé à » et « Affiché sous condition » des aperçus (studio, src/maquettes/html.js, etiqueter).
   'defar-etiquette': (c) => `<span class="w-etiquette"${c.title ? ` title="${attr(c.title)}"` : ''}>${texte(typeof c.content === 'string' ? c.content : '')}</span>`,
   'defar-conditionne': (c) => `<div class="w-conditionne">${contenu(c)}</div>`,

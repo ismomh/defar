@@ -283,6 +283,21 @@ function resumerPourLaPage(espace, session, analyse, empreinte, bon = null) {
 }
 
 /**
+ * Vues ou aperçu servis à la page : l'ancien client affiche les écrans avec wf, le nouveau en HTML simple dans une
+ * fenêtre isolée (`?rendu=statique`). Une page ne reçoit que la forme qu'elle affiche. Un écran figé à une décision
+ * d'avant ce rendu n'en a pas : `avant` et `apres` sont nuls, et la page dit ses changements en mots.
+ */
+function selonLeRendu(req, r) {
+  const statique = new URL(req.url, 'http://127.0.0.1').searchParams.get('rendu') === 'statique';
+  const ecran = ({ statique: simple, html, rendu, ...e }) => {
+    if ('composants' in e) return statique ? { ...e, avant: simple?.avant ?? null, apres: simple?.apres ?? null } : e;
+    return html === undefined ? e : { ...e, ...(statique ? { rendu } : { html }) };
+  };
+  if (!Array.isArray(r?.ecrans)) return r;
+  return { ...r, ecrans: r.ecrans.map(ecran), ...(r.indirects ? { indirects: r.indirects.map((g) => ({ ...g, ecrans: g.ecrans.map(ecran) })) } : {}) };
+}
+
+/**
  * Crée le studio d'un projet. Rend { serveur (non démarré), jeton, fermer }.
  * Options : catalogue, wf (dossier d'une copie locale de wf ; sinon le CDN à la version du registre),
  * jeton (imposé, pour les tests), moteur (nom du moteur d'IA : claude-code, api, simule, ou un objet
@@ -1296,11 +1311,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       return { recalcul, proposition: session.proposition(m[1]) };
     }
     m = /^\/api\/propositions\/(p\d+)\/vues$/.exec(chemin);
-    if (methode === 'GET' && m) return vuesDe(m[1], indicesDe(req));
+    if (methode === 'GET' && m) return selonLeRendu(req, await vuesDe(m[1], indicesDe(req)));
     m = /^\/api\/propositions\/(p\d+)\/apercu$/.exec(chemin);
     if (methode === 'GET' && m) {
       session.proposition(m[1]);
-      return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
+      return selonLeRendu(req, await apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null));
     }
     // Revue sensible (maquette UX-C) : scénarios rejoués sur les choix faits, effet de chaque ligne sur le jeu d'essai.
     m = /^\/api\/propositions\/(p\d+)\/(scenarios|effets)$/.exec(chemin);
@@ -1405,8 +1420,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       await session.section(() => rouvrirPreparation(session.dossier));
       return repondreMiseAJour(await etatDeMiseAJour('projet'));
     }
-    if (methode === 'GET' && chemin === '/api/brouillon/vues') return vuesDuBrouillon();
-    if (methode === 'GET' && chemin === '/api/brouillon/apercu') return apercuDuBrouillon(req);
+    if (methode === 'GET' && chemin === '/api/brouillon/vues') return selonLeRendu(req, await vuesDuBrouillon());
+    if (methode === 'GET' && chemin === '/api/brouillon/apercu') return selonLeRendu(req, await apercuDuBrouillon(req));
     if (methode === 'POST' && chemin === '/api/brouillon/revue') return demanderRevueBrouillon(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/brouillon/revenir') {
       const corps = await lireCorps(req);
