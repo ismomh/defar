@@ -79,6 +79,16 @@ it('élément changé entre-temps : fiche à jour, saisie gardée, puis réappli
   await waitFor(() => expect(envois).toHaveLength(2));
   expect(envois[1].empreinteElement).toBe('e7');
 });
+it('un champ qui se ferme pendant qu\'on y écrit envoie ce qu\'il contient', async () => {
+  const u = userEvent.setup();
+  reponse = () => [{ erreur: 'l\'assistant prépare des changements', code: 'conversation-en-cours' }, 409];
+  monter(<Propriete label="Libellé" valeur="Demande" op={op} />);
+  const champ = screen.getByRole('textbox', { name: 'Libellé' });
+  await u.type(champ, ' neuve');
+  clientRequetes.setQueryData(CLES.conversation, { conversation: { statut: 'en cours', mode: 'proposer' } });
+  await waitFor(() => expect(envois[0]?.operation.label).toBe('Demande neuve'));
+  expect((champ as HTMLInputElement).value).toBe('Demande neuve');
+});
 it('une fiche lue avant une écriture, et qui n\'est plus à l\'écran, est relue avant de servir d\'empreinte', async () => {
   await clientRequetes.invalidateQueries({ queryKey: CLES.fiche(element) });
   tenue = fiche('Demande', 'e4');

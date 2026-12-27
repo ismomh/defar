@@ -11,8 +11,7 @@ for (const largeur of [1360, 390]) test(`parcours 2 : un champ obligatoire, mont
   let clics = 0;
   const clic = async (l: any) => { await l.click(); clics += 1; };
   const nom = `Motif ${largeur}`;
-  // L'accueil n'est pas encore refait (lot S9) : le parcours part d'une autre page du nouveau studio.
-  await studio.ouvrir(page, '#/modele/regles');
+  await studio.ouvrir(page, '#/');
   // La page demandée est là avant le clic suivant : deux schémas peuvent porter un bloc du même nom.
   const menu = async (libelle: string) => { if (largeur < 720) await clic(page.getByRole('button', { name: /menu/i }).first()); await clic(page.getByRole('link', { name: libelle, exact: true })); await expect(page.getByRole('heading', { level: 1, name: libelle, exact: true })).toBeVisible(); };
   await menu('Objets gérés');

@@ -65,6 +65,13 @@ export function ChampTexte({ label, labelCache, aide, erreur, requis, lecture, d
     setTexte((t) => (t === vue.current || (document.activeElement !== controle.current && !erreur) ? valeur : t));
     vue.current = valeur;
   }, [valeur, erreur]);
+  // Le champ se ferme pendant qu'on y écrit (main reprise, assistant au travail) : l'envoi part, et son refus garde le texte.
+  const ouvert = useRef(!lecture);
+  useEffect(() => {
+    const ferme = ouvert.current && lecture;
+    ouvert.current = !lecture;
+    if (ferme && valider && texte !== valeur) valider(texte);
+  }, [lecture]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (focus) controle.current?.focus(); }, [focus]);
   const natif = NATIFS[type];
   const props = {

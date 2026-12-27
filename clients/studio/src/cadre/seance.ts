@@ -48,7 +48,14 @@ export async function demarrerSeance() {
   retrouverGardee(PROJET_WEB, moi.id);
 }
 
-function reconnectee() { const s = session; session = null; poser({ expiree: false, revenue: 'session' }); s?.tenir(); }
+function reconnectee() {
+  const s = session;
+  session = null;
+  poser({ expiree: false, revenue: 'session' });
+  s?.tenir();
+  // Le studio vient de répondre : ce qu'une panne retenait encore repart sans attendre le prochain essai.
+  void essayerDeNouveau();
+}
 
 /** Se reconnecte sur place. Rend null si c'est fait, sinon ce qu'il faut dire. */
 export async function seReconnecter(motDePasse: string): Promise<{ texte: string; attente?: number } | null> {
@@ -74,7 +81,7 @@ export async function essayerDeNouveau() {
   window.clearTimeout(p.horloge);
   const la = await fetch('/sante', { cache: 'no-store', signal: AbortSignal.timeout(ESSAI) }).then((r) => r.ok, () => false);
   if (panne !== p) return;
-  if (la) { panne = null; poser({ panne: false, revenue: etatSeance.lire().panne ? 'panne' : null }); p.tenir(); return; }
+  if (la) { panne = null; poser((({ panne: dite, revenue }) => ({ panne: false, revenue: revenue ?? (dite ? 'panne' as const : null) }))(etatSeance.lire())); p.tenir(); return; }
   window.clearTimeout(p.horloge);
   p.horloge = window.setTimeout(essayerDeNouveau, ESSAI);
   if (!etatSeance.lire().panne) poser({ panne: true, revenue: null });

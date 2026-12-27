@@ -71,13 +71,18 @@ export function Propriete({ label, aide, valeur, op, type = 'texte', options = [
   // Un choix se montre fait dès le geste, et revient en arrière si le serveur le refuse.
   const [attente, setAttente] = useState<{ v: any } | null>(null);
   const lecture = !op || Boolean(fermee);
+  const [gardee, setGardee] = useState(0);
   const envoyer = async (v: any) => {
     setErreur(null);
     setOccupe(true);
     try {
       const r = await saisir(element, op!(v), { libelle: label, valeur: typeof v === 'object' ? JSON.stringify(v) : String(v ?? '') });
       apres?.(r, v);
-    } catch (e) { setErreur((e as Error).message); } finally { setOccupe(false); setAttente(null); }
+    } catch (e) {
+      setErreur((e as Error).message);
+      // Main reprise : la saisie est gardée en tête de page (cadre/Avis.tsx), et le champ montre le brouillon.
+      if ((e as Refus).code === 'main-prise') { setErreur(null); setGardee((n) => n + 1); }
+    } finally { setOccupe(false); setAttente(null); }
   };
   const choisir = (v: any) => { setAttente({ v }); void envoyer(v); };
   const montree = attente ? attente.v : valeur;
@@ -88,7 +93,7 @@ export function Propriete({ label, aide, valeur, op, type = 'texte', options = [
   else if (type === 'bascule') champ = <Interrupteur {...commun} valeur={Boolean(montree)} changer={choisir} />;
   else {
     champ = (
-      <ChampTexte {...commun} type={type} valeur={valeur === null || valeur === undefined ? '' : String(valeur)} invite={lecture ? undefined : invite ?? vide} occupe={occupe}
+      <ChampTexte key={gardee} {...commun} type={type} valeur={valeur === null || valeur === undefined ? '' : String(valeur)} invite={lecture ? undefined : invite ?? vide} occupe={occupe}
         valider={(brut) => { const lu = lireTexte(brut, { type, requis, motif, messageMotif }); if (lu.erreur) { setErreur(lu.erreur); return; } if (lu.valeur === (valeur ?? null)) { setErreur(null); return; } void envoyer(lu.valeur); }} />
     );
   }

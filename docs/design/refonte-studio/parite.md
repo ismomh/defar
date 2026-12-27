@@ -4,29 +4,29 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**180 lignes sur 197 refaites.**
+**197 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir le cadre : barre du haut, menu, compteurs, état du brouillon | `studio-droits.test.js` |  |
-| Voir la page à jour sans la recharger (flux), sans perdre une saisie, le défilement ni le focus | `studio-pages.test.js` |  |
-| Chercher un élément, restreindre à une sorte, ouvrir au clavier | `studio-droits.test.js` |  |
-| Replier et déplier le menu, l'ouvrir sur téléphone | `studio-pages.test.js` |  |
-| Ouvrir un panneau de saisie, le fermer sans rien écrire | `studio-clics.test.js` |  |
-| Enregistrer un formulaire ou un champ, voir l'erreur près du champ | `studio-surfaces-droits.test.js` |  |
-| Confirmer un retrait avec « Utilisé par » et le bilan calculé à blanc | `studio-application.test.js` |  |
-| Reprendre une saisie quand l'élément a changé ailleurs | `studio-surfaces.test.js` |  |
-| Annuler et refaire la dernière saisie | `studio-clics.test.js` |  |
-| Proposer un changement à l'assistant depuis un élément | `studio-modele.test.js` |  |
-| Essayer l'application en tant qu'une personne | `studio-web-administration.test.js` |  |
-| Garder un clic fait pendant une action, ou demander de cliquer de nouveau | `studio-clics.test.js` |  |
-| Studio Web : voir qui a la main, lire seul un projet dont un autre a la main, archivé ou retiré | `studio-web-main.test.js` |  |
-| Studio Web : se reconnecter sans perdre la page, voir une panne et réessayer | `studio-web.test.js` |  |
-| Studio Web : se déconnecter, revenir aux projets | `studio-web.test.js` |  |
-| Naviguer à distance : la réponse se voit avant celle du serveur, sauf sur les pages de décision | `studio-fluidite.test.js` |  |
-| Scénarios tenus à l'écart : montrés à l'analyste, jamais à l'assistant ni à une page exportée | `studio-scenarios.test.js` |  |
+| Voir le cadre : barre du haut, menu, compteurs, état du brouillon | `studio-droits.test.js` | `cadre.spec.ts` |
+| Voir la page à jour sans la recharger (flux), sans perdre une saisie, le défilement ni le focus | `studio-pages.test.js` | `cadre.spec.ts` |
+| Chercher un élément, restreindre à une sorte, ouvrir au clavier | `studio-droits.test.js` | `cadre.spec.ts` |
+| Replier et déplier le menu, l'ouvrir sur téléphone | `studio-pages.test.js` | `cadre.spec.ts` |
+| Ouvrir un panneau de saisie, le fermer sans rien écrire | `studio-clics.test.js` | `objets-reglages.spec.ts` |
+| Enregistrer un formulaire ou un champ, voir l'erreur près du champ | `studio-surfaces-droits.test.js` | `objets.spec.ts` |
+| Confirmer un retrait avec « Utilisé par » et le bilan calculé à blanc | `studio-application.test.js` | `objets.spec.ts` |
+| Reprendre une saisie quand l'élément a changé ailleurs | `studio-surfaces.test.js` | `cadre.spec.ts` |
+| Annuler et refaire la dernière saisie | `studio-clics.test.js` | `cadre.spec.ts` |
+| Proposer un changement à l'assistant depuis un élément | `studio-modele.test.js` | `assistant.spec.ts` |
+| Essayer l'application en tant qu'une personne | `studio-web-administration.test.js` | `cadre.spec.ts` |
+| Garder un clic fait pendant une action, ou demander de cliquer de nouveau | `studio-clics.test.js` | `cadre.spec.ts` |
+| Studio Web : voir qui a la main, lire seul un projet dont un autre a la main, archivé ou retiré | `studio-web-main.test.js` | `cadre-web.spec.ts` |
+| Studio Web : se reconnecter sans perdre la page, voir une panne et réessayer | `studio-web.test.js` | `cadre-web.spec.ts` |
+| Studio Web : se déconnecter, revenir aux projets | `studio-web.test.js` | `cadre-web.spec.ts` |
+| Naviguer à distance : la réponse se voit avant celle du serveur, sauf sur les pages de décision | `studio-fluidite.test.js` | `cadre.spec.ts` |
+| Scénarios tenus à l'écart : montrés à l'analyste, jamais à l'assistant ni à une page exportée | `studio-scenarios.test.js` | `scenarios.spec.ts` |
 
 ## S2 : Objets gérés
 
