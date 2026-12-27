@@ -10,6 +10,8 @@ import { Page, Partie } from '../../gabarits';
 import { aTrancher, numeroSuivant, parUrgence, VERDICTS, type Exigence, type Verdict } from '../../metier/besoin';
 import { TOUS, useBesoin } from '../scenarios/commun';
 import { AlertesDuJeu, BoutonJouer } from '../scenarios/Jouer';
+import { useVueSchema } from '../../schema';
+import { Couverture } from './Couverture';
 import { BESOIN, LigneExigence } from './Exigence';
 import { Hypotheses } from './Hypotheses';
 
@@ -17,6 +19,7 @@ export default function Besoin() {
   const { data: b, error } = useBesoin();
   const w = useWeb();
   const projet = useProjet().data;
+  const { vue, choix } = useVueSchema('besoin', 'liste');
   const [ajout, setAjout] = useState<'exigence' | 'hypothese' | null>(null);
   if (error) return <Page titre="Besoin"><Alerte ton="erreur" titre="Le besoin n'a pas pu être lu">{(error as Error).message}</Alerte></Page>;
   if (!b) return <div className="page"><Silhouette annonce="Lecture du besoin…" /></div>;
@@ -25,7 +28,7 @@ export default function Besoin() {
   const j = b.joue;
   const actions = [{ libelle: 'Ajouter une exigence', icone: 'plus' as const, faire: () => setAjout('exigence') }, { libelle: 'Ajouter une hypothèse', icone: 'plus' as const, faire: () => setAjout('hypothese') }];
   return (
-    <Page titre="Besoin" phrase={b.enonce ?? 'Ce que l\'application doit permettre, et ce qui le vérifie.'} principale={b.scenarios.length > 0 && <BoutonJouer id={TOUS} deja={Boolean(j)} />} actions={actions}>
+    <Page large={vue === 'schema' && exigences.length > 0} titre="Besoin" phrase={b.enonce ?? 'Ce que l\'application doit permettre, et ce qui le vérifie.'} principale={b.scenarios.length > 0 && <BoutonJouer id={TOUS} deja={Boolean(j)} />} actions={actions}>
       <div className="alertes-fiche"><AlertesDuJeu id={TOUS} />{j && (!j.valide || j.erreurs.length > 0) && <Alerte ton="erreur" titre="Les scénarios n'ont pas pu être joués">{j.erreurs.join(' ; ')}</Alerte>}</div>
       {exigences.length > 0 && (
         <p className="compte-etats" aria-live="polite">
@@ -34,7 +37,7 @@ export default function Besoin() {
         </p>
       )}
       <Partie id="exigences" titre="Exigences" compte={exigences.length} ajouter={{ libelle: 'Ajouter une exigence', faire: () => setAjout('exigence') }}>
-        {exigences.length ? <ContexteElement.Provider value={BESOIN}><ul>{exigences.map((e: Exigence) => <LigneExigence key={e.id} e={e} scenarios={b.scenarios} />)}</ul></ContexteElement.Provider>
+        {exigences.length ? <ContexteElement.Provider value={BESOIN}><div className="besoin-choix">{choix}</div>{vue === 'schema' ? <Couverture exigences={exigences} scenarios={b.scenarios} /> : <ul>{exigences.map((e: Exigence) => <LigneExigence key={e.id} e={e} scenarios={b.scenarios} />)}</ul>}</ContexteElement.Provider>
           : <Vide titre="Aucune exigence" action={<><Bouton variante="principal" onPress={() => setAjout('exigence')}>Ajouter une exigence</Bouton>{(!w || w.assistant) && <LienBouton href="#/assistant">Rédiger le besoin avec l'assistant</LienBouton>}</>}><p>Une exigence dit en une phrase ce que l'application doit permettre : « Un agent réserve une salle libre ». Vous la reliez ensuite à ce qui la réalise et à ce qui la vérifie.</p></Vide>}
       </Partie>
       <Hypotheses toutes={b.hypotheses} attente={aTrancher(b.hypotheses).length} ajouter={() => setAjout('hypothese')} />

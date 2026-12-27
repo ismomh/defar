@@ -3,7 +3,7 @@ import { expect, test } from './outils';
 test('servi par le studio : rien ne vient d\'ailleurs', async ({ page, studio }) => {
   const politique: string[] = [];
   page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) politique.push(m.text()); });
-  const reponse = page.waitForResponse((r) => r.url().includes('/nouveau/?'));
+  const reponse = page.waitForResponse((r) => new URL(r.url()).pathname === '/');
   await studio.ouvrir(page, '#/bon');
   expect((await reponse).headers()['content-security-policy']).toContain("script-src 'self';");
   await expect(page.getByRole('heading', { level: 1, name: 'Bon de livraison' })).toBeVisible();

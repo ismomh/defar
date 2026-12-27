@@ -102,13 +102,13 @@ try {
   assert.equal(publie.version.numero, 1);
 
   dire('écran du projet et flux de mise à jour, à travers le mandataire');
-  const nouveau = await page.goto(`${STUDIO}${P}/nouveau/`);
-  assert.equal(nouveau.status(), 200, 'nouveau client du studio');
+  const flux = page.waitForResponse((r) => r.url().includes(`${P}/api/flux?`));
   await page.goto(`${STUDIO}${P}/`);
-  await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+  await page.getByRole('heading', { level: 1, name: 'Prêt de matériel' }).waitFor();
+  assert.equal((await flux).status(), 200);
   if (CLOUDFLARE) {
     assert.deepEqual(JSON.parse(composer('ps', '--format', 'json', 'mandataire')).Publishers.filter((x) => x.PublishedPort), []);
-    for (const chemin of ['/', '/studio.css']) {
+    for (const chemin of ['/', '/theme.js']) {
       const [cache, cloudflare] = await page.evaluate(async (c) => { const { headers } = await fetch(c); return [headers.get('cache-control'), headers.get('cdn-cache-control')]; }, chemin);
       assert.match(cache, /, no-transform$/, chemin);
       assert.equal(cloudflare, 'no-store', chemin);
@@ -129,13 +129,13 @@ try {
   composer('stop', 'studio');
   assert.equal((await visiteur.goto(`${STUDIO}/connexion`)).status(), 503);
   await visiteur.getByRole('heading', { name: 'Le studio est indisponible' }).waitFor();
-  await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
+  await page.getByText('Le studio ne répond plus').waitFor();
   await demarrer();
   await visiteur.getByLabel('Mot de passe').waitFor({ timeout: 30000 });
   await visiteur.close();
   await page.getByLabel(/^Mot de passe de/).fill(PHRASE, { timeout: 30000 });
   await page.getByRole('button', { name: 'Se reconnecter' }).click();
-  await page.getByText('Vous êtes reconnecté.').waitFor();
+  await page.getByText('Vous êtes reconnecté', { exact: true }).waitFor();
 
   dire('agent extérieur, par une clé');
   await page.goto(`${STUDIO}/agents`);

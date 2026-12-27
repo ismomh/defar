@@ -36,7 +36,7 @@ export const test = base.extend<object, { projet: string; aPart: string; studio:
     const jeton = url.searchParams.get('jeton')!;
     await use({
       dossier,
-      ouvrir: async (page, adresse = '#/') => { await page.goto(`${url.origin}/nouveau/?jeton=${jeton}${adresse}`); },
+      ouvrir: async (page, adresse = '#/') => { await page.goto(`${url.origin}/?jeton=${jeton}${adresse}`); },
       api: async (chemin, corps) => (await fetch(`${url.origin}${chemin}`, { method: corps ? 'POST' : 'GET', headers: { 'x-defar-jeton': jeton, ...(corps ? { 'content-type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined })).json(),
     });
     const fini = new Promise((dire) => { programme.removeAllListeners('exit').once('exit', dire); });

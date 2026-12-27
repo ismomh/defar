@@ -797,7 +797,7 @@ Tous les écrans ont été relus sur cinq projets, à 1 440 et 390 px, pour leur
 
 ## Nouveau studio (refonte, DA-40)
 
-Conception et lots : [`refonte-studio-defar.md`](refonte-studio-defar.md). Le nouveau client (`clients/studio/`, React et TypeScript) est servi à côté de l'ancien jusqu'à la bascule, sous `nouveau/` : `/nouveau/` dans le studio local, `/p/<projet>/nouveau/` dans le Studio Web. Les pages déjà refaites sont listées dans `src/studio/refonte.js` ; une page qui n'y est pas s'ouvre en entier dans l'ancien studio, à la même adresse.
+Conception et lots : [`refonte-studio-defar.md`](refonte-studio-defar.md). Le client du studio (`clients/studio/`, React et TypeScript) s'ouvre à `/` dans le studio local et à `/p/<projet>/` dans le Studio Web. L'ancien reste à un clic le temps d'un lot, à la même adresse suivie de `?ancien=1` ; les adresses `nouveau/` d'avant la bascule mènent au même endroit. `DEFAR_STUDIO_ANCIEN=1` force l'ancien, pour ses propres tests.
 
 Fait au lot S1, le socle, sans page refaite :
 
@@ -825,7 +825,7 @@ Fait au lot S3, les cycles de vie et les circuits d'approbation :
 - **Schéma d'un cycle.** Ses états et ses transitions ; double trait pour un état final, pointillé pour ce que fait le système. On ajoute un état en double-cliquant le fond, une transition en tirant un trait d'un état à l'autre. Un état qu'on n'atteint jamais ou dont on ne sort pas porte un avertissement.
 - **Fiche d'un cycle.** Transitions, états, circuits (chacun avec son schéma : qui approuve, à quelle condition, sous quel délai, où mène un refus), qui y a droit, utilisé par, réglages. Transition, état, circuit et étape s'ouvrent dans le panneau de droite et ont leur adresse (`?etat=<code>`, `?circuit=<nom>`, `?circuit=<nom>&etape=<rang>`) ; l'ancien studio ouvre alors le cycle.
 - **Créer un cycle.** L'objet, ses états (existants ou nouveaux), un premier bouton et sa fonctionnalité, en une seule saisie ; la capacité ou la dépendance qui manque est ajoutée avec.
-- **Essayer le nouveau studio.** Dans le Studio Web, menu du compte ; dans le studio local, barre du haut. Le choix est gardé dans le navigateur de la personne. Les pages refaites s'ouvrent alors dans le nouveau studio et les autres dans l'ancien, à la même adresse, une saisie en cours étant d'abord enregistrée. « Revenir à l'ancien studio », au bas du menu, annule le choix sans changer de page (`src/studio/client/passage.js`).
+- **Revenir à l'ancien studio.** « Ouvrir l'ancien studio », au bas du menu, l'ouvre à la même page, une saisie en cours étant d'abord enregistrée ; « Revenir au nouveau studio » fait l'inverse (`src/studio/client/passage.js`). Rien n'est retenu : le projet se rouvre toujours dans le nouveau. Une liste où l'on tape reste ouverte quand la page se redessine sous elle, et la place d'un écran rendu est tenue d'avance.
 
 ![Le schéma d'un cycle](captures/refonte-studio/s3-schema.png)
 ![Une transition choisie dans le schéma](captures/refonte-studio/s3-schema-panneau.png)
@@ -912,6 +912,10 @@ Fait au lot S9, l'accueil et la livraison ; toutes les pages sont refaites :
 ![Le bon de livraison](captures/refonte-studio/s9-bon.png)
 ![La mise en service](captures/refonte-studio/s9-mise-en-service.png)
 ![L'accueil sur téléphone, en sombre](captures/refonte-studio/s9-accueil-telephone-sombre.png)
+
+Fait au lot S11 :
+
+- **Besoin couvert.** La page « Besoin » a deux présentations. En schéma, chaque exigence se lit entre ce qui la réalise, à gauche, et ce qui la vérifie, à droite ; l'exigence choisie s'ouvre dessous, avec les gestes de la liste, et un trait tiré d'un bloc à l'autre les relie. Au-delà de quarante blocs, seuls les voisins de l'exigence choisie sont dessinés, avec les autres exigences qu'ils servent (`clients/studio/src/vues/besoin/dessin.ts`).
 
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
 

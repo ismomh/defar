@@ -1,15 +1,12 @@
-// Page du studio : le cadre, et la vue de l'adresse. Une page pas encore refaite s'ouvre en entier dans l'ancien studio,
-// à la même adresse (docs/refonte-studio-defar.md, décision R8) : jamais une page à moitié dans l'un et dans l'autre.
-import { Component, lazy, Suspense, useEffect, useLayoutEffect, type ComponentType, type ReactNode } from 'react';
-import { PAGES_REFAITES } from '../../../src/studio/refonte.js';
+// Page du studio : le cadre, et la vue de l'adresse.
+import { Component, lazy, Suspense, useLayoutEffect, type ComponentType, type ReactNode } from 'react';
 import { Silhouette, Vide } from './atelier/base';
 import { useProjet } from './api/requetes';
 import { message } from './api/etat';
-import { apresLesSaisies } from './api/saisies';
 import { adresseAncien, Cadre } from './cadre/Cadre';
 import { useRoute } from './cadre/route';
 
-/** Vues refaites, chargées à leur ouverture. */
+/** Vues, chargées à leur ouverture. */
 const VUES: Record<string, ComponentType> = {};
 export const inscrireVue = (nom: string, charger: () => Promise<{ default: ComponentType }>) => { VUES[nom] = lazy(charger); };
 
@@ -23,12 +20,6 @@ class Garde extends Component<{ children: ReactNode; cle: string }, { erreur: Er
   }
 }
 
-function Ailleurs() {
-  // Une saisie qui part encore s'enregistre avant de quitter la page.
-  useEffect(() => { void apresLesSaisies().then(() => location.replace(adresseAncien())); }, []);
-  return <div className="page"><Silhouette annonce="Ouverture de la page…" /></div>;
-}
-
 export function App() {
   const r = useRoute();
   const { error, data } = useProjet();
@@ -38,8 +29,7 @@ export function App() {
     message.poser((m) => (m?.ton === 'erreur' || !m ? null : m));
     document.getElementById('contenu')?.scrollTo(0, 0);
   }, [r.vue, element]);
-  const Vue = (PAGES_REFAITES as string[]).includes(r.vue) ? VUES[r.vue] : undefined;
-  if (!Vue) return <Ailleurs />;
+  const Vue = VUES[r.vue] ?? VUES.accueil!;
   return (
     <Cadre>
       <Garde cle={r.adresse}>

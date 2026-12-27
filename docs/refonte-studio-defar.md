@@ -159,9 +159,9 @@ Un état vide dit à quoi sert la page, donne un exemple et un bouton. Une erreu
 | 7 | **Revue d'un changement** | ajouts, modifications et suppressions sur le schéma lui-même | lecture seule | 2 |
 | 8 | **Scénario joué** | le trajet du dossier sur le cycle, avec l'étape rouge | lecture, « Rejouer » | 2 |
 | 9 | **Carte du projet** | modules et liens entre eux, porte d'entrée de l'accueil | ouvrir un module | 2 |
-| 10 | **Expliquer un droit** | personne, rôle applicatif, rôle de module, droit, condition | lecture seule | 3 |
-| 11 | **Structures** | organigramme du jeu d'essai | lecture seule | 3 |
-| 12 | **Besoin couvert** | exigence, éléments qui la réalisent, scénarios qui la vérifient | relier ou délier | 3 |
+| 10 | **Expliquer un droit** | personne, rôle applicatif, rôle de module, droit, condition | lecture seule ; fait en S5, en étapes à lire de haut en bas plutôt qu'en blocs : la suite est une ligne droite | 3 |
+| 11 | **Structures** | organigramme du jeu d'essai | lecture seule ; fait en S5 | 3 |
+| 12 | **Besoin couvert** | exigence, éléments qui la réalisent, scénarios qui la vérifient | relier ou délier ; fait en S11 | 3 |
 | 13 | **Correspondances** (reprise, gabarit PDF) | colonnes ou champs à gauche, membres à droite | relier, délier, laisser vide | écarté : un tableau (S6) |
 
 Le n° 13 peut être moins clair qu'un tableau : un gabarit d'exemple a 52 champs. Le comparer à un tableau à deux colonnes avant de choisir.

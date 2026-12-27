@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { archiverProjet } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
-import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE } from '../studio/nouveau.js';
+import { fichierDuNouveau, PAGE_NOUVELLE } from '../studio/nouveau.js';
+import { ANCIEN } from '../studio/refonte.js';
 import { ecranDeChargement, FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
 import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
@@ -249,7 +250,8 @@ export function creerPasserelle(config) {
   async function servirProjet(req, res, { personne, projet, chemin, recherche, session }) {
     const droit = registre.droit(projet, personne.id);
     if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
-    if (chemin === '/' || (chemin === PAGE_NOUVELLE && nouveauConstruit())) {
+    if (chemin === PAGE_NOUVELLE) { res.writeHead(302, { location: `/p/${projet}/`, 'cache-control': 'no-store' }); return res.end(); }
+    if (chemin === '/') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'méthode non permise');
       // Un navigateur attend devant une page qui le dit, et la redemande : il patiente alors jusqu'à la réponse.
       if (req.headers['sec-fetch-dest'] === 'document' && !processus.ouvert(projet)?.annonce && !await processus.pretSous(projet, limites.patience)) {
@@ -260,7 +262,7 @@ export function creerPasserelle(config) {
       const cible = await processus.ouvrir(projet);
       resumes.prevoir(projet);
       // Le thème choisi dans le menu du compte s'applique avant le dessin ; l'écran de chargement porte le nom du projet.
-      return transmettre(req, res, { ...cible, chemin, page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
+      return transmettre(req, res, { ...cible, chemin: recherche.has(ANCIEN) ? `/?${ANCIEN}` : '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
     }
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle || (regle.sansFabrique && fabrications)) throw new Refus(404, 'introuvable');

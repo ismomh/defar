@@ -1,5 +1,4 @@
-// Vues refaites et ce qu'elles ajoutent au cadre (panneaux, actions de la recherche). Chaque lot ajoute les siennes, et
-// leur nom à PAGES_REFAITES (src/studio/refonte.js).
+// Les vues et ce qu'elles ajoutent au cadre (panneaux, actions de la recherche).
 import { inscrireVue } from '../App';
 import { inscrirePanneau } from '../cadre/Panneau';
 import { inscrireActions } from '../cadre/Palette';

@@ -1,37 +1,30 @@
+// L'ancien studio à un clic, et le retour, toujours sur la même page (src/studio/refonte.js). Part avec l'ancien client.
 import type { Page } from '@playwright/test';
 import * as bancWeb from '../../../tests/studio-web/banc.js';
 import * as comptes from '../../../src/studio-web/comptes.js';
 import { expect, test, verifier } from './outils';
 
-/** Du choix au retour : tout le studio dans le nouveau, et la sortie en un clic, sur place. */
-async function parcourir(page: Page, choisir: () => Promise<void>) {
-  const dans = (dossier: string, ancre: string) => page.waitForURL((u) => u.pathname.endsWith('/nouveau/') === (dossier === 'nouveau') && u.hash === ancre);
-  await choisir();
-  // On garde la page où l'on était.
-  await dans('nouveau', '#/bon');
-  await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Cycles de vie' }).click();
-  await dans('nouveau', '#/modele/cycles');
-  // Une adresse gardée ou reçue s'ouvre au bon endroit.
-  await page.goto(page.url().replace('nouveau/', '').replace('#/modele/cycles', '#/modele/objets/reservations/Salle'));
-  await dans('nouveau', '#/modele/objets/reservations/Salle');
-  await expect(page.getByRole('textbox', { name: 'Nom de l\'objet' })).toHaveValue('Salle');
-  await page.getByRole('button', { name: 'Revenir à l\'ancien studio' }).click();
-  await dans('ancien', '#/modele/objets/reservations/Salle');
-  await expect(page.locator('[data-modele-detail] [data-titre-fiche]')).toHaveText('Salle');
-  await page.getByRole('link', { name: 'Cycles de vie' }).click();
-  await dans('ancien', '#/modele/cycles');
-}
+const dans = (page: Page, quel: 'ancien' | 'nouveau', ancre: string) => page.waitForURL((u) => u.searchParams.has('ancien') === (quel === 'ancien') && u.hash === ancre);
 
 test('dans le studio local', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/bon');
-  await page.goto(page.url().replace('nouveau/', ''));
-  await parcourir(page, () => page.getByRole('button', { name: 'Essayer le nouveau studio' }).click());
-  await page.getByRole('button', { name: 'Essayer le nouveau studio' }).click();
-  await expect(page.getByRole('button', { name: 'Revenir à l\'ancien studio' })).toBeVisible();
+  await studio.ouvrir(page, '#/modele/objets/reservations/Salle');
+  await expect(page.getByRole('textbox', { name: 'Nom de l\'objet' })).toHaveValue('Salle');
   await verifier(page, 'menu');
+  await page.getByRole('button', { name: 'Ouvrir l\'ancien studio' }).click();
+  await dans(page, 'ancien', '#/modele/objets/reservations/Salle');
+  await expect(page.locator('[data-modele-detail] [data-titre-fiche]')).toHaveText('Salle');
+  await page.getByRole('link', { name: 'Cycles de vie' }).click();
+  await dans(page, 'ancien', '#/modele/cycles');
+  await page.getByRole('button', { name: 'Revenir au nouveau studio' }).click();
+  await dans(page, 'nouveau', '#/modele/cycles');
+  await expect(page.getByRole('link', { name: 'Cycles de vie', exact: true })).toHaveAttribute('aria-current', 'page');
+  // Un lien gardé pendant la refonte mène à la même page.
+  await page.goto(page.url().replace('/?', '/nouveau/?'));
+  await expect(page).toHaveURL((u) => u.pathname === '/' && u.hash === '#/modele/cycles');
+  await expect(page.getByRole('link', { name: 'Cycles de vie', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
-test('dans le Studio Web, depuis le menu du compte', async ({ page }) => {
+test('dans le Studio Web', async ({ page }) => {
   const banc = await (bancWeb.ouvrirBanc as any)({ wf: process.env.DEFAR_WF ?? null, comptes: true });
   try {
     banc.registre.admettre({ identifiant: 'awa@exemple.test', nom: 'Awa Exemple' });
@@ -41,9 +34,12 @@ test('dans le Studio Web, depuis le menu du compte', async ({ page }) => {
     await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
     await page.waitForURL(`${banc.config.adresse}/`);
     await page.goto(`${banc.config.adresse}/p/gestion-salles/#/bon`);
-    await parcourir(page, async () => {
-      await page.getByRole('button', { name: 'Compte de Awa Exemple' }).click();
-      await page.getByRole('button', { name: 'Essayer le nouveau studio' }).click();
-    });
+    await expect(page.getByRole('heading', { level: 1, name: 'Bon de livraison' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ouvrir l\'ancien studio' }).click();
+    await dans(page, 'ancien', '#/bon');
+    await page.getByRole('button', { name: 'Compte de Awa Exemple' }).click();
+    await page.getByRole('button', { name: 'Revenir au nouveau studio' }).click();
+    await dans(page, 'nouveau', '#/bon');
+    await expect(page.getByRole('heading', { level: 1, name: 'Bon de livraison' })).toBeVisible();
   } finally { await banc.fermer(); }
 });

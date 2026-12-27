@@ -7,7 +7,7 @@ import { expect, test, verifier } from './outils';
 
 const PHRASE = 'trois baobabs au bord';
 const NOMS: Record<string, string> = { awa: 'Awa Exemple', moussa: 'Moussa Exemple', khady: 'Khady Exemple' };
-const FICHE = '/p/gestion-salles/nouveau/#/modele/objets/reservations/Salle';
+const FICHE = '/p/gestion-salles/#/modele/objets/reservations/Salle';
 const champ = (p: Page) => p.getByRole('textbox', { name: /^Description/ }).first();
 const contexte = (p: Page) => p.locator('.barre-contexte');
 const avis = (p: Page, titre: string) => p.locator('.avis .alerte-titre', { hasText: titre });

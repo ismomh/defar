@@ -14,8 +14,8 @@ export const BESOIN: Element = { sorte: 'besoin' };
 export const EtatCite = ({ s }: { s: ScenarioCite }) => { const etat = etatCite(s); return <small className={etat === 'rouge' || etat === 'introuvable' ? 'est-rouge' : etat === 'vert' ? 'est-vert' : undefined}>{[etat, s.holdout && 'tenu à l\'écart'].filter(Boolean).join(', ')}</small>; };
 export const LienScenario = ({ s }: { s: ScenarioCite }) => { const e = elementDuScenario(s); return e ? <LienElement element={e}>{s.label}</LienElement> : <>{s.label}</>; };
 
-export function LigneExigence({ e, scenarios }: { e: Exigence; scenarios: ScenarioCite[] }) {
-  const [ouverte, setOuverte] = useState(e.verdict === 'non couverte' || e.verdict === 'en échec');
+export function LigneExigence({ e, scenarios, ouvrir = false }: { e: Exigence; scenarios: ScenarioCite[]; ouvrir?: boolean }) {
+  const [ouverte, setOuverte] = useState(ouvrir || e.verdict === 'non couverte' || e.verdict === 'en échec');
   const fermee = useLecture();
   const { occupe, saisir } = useSaisie(BESOIN);
   const [relier, setRelier] = useState(false);

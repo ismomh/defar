@@ -52,6 +52,7 @@ import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
 import { phrasesDuPassage, transitionsDesScenarios } from './phrases-scenario.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE, pageNouveau, POLITIQUE_NOUVEAU } from './nouveau.js';
+import { ANCIEN } from './refonte.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
 import { creerBons, RefusBon } from './bon.js';
@@ -1565,9 +1566,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         return envoyer(res, 200, r);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
-      if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf, nouveau: nouveauConstruit() }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
-      // Nouveau client (clients/studio), servi à côté de l'ancien pendant la refonte (nouveau.js).
-      if (chemin === PAGE_NOUVELLE && nouveauConstruit()) return envoyer(res, 200, pageNouveau(), TYPES['.html'], { 'content-security-policy': POLITIQUE_NOUVEAU });
+      // Le client (clients/studio) ; l'ancien si on le demande (refonte.js), ou si le client n'est pas construit.
+      const racine = chemin === '/' || chemin === '/index.html';
+      if (racine && nouveauConstruit() && !url.searchParams.has(ANCIEN)) return envoyer(res, 200, pageNouveau(), TYPES['.html'], { 'content-security-policy': POLITIQUE_NOUVEAU });
+      if (racine) return envoyer(res, 200, pageStudio({ baseWf, nouveau: nouveauConstruit() }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
+      // Adresse de la page pendant la refonte : un lien gardé mène à la même page.
+      if (chemin === PAGE_NOUVELLE) { res.writeHead(302, { location: `/${url.search}`, 'cache-control': 'no-store' }); return res.end(); }
       const nouveau = fichierDuNouveau(chemin);
       if (nouveau) return envoyer(res, 200, nouveau.octets, nouveau.type, nouveau.entetes);
       // Feuille de style et modules ES du client, par une liste fermée de chemins (page.js).

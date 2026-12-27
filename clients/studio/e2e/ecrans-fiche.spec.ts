@@ -21,9 +21,14 @@ test('titre, description, en-tête, personne, historique, puis suppression', asy
   await expect.poll(async () => (await studio.api(api('reservation-detail'))).description).toBe('Demander une salle et suivre la demande.');
   await page.getByText('En-tête de la fiche').click();
   await page.locator('details', { hasText: 'En-tête de la fiche' }).locator('.choix > button, button[aria-haspopup="listbox"]').first().click();
+  const relu = page.waitForResponse((r) => r.url().includes('/api/modele/apercu'));
   await page.getByRole('option').nth(1).click();
   await expect.poll(async () => (await studio.api(api('reservation-detail'))).enTete.actuel).toBeTruthy();
+  // L'en-tête enregistré, l'aperçu se redessine et repousse ce qui le suit : le clic attend qu'il soit à jour.
+  await relu;
+  await expect(page.locator('.apercu[aria-busy]')).toHaveCount(0);
   await page.getByText('Historique d\'un enregistrement').click();
+  await expect(page.locator('details[open]', { hasText: 'Historique d\'un enregistrement' })).toBeVisible();
   await expect(page.getByRole('button', { name: /À la fin du scénario$/ })).toBeVisible({ timeout: 15000 });
   await expect(page.locator('.ecran-rendu ol li').first()).toBeVisible();
   await verifier(page, 'historique');
