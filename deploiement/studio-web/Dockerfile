@@ -17,7 +17,7 @@ WORKDIR /depot/clients/studio
 COPY clients/studio/package.json clients/studio/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY clients/studio/ ./
-COPY src/studio/adresses.js src/studio/interface.js src/studio/refonte.js /depot/src/studio/
+COPY src/ /depot/src/
 RUN npx vite build
 
 FROM ${DEFAR_IMAGE_NODE}
