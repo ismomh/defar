@@ -19,10 +19,10 @@ const Bloc = memo(function Bloc({ data, selected }: NodeProps<Node<DonneesBloc>>
   return (
     <div className={['bloc', `est-${n.forme ?? 'bloc'}`, n.estompe && 'est-estompe', n.marque && `est-${n.marque}`, selected && 'est-choisi'].filter(Boolean).join(' ')}>
       <Handle type="target" position={entree} isConnectable={reliable} />
-      <p className="bloc-titre">{n.titre}{n.alerte && <span className="bloc-alerte" title={n.alerte}><Icone nom="anomalies" taille={13} /></span>}</p>
+      <p className="bloc-titre"><span>{n.titre}</span>{n.alerte && <span className="bloc-alerte" title={n.alerte}><Icone nom="anomalies" taille={13} /></span>}</p>
       {(n.detail || n.marque) && <p className="bloc-detail">{n.detail}{n.marque && <Marque ton={TON[n.marque]}>{MOTS[n.marque]}</Marque>}</p>}
       {n.lignes && n.lignes.length > 0 && <ul>{n.lignes.map((l) => <li key={l.id} className={l.marque && `est-${l.marque}`}>{ouvrirLigne && !n.estompe ? <button type="button" tabIndex={-1} className="nodrag" onClick={(e) => { e.stopPropagation(); ouvrirLigne(l.id); }}>{l.texte}</button> : l.texte}{l.detail && <small>{l.detail}</small>}</li>)}</ul>}
-      <Handle type="source" position={sortie} isConnectable={reliable} />
+      <Handle type="source" position={sortie} isConnectable={reliable && !n.estompe} />
     </div>
   );
 });
@@ -74,9 +74,10 @@ const FRANCAIS = {
 const lirePositions = (cle: string): Positions => { try { return JSON.parse(localStorage.getItem(`defar-schema:${cle}`) ?? '{}'); } catch { return {}; } };
 const garderPositions = (cle: string, p: Positions) => { try { if (Object.keys(p).length) localStorage.setItem(`defar-schema:${cle}`, JSON.stringify(p)); else localStorage.removeItem(`defar-schema:${cle}`); } catch { /* le dessin reste celui de la page */ } };
 
-function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvrirLien, ouvrirLigne, relier, poser, legende, outils, hauteur }: PropsSchema) {
+function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvrirLien, ouvrirLigne, relier, poser, ajouter, legende, outils, hauteur }: PropsSchema) {
   const [mises, setMises] = useState<Positions>(() => lirePositions(cle));
-  const { fitView, screenToFlowPosition } = useReactFlow();
+  const { fitView, screenToFlowPosition, getViewport, setCenter } = useReactFlow();
+  const cadre = useRef<HTMLElement>(null);
   const [loin, setLoin] = useState(false); // de loin, le nom seul
   const etroit = matchMedia('(max-width: 720px), (pointer: coarse)').matches;
   const reliable = Boolean(relier) && !etroit;
@@ -84,9 +85,9 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
   const positions = useMemo(() => ({ ...auto, ...Object.fromEntries(Object.entries(mises).filter(([id]) => id in auto)) }), [auto, mises]);
   const gestes = useRef({ ouvrirLigne, ouvrirLien });
   gestes.current = { ouvrirLigne, ouvrirLien };
-  const voulus = useMemo<Node<DonneesBloc>[]>(() => noeuds.map((n) => ({
-    id: n.id, type: 'bloc', position: positions[n.id], ...tailleDe(n), selected: actif === n.id,
-    data: { n, sens, reliable: reliable && !n.estompe, ouvrirLigne: ouvrirLigne ? (l) => gestes.current.ouvrirLigne?.(n.id, l) : undefined },
+  const voulus = useMemo<Node<DonneesBloc>[]>(() => noeuds.map((n) => (actif === n.id && n.toutes ? { ...n, lignes: n.toutes } : n)).map((n) => ({
+    id: n.id, type: 'bloc', position: positions[n.id], ...tailleDe(n), selected: actif === n.id, zIndex: actif === n.id ? 10 : 0,
+    data: { n, sens, reliable, ouvrirLigne: ouvrirLigne ? (l) => gestes.current.ouvrirLigne?.(n.id, l) : undefined },
     ariaLabel: [`${n.sorte} ${n.titre}`, n.detail, n.marque && MOTS[n.marque], n.alerte, n.lignes?.length && `contient ${n.lignes.map((l) => l.texte).join(', ')}`].filter(Boolean).join('. '),
     // La mesure du navigateur n'est pas attendue : les tailles sont calculées.
     measured: tailleDe(n), initialWidth: tailleDe(n).width, initialHeight: tailleDe(n).height,
@@ -107,6 +108,26 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
   // Le dessin entier se montre à l'ouverture, et quand des blocs arrivent ou partent.
   const signature = noeuds.map((n) => n.id).join('\n');
   useEffect(() => { requestAnimationFrame(() => void fitView({ padding: MARGE, maxZoom: 1 })); }, [signature, fitView]);
+  // Ce qui vient d'être choisi reste sous les yeux, même quand le panneau prend de la place.
+  useEffect(() => {
+    if (!actif) return undefined;
+    const h = window.setTimeout(() => {
+      const l = liens.find((x) => x.id === actif);
+      const trouve = noeuds.find((x) => x.id === (l ? l.source : actif));
+      const n = trouve?.toutes && !l ? { ...trouve, lignes: trouve.toutes } : trouve;
+      const boite = cadre.current?.getBoundingClientRect();
+      if (!n || !boite) return;
+      const { x, y, zoom } = getViewport();
+      const p = positions[n.id];
+      const t = tailleDe(n);
+      const [gauche, haut] = [p.x * zoom + x, p.y * zoom + y];
+      const horsDeVue = gauche < 0 || haut < 0 || gauche + t.width * zoom > boite.width || haut + t.height * zoom > boite.height;
+      // Trop petit pour être lu : on s'approche. « Tout voir » rend le dessin entier.
+      const illisible = zoom < 0.4;
+      if (horsDeVue || illisible) void setCenter(p.x + t.width / 2, p.y + t.height / 2, { zoom: illisible ? 0.7 : zoom, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 });
+    }, 60);
+    return () => window.clearTimeout(h);
+  }, [actif]); // eslint-disable-line react-hooks/exhaustive-deps
   const ranger = () => { setMises({}); garderPositions(cle, {}); requestAnimationFrame(() => void fitView({ padding: MARGE, maxZoom: 1, duration: 200 })); };
   const surClavier = (e: React.KeyboardEvent) => {
     if (e.key !== 'Enter') return;
@@ -122,18 +143,18 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
     debut.current = null;
   }, [poser]);
   return (
-    <section className={`schema${loin ? ' est-loin' : ''}`} style={hauteur ? { height: hauteur } : undefined} aria-label={`Schéma : ${nom}`} onKeyDown={surClavier}
+    <section ref={cadre} className={`schema${loin ? ' est-loin' : ''}`} style={hauteur ? { height: hauteur } : undefined} aria-label={`Schéma : ${nom}`} onKeyDown={surClavier}
       onDoubleClick={poser && !etroit ? (e) => { if ((e.target as HTMLElement).classList.contains('react-flow__pane')) { screenToFlowPosition({ x: e.clientX, y: e.clientY }); poser(null); } } : undefined}>
       <div className="schema-outils">
         {outils}
-        {poser && !etroit && <BoutonIcone nom="Ajouter" icone="plus" onPress={() => poser(null)} />}
+        {poser && ajouter && !etroit && <BoutonIcone nom={ajouter} icone="plus" onPress={() => poser(null)} />}
         <BoutonIcone nom="Ranger" icone="ranger" onPress={ranger} isDisabled={!Object.keys(mises).length} />
         <MenuActions compact sujet={nom} actions={[{ libelle: 'Enregistrer en image (PNG)', icone: 'image', faire: () => void exporterImage('png', nom, noeuds, liens, positions) }, { libelle: 'Enregistrer en dessin (SVG)', icone: 'image', faire: () => void exporterImage('svg', nom, noeuds, liens, positions) }]} />
       </div>
       <ReactFlow nodes={vus} edges={traits} nodeTypes={TYPES_NOEUD} edgeTypes={TYPES_LIEN} onNodesChange={surNoeuds} ariaLabelConfig={FRANCAIS} onMove={(_, v) => setLoin(v.zoom < 0.5)}
         onNodeClick={(_, n) => ouvrirNoeud?.(n.id)} onEdgeClick={(_, l) => ouvrirLien?.(l.id)}
         onNodeDragStop={(_, _n, deplaces) => setMises((m) => { const s = { ...m, ...Object.fromEntries(deplaces.map((d) => [d.id, { x: Math.round(d.position.x), y: Math.round(d.position.y) }])) }; garderPositions(cle, s); return s; })}
-        onConnectStart={(_, p) => { debut.current = p.nodeId; }} onConnectEnd={finDuLien} onConnect={(c) => { if (c.source && c.target) relier?.(c.source, c.target); }}
+        onConnectStart={(_, p) => { debut.current = p.handleType === 'source' ? p.nodeId : null; }} onConnectEnd={finDuLien} onConnect={(c) => { if (c.source && c.target) relier?.(c.source, c.target); }}
         nodesDraggable={!etroit} nodesConnectable={reliable} connectionRadius={36} deleteKeyCode={null} zoomOnDoubleClick={false} minZoom={0.15} maxZoom={2} preventScrolling={!etroit} panOnScroll={false} zoomOnScroll={false} zoomActivationKeyCode={['Meta', 'Control']} fitView fitViewOptions={{ padding: MARGE, maxZoom: 1 }} onlyRenderVisibleElements={noeuds.length > 60}>
         <Background gap={20} size={1} />
         <Controls showInteractive={false} position="bottom-left" />

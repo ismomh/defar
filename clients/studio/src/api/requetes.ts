@@ -61,7 +61,7 @@ export function rangerFiche(e: Element, fiche: Fiche) {
 
 export const useProjet = () => useQuery({ queryKey: CLES.projet, queryFn: () => appeler<Projet>('GET', '/api/projet') });
 export const useIndex = () => useQuery({ queryKey: CLES.index, queryFn: () => appeler<Index>('GET', '/api/modele/index') });
-export const usePropositions = () => useQuery({ queryKey: CLES.propositions, queryFn: async () => (await appeler('GET', '/api/propositions')).propositions as any[] });
+export const usePropositions = () => useQuery({ queryKey: CLES.propositions, queryFn: () => appeler<any[]>('GET', '/api/propositions') });
 export const useConversation = () => useQuery({ queryKey: CLES.conversation, queryFn: async () => appeler<{ conversation: any; moteur?: any }>('GET', '/api/conversation') });
 
 export interface Geste { numero: number; libelle?: string; [autre: string]: any }

@@ -1,0 +1,25 @@
+// Ce que partagent la liste, la fiche, le panneau et le schéma des objets : lectures et fenêtres ouvertes.
+import { useQuery } from '@tanstack/react-query';
+import { appeler } from '../../api/client';
+import type { Element, Fiche } from '../../api/types';
+import { creerMagasin } from '../../magasin';
+
+export interface AttributSchema { nom: string; label: string; type: string; obligatoire?: boolean; affichage?: boolean }
+export interface ObjetSchema { id: string; module: string; nom: string; label: string; pluriel: string; liste?: boolean; voisin?: boolean; moduleLabel?: string; attributs: AttributSchema[] }
+export interface LienObjets { id: string; source: string; cible: string; module: string; entite: string; nom: string; label: string; sorte: string; composition?: boolean; obligatoire?: boolean }
+export interface ModuleVise { module: string; label: string; catalogue?: boolean; version?: string | null; aDeclarer?: boolean; objets: { nom: string; label: string; pluriel: string; aExposer?: boolean }[] }
+export interface SchemaObjets { empreinte: string; noeuds: ObjetSchema[]; liens: LienObjets[]; modules: ModuleVise[] }
+
+export const useSchemaObjets = (module: string | null) => useQuery({ queryKey: ['schema', 'objets', module], queryFn: () => appeler<SchemaObjets>('GET', `/api/modele/schema?vue=objets&module=${encodeURIComponent(module!)}`), enabled: Boolean(module) });
+
+/** Fenêtre ouverte par-dessus la page : créer un objet, relier deux objets, renommer. */
+export type FenetreObjets =
+  | { sorte: 'objet'; module: string; depuis?: Element }
+  | { sorte: 'relation'; source: Element; cible?: string }
+  | { sorte: 'renommer'; element: Element; genre: 'entite' | 'membre'; libelle: string };
+export const fenetre = creerMagasin<FenetreObjets | null>(null);
+export const fermerFenetre = () => fenetre.poser(null);
+
+export const elementObjet = (f: Fiche | { module: string; nom: string }): Element => ({ sorte: 'entite', module: f.module, nom: f.nom });
+/** Noms déjà pris par les attributs et relations d'un objet. */
+export const nomsPris = (f?: Fiche) => [...Object.keys(f?.definition?.attributes ?? {}), ...Object.keys(f?.definition?.relations ?? {})];

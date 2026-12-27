@@ -108,7 +108,9 @@ interface PropsFormulaire<V> {
   /** Contrôles faits sur place : message par champ. */
   controler?: (v: V) => Record<string, string | null | undefined>;
   op: (v: V) => AFaire;
-  bouton?: string;
+  /** Envoi qui n'est pas une saisie directe (préparer une proposition) : rend vrai s'il s'en est chargé. */
+  envoyer?: (v: V) => Promise<boolean>;
+  bouton?: ReactNode | ((v: V) => ReactNode);
   fermer: () => void;
   /** Élément créé, ouvert après l'enregistrement. */
   ouvrir?: (v: V, r: Reponse) => Element | null | undefined;
@@ -118,7 +120,7 @@ interface PropsFormulaire<V> {
 }
 
 /** Formulaire court d'une création : le minimum, le reste se règle ensuite sur la fiche. */
-export function Formulaire<V extends Record<string, any>>({ titre, sujet, element, depart, children, controler, op, bouton = 'Ajouter', fermer, ouvrir, apres, enchainer }: PropsFormulaire<V>) {
+export function Formulaire<V extends Record<string, any>>({ titre, sujet, element, depart, children, controler, op, envoyer, bouton = 'Ajouter', fermer, ouvrir, apres, enchainer }: PropsFormulaire<V>) {
   const cle = useId();
   const [v, setV] = useState(depart);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
@@ -138,6 +140,7 @@ export function Formulaire<V extends Record<string, any>>({ titre, sujet, elemen
     setRefus(null);
     setOccupe(true);
     try {
+      if (await envoyer?.(v)) { noterEnCours(cle, null); fermer(); return; }
       const r = await saisir(element, op(v), { libelle: sujet, valeur: Object.values(v).filter((x) => typeof x === 'string' && x).join(', ') });
       noterEnCours(cle, null);
       apres?.(v, r);
@@ -158,7 +161,7 @@ export function Formulaire<V extends Record<string, any>>({ titre, sujet, elemen
       <div className="formulaire-champs" key={tour}>{children({ v, poser: (partie) => setV((avant) => ({ ...avant, ...partie })), erreurs })}</div>
       <p className="formulaire-refus" role="status">{refus ?? fermee ?? ''}</p>
       <div className="gestes">
-        <Bouton type="submit" variante="principal" empeche={fermee} isPending={occupe}>{bouton}</Bouton>
+        <Bouton type="submit" variante="principal" empeche={fermee} isPending={occupe}>{typeof bouton === 'function' ? bouton(v) : bouton}</Bouton>
         {enchainer && <Bouton onPress={() => void enregistrer(true)} empeche={fermee}>{enchainer}</Bouton>}
         <Bouton variante="nu" onPress={() => { noterEnCours(cle, null); fermer(); }}>Annuler</Bouton>
       </div>

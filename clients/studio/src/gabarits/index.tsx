@@ -41,10 +41,10 @@ export function ListeEtFiche({ titre, groupes, actif, ajouter, vide, children, t
           {total === 0 && !f ? vide : vus.map((g) => {
             const o = estOuvert(g);
             const lignes = <ul>{g.lignes.map((l) => { const a = adresseDe(l.element)!; return <li key={a}><a href={a} aria-current={a === cleActive ? 'page' : undefined}><span>{l.titre}{l.detail && <small>{l.detail}</small>}</span>{l.marque}</a></li>; })}</ul>;
-            if (groupes.length === 1) return <div key={g.cle}>{lignes}</div>;
+            if (groupes.length === 1 && !g.lien) return <div key={g.cle}>{lignes}</div>;
             return (
               <section key={g.cle}>
-                <h2><button type="button" aria-expanded={o} onClick={() => setOuverts((x) => ({ ...x, [g.cle]: !o }))}><Icone nom={o ? 'bas' : 'droite'} taille={12} />{g.titre}<span className="liste-compte">{g.lignes.length}</span></button></h2>
+                <h2><button type="button" aria-expanded={o} onClick={() => setOuverts((x) => ({ ...x, [g.cle]: !o }))}><Icone nom={o ? 'bas' : 'droite'} taille={12} />{g.titre}<span className="liste-compte">{g.lignes.length}</span></button>{g.lien && <a href={g.lien} aria-current={g.lien === cleActive ? 'page' : undefined} aria-label={`Ouvrir ${g.titre}`}><Icone nom="ouvrir" taille={14} /></a>}</h2>
                 {o && lignes}
               </section>
             );

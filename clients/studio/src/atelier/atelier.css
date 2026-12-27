@@ -9,6 +9,8 @@ h2 { font: var(--type-title-item); letter-spacing: var(--tracking-title-item); t
 h3, h4 { font: var(--type-heading); }
 a { color: var(--link); text-underline-offset: 2px; }
 a:not(:hover) { text-decoration: none; }
+/* Dans une phrase, un lien se reconnaît sans sa couleur. */
+:is(p, .aide) > a:not(:only-child, .bouton), p.aide > a, .partie-vide > a { text-decoration: underline; }
 small { font: var(--type-caption); color: var(--ink-secondary); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -184,10 +186,15 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
 .formulaire-refus { font: var(--type-caption); color: var(--removed); }
 .formulaire-refus:empty { display: none; }
 
+/* Champs courts sur une ligne, quand la place le permet */
+.rangee { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-3); }
+.rangee > .champ { flex: 1 1 180px; }
+.rangee > .case { margin-top: 26px; }
+
 /* Tableau : des lignes, pas de grille */
 .tableau-cadre { overflow-x: auto; }
 .tableau { width: 100%; border-collapse: collapse; }
-.tableau th, .tableau td { text-align: left; vertical-align: baseline; padding: 8px var(--space-3) 8px 0; font: var(--type-body); }
+.tableau th, .tableau td { text-align: left; vertical-align: top; padding: 8px var(--space-3) 8px 0; font: var(--type-body); }
 .tableau thead th { font: var(--type-label); color: var(--ink-secondary); white-space: nowrap; border-bottom: 1px solid var(--hairline); }
 .tableau tbody tr { border-bottom: 1px solid var(--hairline-soft); }
 .tableau tbody th { font: var(--type-body-strong); }
@@ -210,6 +217,8 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
 @media (max-width: 720px) {
   .ligne { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 5px 0; }
   .ligne-label { font: var(--type-caption); padding: 0; }
+  .rangee > .champ { flex-basis: 100%; }
+  .rangee > .case { margin-top: 0; }
   .champ-controle { font-size: 16px; }
   .bouton, .bouton-icone:not(.est-petit) { min-height: 40px; }
   .bouton-icone:not(.est-petit) { width: 40px; }
