@@ -84,3 +84,25 @@ test('tout jouer dit ce qui est couvert ; sur téléphone aussi', async ({ page,
   await expect(page.locator('.compte-etats')).toContainText('couvertes');
   await verifier(page, 'besoin sur téléphone');
 });
+
+test('le schéma du besoin : choisir une exigence, voir ce qui la réalise, relier d\'un trait', async ({ page, studio }) => {
+  await studio.ouvrir(page, '#/besoin');
+  await page.getByRole('radio', { name: 'Schéma' }).click();
+  const bloc = (t: RegExp) => page.locator('.react-flow__node', { has: page.locator('.bloc-titre', { hasText: t }) });
+  await bloc(/^E1 ·/).click();
+  await expect(exigence(page, 'E1')).toBeVisible();
+  await expect(bloc(/^Saisir ses demandes$/)).toBeVisible();
+  await verifier(page, 'schéma du besoin');
+  // De « Demandeur », qui réalise E1, vers E2, qui ne le cite pas.
+  const lire = async () => (await besoin(studio)).exigences.find((e: any) => e.id === 'E2').elements.map((x: any) => x.reference);
+  const avant = await lire();
+  await bloc(/^Demandeur$/).locator('.react-flow__handle.source').hover();
+  await page.mouse.down();
+  await bloc(/^E2 ·/).locator('.react-flow__handle.target').hover();
+  await page.mouse.up();
+  await expect.poll(async () => (await lire()).length).toBe(avant.length + 1);
+  await expect(exigence(page, 'E2')).toBeVisible();
+  // Un élément s'ouvre à côté, le schéma reste.
+  await bloc(/^Demandeur$/).click();
+  await expect(page.getByRole('complementary', { name: 'Détail' }).getByRole('heading', { name: 'Demandeur' })).toBeVisible();
+});

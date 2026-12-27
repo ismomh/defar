@@ -913,6 +913,10 @@ Fait au lot S9, l'accueil et la livraison ; toutes les pages sont refaites :
 ![La mise en service](captures/refonte-studio/s9-mise-en-service.png)
 ![L'accueil sur téléphone, en sombre](captures/refonte-studio/s9-accueil-telephone-sombre.png)
 
+Fait au lot S11 :
+
+- **Besoin couvert.** La page « Besoin » a deux présentations. En schéma, chaque exigence se lit entre ce qui la réalise, à gauche, et ce qui la vérifie, à droite ; l'exigence choisie s'ouvre dessous, avec les gestes de la liste, et un trait tiré d'un bloc à l'autre les relie. Au-delà de quarante blocs, seuls les voisins de l'exigence choisie sont dessinés, avec les autres exigences qu'ils servent (`clients/studio/src/vues/besoin/dessin.ts`).
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé
