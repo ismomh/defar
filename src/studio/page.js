@@ -28,7 +28,7 @@ export const MODULES_CLIENT = [
   'historique-apercu',
   'modele',
   'personne',
-  'membres', 'publication',
+  'membres', 'passage', 'publication',
   'recherche',
   'saisie',
   'seance',
@@ -77,7 +77,7 @@ export const MODULES_CLIENT = [
   'vues-metier',
 ];
 /** Fichiers servis tels quels par le studio, à la racine (feuille de style, modules partagés avec le serveur). */
-export const FICHIERS_RACINE = ['studio.css', 'chargement.css', 'interface.js', 'adresses.js'];
+export const FICHIERS_RACINE = ['studio.css', 'chargement.css', 'interface.js', 'adresses.js', 'refonte.js'];
 
 const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -109,10 +109,10 @@ export function politiqueStudio({ baseWf }) {
  */
 export const ecranDeChargement = (nom = null, titre = 'p') => `<div class="chargement"><span class="chargement-marque" aria-hidden="true"><i></i><i></i><i></i><i></i></span><${titre} class="chargement-nom">${echapper(nom ?? 'Studio defar')}</${titre}><p class="chargement-texte" role="status">${nom === null ? 'Ouverture du studio…' : 'Ouverture du projet…'}</p></div>`;
 
-/** Page du studio ; depuis le CDN, wf.js et wf.css portent leur empreinte (integrity, crossorigin). */
-export function pageStudio({ baseWf }) {
+/** Page du studio (`nouveau` : le nouveau client est construit, on peut l'essayer) ; depuis le CDN, wf.js et wf.css portent leur empreinte (integrity, crossorigin). */
+export function pageStudio({ baseWf, nouveau = false }) {
   return `<!doctype html>
-<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier">
+<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier"${nouveau ? ' data-nouveau-studio' : ''}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,7 +122,7 @@ export function pageStudio({ baseWf }) {
   <link rel="stylesheet" href="/chargement.css">
   <noscript><style>.chargement { display: none; }</style></noscript>
   <script src="${echapper(baseWf)}wf.js"${attributsIntegrite(baseWf, 'wf.js')} defer></script>
-${['/interface.js', '/adresses.js', ...MODULES_CLIENT.map((m) => `/client/${m}.js`)].map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('')}  <script type="module" src="/client/studio.js"></script>
+${['/interface.js', '/adresses.js', '/refonte.js', ...MODULES_CLIENT.map((m) => `/client/${m}.js`)].map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('')}  <script type="module" src="/client/studio.js"></script>
 </head>
 <body class="studio-app">
   <div id="studio">${ecranDeChargement()}</div>

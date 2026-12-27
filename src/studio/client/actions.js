@@ -7,6 +7,7 @@ import { amenerEnHaut, pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
 import { allerALaLigne, garderTout, telechargerRevue } from './vue-revue.js';
+import { basculerNouveau } from './passage.js';
 import { exemple } from './vue-saisie.js';
 import { ficheDe, lireFiches } from './modele.js';
 import { noterAction, reprendreLesClics, retenirClic } from './clics.js';
@@ -140,6 +141,7 @@ export async function agir(action, element) {
   etat.occupe = true;
   noterAction(action, element);
   try {
+    if (action === 'nouveau-studio') { if (!basculerNouveau()) dessiner(); return; }
     if (await agirSurSaisie(action, element)) return;
     if (await agirSurLEffet(action, element) || await agirSurLaVersion(action)) return;
     const p = etat.proposition;

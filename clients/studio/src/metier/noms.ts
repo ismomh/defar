@@ -25,6 +25,11 @@ export function nomDeChamp(libelle: string, pris: Iterable<string> = []): string
   const nom = motsDe(libelle).map((m, i) => (i ? capitale(m) : m.toLowerCase())).join('').slice(0, 48) || 'champ';
   return libre(/^[a-z]/.test(nom) ? nom : `champ${nom}`, pris);
 }
+/** « Valider la demande » → valider-la-demande (transition, circuit, fonctionnalité). */
+export function nomEnTirets(libelle: string, pris: Iterable<string> = []): string {
+  const nom = motsDe(libelle).join('-').toLowerCase().slice(0, 48).replace(/-+$/, '') || 'nouveau';
+  return libre(/^[a-z]/.test(nom) ? nom : `n-${nom}`, pris, '-');
+}
 /** Valeurs d'une liste, une par ligne : le code de chacune est tiré de son libellé, sans reprendre un code déjà pris. */
 export function valeursDuTexte(texte: string, pris: Iterable<string> = []): { code: string; label: string }[] {
   const vus = new Set(pris);

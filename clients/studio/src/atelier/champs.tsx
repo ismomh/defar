@@ -21,7 +21,8 @@ interface Commun {
   focus?: boolean;
 }
 
-export type TypeTexte = 'texte' | 'zone' | 'nombre' | 'date' | 'heure' | 'dateHeure';
+/** « titre » : une seule ligne de texte, montrée sur plusieurs quand elle est longue. */
+export type TypeTexte = 'texte' | 'titre' | 'zone' | 'nombre' | 'date' | 'heure' | 'dateHeure';
 const NATIFS: Partial<Record<TypeTexte, { type: string; forme: RegExp }>> = {
   date: { type: 'date', forme: /^\d{4}-\d{2}-\d{2}$/ },
   heure: { type: 'time', forme: /^\d{2}:\d{2}$/ },
@@ -70,7 +71,7 @@ export function ChampTexte({ label, labelCache, aide, erreur, requis, lecture, d
     id, ref: controle, name: nom, value: texte, readOnly: lecture, required: requis, placeholder: invite,
     'aria-invalid': erreur ? true : undefined, 'aria-describedby': decrit, 'aria-busy': occupe || undefined,
     className: 'champ-controle', autoComplete: 'off',
-    onChange: (e: { target: { value: string } }) => { setTexte(e.target.value); changer?.(e.target.value); },
+    onChange: (e: { target: { value: string } }) => { const v = type === 'titre' ? e.target.value.replace(/\s*\n\s*/g, ' ') : e.target.value; setTexte(v); changer?.(v); },
     onBlur: () => { if (annule.current) { annule.current = false; return; } if (valider && !lecture && (texte !== valeur || erreur)) valider(texte); },
     onKeyDown: (e: KeyboardEvent) => {
       if (!valider) return;
@@ -81,7 +82,7 @@ export function ChampTexte({ label, labelCache, aide, erreur, requis, lecture, d
   return (
     <div className={`champ${discret ? ' est-discret' : ''}`}>
       <label htmlFor={id} className={labelCache ? 'sr' : 'champ-label'}>{label}{requis && !labelCache && <span className="champ-requis"> (obligatoire)</span>}</label>
-      {type === 'zone' ? <textarea rows={discret ? 1 : 3} {...props} /> : <input {...props} type={natif && (!texte || natif.forme.test(texte)) ? natif.type : 'text'} inputMode={type === 'nombre' ? 'decimal' : undefined} />}
+      {type === 'zone' || type === 'titre' ? <textarea rows={discret ? 1 : 3} {...props} /> : <input {...props} type={natif && (!texte || natif.forme.test(texte)) ? natif.type : 'text'} inputMode={type === 'nombre' ? 'decimal' : undefined} />}
       {aide && <p id={`${id}-a`} className="aide">{aide}</p>}
       {erreur && <p id={`${id}-e`} className="champ-erreur" role="alert">{erreur}</p>}
     </div>
@@ -139,6 +140,9 @@ export interface PropsEtiquettes extends Commun { valeurs: any[]; options: Optio
 /** Plusieurs choix : on voit ceux qui sont faits, on cherche pour en ajouter. Remplace les listes de cases. */
 export function ChampEtiquettes({ label, labelCache, aide, erreur, lecture, discret, valeurs, options, changer, ajouter = 'Ajouter…', vide = 'Aucun' }: PropsEtiquettes) {
   const [frappe, setFrappe] = useState('');
+  // La liste ne se referme que si son choix change : il passe par l'étiquette ajoutée, puis redevient vide.
+  const [pris, setPris] = useState<string | null>(null);
+  useEffect(() => { if (pris !== null) setPris(null); }, [pris]);
   const faits = valeurs.map((v) => options.find((o) => memeValeur(o.valeur, v)) ?? { valeur: v, libelle: String(v) });
   const restants = options.filter((o) => !valeurs.some((v) => memeValeur(v, o.valeur))).map((o) => ({ ...o, id: cle(o) }));
   const texte = typeof label === 'string' ? label : undefined;
@@ -153,8 +157,8 @@ export function ChampEtiquettes({ label, labelCache, aide, erreur, lecture, disc
           </TagGroup>
         ) : <span className="etiquettes-vide">{vide}</span>}
         {!lecture && restants.length > 0 && (
-          <ComboBox aria-label={`${ajouter.replace(/…$/, '')}${texte ? ` : ${texte}` : ''}`} aria-describedby={decrit} className="etiquettes-ajout" items={restants.filter((o) => sansAccents(o.libelle).includes(sansAccents(frappe)))} inputValue={frappe} onInputChange={setFrappe} selectedKey={null} menuTrigger="focus" allowsEmptyCollection
-            onSelectionChange={(k) => { const o = restants.find((x) => x.id === k); if (o) { changer([...valeurs, o.valeur]); setFrappe(''); } }}>
+          <ComboBox aria-label={`${ajouter.replace(/…$/, '')}${texte ? ` : ${texte}` : ''}`} aria-describedby={decrit} className="etiquettes-ajout" items={restants.filter((o) => sansAccents(o.libelle).includes(sansAccents(frappe)))} inputValue={frappe} onInputChange={setFrappe} selectedKey={pris} menuTrigger="focus" allowsEmptyCollection
+            onSelectionChange={(k) => { const o = restants.find((x) => x.id === k); if (!o) return; setPris(o.id); setFrappe(''); changer([...valeurs, o.valeur]); }}>
             <Input placeholder={ajouter} />
             <Popover className="surface-flottante"><ListBox className="liste-choix" renderEmptyState={() => <p className="aide">Aucun choix ne correspond.</p>}>{lignesDeListe}</ListBox></Popover>
           </ComboBox>

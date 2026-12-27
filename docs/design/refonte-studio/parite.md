@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**19 lignes sur 196 refaites.**
+**34 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -61,20 +61,26 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un cycle, une transition par son adresse | `studio-modele.test.js` |  |
-| Créer un cycle de vie depuis une fonctionnalité | `edition-operations.test.js` (opération) |  |
-| Modifier un cycle : libellé, état initial, états où la fiche se modifie | `edition-liste-fermee.test.js` (opération) |  |
-| Ajouter un état | `studio-surfaces-droits.test.js` |  |
-| Modifier un état | `edition-liste-fermee.test.js` (opération) |  |
-| Ajouter une transition | `edition-liste-fermee.test.js` (opération) |  |
-| Modifier une transition : états, rôles, condition, champs exigés, effets, plusieurs dossiers | `studio-historique-apercu.test.js` |  |
-| Supprimer une transition | `edition-liste-fermee.test.js` (opération) |  |
-| Modifier un circuit d'approbation : libellé, mode, refus, remplacement, personnes écartées | `edition-liste-fermee.test.js` (opération) |  |
-| Supprimer un circuit | `edition-liste-fermee.test.js` (opération) |  |
-| Ajouter une étape d'approbation, premier circuit compris | `studio-surfaces-droits.test.js` |  |
-| Modifier une étape : approbateur, délai, relance | `edition-liste-fermee.test.js` (opération) |  |
-| Déplacer une étape | `edition-liste-fermee.test.js` (opération) |  |
-| Retirer une étape | `edition-liste-fermee.test.js` (opération) |  |
+| Ouvrir un cycle, un état, une transition, un circuit ou une étape par son adresse | `studio-modele.test.js` | `cycles-vues.spec.ts` |
+| Créer un cycle de vie depuis une fonctionnalité | `edition-operations.test.js` (opération) | `cycles.spec.ts` |
+| Modifier un cycle : libellé, état initial, états où la fiche se modifie | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Ajouter un état | `studio-surfaces-droits.test.js` | `cycles.spec.ts` |
+| Modifier un état | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Ajouter une transition | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Modifier une transition : états, rôles, condition, champs exigés, effets, plusieurs dossiers | `studio-historique-apercu.test.js` | `cycles.spec.ts` |
+| Supprimer une transition | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Modifier un circuit d'approbation : libellé, mode, refus, remplacement, personnes écartées | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Supprimer un circuit | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Ajouter une étape d'approbation, premier circuit compris | `studio-surfaces-droits.test.js` | `cycles.spec.ts` |
+| Modifier une étape : approbateur, délai, relance | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Déplacer une étape | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+| Retirer une étape | `edition-liste-fermee.test.js` (opération) | `cycles.spec.ts` |
+
+## S3 : Cadre
+
+| Geste | Avant | Après |
+|---|---|---|
+| Essayer le nouveau studio, puis revenir à l'ancien | `passage.spec.ts` | `passage.spec.ts` |
 
 ## S4 : Fonctionnalités et règles
 

@@ -421,7 +421,7 @@ describe('API servie à la page', () => {
     const { studio } = await ouvrir('page');
     try {
       const html = await (await fetch(studio.base)).text();
-      assert.match(html, /<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier">/);
+      assert.match(html, /<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier"( data-nouveau-studio)?>/);
       assert.match(html, /<body class="studio-app">/);
       // Sans copie locale, wf vient du CDN à la version du registre (0.11 ou plus : menu repliable, wf-segmented).
       const version = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8')).version;

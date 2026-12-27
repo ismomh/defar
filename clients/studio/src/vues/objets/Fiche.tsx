@@ -160,7 +160,7 @@ export function FicheObjet({ element }: { element: Element }) {
       const dependants = [...(f.relationsEntrantes ?? []).map((x: any) => ({ sorte: 'entite', module: x.module, nom: x.entite, label: x.label, relations: x.relations })), ...(f.utilisePar ?? [])];
       return (
         <Fiche element={element} nom={f.label!} sorte={f.catalogue ? `Objet du catalogue, en lecture · ${module(f.module)}` : `Objet · ${module(f.module)}`} etat={f.definition?.referenceList && <Marque>Liste de référence</Marque>} liste={{ href: `#/modele/objets/${f.module}`, libelle: 'Objets gérés' }}
-          titre={f.catalogue ? f.label : <Propriete seul label="Nom de l'objet" valeur={f.label} requis op={op((singular) => ({ label: { singular } }))} />}
+          titre={f.catalogue ? f.label : <Propriete seul type="titre" label="Nom de l'objet" valeur={f.label} requis op={op((singular) => ({ label: { singular } }))} />}
           phrase={!f.catalogue && <Propriete seul type="zone" label="Description" valeur={f.definition?.description} invite="Dire ce que cet objet représente" op={op((description) => ({ description }))} />}
           principale={!f.catalogue && <LienBouton href={schema} icone="schema">Voir dans le schéma</LienBouton>} actions={f.catalogue ? undefined : actionsDeLObjet(f, assistant(element, f.label!))}>
           <Attributs f={f} actif={actif} />

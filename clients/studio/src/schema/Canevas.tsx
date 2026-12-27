@@ -21,7 +21,7 @@ const Bloc = memo(function Bloc({ data, selected }: NodeProps<Node<DonneesBloc>>
       <Handle type="target" position={entree} isConnectable={reliable} />
       <p className="bloc-titre"><span>{n.titre}</span>{n.alerte && <span className="bloc-alerte" title={n.alerte}><Icone nom="anomalies" taille={13} /></span>}</p>
       {(n.detail || n.marque) && <p className="bloc-detail">{n.detail}{n.marque && <Marque ton={TON[n.marque]}>{MOTS[n.marque]}</Marque>}</p>}
-      {n.lignes && n.lignes.length > 0 && <ul>{n.lignes.map((l) => <li key={l.id} className={l.marque && `est-${l.marque}`}>{ouvrirLigne && !n.estompe ? <button type="button" tabIndex={-1} className="nodrag" onClick={(e) => { e.stopPropagation(); ouvrirLigne(l.id); }}>{l.texte}</button> : l.texte}{l.detail && <small>{l.detail}</small>}</li>)}</ul>}
+      {n.lignes && n.lignes.length > 0 && <ul>{n.lignes.map((l) => <li key={l.id} className={l.marque && `est-${l.marque}`}>{ouvrirLigne && !n.estompe ? <button type="button" tabIndex={-1} className="nodrag" onClick={(e) => { e.stopPropagation(); ouvrirLigne(l.id); }}>{l.texte}</button> : <span title={l.texte}>{l.texte}</span>}{l.detail && <small>{l.detail}</small>}</li>)}</ul>}
       <Handle type="source" position={sortie} isConnectable={reliable && !n.estompe} />
     </div>
   );
@@ -101,8 +101,8 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
       const fond = sens === 'LR' ? fondDuRetour(l, noeuds, positions) : null;
       const paire = [l.source, l.cible].sort().join('\n');
       const rang = vusEntre.get(paire) ?? 0;
-      vusEntre.set(paire, rang + 1);
-      return { id: l.id, source: l.source, target: l.cible, type: 'trait', selected: actif === l.id, ariaLabel: [l.phrase, l.marque && MOTS[l.marque]].filter(Boolean).join('. '), markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { l, rang, fond: fond === null ? null : fond + 24 * retours++, ouvrir: ouvrirLien ? () => gestes.current.ouvrirLien?.(l.id) : undefined } };
+      if (fond === null || l.source === l.cible) vusEntre.set(paire, rang + 1); // un retour a son propre chemin, par le bas
+      return { id: l.id, source: l.source, target: l.cible, type: 'trait', selected: Boolean(actif) && (actif === l.id || actif === l.groupe), ariaLabel: [l.phrase, l.marque && MOTS[l.marque]].filter(Boolean).join('. '), markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { l, rang, fond: fond === null ? null : fond + 24 * retours++, ouvrir: ouvrirLien ? () => gestes.current.ouvrirLien?.(l.id) : undefined } };
     });
   }, [liens, noeuds, positions, sens, actif, Boolean(ouvrirLien)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Le dessin entier se montre à l'ouverture, et quand des blocs arrivent ou partent.
@@ -112,7 +112,7 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
   useEffect(() => {
     if (!actif) return undefined;
     const h = window.setTimeout(() => {
-      const l = liens.find((x) => x.id === actif);
+      const l = liens.find((x) => x.id === actif || x.groupe === actif);
       const trouve = noeuds.find((x) => x.id === (l ? l.source : actif));
       const n = trouve?.toutes && !l ? { ...trouve, lignes: trouve.toutes } : trouve;
       const boite = cadre.current?.getBoundingClientRect();

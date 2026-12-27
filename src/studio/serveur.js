@@ -1542,7 +1542,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         return envoyer(res, 200, r);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
-      if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
+      if (chemin === '/' || chemin === '/index.html') return envoyer(res, 200, pageStudio({ baseWf, nouveau: nouveauConstruit() }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
       // Nouveau client (clients/studio), servi à côté de l'ancien pendant la refonte (nouveau.js).
       if (chemin === PAGE_NOUVELLE && nouveauConstruit()) return envoyer(res, 200, pageNouveau(), TYPES['.html'], { 'content-security-policy': POLITIQUE_NOUVEAU });
       const nouveau = fichierDuNouveau(chemin);

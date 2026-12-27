@@ -42,6 +42,10 @@ export function adresseDe(e) {
     case 'enumeration': return `#/modele/objets/${seg(module)}/listes/${seg(nom)}`;
     case 'cycle': return `#/modele/cycles/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
     case 'transition': return `#/modele/cycles/${seg(module)}/${seg(fonctionnalite)}/${seg(e.cycle)}/${seg(nom)}`;
+    // État, circuit d'approbation et étape : sur la fiche de leur cycle (client React, panneau de détail).
+    case 'etat': return `${adresseDe({ ...e, sorte: 'cycle', nom: e.cycle })}?etat=${seg(nom)}`;
+    case 'circuit': return `${adresseDe({ ...e, sorte: 'cycle', nom: e.cycle })}?circuit=${seg(nom)}`;
+    case 'etape': return `${adresseDe({ ...e, sorte: 'cycle', nom: e.cycle })}?circuit=${seg(e.circuit)}&etape=${seg(nom)}`;
     case 'ecran': return fonctionnalite ? `#/modele/ecrans/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
     case 'droits': return `#/modele/droits/${seg(module)}`;
     case 'droitsApplication': return '#/modele/droits';
@@ -91,7 +95,12 @@ export function elementDeLAdresse(adresse) {
   // Module ouvert dans une autre vue que « Objets gérés » : { sorte: 'module', module, nom, vue }.
   if (p.length === 1 && vue !== 'objets' && VUES_MODULE.has(vue)) return { sorte: 'module', module: p[0], nom: p[0], vue };
   if (vue === 'cycles') {
-    if (p.length === 3) return { sorte: 'cycle', module: p[0], fonctionnalite: p[1], nom: p[2] };
+    if (p.length === 3) {
+      const du = { module: p[0], fonctionnalite: p[1], cycle: p[2] };
+      if (q.get('etat')) return { sorte: 'etat', ...du, nom: q.get('etat') };
+      if (q.get('circuit')) return q.get('etape') ? { sorte: 'etape', ...du, circuit: q.get('circuit'), nom: q.get('etape') } : { sorte: 'circuit', ...du, nom: q.get('circuit') };
+      return { sorte: 'cycle', module: p[0], fonctionnalite: p[1], nom: p[2] };
+    }
     if (p.length === 4) return { sorte: 'transition', module: p[0], fonctionnalite: p[1], cycle: p[2], nom: p[3] };
   }
   if (vue === 'ecrans' && p.length === 3) return { sorte: 'ecran', module: p[0], fonctionnalite: p[1], nom: p[2] };
