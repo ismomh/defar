@@ -27,6 +27,46 @@ test('à côté d\'une fiche : l\'élément ouvert est la cible, et la page rest
   await expect(a).toHaveCount(0);
 });
 
+test('répondre d\'un clic : le choix part avec la question', async ({ page, studio }) => {
+  await studio.ouvrir(page, '#/assistant');
+  const main = page.getByRole('main');
+  const envoyer = main.getByRole('button', { name: 'Envoyer' });
+  await expect(main.getByRole('radio', { name: 'Suite de la conversation' })).toBeChecked();
+  await main.getByRole('radio', { name: /^Autre réponse/ }).check();
+  await envoyer.click();
+  await expect(main.getByRole('alert')).toContainText('Écrivez d\'abord votre réponse');
+  await main.getByRole('radio', { name: 'Une consigne, lue par tous' }).check();
+  await expect(main.getByText('Écrivez d\'abord votre réponse')).toHaveCount(0);
+  await verifier(page, 'question à choix');
+  await envoyer.click();
+  await expect(main.locator('.fil-demande')).toContainText('Réponse : Une consigne, lue par tous');
+  await expect(main.getByText('Terminé')).toBeVisible();
+  // La question suivante repart sans choix.
+  await expect(main.getByRole('radio', { name: 'Une consigne, lue par tous' })).not.toBeChecked();
+});
+
+test('deux variantes d\'écran : côte à côte, vues par la même personne', async ({ page, studio }) => {
+  const F = { module: 'reservations' };
+  const variante = async (attribut: string, label: string, parent: string) => (await studio.api('/api/propositions', { demande: label, perimetre: [F], operations: [
+    { op: 'ajouterAttribut', ...F, entite: 'Reservation', attribut, definition: { type: 'text', label }, pourquoi: 'variante' },
+    { op: 'ajouterComposant', ...F, fonctionnalite: 'reserver-salle', ecran: 'reservation-detail', parent, composant: { field: { bind: attribut } }, pourquoi: 'variante' },
+  ] })).id as string;
+  const [a, b] = [await variante('consigne', 'Consigne', '/content/1/tabs/content/0'), await variante('remarque', 'Remarque', '/content/1/tabs/content/0')];
+  const base = { ...(await studio.api('/api/conversation')).conversation, questions: [{ question: 'Comment nommer ce champ ?', choix: [{ libelle: 'Une consigne', proposition: a }, { libelle: 'Une remarque', proposition: b }] }] };
+  let recue: any = null;
+  await page.route('**/api/conversation', async (r) => { if (r.request().method() === 'POST') recue = r.request().postDataJSON(); await r.fulfill({ json: { conversation: base } }); });
+  await studio.ouvrir(page, '#/assistant');
+  const main = page.getByRole('main');
+  for (const [nom, champ] of [['Une consigne', 'Consigne'], ['Une remarque', 'Remarque']] as const) await expect(main.getByRole('region', { name: `Variante « ${nom} »` }).frameLocator('iframe').getByText(champ, { exact: true }).first()).toBeVisible();
+  const [g, d] = [await main.getByRole('region', { name: /Une consigne/ }).boundingBox(), await main.getByRole('region', { name: /Une remarque/ }).boundingBox()];
+  expect(Math.abs(g!.y - d!.y)).toBeLessThan(2);
+  expect(d!.x).toBeGreaterThan(g!.x + g!.width - 1);
+  for (const [largeur, schema] of [[1360, 'light'], [1024, 'dark'], [390, 'light']] as const) { await page.setViewportSize({ width: largeur, height: 860 }); await page.emulateMedia({ colorScheme: schema }); await verifier(page, `variantes, ${largeur} px`); if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/variantes-${largeur}.png`, fullPage: true }); }
+  await main.getByRole('radio', { name: 'Une remarque' }).check();
+  await main.getByRole('button', { name: 'Envoyer' }).click();
+  await expect.poll(() => recue).toMatchObject({ suite: true, demande: `Comment nommer ce champ ?\nRéponse : Une remarque (je retiens la proposition ${b})` });
+});
+
 test('en page : la suite, le mode Discuter, la proposition à relire', async ({ page, studio }) => {
   await studio.ouvrir(page, '#/assistant');
   const main = page.getByRole('main');
