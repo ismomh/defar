@@ -142,6 +142,7 @@ test('essayer ouvre l\'application sur le brouillon, dans un autre onglet', asyn
   const [essai] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Essayer l\'application' }).click()]);
   await expect(page.getByText('L\'application est ouverte à l\'essai')).toBeVisible();
   await essai.waitForURL(/^http/);
-  // Les personnes du jeu d'essai y sont proposées.
-  await expect(essai.getByText('Awa', { exact: false }).first()).toBeVisible();
+  // L'application a sa propre adresse, à part du studio (son client n'est pas forcément construit ici).
+  expect(new URL(essai.url()).origin).not.toBe(new URL(page.url()).origin);
+  await expect(essai.locator('body')).not.toBeEmpty();
 });
