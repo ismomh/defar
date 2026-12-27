@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**0 lignes sur 196 refaites.**
+**19 lignes sur 196 refaites.**
 
 ## S1 : Partout
 
@@ -32,30 +32,30 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un objet, son module, un champ par son adresse | `studio-modele.test.js` |  |
-| Ajouter un objet | `edition-cloisonnement.test.js` (opération) |  |
-| Modifier un objet : noms, description, clé, libellé affiché, suivi | `studio-saisie.test.js` |  |
-| Supprimer un objet | `studio-saisie.test.js` |  |
-| Ajouter un champ | `studio-modele.test.js` |  |
-| Modifier un champ | `studio-revue-brouillon.test.js` |  |
-| Ajouter une relation | `edition.test.js` (opération) |  |
-| Modifier une relation | `edition-liste-fermee.test.js` (opération) |  |
-| Supprimer un champ ou une relation | `studio-saisie.test.js` |  |
-| Ajouter un contrôle | `studio-saisie.test.js` |  |
-| Modifier un contrôle | `edition-liste-fermee.test.js` (opération) |  |
-| Retirer un contrôle | `edition-liste-fermee.test.js` (opération) |  |
-| Renommer un élément, avec toutes ses références | `studio-revue-brouillon.test.js` |  |
+| Ouvrir un objet, son module, un champ par son adresse | `studio-modele.test.js` | `objets-modules.spec.ts` |
+| Ajouter un objet | `edition-cloisonnement.test.js` (opération) | `objets.spec.ts` |
+| Modifier un objet : noms, description, clé, libellé affiché, suivi | `studio-saisie.test.js` | `objets-reglages.spec.ts` |
+| Supprimer un objet | `studio-saisie.test.js` | `objets.spec.ts` |
+| Ajouter un champ | `studio-modele.test.js` | `objets.spec.ts` |
+| Modifier un champ | `studio-revue-brouillon.test.js` | `objets-reglages.spec.ts` |
+| Ajouter une relation | `edition.test.js` (opération) | `objets.spec.ts` |
+| Modifier une relation | `edition-liste-fermee.test.js` (opération) | `objets-reglages.spec.ts` |
+| Supprimer un champ ou une relation | `studio-saisie.test.js` | `objets-reglages.spec.ts` |
+| Ajouter un contrôle | `studio-saisie.test.js` | `objets.spec.ts` |
+| Modifier un contrôle | `edition-liste-fermee.test.js` (opération) | `objets-reglages.spec.ts` |
+| Retirer un contrôle | `edition-liste-fermee.test.js` (opération) | `objets.spec.ts` |
+| Renommer un élément, avec toutes ses références | `studio-revue-brouillon.test.js` | `objets.spec.ts` |
 
 ## S2 : Listes de valeurs
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir une liste de valeurs par son adresse | `studio-surfaces.test.js` |  |
-| Créer une liste de valeurs, depuis un champ ou seule | `studio-saisie.test.js` |  |
-| Modifier une liste | `edition-liste-fermee.test.js` (opération) |  |
-| Ajouter une valeur | `edition.test.js` (opération) |  |
-| Modifier une valeur : libellé, couleur, ordre, retrait | `edition-liste-fermee.test.js` (opération) |  |
-| Supprimer une liste | `edition-liste-fermee.test.js` (opération) |  |
+| Ouvrir une liste de valeurs par son adresse | `studio-surfaces.test.js` | `objets.spec.ts` |
+| Créer une liste de valeurs, depuis un champ ou seule | `studio-saisie.test.js` | `objets-reglages.spec.ts` |
+| Modifier une liste | `edition-liste-fermee.test.js` (opération) | `objets-reglages.spec.ts` |
+| Ajouter une valeur | `edition.test.js` (opération) | `objets.spec.ts` |
+| Modifier le libellé d'une valeur | `edition-liste-fermee.test.js` (opération) | `objets.spec.ts` |
+| Supprimer une liste | `edition-liste-fermee.test.js` (opération) | `objets-reglages.spec.ts` |
 
 ## S3 : Cycles de vie
 

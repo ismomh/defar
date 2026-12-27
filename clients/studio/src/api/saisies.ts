@@ -5,7 +5,7 @@ import { adresseDe } from '../../../../src/studio/adresses.js';
 import { creerMagasin } from '../magasin';
 import { appeler, ErreurApi } from './client';
 import { lireContexte, message, web } from './etat';
-import { clientRequetes, CLES, ficheConnue, perimer, rangerFiche, relireModules } from './requetes';
+import { clientRequetes, CLES, ficheConnue, perimer, rangerFiche, relireModules, requeteFiche } from './requetes';
 import type { Anomalie, Element, Fiche, Operation } from './types';
 
 export interface Lien { libelle: string; href: string }
@@ -86,6 +86,9 @@ const empreinteDe = (element: Element): string | null => (element.sorte === 'bes
   ? clientRequetes.getQueryData<any>(['besoin'])?.empreinteElement
   : ficheConnue(element)?.empreinteElement) ?? null;
 
+/** Une saisie faite depuis une liste ou un schéma garde elle aussi une fiche, lue d'abord si la page ne la montre pas. */
+const lireLaFiche = async (element: Element) => { if (element.sorte !== 'besoin' && !ficheConnue(element)) await clientRequetes.fetchQuery(requeteFiche(element)).catch(() => {}); };
+
 const memeLieu = (a: Anomalie, e: Element) => Boolean(a.element) && a.element!.module === e.module && (a.element!.nom === e.nom || a.element!.entite === e.nom);
 
 function direLeResultat(r: Reponse, element: Element): Statut {
@@ -119,6 +122,7 @@ async function ranger(r: Reponse, element: Element | null) {
 export function saisir(element: Element, aFaire: AFaire, { libelle = '', valeur = '' } = {}): Promise<Reponse> {
   return enFile(async () => {
     let en: { operation: Operation; suite: Operation[] | null } | null = null;
+    await lireLaFiche(element);
     const empreinteElement = empreinteDe(element);
     try {
       en = construire(aFaire, element);
@@ -150,7 +154,10 @@ export function saisir(element: Element, aFaire: AFaire, { libelle = '', valeur 
 
 /** Joue une saisie à blanc : ce qu'elle toucherait, sans rien écrire. */
 export function saisirABlanc(element: Element, operation: Operation, cible?: Element, suite?: Operation[] | null): Promise<Reponse> {
-  return enFile(() => appeler('POST', '/api/saisies', { element, empreinteElement: empreinteDe(element), operation, ...(suite ? { suite } : {}), aBlanc: true, ...(cible ? { cible } : {}) }));
+  return enFile(async () => {
+    await lireLaFiche(element);
+    return appeler('POST', '/api/saisies', { element, empreinteElement: empreinteDe(element), operation, ...(suite ? { suite } : {}), aBlanc: true, ...(cible ? { cible } : {}) });
+  });
 }
 
 /** Construit une fois l'opération d'un geste à confirmer : on confirme celle qui a été jouée à blanc. */

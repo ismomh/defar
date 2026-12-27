@@ -31,9 +31,10 @@ export const test = base.extend<object, { projet: string; studio: Studio }>({
 });
 export { expect };
 
-/** Aucune erreur d'accessibilité grave ou critique, et rien qui déborde en largeur. */
+/** Aucune erreur d'accessibilité grave ou critique (les annonces de React Aria, vidées après lecture, sont à part), et rien qui déborde en largeur. */
 export async function verifier(page: Page, nom: string) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).exclude('[data-live-announcer]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect.soft(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? '')).map((v) => `${nom} : ${v.id} : ${v.nodes.slice(0, 3).map((n) => `${n.target} ${n.failureSummary?.split('\n')[1] ?? ''}`).join(' | ')}`)).toEqual([]);
   expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${nom} : largeur`).toBeLessThanOrEqual(0);
 }

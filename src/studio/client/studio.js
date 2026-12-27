@@ -308,4 +308,10 @@ function afficherErreur(e) {
   etat.signature = null;
   racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible" data-studio-indisponible>${echapper(`Le studio n'a pas pu lire l'état du modèle (${e.message}). La page se rétablira d'elle-même dès qu'il sera de nouveau lisible.`)}</wf-alert>`;
 }
+// Venu du nouveau studio par « Demander à l'assistant » (refonte.js, CLE_CIBLE_ASSISTANT) : l'élément visé est repris une fois.
+try {
+  const vise = JSON.parse(sessionStorage.getItem('defar-cible-assistant') ?? 'null');
+  sessionStorage.removeItem('defar-cible-assistant');
+  if (vise?.sorte && route().vue === 'assistant') Object.assign(etat.conv, { element: vise, mode: 'proposer' });
+} catch { /* l'assistant s'ouvre sans cible */ }
 demarrerSeance().then(() => charger()).then(() => { premierAvis(); return ouvrirFlux(); }, (e) => { afficherErreur(e); ouvrirFlux(); });

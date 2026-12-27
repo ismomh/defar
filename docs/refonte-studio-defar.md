@@ -98,7 +98,7 @@ Cliquer un attribut, une transition, un rôle ou une étape ouvre **un panneau �
 - L'adresse suit : le bouton Précédent du navigateur et un lien copié marchent.
 - Échap ferme et rend le focus à l'endroit d'où l'on venait.
 - Une saisie non enregistrée n'est jamais perdue sans question.
-- **Place :** 420 px. À partir de 1600 px, il se range à côté de la fiche. En dessous, il passe par-dessus la fiche, jamais par-dessus la liste. Sur téléphone, il prend tout l'écran.
+- **Place :** 420 px. À partir de 1600 px, il se range à côté de la fiche. En dessous, il passe par-dessus la fiche, jamais par-dessus la liste. Sur un schéma, il se range à côté dès 1000 px et le dessin s'approche du bloc choisi : le panneau en cachait sinon la moitié (corrigé à la fin de S2). Sur téléphone, il prend tout l'écran.
 
 ### 4.5 Les mêmes gestes partout
 
@@ -172,6 +172,7 @@ Menu, listes, matrice des droits, étapes du brouillon, plan d'un écran, bon de
 
 ### 5.3 Règles communes
 
+- **Un bloc d'objet montre quatre attributs au plus** (clé, état, obligatoires d'abord), puis « et 9 autres » ; tous une fois l'objet choisi. De loin, seuls les noms restent, agrandis, sans nom sur les traits.
 - **Deux vues d'une même chose.** « Schéma » et « Liste » sont un choix en tête, retenu par personne. Tout ce que fait le schéma se fait aussi depuis la liste, au clavier et au doigt.
 - **Un seul composant `Schema`** porte zoom, sélection, clavier, légende, panneau et export en image. Une vue ne fournit que ses nœuds, ses liens et ses gestes.
 - **Disposition automatique et stable :** même modèle, même dessin. Une personne peut déplacer des blocs ; ses positions restent dans son navigateur, avec « Ranger » pour revenir. **Aucune position n'entre dans le modèle**, sinon déplacer un bloc deviendrait un changement à relire.

@@ -808,6 +808,18 @@ Fait au lot S1, le socle, sans page refaite :
 - **Schéma.** `src/schema/` : un seul composant pour tous les schémas, disposition calculée (même modèle, même dessin), clavier, image PNG ou SVG ; React Flow n'est chargé qu'à l'ouverture d'un schéma.
 - **Galerie.** En développement seulement : `npm --prefix clients/studio run dev`, puis `/galerie.html`. Elle montre chaque composant et chaque gabarit avec des données fictives, et sert aux contrôles d'accessibilité.
 
+Fait au lot S2, les objets gérés (page « Objets gérés », fiches d'un objet, d'une liste de valeurs et du module) :
+
+- **Schéma.** Un module à la fois : ses objets, leurs relations, et en gris ceux des autres modules (case « Autres modules »). Un bloc montre quatre attributs au plus, tous quand il est choisi. On crée un objet en double-cliquant le fond ou par « Créer un objet », une relation en tirant un trait d'un bloc à l'autre ; lâché dans le vide, il crée l'objet puis la relation. Sur téléphone, le schéma se lit seulement.
+- **Liste.** Tout s'y fait aussi, au clavier et au doigt. Le choix « Schéma | Liste » est retenu par personne.
+- **Fiche.** Attributs, relations, cycle de vie, règles, qui y a droit, utilisé par, réglages, toujours dans cet ordre. Une valeur se modifie sur place ; un attribut ou une relation s'ouvre dans le panneau de droite.
+- **Relier à un objet d'un autre module.** Le studio dit ce qui manque (dépendance, export) et prépare le tout en une proposition à relire.
+- **API.** `GET /api/modele/schema?vue=objets&module=<nom>` : `{ empreinte, noeuds, liens }`, calculé par `src/studio/graphes.js`, sans position. Sur `guichet-epreuve`, la page affiche son schéma en 0,5 à 0,6 s, rechargement compris.
+
+![Le schéma des objets](captures/refonte-studio/s2-schema.png)
+![Un objet choisi dans le schéma](captures/refonte-studio/s2-schema-panneau.png)
+![La fiche d'un objet](captures/refonte-studio/s2-fiche.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

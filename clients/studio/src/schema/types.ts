@@ -14,6 +14,8 @@ export interface NoeudSchema {
   sorte: string;
   forme?: 'bloc' | 'etat' | 'depart' | 'fin' | 'note';
   lignes?: LigneNoeud[];
+  /** Toutes ses lignes, montrées quand il est choisi, sans déplacer les autres blocs. */
+  toutes?: LigneNoeud[];
   /** Voisin d'un autre module : montré pour situer. */
   estompe?: boolean;
   marque?: MarqueSchema;
@@ -50,6 +52,8 @@ export interface PropsSchema {
   relier?: (source: string, cible: string) => void;
   /** Lien lâché dans le vide, ou double-clic dans le vide (`source` null). */
   poser?: (source: string | null) => void;
+  /** Nom du bouton « + » du schéma ; sans lui, la page a déjà le sien. */
+  ajouter?: string;
   legende?: ReactNode;
   outils?: ReactNode;
   hauteur?: number | string;

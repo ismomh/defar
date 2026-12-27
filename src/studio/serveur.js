@@ -42,6 +42,7 @@ import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from '.
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
 import { verificationPartagee } from './verification.js';
+import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
@@ -609,6 +610,23 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       if (!arbre.indisponible) structures = arbre.structures.map((x) => ({ cle: x.cle, libelle: x.libelle, niveauLabel: x.niveauLabel }));
     }
     return chercher(espace, analyse.elements, q, { structures, sorte });
+  }
+
+  /**
+   * GET /api/modele/schema?vue=objets&module= : blocs et liens d'un schéma du modèle actuel (graphes.js), avec son
+   * empreinte en ETag, comme une fiche.
+   */
+  function schemaCourant(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    try {
+      const schema = schemaDuModele(etatCourant().espace, { vue: q.get('vue'), module: q.get('module') });
+      const etag = `"${schema.empreinte}"`;
+      if (req.headers['if-none-match'] === etag) return { status: 304, corps: '', entetes: { etag } };
+      return { status: 200, corps: schema, entetes: { etag } };
+    } catch (e) {
+      if (e instanceof SchemaInconnu) throw new ErreurHttp(404, e.message);
+      throw e;
+    }
   }
 
   /** Arbre des structures du jeu d'essai de l'état courant (contexte d'exécution partagé de l'aperçu). */
@@ -1317,6 +1335,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/index') return indexCourant(req);
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
+    if (methode === 'GET' && chemin === '/api/modele/schema') return schemaCourant(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
