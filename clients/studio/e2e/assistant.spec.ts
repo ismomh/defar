@@ -6,7 +6,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('à côté d\'une fiche : l\'élément ouvert est la cible, et la page reste là', async ({ page, studio }) => {
   await studio.ouvrir(page, '#/modele/objets/reservations/Salle');
-  await page.getByRole('button', { name: /^Actions/ }).first().click();
+  await page.getByRole('button', { name: 'Actions sur « Salle »' }).click();
   await page.getByRole('menuitem', { name: /Demander à l'assistant/ }).click();
   const a = page.getByRole('complementary', { name: 'Assistant' });
   await expect(a.getByText('Ciblé sur Salle')).toBeVisible();
