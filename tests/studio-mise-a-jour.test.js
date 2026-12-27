@@ -1,10 +1,9 @@
-// Studio et mise à jour d'une application en service (docs/conception-mise-a-jour.md, M12) : l'effet d'un brouillon sur
-// les données, les réponses de l'analyste gardées avant toute préparation, la version préparée puis rouverte ; dans
-// Chromium (job « Studio dans un navigateur »), l'onglet de la relecture et la page « Version ».
+// Studio et mise à jour d'une application en service (docs/conception-mise-a-jour.md, M12) : l'effet d'un brouillon
+// sur les données, les réponses de l'analyste gardées avant toute préparation, la version préparée puis rouverte.
+// Les parcours : clients/studio/e2e/.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,124 +109,3 @@ test('une version ne se prépare pas tant qu\'une question attend, et son numér
   assert.equal(lireJson(join(dossier, 'app.json')).version, '0.1.0');
 }));
 
-// ---- Dans un navigateur ----
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = obligatoire || (playwright && existsSync(join(WF, 'lib', 'wf.js'))) ? false : `wf (${WF}) ou Playwright absent`;
-const debordement = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-/** En plus du champ obligatoire : un visa ajouté au circuit, et la photo des salles retirée. */
-function visaEtPhoto(dossier) {
-  const domaine = lireJson(join(dossier, DOMAINE));
-  delete domaine.entities.Salle.attributes.photo;
-  ecrireJson(join(dossier, DOMAINE), domaine);
-  const ecran = join(dossier, 'modules/reservations/features/gerer-salles/screens/salle-detail.json');
-  const sansPhoto = (x) => (Array.isArray(x) ? x.filter((y) => y?.field?.bind !== 'photo').map(sansPhoto) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sansPhoto(v)])) : x);
-  ecrireJson(ecran, sansPhoto(lireJson(ecran)));
-  const f = join(dossier, 'modules/reservations/features/reserver-salle/workflow.json');
-  const cycle = lireJson(f);
-  Object.values(cycle.approvals)[0].steps.splice(1, 0, { label: 'Sécurité', approver: { role: 'gestionnaire' } });
-  ecrireJson(f, cycle);
-}
-
-test('navigateur : décider depuis la relecture, confirmer une perte, publier, préparer et rouvrir la version ; 1 360 et 390 px', { skip: raison }, async (t) => {
-  let nav;
-  try { nav = await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
-  try {
-    await avecStudio(async ({ dossier, studio }) => {
-      const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
-      const problemes = [];
-      page.on('pageerror', (e) => problemes.push(e.message));
-      page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-      const capture = async (nom) => { if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: join(process.env.DEFAR_CAPTURES, `${nom}.png`), fullPage: true }); };
-      await page.goto(`${studio.adresse}#/brouillon/revue`);
-      await page.getByRole('tab', { name: 'Effet sur les données (3)' }).click();
-      const zone = page.locator('[data-effet-donnees]');
-      await zone.waitFor();
-      assert.match(await zone.locator('h2').textContent(), /^3 décisions à prendre, 1 changement automatique, aucune perte$/);
-      assert.match(await page.locator('[data-maj-attente]').textContent(), /publier maintenant et décider plus tard/);
-      const question = (texte) => zone.locator('[data-maj-question]').filter({ hasText: texte });
-      await zone.locator('wf-input[data-document-par] input').fill('Awa Exemple');
-      await capture('1-relecture');
-
-      // Le circuit : les deux versions côte à côte, le visa ajouté marqué.
-      const circuit = question('Le circuit');
-      assert.deepEqual(await circuit.locator('.est-neuf').allTextContents(), ['+ Sécurité']);
-      await circuit.getByRole('radio', { name: /Finir comme prévu/ }).check();
-      await circuit.getByRole('button', { name: 'Confirmer ce choix' }).click();
-      await circuit.getByText('Décidé par Awa Exemple').waitFor();
-
-      // Une valeur est attendue avant de confirmer.
-      const etage = question('Étage');
-      await etage.getByRole('radio', { name: /Donner la même valeur/ }).check();
-      assert.ok(await etage.getByRole('button', { name: 'Confirmer ce choix' }).isDisabled());
-      await etage.getByLabel('Valeur donnée à tous').fill('2');
-      await etage.getByRole('button', { name: 'Confirmer ce choix' }).click();
-      await etage.getByText('Donner la même valeur à tous : 2').waitFor();
-
-      // Une perte se confirme à part ; annuler ne décide rien.
-      const photo = question('photo');
-      await photo.getByRole('radio', { name: /Supprimer ses valeurs/ }).check();
-      await photo.getByRole('button', { name: 'Supprimer ses valeurs…' }).click();
-      const alerte = photo.locator('[data-maj-perte]');
-      await alerte.waitFor();
-      await capture('2-perte');
-      assert.equal(await debordement(page), 0);
-      await alerte.getByRole('button', { name: 'Annuler' }).click();
-      assert.equal(await photo.locator('[data-maj-perte]').count(), 0);
-      await photo.getByRole('button', { name: 'Supprimer ses valeurs…' }).click();
-      await alerte.getByRole('button', { name: 'Supprimer ses valeurs' }).click();
-      await photo.getByText('Décidé par Awa Exemple').waitFor();
-      assert.match(await zone.locator('h2').textContent(), /^Tout est décidé, 1 changement automatique, 1 perte de données$/);
-
-      await page.locator('wf-button[data-action="brouillon-publier"]').click();
-      await page.waitForURL(/#\/brouillon$/);
-      await page.goto(`${studio.adresse}#/livrees`);
-      await page.getByRole('heading', { name: 'Version 0.2.0' }).waitFor();
-      await capture('3-version');
-      await page.getByRole('button', { name: 'Préparer la version' }).click();
-      await page.getByText('Préparée, pas encore en service.').waitFor();
-      assert.equal(planPrepare(dossier).plan.pending, 0);
-      // L'exploitant rend son compte rendu : un écart d'abord, puis une répétition conforme.
-      const choisir = (rapport) => page.getByLabel('Compte rendu de l\'exploitant').setInputFiles({ name: 'repetition.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rapport)) });
-      const deposer = async (rapport) => {
-        await choisir(rapport);
-        await page.getByRole('button', { name: /^Déposer le/ }).click();
-      };
-      await deposer(rapportDe(dossier, { problems: ['definition'], succeeded: false }));
-      await page.getByText('1 écart à comprendre').waitFor();
-      await capture('4-essai-ecart');
-      // Une lecture de la page, partie avant le dépôt et finie après lui, n'efface ni le compte rendu ni sa réponse.
-      let retenue;
-      const lue = new Promise((r) => { retenue = r; });
-      await page.route('**/api/projet', async (x) => { await lue; await x.continue(); });
-      await page.evaluate(() => { location.hash = '#/besoin'; });
-      await page.evaluate(() => { location.hash = '#/livrees'; });
-      await deposer(rapportDe(dossier));
-      await page.getByText('Tout est conforme').waitFor();
-      const projetLu = page.waitForResponse('**/api/projet');
-      retenue();
-      await projetLu;
-      await page.unroute('**/api/projet');
-      await page.waitForTimeout(500);
-      await page.getByText('Tout est conforme').waitFor({ timeout: 5000 });
-      assert.match(await page.locator('[data-version]').textContent(), /Demandes en cours retrouvées\s*12 sur 12/);
-      await capture('4-essai-conforme');
-      await page.setViewportSize({ width: 390, height: 844 });
-      assert.equal(await debordement(page), 0);
-      await capture('4-version-etroite');
-      await page.goto(`${studio.adresse}#/livrees/effet`);
-      await zone.waitFor();
-      assert.equal(await debordement(page), 0);
-      assert.equal(await zone.getByText('14 enregistrements concernés').count(), 3);
-      await capture('5-effet-etroit');
-      await page.goto(`${studio.adresse}#/livrees`);
-      await page.getByRole('button', { name: 'Rouvrir la préparation' }).click();
-      await page.getByRole('button', { name: 'Préparer la version' }).waitFor();
-      assert.equal(planPrepare(dossier), null);
-      assert.deepEqual(problemes, []);
-    }, { plus: visaEtPhoto, options: { wf: WF } });
-  } finally { await nav.close(); }
-});

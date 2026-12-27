@@ -4,18 +4,14 @@
 // Servi à tests/studio-echelle.test.js (CI, job « Studio dans un navigateur ») et à scripts/mesurer-studio.mjs
 // (mesure à la main, sur n'importe quel projet). Les tailles sont en octets ; « Ko » vaut 1 000 octets, comme dans la conception.
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boiteAOutils } from '../../src/assistant/moteurs/en-processus.js';
 import { consigneSysteme, messageAnalyste } from '../../src/assistant/moteurs/consigne.js';
-import { elementsDeLIndex, elementsDuModele } from '../../src/studio/index-modele.js';
-import { ouvrirEspace } from '../../src/espace.js';
+import { elementsDeLIndex } from '../../src/studio/index-modele.js';
 
 export const RACINE = fileURLToPath(new URL('../..', import.meta.url));
 export const CATALOGUE = join(RACINE, 'examples/catalogue');
-/** Projets de non-régression (section « Projets » de la conception) : les cinq exemples autres que le projet d'épreuve. */
-export const NON_REGRESSION = ['gestion-salles', 'suivi-achats', 'conges', 'epreuve-primitives', 'epreuve-cloisonnement'];
 export const EPREUVE = 'guichet-epreuve';
 export const FENETRE = { width: 1360, height: 900 };
 export const TELEPHONE = { width: 390, height: 844 };
@@ -340,7 +336,7 @@ export async function mesurerAssistant(dossier, parcours, { catalogue = CATALOGU
  * de code évalué).
  * - attendre(debut, calme, declencher) : déclenche, puis attend qu'aucun appel ne soit en vol et qu'aucune
  *   mutation du DOM ne soit venue depuis `calme` ms ; rend l'instant de la dernière mutation et celui de la
- *   dernière mutation hors des aperçus ([data-modele-apercu], [data-apercu-ecran]), qui arrivent après le
+ *   dernière mutation hors du rendu d'un écran (.rendu), qui arrivent après le
  *   dessin de la vue et sont mesurés à part (aperçu hors cache) ;
  * - etat() : nœuds, hauteur et largeur du document.
  */
@@ -349,7 +345,7 @@ export async function preparerPage(page) {
     window.__defarEnVol = 0;
     const f = window.fetch.bind(window);
     window.fetch = async (...a) => { window.__defarEnVol += 1; try { return await f(...a); } finally { window.__defarEnVol -= 1; } };
-    const horsApercu = (n) => !(n.nodeType === 1 ? n : n.parentElement)?.closest?.('[data-modele-apercu], [data-apercu-ecran]');
+    const horsApercu = (n) => !(n.nodeType === 1 ? n : n.parentElement)?.closest?.('.rendu');
     window.__defarBanc = {
       async attendre(debut, calme, declencher) {
         let derniere = debut;
@@ -393,8 +389,7 @@ export async function entrerDansVue(page, adresse, { calme = 400 } = {}) {
 /** Ouvre le studio et attend la vue d'ensemble. */
 export async function ouvrirStudio(page, studio, adresse = '') {
   await page.goto(`${studio.adresse}${adresse}`);
-  await page.locator('wf-layout').first().waitFor();
-  await page.evaluate(() => window.WF?.ready?.());
+  await page.getByRole('navigation', { name: 'Studio' }).first().waitFor();
   await attendreStable(page);
 }
 
@@ -435,76 +430,6 @@ export async function debordements(page, vues = VUES) {
 }
 
 /**
- * Atteindre la `entite`-ième entité et le `ecran`-ième écran (dans l'ordre de leur colonne d'objet), à la souris
- * depuis la vue d'ensemble : un clic au menu, un clic sur le titre du groupe s'il est fermé, un clic sur la ligne
- * (la colonne défile dans son cadre, ce qui n'est pas un clic) ; puis par la recherche : saisir le libellé dans le
- * champ de la barre du haut, cliquer le résultat dans le groupe de sa sorte (deux actions ; un défilement du panneau ou de la page pour voir
- * le résultat en compte une de plus). Rend, pour chacun :
- * { rang, nombre, clics, defilement (px de défilement de la page pour voir la ligne puis la fiche), titre (position
- * du titre de la fiche dans la fenêtre), recherche (actions), libelle } ; `clics` et `recherche` valent null
- * quand l'élément n'est pas atteint (fiche non ouverte, ou titre hors de la fenêtre).
- */
-export async function atteindre(page, { entite = 45, ecran = 68 } = {}) {
-  const menu = (adresse) => page.locator(`aside.wf-layout-sidebar a[href="${adresse}"]`).first();
-  const cliquer = async (cible, compte) => { await cible.click(); compte.clics += 1; await attendreStable(page); };
-  const titreFiche = () => page.evaluate(() => {
-    const t = document.querySelector('[data-modele-detail] [data-titre-fiche]');
-    if (!t) return null;
-    const z = t.getBoundingClientRect();
-    return z.top >= 0 && z.bottom <= innerHeight ? { haut: Math.round(z.top), texte: t.textContent.trim() } : { haut: Math.round(z.top), texte: t.textContent.trim(), horsFenetre: true };
-  });
-  // La fiche se lit au serveur : sur une machine lente, la page paraît stable avant sa réponse. On attend donc la fiche
-  // demandée, cinq secondes au plus ; non venue, elle compte comme non atteinte.
-  const ficheVenue = (libelle) => page.waitForFunction((l) => document.querySelector('[data-modele-detail] [data-titre-fiche]')?.textContent.includes(l), libelle, { timeout: 5000 }).then(() => attendreStable(page), () => {});
-  const parcourir = async (vue, sorte, rang) => {
-    await entrerDansVue(page, '#/');
-    await page.evaluate(() => scrollTo(0, 0));
-    const compte = { clics: 0 };
-    await cliquer(menu(`#/modele/${vue}`), compte);
-    const lignes = page.locator(`[data-colonne="${vue}"] a[data-ligne-objet]`);
-    const nombre = await lignes.count();
-    if (nombre < rang) return { rang, nombre, clics: null, defilement: null, titre: null, recherche: null, libelle: null };
-    const ligne = lignes.nth(rang - 1);
-    const libelle = (await ligne.locator('strong').textContent()).trim();
-    const adresse = await ligne.getAttribute('href');
-    if (!(await ligne.evaluate((n) => n.closest('details')?.open ?? true))) await cliquer(ligne.locator('xpath=ancestor::details[1]/summary'), compte);
-    await ligne.scrollIntoViewIfNeeded();
-    let defilement = await page.evaluate(() => scrollY);
-    await cliquer(ligne, compte);
-    await ficheVenue(libelle);
-    const t = await titreFiche();
-    defilement = Math.max(defilement, await page.evaluate(() => scrollY));
-    const atteinte = Boolean(t && !t.horsFenetre && t.texte.includes(libelle)) && (await page.evaluate(() => location.hash)) === adresse;
-    // Par la recherche : depuis la vue d'ensemble, le libellé saisi, puis le résultat de la bonne sorte cliqué.
-    await entrerDansVue(page, '#/');
-    const r = { clics: 0 };
-    await page.locator('wf-input[data-recherche] input').fill(libelle);
-    r.clics += 1;
-    const resultat = page.locator(`[data-recherche-resultats] [data-recherche-groupe="${sorte}"] a[data-resultat][href="${adresse}"]`).first();
-    let recherche = null;
-    try {
-      await resultat.waitFor({ timeout: 5000 });
-      // Relecture de l'étape 5 : le résultat doit se voir sans rien faire défiler (dans le panneau des résultats
-      // et dans la fenêtre) ; sinon le défilement compte pour une action de plus.
-      const visible = await resultat.evaluate((a) => {
-        const z = a.getBoundingClientRect();
-        const panneau = a.closest('.studio-recherche-resultats, [data-recherche-resultats]')?.getBoundingClientRect();
-        const dansPanneau = !panneau || (z.top >= panneau.top && z.bottom <= panneau.bottom);
-        return z.height > 0 && dansPanneau && z.top >= 0 && z.bottom <= innerHeight;
-      });
-      if (!visible) { await resultat.scrollIntoViewIfNeeded(); r.clics += 1; }
-      await cliquer(resultat, r);
-      await ficheVenue(libelle);
-      const tr = await titreFiche();
-      if (tr && !tr.horsFenetre && tr.texte.includes(libelle) && (await page.evaluate(() => location.hash)) === adresse) recherche = r.clics;
-    } catch { recherche = null; }
-    await page.evaluate(() => scrollTo(0, 0));
-    return { rang, nombre, clics: atteinte ? compte.clics : null, defilement, titre: t?.haut ?? null, recherche, libelle };
-  };
-  return { entite: await parcourir('objets', 'entite', entite), ecran: await parcourir('ecrans', 'ecran', ecran) };
-}
-
-/**
  * Page de revue d'une proposition dans le studio, avant tout dépli : nœuds, hauteur, écrans rendus dans
  * « Ce que verra l'utilisateur ». La proposition est créée par l'API.
  */
@@ -512,8 +437,7 @@ export async function mesurerRevueStudio(page, studio, proposition) {
   const p = await appeler(studio, 'POST', '/api/propositions', proposition);
   if (p.status !== 201) throw new Error(`proposition refusée (${p.status}) : ${p.corps?.erreur ?? ''}`);
   const m = await entrerDansVue(page, `#/propositions/${p.corps.id}`, { calme: 800 });
-  const ecransRendus = await page.locator('[data-apercu-ecran]').count();
-  return { id: p.corps.id, noeuds: m.noeuds, hauteur: m.hauteur, ecransRendus };
+  return { id: p.corps.id, noeuds: m.noeuds, hauteur: m.hauteur };
 }
 
 /** Modification par défaut du redessin : le libellé de la première entité d'un domain.json (rend le texte attendu). */
@@ -537,7 +461,7 @@ export function changerLibelle(doc) {
  * la dernière mutation du DOM, les octets relus par la page (par route), la position de défilement après le
  * redessin, et si un <details> ouvert avant l'est resté (studio.md, « Limites » de l'étape 7 du studio).
  */
-export async function mesurerRedessin(page, dossier, { adresse = '#/modele/objets', fichier, modifier = changerLibelleEntite, defilement = 20000, details: selecteur = 'main details', colonne = null } = {}) {
+export async function mesurerRedessin(page, dossier, { adresse = '#/modele/objets', fichier, modifier = changerLibelleEntite, defilement = 20000, details: selecteur = 'main details' } = {}) {
   await entrerDansVue(page, adresse);
   const chemin = join(dossier, fichier);
   const doc = JSON.parse(readFileSync(chemin, 'utf8'));
@@ -546,15 +470,6 @@ export async function mesurerRedessin(page, dossier, { adresse = '#/modele/objet
   const details = await page.evaluate((sel) => { const d = document.querySelector(sel); if (!d) return false; d.open = true; return true; }, selecteur);
   await page.evaluate((y) => scrollTo(0, y), defilement);
   const avant = await page.evaluate(() => scrollY);
-  // Colonne d'objet (étape 4) : tous ses groupes ouverts par un clic, puis défilée dans son cadre de `colonne` px.
-  const corpsColonne = '.studio-colonne-objets .studio-revue-corps';
-  const colonneAvant = colonne === null ? null : await page.evaluate(({ sel, y }) => {
-    for (const r of document.querySelectorAll('[data-colonne] wf-accordion[data-groupe] > details:not([open]) > summary')) r.click();
-    const c = document.querySelector(sel);
-    if (!c) return null;
-    c.scrollTop = y;
-    return c.scrollTop;
-  }, { sel: corpsColonne, y: colonne });
   const relus = {};
   const surReponse = async (r) => {
     const route = new URL(r.url()).pathname;
@@ -562,140 +477,16 @@ export async function mesurerRedessin(page, dossier, { adresse = '#/modele/objet
     try { relus[route] = (relus[route] ?? 0) + (await r.body()).length; } catch { /* réponse sans corps */ }
   };
   page.on('response', surReponse);
-  const attente = page.evaluate(async ({ calme, texte, sel, corps }) => {
+  const attente = page.evaluate(async ({ calme, texte, sel }) => {
     // Le redessin commence quand le nouveau libellé paraît ; on attend ensuite l'état stable.
     const limite = performance.now() + 30000;
     await new Promise((ok, ko) => { const v = () => (document.body.innerText.includes(texte) ? ok() : performance.now() > limite ? ko(new Error(`redessin attendu en vain : « ${texte} » absent après 30 s`)) : setTimeout(v, 10)); v(); });
     const { derniere } = await window.__defarBanc.attendre(performance.now(), calme, () => {});
-    return { fin: performance.timeOrigin + derniere, defilement: scrollY, details: !!document.querySelector(sel)?.open, colonne: document.querySelector(corps)?.scrollTop ?? null };
-  }, { calme: 400, texte: nouveau, sel: selecteur, corps: corpsColonne });
+    return { fin: performance.timeOrigin + derniere, defilement: scrollY, details: !!document.querySelector(sel)?.open };
+  }, { calme: 400, texte: nouveau, sel: selecteur });
   const ecriture = Date.now();
   writeFileSync(chemin, `${JSON.stringify(doc, null, 2)}\n`);
   const fin = await attente;
   page.off('response', surReponse);
-  return { ms: Math.round(fin.fin - ecriture), octets: Object.values(relus).reduce((a, b) => a + b, 0), routes: relus, defilementAvant: avant, defilementApres: fin.defilement, detailsOuvertAvant: details, detailsOuvertApres: fin.details, colonneAvant, colonneApres: colonne === null ? null : fin.colonne };
-}
-
-// ---- Signature du DOM (section 4) -------------------------------------------------------------------
-
-/**
- * Signature du DOM de la page : une ligne par élément, indentée selon la profondeur, avec sa balise, ses
- * attributs (triés) qui disent l'état et les liens : data-*, href, class, role, aria-* et disabled ; et son texte
- * propre visible (nœuds texte directs, espaces réduits). Les adresses du serveur d'essai (port, jeton) et les
- * dates sont normalisées. Le contenu de <style>, <script> et <svg> n'y entre pas.
- */
-export async function signatureDom(page) {
-  return page.evaluate(() => {
-    const lignes = [];
-    // wf numérote ses composants à chaque dessin : le numéro dit combien de fois la page s'est redessinée, ce qui dépend de
-    // la machine. La signature garde les liens entre un onglet et son panneau, par l'ordre d'apparition.
-    const rangs = new Map();
-    const normaliser = (s) => s.replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:PORT').replace(/jeton=[A-Za-z0-9_-]+/g, 'jeton=JETON')
-      .replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/g, 'JJ/MM/AAAA HH:MM')
-      .replace(/\bwf-(\d+)(?=-)/g, (_, n) => { if (!rangs.has(n)) rangs.set(n, rangs.size + 1); return `wf-n${rangs.get(n)}`; });
-    const visite = (el, profondeur) => {
-      if (el.dataset?.action === 'nouveau-studio') return; // offert seulement quand le nouveau client est construit
-      const tag = el.tagName.toLowerCase();
-      const garde = (n) => n.startsWith('data-') || n.startsWith('aria-') || ['href', 'class', 'role', 'disabled'].includes(n);
-      const attrs = [...el.attributes].filter((a) => garde(a.name) && a.name !== 'data-nouveau-studio').map((a) => `${a.name}=${JSON.stringify(normaliser(a.value))}`).sort();
-      let texte = '';
-      if (!['style', 'script'].includes(tag)) {
-        texte = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
-        if (texte && typeof el.checkVisibility === 'function' && !el.checkVisibility()) texte = '';
-      }
-      lignes.push(`${' '.repeat(profondeur)}${tag}${attrs.length ? ` [${attrs.join(' ')}]` : ''}${texte ? ` « ${normaliser(texte)} »` : ''}`);
-      if (['style', 'script', 'svg'].includes(tag)) return;
-      for (const c of el.children) visite(c, profondeur + 1);
-    };
-    visite(document.body, 0);
-    return lignes;
-  });
-}
-
-const signee = (lignes) => ({ empreinte: createHash('sha256').update(lignes.join('\n')).digest('hex').slice(0, 16), noeuds: lignes.length, lignes });
-
-/** Signature de chaque vue d'un projet : { <vue>: { empreinte, noeuds, lignes } }. */
-export async function signaturesDesVues(page, vues = VUES) {
-  const r = {};
-  for (const v of vues) {
-    await entrerDansVue(page, v.adresse);
-    r[v.cle] = signee(await signatureDom(page));
-  }
-  return r;
-}
-
-/**
- * Proposition de la signature d'un projet, tirée de ses fichiers : un attribut texte ajouté à la première entité
- * de son premier module, et placé sur le premier écran qui montre cette entité s'il en a un (sinon l'attribut seul).
- */
-export function propositionDeSignature(dossier) {
-  const espace = ouvrirEspace(dossier);
-  const elements = elementsDuModele(espace);
-  const entite = elements.find((e) => e.sorte === 'entite');
-  const operations = [{ op: 'ajouterAttribut', module: entite.module, entite: entite.nom, attribut: 'noteDeSignature', definition: { type: 'text', label: 'Note de signature' }, pourquoi: 'signature du DOM' }];
-  return { demande: `Ajouter une note à « ${entite.label} »`, perimetre: [{ module: entite.module, entite: entite.nom }], operations };
-}
-
-/**
- * Projet de signature muté (gestion-salles) : deux anomalies, la cible d'une relation inconnue et une fonctionnalité
- * absente accordée à un rôle, pour que la vue « Anomalies » ait des lignes.
- */
-export function muterPourSignature(dossier) {
-  const ecrire = (f, changer) => { const p = join(dossier, f); const d = JSON.parse(readFileSync(p, 'utf8')); changer(d); writeFileSync(p, `${JSON.stringify(d, null, 2)}\n`); };
-  ecrire('modules/reservations/domain.json', (d) => { d.entities.Reservation.relations.salle.target = 'SalleInexistante'; });
-  ecrire('modules/reservations/roles.json', (d) => { d.roles.directeur.features = [...(d.roles.directeur.features ?? []), 'fonctionnalite-absente']; });
-}
-
-/** États chargés que signe le banc en plus des douze vues (relecture des étapes 2 et 3). */
-export const ETATS_CHARGES = ['ecran-choisi', 'propositions-en-attente', 'revue', 'brouillon-ouvert', 'relecture-brouillon'];
-
-/**
- * Signatures d'un projet : les douze vues (studio neuf), puis des états chargés, que la page dessine avec des
- * données : un écran choisi avec son aperçu ; une proposition créée par l'API (propositionDeSignature), dans la
- * liste puis dans sa revue ; enfin le brouillon ouvert par son acceptation, et sa relecture (étape 7). `mutee` (projet invalide) : la vue
- * « Anomalies », l'écran choisi, la liste et la revue, sans brouillon (une proposition sur un projet invalide
- * s'accepte quand même, mais la vue « Anomalies » suffit à l'état invalide).
- */
-export async function signaturesDuProjet(page, studio, dossier, { vues = VUES, mutee = false } = {}) {
-  const r = {};
-  const signer = async (cle, adresse, calme = 400) => { await entrerDansVue(page, adresse, { calme }); r[cle] = signee(await signatureDom(page)); };
-  if (mutee) await signer('anomalies', '#/anomalies');
-  else Object.assign(r, await signaturesDesVues(page, vues));
-  const ecran = elementsDuModele(ouvrirEspace(dossier)).find((e) => e.sorte === 'ecran');
-  await signer('ecran-choisi', `#/modele/ecrans/${ecran.module}/${ecran.fonctionnalite}/${ecran.nom}`, 800);
-  const p = await appeler(studio, 'POST', '/api/propositions', propositionDeSignature(dossier));
-  if (p.status !== 201) throw new Error(`proposition de signature refusée (${p.status}) : ${p.corps?.erreur ?? ''}`);
-  await attendreStable(page);
-  await signer('propositions-en-attente', '#/propositions');
-  await signer('revue', `#/propositions/${p.corps.id}`, 800);
-  if (!mutee) {
-    const a = await appeler(studio, 'POST', `/api/propositions/${p.corps.id}/accepter`, { brouillon: true });
-    if (a.status !== 200) throw new Error(`acceptation dans un brouillon refusée (${a.status}) : ${a.corps?.erreur ?? ''}`);
-    await attendreStable(page);
-    await signer('brouillon-ouvert', '#/brouillon', 800);
-    // Relecture du brouillon entier (étape 7), une fois l'aperçu de la différence finale calculé.
-    await entrerDansVue(page, '#/brouillon/revue', { calme: 400 });
-    await page.waitForFunction(() => !document.querySelector('[data-apercu-chargement]'), null, { timeout: 30000 });
-    await signer('relecture-brouillon', '#/brouillon/revue', 800);
-  }
-  return r;
-}
-
-/** Texte d'une signature, tel qu'il est rangé dans le dépôt (tests/studio-echelle/signatures/<projet>.txt). */
-export const texteSignatures = (signatures) => `${Object.entries(signatures).map(([vue, s]) => `== ${vue} ${s.empreinte} (${s.noeuds} éléments)\n${s.lignes.join('\n')}`).join('\n')}\n`;
-/** Relit un fichier de signatures : { <vue>: { empreinte, lignes } }. */
-export function lireSignatures(texte) {
-  const r = {};
-  let cle = null;
-  for (const ligne of texte.replace(/\n$/, '').split('\n')) {
-    const m = /^== (\S+) ([0-9a-f]{16}) \(\d+ éléments\)$/.exec(ligne);
-    if (m) { cle = m[1]; r[cle] = { empreinte: m[2], lignes: [] }; } else if (cle) r[cle].lignes.push(ligne);
-  }
-  return r;
-}
-/** Première différence entre deux listes de lignes (pour un message lisible). */
-export function premiereDifference(attendu, obtenu) {
-  const n = Math.max(attendu.length, obtenu.length);
-  for (let i = 0; i < n; i += 1) if (attendu[i] !== obtenu[i]) return { ligne: i + 1, attendu: attendu[i] ?? '(fin)', obtenu: obtenu[i] ?? '(fin)' };
-  return null;
+  return { ms: Math.round(fin.fin - ecriture), octets: Object.values(relus).reduce((a, b) => a + b, 0), routes: relus, defilementAvant: avant, defilementApres: fin.defilement, detailsOuvertAvant: details, detailsOuvertApres: fin.details };
 }

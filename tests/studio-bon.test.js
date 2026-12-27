@@ -1,12 +1,10 @@
 // Bon de livraison dans le studio (maquette UX-A, docs/design/maquettes/UX-A-B-C-L5 ; docs/studio.md, « Bon de
 // livraison ») : chaque réserve d'un bon a sa phrase simple, fabrication depuis le studio par l'exécution de
 // référence, réserves marquées lues, signature refusée puis acceptée, péremption, archive d'un bon signé, échec d'un
-// scénario tenu à l'écart absent de la page exportée ; dans Chromium (job « Studio dans un navigateur »), le parcours
-// complet, de la vue d'ensemble à la signature, à 1 440 et 390 px.
+// scénario tenu à l'écart absent de la page exportée. Les parcours : clients/studio/e2e/.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,60 +145,3 @@ test('un échec : rien à signer ; un scénario tenu à l\'écart n\'entre pas d
   });
 });
 
-// ---- Dans un navigateur ------------------------------------------------------------------------------------
-
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* facultatif */ }
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = (playwright && existsSync(join(WF, 'lib', 'wf.js'))) || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
-
-test('navigateur : de la vue d\'ensemble à la signature ; 1 440 et 390 px', { skip: raison }, async (t) => {
-  const dossier = copie('epreuve-cloisonnement');
-  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, moteur: 'simule', wf: WF });
-  let nav;
-  try { nav = await playwright.chromium.launch(); } catch (e) { await studio.fermer(); if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
-  try {
-    const page = await nav.newPage({ viewport: { width: 1440, height: 900 } });
-    const erreurs = [];
-    page.on('pageerror', (e) => erreurs.push(e.message));
-    const debordement = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-    await page.goto(`${studio.adresse}#/`);
-    await page.locator('[data-carte-bon] wf-button[data-action="bon-fabriquer"]').click();
-    await page.locator('[data-vue-bon] h1').waitFor();
-    assert.match(page.url(), /#\/bon$/);
-    // La fin de la fabrication arrive par le flux, sans recharger la page.
-    await page.locator('[data-reserve]').first().waitFor({ timeout: 60000 });
-    assert.equal(await page.locator('.studio-bon-verdict').innerText(), 'Conforme avec réserves');
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /Bon de livraison@#\/bon\{7\}/);
-    assert.equal(await page.locator('wf-button[data-role="analyste"] button').isDisabled(), true);
-
-    for (const id of await page.locator('[data-reserve]').evaluateAll((l) => l.map((e) => e.dataset.reserve))) {
-      await page.locator(`[data-reserve="${id}"] input`).check();
-      await page.locator(`[data-reserve="${id}"] wf-checkbox[checked]`).waitFor();
-    }
-    await page.locator('[data-section="signatures"]').click();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'studio-bon-signatures');
-    assert.match(page.url(), /#\/bon$/);
-    await page.locator('wf-input[data-signataire="analyste"] input').fill('Analyste fictif');
-    await page.locator('wf-button[data-role="analyste"]').click();
-    await page.getByText(/^Signé par Analyste fictif, le /).waitFor();
-    assert.equal(await page.locator('wf-button[data-role="responsable"] button').isDisabled(), true);
-
-    const [fichier] = await Promise.all([page.waitForEvent('download'), page.locator('wf-button[data-action="bon-exporter"]').click()]);
-    assert.equal(fichier.suggestedFilename(), 'bon-de-livraison-0.1.0.html');
-
-    assert.equal(await debordement(), 0);
-    await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await debordement(), 0);
-
-    await page.goto(`${studio.adresse}#/`);
-    await page.locator('[data-carte-bon]').getByText('Il est signé.', { exact: false }).waitFor();
-    assert.equal(await debordement(), 0);
-    assert.deepEqual(erreurs, []);
-  } finally {
-    await nav.close();
-    await studio.fermer();
-  }
-});

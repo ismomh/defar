@@ -1,0 +1,84 @@
+/* Jetons du système de design defar Atelier (docs/design/systeme-atelier/tokens.json), un nom de variable par jeton :
+   --atelier-<jeton>. Repris en ligne par les pages exportées (revue.js, bon-page.js) ; le client du studio a les siens. */
+:root {
+  color-scheme: light;
+  --atelier-bg: #ffffff;
+  --atelier-surface-sidebar: #f6f6f8;
+  --atelier-surface-detail: #fbfbfd;
+  --atelier-surface-muted: #f7f7f9;
+  --atelier-surface-control: #ebebef;
+  --atelier-surface-active: #e3e3e8;
+  --atelier-ink: #1d1d1f;
+  --atelier-ink-secondary: #6e6e73;
+  --atelier-ink-tertiary: #3a3a3c;
+  --atelier-ink-faint: #aeaeb2;
+  --atelier-hairline: #e5e5ea;
+  --atelier-hairline-soft: #f0f0f2;
+  --atelier-control-border: #d2d2d7;
+  --atelier-field-border: #86868b;
+  --atelier-accent: #0071e3;
+  --atelier-accent-ink: #0058b0;
+  --atelier-accent-soft: #eaf2fd;
+  --atelier-on-accent: #ffffff;
+  --atelier-primary: #1d1d1f;
+  --atelier-on-primary: #ffffff;
+  --atelier-link: #0066cc;
+  --atelier-added: #1e7a3a;
+  --atelier-added-soft: #f1f8f3;
+  --atelier-changed: #9a5200;
+  --atelier-changed-soft: #fff6e8;
+  --atelier-changed-ink: #5c3a00;
+  --atelier-assumption: #5b3fb0;
+  --atelier-removed: #b3261e;
+  --atelier-status-ok: #34a853;
+  --atelier-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --atelier-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --atelier-title-page: 600 26px/31px var(--atelier-sans); --atelier-title-page-tracking: -0.02em;
+  --atelier-title-item: 600 19px/25px var(--atelier-sans); --atelier-title-item-tracking: -0.015em;
+  --atelier-heading: 600 15px/20px var(--atelier-sans);
+  --atelier-body: 400 13px/19px var(--atelier-sans);
+  --atelier-body-strong: 500 13px/19px var(--atelier-sans);
+  --atelier-caption: 400 12px/17px var(--atelier-sans);
+  --atelier-label: 600 11px/14px var(--atelier-sans);
+  --atelier-figure: 600 24px/28px var(--atelier-sans); --atelier-figure-tracking: -0.02em;
+  --atelier-space-1: 4px; --atelier-space-2: 8px; --atelier-space-3: 12px; --atelier-space-4: 16px; --atelier-space-5: 24px; --atelier-space-6: 32px; --atelier-space-7: 48px;
+  --atelier-radius-sm: 6px; --atelier-radius-md: 7px; --atelier-radius-lg: 9px; --atelier-radius-xl: 12px; --atelier-radius-2xl: 14px; --atelier-radius-pill: 999px;
+  --atelier-shadow-segment: 0 1px 2px rgba(0,0,0,0.12); --atelier-shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --atelier-size-header: 52px; --atelier-size-control: 32px; --atelier-size-sidebar: 216px; --atelier-size-sidebar-collapsed: 60px; --atelier-size-column: 400px; --atelier-size-icon: 18px;
+
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --atelier-bg: #1c1c1e;
+    --atelier-surface-sidebar: #232326;
+    --atelier-surface-detail: #18181a;
+    --atelier-surface-muted: #2a2a2d;
+    --atelier-surface-control: #323235;
+    --atelier-surface-active: #3a3a3d;
+    --atelier-ink: #f5f5f7;
+    --atelier-ink-secondary: #a1a1a6;
+    --atelier-ink-tertiary: #d1d1d6;
+    --atelier-ink-faint: #636366;
+    --atelier-hairline: #38383a;
+    --atelier-hairline-soft: #2c2c2e;
+    --atelier-control-border: #48484a;
+    --atelier-field-border: #7c7c80;
+    --atelier-accent: #0a6fd8;
+    --atelier-accent-ink: #64a8ff;
+    --atelier-accent-soft: #1b2a3d;
+    --atelier-on-accent: #ffffff;
+    --atelier-primary: #f5f5f7;
+    --atelier-on-primary: #1d1d1f;
+    --atelier-link: #64a8ff;
+    --atelier-added: #4cc774;
+    --atelier-added-soft: #17281c;
+    --atelier-changed: #f0a64a;
+    --atelier-changed-soft: #33240f;
+    --atelier-changed-ink: #ffd59a;
+    --atelier-assumption: #b9a2ff;
+    --atelier-removed: #ff6b61;
+    --atelier-status-ok: #34c759;
+    --atelier-shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }
+}

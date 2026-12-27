@@ -33,6 +33,3 @@ export function reperer(corps, rendu) {
   const r = brut && typeof brut === 'object' && !Array.isArray(brut) ? brut : { content: brut };
   return { [cle]: { ...r, [REPERE]: r[REPERE] ?? repere } };
 }
-
-/** HTML d'un rendu sans ses repères (revues, pages exportées). */
-export const sansReperes = (html) => html.replace(/ data-noeud="[^"]*"/g, '');

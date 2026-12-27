@@ -1,13 +1,11 @@
-// Studio et reprises de données (docs/conception-reprise.md, section 13, étape 5 ; maquette UX-R2) : index, adresse
-// et fiche d'une reprise (correspondance en phrases, membres non couverts, états, exemptions, rôles), fichiers d'essai
+// Studio et reprises de données (docs/conception-reprise.md, section 13, étape 5 ; maquette UX-R2) : index, adresse et
+// fiche d'une reprise (correspondance en phrases, membres non couverts, états, exemptions, rôles), fichiers d'essai
 // (un fichier cité par les seuls scénarios tenus à l'écart est marqué, et absent de la fiche du module que lit
 // l'assistant), inventaire et compte rendu du contrôle à blanc par la référence, recalculé après une saisie ; mesure
-// des saisies (cible de 300 ms, docs/conception-edition-directe.md, section 4) ; dans Chromium (job « Studio dans un
-// navigateur »), la vue « Reprises » au menu, la fiche, le compte rendu filtré, une saisie, la création d'une reprise.
+// des saisies (cible de 300 ms, docs/conception-edition-directe.md, section 4). Les parcours : clients/studio/e2e/.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,94 +141,3 @@ test('saisies par POST /api/saisies : délier puis relier une colonne recalcule 
   });
 });
 
-// ---- Navigateur ------------------------------------------------------------------------------------
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
-
-async function navigateur(t) {
-  try { return await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return null; }
-}
-async function calme(page, ms = 500) {
-  await page.evaluate((ms) => new Promise((ok) => {
-    let t = setTimeout(fin, ms);
-    const obs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fin, ms); });
-    function fin() { obs.disconnect(); ok(); }
-    obs.observe(document.body, { subtree: true, childList: true, attributes: true });
-  }), ms);
-}
-const debordement = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-test('navigateur : vue « Reprises », fiche, compte rendu filtré, saisie, création d\'une reprise ; 1 360 et 390 px', { skip: raison }, async (t) => {
-  const dossier = copie();
-  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, moteur: 'simule', wf: WF });
-  const nav = await navigateur(t);
-  if (!nav) { await studio.fermer(); return; }
-  try {
-    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
-    const problemes = [];
-    page.on('pageerror', (e) => problemes.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-    await page.goto(`${studio.adresse}#/`);
-    await page.locator('wf-sidebar').waitFor();
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[download\]Reprises@#\/modele\/reprises\{4\}/);
-
-    await page.goto(`${studio.adresse}#/modele/reprises/fournitures/demandes`);
-    await page.locator('[data-modele-reprise]').waitFor();
-    await page.locator('[data-compte-rendu-reprise]').waitFor({ timeout: 20000 });
-    await calme(page);
-    assert.equal(await page.locator('[data-correspondance-reprise]').count(), 11);
-    // Le fichier tenu à l'écart est proposé à l'analyste, marqué.
-    const options = await page.locator('wf-select[data-reprise-fichier] option').allTextContents();
-    assert.ok(options.some((o) => /demandes-motif-corrige\.csv \(tenu à l'écart\)/.test(o)), options.join(' | '));
-    // Fichier à une ligne refusée : l'onglet « Refusées » s'ouvre, la colonne en cause filtre.
-    const recalcul = page.waitForResponse((r) => r.url().includes('/api/reprises/essai?'));
-    await page.locator('wf-select[data-reprise-fichier] select').selectOption({ label: 'demandes-essai.csv' });
-    await recalcul;
-    await page.locator('[data-compte="rejected"]').waitFor();
-    await calme(page);
-    assert.equal((await page.locator('[data-compte="rejected"] .studio-nombre').textContent()).trim(), '1');
-    assert.deepEqual(await page.locator('[data-ligne-compte-rendu]').evaluateAll((ls) => ls.map((l) => l.dataset.ligneCompteRendu)), ['5']);
-    await page.locator('wf-segmented[data-reprise-onglet] button', { hasText: 'Toutes' }).click();
-    await calme(page, 300);
-    assert.equal(await page.locator('[data-ligne-compte-rendu]').count(), 4);
-    await page.locator('wf-select[data-reprise-colonne] select').selectOption({ index: 1 });
-    await calme(page, 300);
-    assert.equal(await page.locator('[data-ligne-compte-rendu]').count(), 1);
-
-    // Saisie : un rôle peut lancer la reprise (case cochée), écrite dans le brouillon.
-    const saisie = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.request().method() === 'POST');
-    await page.locator('[data-cle-champ="reprise:fournitures:demandes:role:valideur"] input').check();
-    assert.equal((await saisie).status(), 200);
-    await calme(page);
-    assert.ok(lireJson(join(dossierBrouillon(dossier), 'modules/fournitures/roles.json')).roles.valideur.imports.includes('demandes'));
-    assert.match(await page.locator('[data-statut-saisie]').first().textContent(), /Enregistré dans le brouillon/);
-
-    assert.equal(await debordement(page), 0);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await calme(page, 300);
-    assert.equal(await debordement(page), 0);
-    await page.setViewportSize({ width: 1360, height: 900 });
-
-    // Résumé du module : « Ajouter une reprise », qui ouvre sa fiche.
-    await page.goto(`${studio.adresse}#/modele/reprises/fournitures`);
-    await page.locator('[data-surface-reprises="fournitures"]').waitFor();
-    await calme(page);
-    await page.locator('wf-button[data-panneau="reprise-nouvelle:fournitures"]').click();
-    await page.locator('[data-cle-champ="reprise-nouvelle:fournitures:nom"] input').fill('categories-bis');
-    await page.locator('[data-cle-champ="reprise-nouvelle:fournitures:label"] input').fill('Catégories, second fichier');
-    await page.locator('[data-cle-champ="reprise-nouvelle:fournitures:entite"] select').selectOption({ index: 1 });
-    await page.locator('[data-formulaire="reprise-nouvelle:fournitures"] wf-button[data-action="formulaire-enregistrer"]').click();
-    await page.waitForFunction(() => location.hash.endsWith('/reprises/fournitures/categories-bis'));
-    await page.locator('[data-modele-reprise="fournitures:categories-bis"]').waitFor();
-    await calme(page);
-    assert.equal(lireJson(join(dossierBrouillon(dossier), 'modules/fournitures/imports.json')).imports['categories-bis'].source.separator, ';');
-    assert.deepEqual(problemes, []);
-  } finally {
-    await nav.close();
-    await studio.fermer();
-  }
-});

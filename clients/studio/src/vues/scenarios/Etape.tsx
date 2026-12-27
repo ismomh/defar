@@ -1,7 +1,7 @@
 // Écrire une étape : le geste, les valeurs, puis ce qu'on attend. Le calcul, dans les deux sens, vit dans
-// src/studio/client/etape-scenario.js : un champ montré est un champ écrit.
+// src/studio/etape-scenario.js : un champ montré est un champ écrit.
 import { useState, type ReactNode } from 'react';
-import { avecConstats, decrireEtape } from '../../../../../src/studio/client/etape-scenario.js';
+import { avecConstats, decrireEtape } from '../../../../../src/studio/etape-scenario.js';
 import type { Fiche } from '../../api/types';
 import { Icone } from '../../atelier/Icone';
 import { Case } from '../../atelier/champs';

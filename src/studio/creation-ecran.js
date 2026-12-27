@@ -151,5 +151,5 @@ async function rendre(apres, lieu, { catalogue, persona }) {
   const qui = apercu.personas?.find((p) => p.id === apercu.persona);
   const raison = apercu.indisponible ?? (apercu.nonMontres?.[0] ? `${qui?.label ?? 'cette personne'} ouvre cet écran, mais ${apercu.nonMontres[0].raison}`
     : apercu.personas?.some((p) => p.visibles) ? `${qui?.label ?? 'cette personne'} n'ouvre pas cette fonctionnalité` : 'aucune personne du jeu d\'essai n\'ouvre encore cette fonctionnalité');
-  return { apercu: apercu.indisponible ? null : { ...apercu, ecrans: [] }, statique: { html: r?.apres ?? '', rendu: sansDonnees?.rendu ?? '', raison, conditions: r?.conditions ?? [] } };
+  return { apercu: apercu.indisponible ? null : { ...apercu, ecrans: [] }, statique: { rendu: sansDonnees?.rendu ?? '', raison, conditions: r?.conditions ?? [] } };
 }

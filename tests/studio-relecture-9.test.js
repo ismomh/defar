@@ -1,12 +1,8 @@
-// Corrections après la relecture de l'étape 9 du chantier 14 (docs/conception-studio-echelle.md, notes de
-// réalisation, « Étape 9 : corrections après relecture ») : un cas par remarque qui touche au code. Sans
-// navigateur d'abord ; les cas du navigateur (persona dans l'adresse, recherche de persona, pied opaque, fil
-// d'Ariane) à la fin, sautés sans wf ni Playwright sauf DEFAR_NAVIGATEUR=obligatoire.
-import { test, describe, before, after } from 'node:test';
+// Corrections après la relecture de l'étape 9 du chantier 14 (docs/conception-studio-echelle.md, notes de réalisation,
+// « Étape 9 : corrections après relecture ») : un cas par remarque qui touche au code.
+// Les parcours : clients/studio/e2e/.
+import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
@@ -22,7 +18,6 @@ import { indexDesUtilisations } from '../src/utilisations.js';
 import { indexDuModele } from '../src/studio/index-modele.js';
 import { matriceDesRolesApplicatifs } from '../src/studio/vues-droits.js';
 import { pageDeRevue } from '../src/studio/revue.js';
-import { demarrerStudio } from '../src/studio/serveur.js';
 import * as S from '../src/studio/interface.js';
 import { PROPOSITIONS } from './studio-echelle/banc.js';
 
@@ -167,12 +162,6 @@ describe('relecture de l\'étape 9 : rendu des écrans et jargon', () => {
     assert.deepEqual(libellesColonnes(ctx, colonnes), ['Objet', 'Agent › Matricule', 'Agent']);
   });
 
-  test('remarque 7 : le pied collant de la page est opaque', () => {
-    const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
-    const regle = /\.studio-pied\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-    assert.match(regle, /background:\s*var\(--atelier-bg\)\s*;/, regle);
-  });
-
   test('remarque 10 : horloge du jeu d\'essai au format des dates de l\'application', () => {
     assert.equal(S.horlogeEnClair('2027-01-04T08:00'), '04/01/2027 08:00');
     assert.equal(S.horlogeEnClair('2027-01-04'), '04/01/2027');
@@ -220,81 +209,3 @@ describe('relecture de l\'étape 9 : rendu des écrans et jargon', () => {
   });
 });
 
-// ---- Dans un navigateur ----------------------------------------------------------------------------------
-
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
-
-describe('relecture de l\'étape 9 : dans un navigateur', { skip: raison }, () => {
-  let temporaire;
-  let navigateur;
-  before(async () => {
-    temporaire = mkdtempSync(join(tmpdir(), 'defar-test-relecture9-'));
-    navigateur = await playwright.chromium.launch();
-  });
-  after(async () => {
-    await navigateur?.close();
-    rmSync(temporaire, { recursive: true, force: true });
-  });
-  const copie = (exemple) => {
-    const d = join(temporaire, exemple);
-    cpSync(join(racine, 'examples', exemple), d, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
-    return d;
-  };
-  const ouvrirPage = async (studio, adresse) => {
-    const p = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
-    const problemes = [];
-    p.on('pageerror', (e) => problemes.push(String(e)));
-    p.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-    await p.goto(`${studio.adresse}${adresse}`);
-    return { p, problemes };
-  };
-
-  test('remarque 9 : le persona est dans l\'adresse ; Entrée choisit la première option visible ; l\'option cachée ne reste pas choisie', async () => {
-    const studio = await demarrerStudio(copie('guichet-epreuve'), { catalogue: CATALOGUE, moteur: 'simule', wf: WF });
-    try {
-      const adresse = '#/modele/ecrans/acces/niveau-acces/niveau-acces-detail';
-      const { p, problemes } = await ouvrirPage(studio, `${adresse}?persona=chef-logistique`);
-      const select = p.locator('wf-select[data-persona-modele] select');
-      await select.waitFor();
-      const choisi = (s) => s.evaluate((x) => x.options[x.selectedIndex]?.textContent ?? '');
-      assert.match(await choisi(select), /^Chef du Service logistique et moyens/, 'le persona lu dans l\'adresse');
-      // Recherche : l'option montrée qui ne correspond pas est cachée, la première visible est désignée ; Entrée la choisit.
-      const champ = p.locator('wf-input[data-cherche-persona] input');
-      await champ.fill('Chef du Site Nord');
-      const visibles = await select.evaluate((s) => [...s.options].filter((o) => !o.hidden).map((o) => o.textContent));
-      assert.ok(visibles.length >= 1 && !visibles.some((v) => v.startsWith('Chef du Service logistique')), visibles.join(','));
-      assert.equal(await select.evaluate((s) => s.options[s.selectedIndex]?.hidden), false, 'l\'option choisie n\'est jamais cachée');
-      await champ.press('Enter');
-      await p.waitForFunction(() => /[?&]persona=/.test(location.hash) && !location.hash.includes('persona=chef-logistique'));
-      const apres = p.locator('wf-select[data-persona-modele] select');
-      await p.waitForFunction((v) => document.querySelector('wf-select[data-persona-modele] select')?.selectedOptions[0]?.textContent === v, visibles[0]);
-      assert.equal(await choisi(apres), visibles[0]);
-      // L'adresse recopiée rouvre le même persona.
-      const { p: p2 } = await ouvrirPage(studio, new URL(p.url()).hash);
-      await p2.locator('wf-select[data-persona-modele] select').waitFor();
-      assert.equal(await choisi(p2.locator('wf-select[data-persona-modele] select')), visibles[0]);
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-
-  test('remarques 7 et 10 : pied opaque ; fil d\'Ariane d\'un attribut par son libellé', async () => {
-    const studio = await demarrerStudio(copie('gestion-salles'), { catalogue: CATALOGUE, moteur: 'simule', wf: WF });
-    try {
-      const { p, problemes } = await ouvrirPage(studio, '#/modele/objets/reservations/Reservation?membre=salle');
-      await p.locator('[data-modele-entite="reservations:Reservation"]').waitFor();
-      const fil = await p.locator('wf-breadcrumb').getAttribute('items');
-      assert.match(fil, /Réservation › Salle$/, fil);
-      const pied = p.locator('.studio-pied').first();
-      if (await pied.count()) {
-        const fond = await pied.evaluate((x) => getComputedStyle(x).backgroundColor);
-        assert.doesNotMatch(fond, /rgba\(.*,\s*0(\.\d+)?\)$|transparent/, fond);
-      }
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-});

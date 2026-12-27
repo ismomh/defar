@@ -35,7 +35,7 @@ export function elementDeLEntree(entree = {}) {
 /**
  * Lecteur d'éléments d'une session : (espace, entree) → fiche. L'index des utilisations est gardé tant que l'espace
  * garde son empreinte ; le modèle résolu (gardes, conditions, règles en phrase) vient de l'aperçu partagé du studio,
- * chargé seulement quand une fiche le demande. La fiche est celle du studio, champ `html` (rendu d'un écran) retiré.
+ * chargé seulement quand une fiche le demande. La fiche est celle du studio.
  */
 export function lecteurDElements() {
   let garde = null;
@@ -56,7 +56,7 @@ export function lecteurDElements() {
       throw new ElementIntrouvable(`l'élément scenario « ${element.nom} » n'existe pas dans le module « ${element.module} »`);
     }
     try {
-      const { html, ...fiche } = ficheElement(espace, element, { index: indexDe(espace), modele });
+      const fiche = ficheElement(espace, element, { index: indexDe(espace), modele });
       // Une approbation faite sur un scénario tenu à l'écart ne dit pas son nom (comme projet_lire de signoffs.json).
       if (fiche.approbation?.scenario && idsTenusAEcart(espace).has(fiche.approbation.scenario)) {
         fiche.approbation = { ...fiche.approbation, scenario: '(tenu à l\'écart)', enregistrement: null };

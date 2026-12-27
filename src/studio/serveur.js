@@ -50,10 +50,8 @@ import { etatDuBesoin } from './besoin.js';
 import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
 import { phrasesDuPassage, transitionsDesScenarios } from './phrases-scenario.js';
-import { CDN_WF } from '../maquettes/index.js';
 import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE, pageNouveau, POLITIQUE_NOUVEAU } from './nouveau.js';
-import { ANCIEN } from './refonte.js';
-import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
+import { pageAConstruire } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
 import { creerBons, RefusBon } from './bon.js';
 import { nomFichierBon, pageDuBon } from './bon-page.js';
@@ -216,7 +214,7 @@ async function analyser(espace) {
     // aucune entité cloisonnée ; la portée demande pourtant la capacité d'exécution dataScope/1.
     porteesSansEffet: (releve.porteesSansEffet ?? []).map(({ role, scope, fichier }) => ({ role, scope, fichier })),
     // Vues du groupe « Modèle » qu'une capacité activée fournit : le menu masque les autres quand le modèle
-    // n'en décrit aucun élément (interface.js, itemsMenu).
+    // n'en décrit aucun élément (clients/studio/src/cadre/menu.ts).
     // « Structures » (docs/conception-studio-echelle.md, décision 12) : présente si la capacité organization est
     // activée ou si un rôle porte for ou scope ; « Paramètres » se compte dans l'index (un paramètre au moins).
     // « Documents » (docs/conception-documents.md, étape 7) : présente si la capacité documents est activée ou si le
@@ -284,18 +282,14 @@ function resumerPourLaPage(espace, session, analyse, empreinte, bon = null) {
 }
 
 /**
- * Vues ou aperçu servis à la page : l'ancien client affiche les écrans avec wf, le nouveau en HTML simple dans une
- * fenêtre isolée (`?rendu=statique`). Une page ne reçoit que la forme qu'elle affiche. Un écran figé à une décision
- * d'avant ce rendu n'en a pas : `avant` et `apres` sont nuls, et la page dit ses changements en mots.
+ * Vues servies à la page. Une proposition décidée garde les vues de ce jour-là : celles d'avant la refonte portent leur
+ * rendu simple à part (`statique`), ou seulement des balises wf ; `avant` et `apres` sont alors nuls, et la page dit les
+ * changements en mots.
  */
-function selonLeRendu(req, r) {
-  const statique = new URL(req.url, 'http://127.0.0.1').searchParams.get('rendu') === 'statique';
-  const ecran = ({ statique: simple, html, rendu, ...e }) => {
-    if ('composants' in e) return statique ? { ...e, avant: simple?.avant ?? null, apres: simple?.apres ?? null } : e;
-    return html === undefined ? e : { ...e, ...(statique ? { rendu } : { html }) };
-  };
+function vuesServies(r) {
   if (!Array.isArray(r?.ecrans)) return r;
-  return { ...r, ecrans: r.ecrans.map(ecran), ...(r.indirects ? { indirects: r.indirects.map((g) => ({ ...g, ecrans: g.ecrans.map(ecran) })) } : {}) };
+  const simple = (h) => (typeof h === 'string' && h.includes('<wf-') ? null : h);
+  return { ...r, ecrans: r.ecrans.map(({ statique, ...e }) => ({ ...e, avant: simple(statique ? statique.avant : e.avant) ?? null, apres: simple(statique ? statique.apres : e.apres) ?? null })) };
 }
 
 /**
@@ -327,7 +321,6 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   const passages = creerPassages(); // derniers passages des scénarios, tant que le studio tourne
   const libLocale = libWfLocale(wf);
   if (wf && !libLocale) throw new Error(`wf.js et wf.css introuvables dans ${resolve(wf)} (ni dans son dossier lib/)`);
-  const baseWf = libLocale ? '/wf/' : CDN_WF;
   const jetonOctets = Buffer.from(jeton);
   const temporaires = [];
   let maquettes = null; // { dossier, url }
@@ -1312,11 +1305,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       return { recalcul, proposition: session.proposition(m[1]) };
     }
     m = /^\/api\/propositions\/(p\d+)\/vues$/.exec(chemin);
-    if (methode === 'GET' && m) return selonLeRendu(req, await vuesDe(m[1], indicesDe(req)));
+    if (methode === 'GET' && m) return vuesServies(await vuesDe(m[1], indicesDe(req)));
     m = /^\/api\/propositions\/(p\d+)\/apercu$/.exec(chemin);
     if (methode === 'GET' && m) {
       session.proposition(m[1]);
-      return selonLeRendu(req, await apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null));
+      return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
     }
     // Revue sensible (maquette UX-C) : scénarios rejoués sur les choix faits, effet de chaque ligne sur le jeu d'essai.
     m = /^\/api\/propositions\/(p\d+)\/(scenarios|effets)$/.exec(chemin);
@@ -1421,8 +1414,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       await session.section(() => rouvrirPreparation(session.dossier));
       return repondreMiseAJour(await etatDeMiseAJour('projet'));
     }
-    if (methode === 'GET' && chemin === '/api/brouillon/vues') return selonLeRendu(req, await vuesDuBrouillon());
-    if (methode === 'GET' && chemin === '/api/brouillon/apercu') return selonLeRendu(req, await apercuDuBrouillon(req));
+    if (methode === 'GET' && chemin === '/api/brouillon/vues') return vuesServies(await vuesDuBrouillon());
+    if (methode === 'GET' && chemin === '/api/brouillon/apercu') return apercuDuBrouillon(req);
     if (methode === 'POST' && chemin === '/api/brouillon/revue') return demanderRevueBrouillon(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/brouillon/revenir') {
       const corps = await lireCorps(req);
@@ -1566,18 +1559,15 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         return envoyer(res, 200, r);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErreurHttp(405, 'méthode non permise');
-      // Le client (clients/studio) ; l'ancien si on le demande (refonte.js), ou si le client n'est pas construit.
+      // Le client (clients/studio), ou comment le construire.
       const racine = chemin === '/' || chemin === '/index.html';
-      if (racine && nouveauConstruit() && !url.searchParams.has(ANCIEN)) return envoyer(res, 200, pageNouveau(), TYPES['.html'], { 'content-security-policy': POLITIQUE_NOUVEAU });
-      if (racine) return envoyer(res, 200, pageStudio({ baseWf, nouveau: nouveauConstruit() }), TYPES['.html'], { 'content-security-policy': politiqueStudio({ baseWf }) });
+      if (racine && nouveauConstruit()) return envoyer(res, 200, pageNouveau(), TYPES['.html'], { 'content-security-policy': POLITIQUE_NOUVEAU });
+      if (racine) return envoyer(res, 503, pageAConstruire(), TYPES['.html'], { 'content-security-policy': "default-src 'none'; frame-ancestors 'none'" });
       // Adresse de la page pendant la refonte : un lien gardé mène à la même page.
       if (chemin === PAGE_NOUVELLE) { res.writeHead(302, { location: `/${url.search}`, 'cache-control': 'no-store' }); return res.end(); }
       const nouveau = fichierDuNouveau(chemin);
       if (nouveau) return envoyer(res, 200, nouveau.octets, nouveau.type, nouveau.entetes);
-      // Feuille de style et modules ES du client, par une liste fermée de chemins (page.js).
-      if (FICHIERS_RACINE.includes(chemin.slice(1))) return envoyer(res, 200, readFileSync(new URL(`.${chemin}`, ICI)), TYPES[extname(chemin)]);
-      const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin);
-      if (client && MODULES_CLIENT.includes(client[1])) return envoyer(res, 200, readFileSync(new URL(`./client/${client[1]}.js`, ICI)), TYPES['.js']);
+      if (chemin === '/chargement.css') return envoyer(res, 200, readFileSync(new URL('./chargement.css', ICI)), TYPES['.css']);
       if (chemin.startsWith('/wf/') && libLocale) {
         const f = fichierSous(libLocale, chemin.slice(4));
         if (f) return envoyer(res, 200, readFileSync(f), TYPES[extname(f)] ?? 'application/octet-stream');

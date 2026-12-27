@@ -1,4 +1,4 @@
-// Le nouveau studio (clients/studio) dans le Studio Web, dans de vrais navigateurs : publier à deux, reprendre une version,
+// Le studio (clients/studio) dans le Studio Web, dans de vrais navigateurs : publier à deux, reprendre une version,
 // passer une demande à son agent. Joué par le job « Client du studio », qui construit le client. Personnes fictives.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ let chromium = null;
 try { ({ chromium } = createRequire(new URL('package.json', CLIENT))('@playwright/test')); } catch { /* client non installé */ }
 const raison = process.env.DEFAR_NOUVEAU !== 'obligatoire' && (!chromium || !existsSync(new URL('dist/index.html', CLIENT))) && 'client non construit, ou Playwright absent';
 
-test('le nouveau studio, dans deux navigateurs : demander, publier, comparer, exporter, repartir', { skip: raison }, async () => {
+test('le studio, dans deux navigateurs : demander, publier, comparer, exporter, repartir', { skip: raison }, async () => {
   const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();
   const erreurs = [];
@@ -95,7 +95,7 @@ test('le nouveau studio, dans deux navigateurs : demander, publier, comparer, ex
   } finally { await navigateur.close(); await banc.fermer(); }
 });
 
-test('le nouveau studio et mon agent : le connecter, lui passer une demande, relire sa proposition', { skip: raison }, async () => {
+test('le studio et mon agent : le connecter, lui passer une demande, relire sa proposition', { skip: raison }, async () => {
   const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();
   try {
@@ -135,7 +135,7 @@ test('le nouveau studio et mon agent : le connecter, lui passer une demande, rel
   } finally { await navigateur.close(); await banc.fermer(); }
 });
 
-test('le nouveau studio, de l\'accueil à la mise en service : membres, fabrication, téléchargement, à deux', { skip: raison }, async () => {
+test('le studio, de l\'accueil à la mise en service : membres, fabrication, téléchargement, à deux', { skip: raison }, async () => {
   const racine = mkdtempSync(join(tmpdir(), 'defar-test-fabrique-'));
   mkdirSync(join(racine, 'consignes'));
   const consigne = (nom, posee) => { const f = join(racine, 'consignes', nom); if (posee) writeFileSync(f, ''); else rmSync(f, { force: true }); };

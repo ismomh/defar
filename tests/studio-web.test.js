@@ -15,6 +15,7 @@ import { creerMagasin } from '../src/studio-web/sessions.js';
 import { ecrireZip } from '../src/tableur/ecrire-zip.js';
 import { ouvrirZip } from '../src/tableur/zip.js';
 import { compte, ouvrirBanc } from './studio-web/banc.js';
+import { chromium, description, pret, sauter } from './studio-web/navigateur.js';
 
 const P = '/p/gestion-salles';
 
@@ -165,8 +166,8 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.deepEqual((await qui.oumar.appeler('GET', '/studio/projets')).corps.projets, [], 'l\'administrateur ne lit pas les projets des autres');
     const page = await qui.fatou.aller(`${P}/`, { entetes: { accept: 'text/html' } });
     assert.equal(page.status, 200);
-    assert.match(page.texte, /\/client\/studio\.js/);
-    assert.equal((await qui.fatou.aller('/client/studio.js')).status, 200);
+    const [, script] = /<script type="module"[^>]* src="([^"]+)"/.exec(page.texte);
+    assert.equal((await qui.fatou.aller(`${P}/${script}`)).status, 200);
     const projet = await qui.fatou.appeler('GET', `${P}/api/projet`);
     assert.equal(projet.status, 200);
     const { jeton } = await banc.passerelle.processus.ouvert('gestion-salles').pret;
@@ -536,13 +537,8 @@ describe('Studio Web : isolement des projets', () => {
 });
 
 // Parcours dans un navigateur : le client du studio, tel quel, sous l'adresse d'un projet.
-const wf = process.env.DEFAR_WF;
-let chromium = null;
-try { ({ chromium } = (await import('playwright')).default ?? await import('playwright')); } catch { /* absent : test sauté */ }
-const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true });
+test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: sauter }, async () => {
+  const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();
   try {
     banc.admettre('awa');
@@ -565,7 +561,7 @@ test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !
     await autre.waitForURL(`**${P}/`);
     await autre.close();
     await page.getByRole('link', { name: 'Reprendre gestion-salles' }).click();
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    await pret(page);
     assert.match(page.url(), /\/p\/gestion-salles\/$/);
     await page.goto(`${banc.config.adresse}${P}/#/modele/objets/reservations/Salle`);
     await page.getByText('Salle', { exact: true }).first().waitFor();
@@ -573,9 +569,8 @@ test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !
   } finally { await navigateur.close(); await banc.fermer(); }
 });
 
-test('Studio Web dans un navigateur : session expirée pendant une saisie, et trop d\'essais', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true });
+test('Studio Web dans un navigateur : session expirée pendant une saisie, et trop d\'essais', { skip: sauter }, async () => {
+  const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();
   try {
     banc.admettre('awa');
@@ -591,14 +586,14 @@ test('Studio Web dans un navigateur : session expirée pendant une saisie, et tr
     await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
     const fiche = `${banc.config.adresse}${P}/#/modele/objets/reservations/Salle`;
     await page.goto(fiche);
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
-    const champ = page.locator('[data-modele-detail] textarea').first();
+    await pret(page);
+    const champ = description(page);
 
     // La session disparaît pendant la saisie : l'enregistrement attend, le texte reste, puis part après la connexion.
     await contexte.clearCookies();
     await champ.fill('Salle de réunion du siège, avec écran.');
     await champ.blur();
-    await page.getByRole('heading', { name: 'Votre session a expiré' }).waitFor();
+    await page.getByText('Votre session a expiré', { exact: true }).waitFor();
     assert.equal(await champ.inputValue(), 'Salle de réunion du siège, avec écran.');
     await page.getByLabel('Mot de passe de awa@exemple.test').fill('faux');
     await page.getByRole('button', { name: 'Se reconnecter' }).click();
@@ -606,10 +601,10 @@ test('Studio Web dans un navigateur : session expirée pendant une saisie, et tr
     await page.getByLabel('Mot de passe de awa@exemple.test').fill(phrase);
     const enregistree = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
     await page.getByRole('button', { name: 'Se reconnecter' }).click();
-    await page.getByText('Vous êtes reconnecté.').waitFor();
+    await page.getByText('Vous êtes reconnecté', { exact: true }).waitFor();
     await enregistree;
     assert.equal(await champ.inputValue(), 'Salle de réunion du siège, avec écran.');
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    await pret(page);
 
     // Page rechargée sans session : la page de connexion dit où l'on revient, et y revient.
     await contexte.addCookies([{ name: 'defar-studio', value: 'perime', url: banc.config.adresse }]);
@@ -619,7 +614,7 @@ test('Studio Web dans un navigateur : session expirée pendant une saisie, et tr
     await page.getByLabel('Mot de passe').fill(phrase);
     await page.getByRole('button', { name: 'Se reconnecter' }).click();
     await page.waitForURL(fiche);
-    await page.locator('[data-titre-fiche]').filter({ hasText: 'Salle' }).waitFor();
+    await page.getByRole('heading', { name: 'Salle' }).first().waitFor();
 
     // Trop d'essais : l'heure du prochain, puis les champs rendus à cette heure, sans recharger.
     const autre = await (await navigateur.newContext()).newPage();
@@ -636,9 +631,8 @@ test('Studio Web dans un navigateur : session expirée pendant une saisie, et tr
   } finally { await navigateur.close(); await banc.fermer(); }
 });
 
-test('Studio Web dans un navigateur : créer un projet, par où commencer, y revenir par l\'accueil', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true });
+test('Studio Web dans un navigateur : créer un projet, par où commencer, y revenir par l\'accueil', { skip: sauter }, async () => {
+  const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();
   try {
     banc.admettre('awa');
@@ -665,11 +659,12 @@ test('Studio Web dans un navigateur : créer un projet, par où commencer, y rev
     await page.waitForURL('**/p/demandes-de-materiel/');
     await page.getByRole('heading', { name: 'Par où commencer' }).waitFor();
     await page.getByRole('link', { name: /Relire les objets gérés/ }).click();
+    await page.getByRole('radio', { name: 'Liste' }).click();
     await page.getByRole('link', { name: 'Demande', exact: true }).first().click();
-    await page.locator('[data-titre-fiche]').filter({ hasText: 'Demande' }).waitFor();
+    await page.getByRole('heading', { name: 'Demande' }).first().waitFor();
 
     // L'accueil : un seul projet, repris à la page quittée ; puis deux, avec la recherche.
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    await pret(page);
     await page.goto(`${banc.config.adresse}/`);
     await page.getByRole('heading', { name: 'Votre projet' }).waitFor();
     for (let i = 0; i < 20 && !await page.getByText('Objets gérés › Demande').count(); i += 1) await page.reload();

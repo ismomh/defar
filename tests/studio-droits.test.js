@@ -1,13 +1,11 @@
-// Studio, étape 5 du chantier 14 (docs/conception-studio-echelle.md, décisions 8 et 12, sections 7 et 10) : droits
-// vus par rôle applicatif (matrice transverse, un module déplié à la fois ; matrice d'un module avec « Portée » et
+// Studio, étape 5 du chantier 14 (docs/conception-studio-echelle.md, décisions 8 et 12, sections 7 et 10) : droits vus
+// par rôle applicatif (matrice transverse, un module déplié à la fois ; matrice d'un module avec « Portée » et
 // « Paramètres » ; fiche d'un rôle applicatif), vues « Paramètres » et « Structures », chemin du cloisonnement d'une
 // entité, « voir en tant que » (structure et portée effective de chaque rôle, sans rattachement simulé). Fiches et
-// routes calculées sans navigateur ; parcours dans Chromium sur des copies temporaires des projets d'exemple et
-// d'une variante de guichet-epreuve qui active l'organisation (copie faite par le test, l'exemple ne change pas).
+// routes calculées par le serveur. Les parcours : clients/studio/e2e/.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,12 +19,6 @@ import * as S from '../src/studio/interface.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
 
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-droits-')); });
@@ -133,16 +125,6 @@ describe('droits par rôle applicatif (fiches)', () => {
     assert.equal(fiche(espace('gestion-salles'), { sorte: 'entite', module: 'reservations', nom: 'Salle' }).cloisonnement, undefined);
   });
 
-  test('compteur « Droits » : rôles applicatifs (suivi-achats 7, epreuve-cloisonnement 6, gestion-salles 3)', async () => {
-    for (const [projet, attendu] of [['suivi-achats', 7], ['epreuve-cloisonnement', 6], ['gestion-salles', 3]]) {
-      const { studio, appeler } = await ouvrirStudio(copie(projet, `compteur-${projet}`));
-      try {
-        const { corps: index } = await appeler('/api/modele/index');
-        const projetCote = { modules: S.modulesDuModele(index), rolesApplicatifs: index.rolesApplicatifs };
-        assert.equal(S.comptesModele(projetCote).droits, attendu, projet);
-      } finally { await studio.fermer(); }
-    }
-  });
 });
 
 describe('structures et « voir en tant que »', () => {
@@ -229,138 +211,3 @@ describe('structures et « voir en tant que »', () => {
   });
 });
 
-describe('navigateur : droits, paramètres, structures', { skip: raison }, () => {
-  let nav;
-  before(async () => { if (avecNavigateur) nav = await playwright.chromium.launch(); });
-  after(async () => { await nav?.close(); });
-  const page = async (studio, adresse) => {
-    const p = await nav.newPage({ viewport: { width: 1360, height: 900 } });
-    const problemes = [];
-    p.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-    p.on('pageerror', (e) => problemes.push(e.message));
-    await p.goto(`${studio.adresse}${adresse}`);
-    return { p, problemes };
-  };
-
-  test('guichet-epreuve : matrice des rôles applicatifs, un module déplié à la fois, au clavier ; table qui défile dans son cadre', async () => {
-    const { studio } = await ouvrirStudio(copie('guichet-epreuve', 'nav-guichet'), { wf: WF });
-    try {
-      const { p, problemes } = await page(studio, '#/modele/droits');
-      await p.locator('[data-matrice-application-table]').waitFor();
-      assert.equal((await p.locator('.wf-sidebar-link', { hasText: 'Droits' }).locator('.wf-sidebar-badge').textContent()).trim(), '12');
-      // Premier module dans l'ordre de l'index (le même que la colonne d'objet) : « acces ».
-      assert.deepEqual(await p.locator('[data-matrice-module][data-deplie]').evaluateAll((x) => x.map((e) => e.dataset.matriceModule)), ['acces']);
-      assert.equal(await p.locator('[data-matrice-application-table] thead th').count(), 13);
-      assert.equal(await p.locator('[data-matrice-application-table] tbody tr').count(), 5);
-      assert.equal(await p.locator('[data-matrice-module]').count(), 8);
-      // Un autre module : il se déplie, le précédent se replie, le focus reste sur son bouton.
-      const bouton = p.locator('button[data-action="deplier-matrice"][data-module="finances"]');
-      await bouton.focus();
-      await p.keyboard.press('Enter');
-      await p.locator('[data-matrice-module="finances"][data-deplie]').waitFor();
-      assert.equal(await p.locator('[data-matrice-module][data-deplie]').count(), 1);
-      assert.equal(await p.locator('button[data-module="acces"]').getAttribute('aria-expanded'), 'false');
-      assert.equal(await p.evaluate(() => document.activeElement?.dataset.module), 'finances');
-      // La table défile en largeur dans son cadre, nommé et atteignable au clavier ; la page, non.
-      const cadre = p.locator('[data-matrice-module="finances"] .wf-table-scroll');
-      assert.equal(await cadre.getAttribute('tabindex'), '0');
-      assert.match(await cadre.getAttribute('aria-label'), /défile en largeur/);
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-      const noeuds = await p.evaluate(() => document.body.querySelectorAll('*').length);
-      assert.ok(noeuds <= 1300, `${noeuds} nœuds`);
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-
-  test('suivi-achats : sept rôles applicatifs en colonnes, le module Achats déplié ; la fiche du rôle applicatif montre sa colonne', async () => {
-    const { studio } = await ouvrirStudio(copie('suivi-achats', 'nav-achats'), { wf: WF });
-    try {
-      const { p, problemes } = await page(studio, '#/modele/droits');
-      await p.locator('[data-matrice-application-table]').waitFor();
-      assert.deepEqual(await p.locator('[data-matrice-module][data-deplie]').evaluateAll((x) => x.map((e) => e.dataset.matriceModule)), ['achats']);
-      assert.equal(await p.locator('[data-matrice-application-table] thead th').count(), 8);
-      assert.match(await p.locator('[data-matrice-application-table] tbody tr').first().textContent(), /Oui : Demandeur, Responsable de service/);
-      await p.goto(`${studio.adresse}#/modele/droits/@application/chef-service`);
-      await p.locator('[data-modele-role-applicatif="chef-service"] [data-colonne-role="achats"]').waitFor();
-      assert.ok(await p.locator('[data-colonne-role="achats"] a', { hasText: 'Responsable de service' }).count() >= 1);
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-
-  test('conges : entrée « Paramètres » du menu et colonne « Paramètres » de la matrice du module', async () => {
-    const { studio } = await ouvrirStudio(copie('conges', 'nav-conges'), { wf: WF });
-    try {
-      const { p, problemes } = await page(studio, '#/modele/droits/conges');
-      await p.locator('[data-matrice-modele]').waitFor();
-      const enTetes = await p.locator('[data-matrice-modele] thead th').allTextContents();
-      assert.ok(enTetes.includes('Paramètres') && !enTetes.includes('Portée'), JSON.stringify(enTetes));
-      const menu = await p.locator('wf-sidebar .wf-sidebar-link').allTextContents();
-      assert.ok(menu.some((x) => x.includes('Paramètres')));
-      assert.ok(!menu.some((x) => x.includes('Structures')), 'pas de structures sans organisation');
-      await p.locator('wf-sidebar .wf-sidebar-link', { hasText: 'Paramètres' }).click();
-      await p.waitForFunction(() => location.hash.startsWith('#/modele/parametres'));
-      await p.locator('[data-colonne="parametres"] a[data-ligne-objet]').first().waitFor();
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-
-  test('epreuve-cloisonnement : vue « Structures » en arbre, fiche d\'une structure, « voir en tant que », chemin d\'une entité, recherche', async () => {
-    const { studio } = await ouvrirStudio(copie('epreuve-cloisonnement', 'nav-structures'), { wf: WF });
-    try {
-      const { p, problemes } = await page(studio, '#/modele/droits/@application/responsable-site');
-      await p.locator('[data-portees-role-applicatif]').waitFor();
-      assert.equal(await p.locator('[data-portees-role-applicatif]').textContent(), 'Responsable du site Nord : réservé à « Site Nord » ; Demandeur du site Nord : réservé à « Site Nord » et en dessous ; Responsable des moyens d\'une structure : sa structure et en dessous.');
-      // Matrice du module : « Portée », « Paramètres » et le badge « réservé à … ».
-      await p.goto(`${studio.adresse}#/modele/droits/acces`);
-      await p.locator('[data-matrice-modele]').waitFor();
-      const enTetes = await p.locator('[data-matrice-modele] thead th').allTextContents();
-      assert.deepEqual(enTetes.slice(0, 3), ['Rôle', 'Portée', 'Paramètres']);
-      // Structures : l'arbre, en retrait selon la profondeur.
-      await p.locator('wf-sidebar .wf-sidebar-link', { hasText: 'Structures' }).click();
-      await p.locator('[data-resume-structures]').waitFor();
-      const lignes = p.locator('[data-colonne="structures"] a[data-ligne-objet]');
-      assert.equal(await lignes.count(), 9);
-      const retraits = await lignes.evaluateAll((as) => as.map((a) => [a.dataset.profondeur, parseFloat(getComputedStyle(a).paddingLeft)]));
-      assert.ok(retraits.find(([d]) => d === '2')[1] > retraits.find(([d]) => d === '0')[1], 'retrait selon la profondeur');
-      await lignes.filter({ hasText: 'Site Nord' }).first().click();
-      await p.waitForFunction(() => location.hash === '#/modele/structures/SITE-NORD');
-      await p.locator('[data-modele-structure="SITE-NORD"] [data-roles-reserves]').waitFor();
-      assert.match(await p.locator('[data-roles-reserves]').textContent(), /Responsable du site Nord/);
-      // « Voir en tant que » : Inès, puis Théo ; la portée effective de chaque rôle.
-      assert.match(await p.locator('.studio-personne').textContent(), /Inès Robert/);
-      const choix = p.locator('wf-select[data-personne-structures] select');
-      await choix.selectOption({ index: 1 });
-      await p.waitForFunction(() => document.querySelector('.studio-personne')?.textContent.includes('Théo Picard'));
-      assert.match(await p.locator('.studio-personne').textContent(), /portée : sa structure, soit Site Nord/);
-      // Chemin du cloisonnement d'une entité.
-      await p.goto(`${studio.adresse}#/modele/objets/acces/LigneMateriel`);
-      await p.locator('[data-chemin-cloisonnement]').waitFor();
-      assert.deepEqual(await p.locator('[data-chemin-cloisonnement] > li > a').allTextContents(), ['Ligne de matériel', 'Demande de matériel', 'Agent', 'Structure']);
-      assert.match(await p.locator('[data-portees-entite]').textContent(), /par son parent/);
-      // Recherche : une structure s'ouvre dans la vue « Structures ».
-      await p.locator('wf-input[data-recherche] input').fill('antenne logistique');
-      const resultat = p.locator('[data-recherche-groupe="structure"] a[data-resultat]', { hasText: 'Antenne logistique du site Nord' });
-      await resultat.waitFor();
-      assert.match(await resultat.textContent(), /Antenne · ANT-LOG-N/);
-      await resultat.click();
-      await p.waitForFunction(() => location.hash === '#/modele/structures/ANT-LOG-N');
-      await p.locator('[data-modele-structure="ANT-LOG-N"]').waitFor();
-      assert.equal(await p.locator('.wf-broken').count(), 0);
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-
-  test('variante organisée de guichet-epreuve : « Structures » au menu, arbre et « voir en tant que » d\'un chef sécurité', async () => {
-    const { studio } = await ouvrirStudio(varianteGuichet('nav-guichet-organisation'), { wf: WF });
-    try {
-      const { p, problemes } = await page(studio, '#/modele/structures/SITE-NORD');
-      await p.locator('[data-modele-structure="SITE-NORD"]').waitFor();
-      assert.match(await p.locator('[data-roles-reserves]').textContent(), /Accord sécurité/);
-      assert.equal(await p.locator('[data-colonne="structures"] wf-accordion[data-groupe]').count(), 2, 'une racine du catalogue, une du guichet');
-      await p.goto(`${studio.adresse}#/modele/structures/SECU-SUD`);
-      await p.locator('[data-modele-structure="SECU-SUD"]').waitFor();
-      assert.equal(await p.locator('[data-modele-structure="SECU-SUD"] [data-roles-reserves]').count(), 0);
-      assert.deepEqual(problemes, []);
-    } finally { await studio.fermer(); }
-  });
-});

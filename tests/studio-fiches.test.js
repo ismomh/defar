@@ -268,7 +268,7 @@ describe('fiche d\'un élément (décision 5, section 6)', () => {
     assert.deepEqual(elementDemande(new URLSearchParams('sorte=module&module=reservations')), { sorte: 'module', module: 'reservations', nom: 'reservations' });
   });
 
-  test('fiche d\'une entité : relations entrantes groupées, cycles, accès, Utilisé par ; écran avec rendu', () => {
+  test('fiche d\'une entité : relations entrantes groupées, cycles, accès, Utilisé par ; écran sans rendu', () => {
     const e = ouvrir('gestion-salles');
     const index = indexDesUtilisations(e);
     const salle = ficheElement(e, { sorte: 'entite', module: 'reservations', nom: 'Salle' }, { index });
@@ -282,8 +282,7 @@ describe('fiche d\'un élément (décision 5, section 6)', () => {
     assert.deepEqual(reservation.cycles.map((c) => c.nom), ['workflow']);
     assert.ok(reservation.acces.length > 0);
     const ecran = ficheElement(e, { sorte: 'ecran', module: 'reservations', fonctionnalite: 'reserver-salle', nom: 'reservation-detail' }, { index });
-    assert.match(ecran.html, /<wf-/);
-    assert.equal(salle.html, undefined, 'seul un écran porte un rendu');
+    assert.equal(ecran.html, undefined, 'le rendu d\'un écran se lit à part (GET /api/modele/apercu)');
     const transition = ficheElement(e, { sorte: 'transition', module: 'reservations', fonctionnalite: 'reserver-salle', cycle: 'workflow', nom: 'valider' }, { index });
     assert.deepEqual(transition.utilisePar.map((l) => l.nom).sort(), ['reservation-detail', 'reservation-validation']);
     const agent = ficheElement(ouvrir('guichet-epreuve'), { sorte: 'entite', module: 'rh-socle', nom: 'Agent' }, { index: indexDesUtilisations(ouvrir('guichet-epreuve')) });

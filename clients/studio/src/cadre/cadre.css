@@ -34,8 +34,8 @@
 .menu a[aria-current] { background: var(--surface-active); font: var(--type-body-strong); }
 .menu .icone { color: var(--ink-tertiary); }
 .menu-plus { color: var(--ink-secondary); }
-.menu-ancien { justify-self: start; padding: 4px 10px; color: var(--ink-secondary); font: var(--type-caption); text-decoration: underline; }
-.menu-ancien:hover { color: var(--ink); }
+.menu-bas { justify-self: start; padding: 4px 10px; color: var(--ink-secondary); font: var(--type-caption); text-decoration: underline; }
+.menu-bas:hover { color: var(--ink); }
 .compteur { min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--radius-pill); display: inline-grid; place-items: center; background: var(--surface-active); font: var(--type-label); }
 .compteur.est-alerte { background: var(--accent); color: var(--on-accent); }
 
@@ -89,7 +89,7 @@
   .voile.est-tiroir { place-items: stretch start; padding: 0; }
   .tiroir { width: min(300px, 84vw); height: 100dvh; background: var(--surface-sidebar); overflow: auto; }
   .tiroir > section { outline: none; }
-  .tiroir .menu a, .tiroir .menu-plus, .tiroir .menu-ancien { min-height: 44px; }
+  .tiroir .menu a, .tiroir .menu-plus, .tiroir .menu-bas { min-height: 44px; }
 }
 @media (max-width: 1180px) { .barre-chercher { width: auto; } .barre-chercher :is(span, kbd) { display: none; } }
 @media (max-width: 720px) {

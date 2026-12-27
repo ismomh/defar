@@ -1,4 +1,4 @@
-// Ce que le serveur du studio rend à la partie « Changer » du nouveau client (docs/refonte-studio-defar.md, sections 5
+// Ce que le serveur du studio rend à la partie « Changer » du client (docs/refonte-studio-defar.md, sections 5
 // et 7.3) : écrans avant et après en HTML simple, schéma d'un cycle avant et après, auteur d'une proposition poussée.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ const PROPOSITION = {
   ],
 };
 
-test('vues et aperçu : wf pour l\'ancien client, HTML simple pour le nouveau, jamais les deux ; le cycle avant et après', async () => {
+test('vues et aperçu : les écrans en HTML simple ; le cycle avant et après', async () => {
   const studio = await demarrerStudio(copie('vues'), { catalogue, moteur: 'simule' });
   const appeler = async (methode, chemin, corps) => {
     const r = await fetch(`${studio.base}${chemin}`, { method: methode, headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: corps && JSON.stringify(corps) });
@@ -39,11 +39,8 @@ test('vues et aperçu : wf pour l\'ancien client, HTML simple pour le nouveau, j
   };
   try {
     const { id } = await appeler('POST', '/api/propositions', PROPOSITION);
-    const wf = await appeler('GET', `/api/propositions/${id}/vues`);
-    const simple = await appeler('GET', `/api/propositions/${id}/vues?rendu=statique`);
-    const [a, b] = [wf, simple].map((v) => v.ecrans.find((e) => e.ecran === 'reservation-detail'));
-    assert.match(a.apres, /<wf-device/);
-    assert.equal(a.statique, undefined);
+    const simple = await appeler('GET', `/api/propositions/${id}/vues`);
+    const b = simple.ecrans.find((e) => e.ecran === 'reservation-detail');
     assert.doesNotMatch(`${b.avant}${b.apres}`, /<wf-|<script/);
     assert.match(b.apres, /<div class="w-marque est-ajout"[^>]*><span class="w-numero" title="Ajouté : [^"]+">1<\/span>/);
     assert.doesNotMatch(b.avant, /w-numero/, 'rien n\'est marqué dans l\'écran d\'avant');
@@ -56,19 +53,17 @@ test('vues et aperçu : wf pour l\'ancien client, HTML simple pour le nouveau, j
     const salle = simple.entites[0].relations.find((r) => r.nom === 'salle');
     assert.deepEqual([salle.genre, salle.cible, salle.cibleLabel], ['manyToOne', 'reservations:Salle', 'Salle']);
 
-    const apercu = await appeler('GET', `/api/propositions/${id}/apercu?rendu=statique`);
-    assert.ok(apercu.ecrans.length && apercu.ecrans.every((e) => e.rendu && e.html === undefined));
-    assert.match((await appeler('GET', `/api/propositions/${id}/apercu`)).ecrans[0].html, /<wf-/);
+    const apercu = await appeler('GET', `/api/propositions/${id}/apercu`);
+    assert.ok(apercu.ecrans.length && apercu.ecrans.every((e) => e.rendu && !e.rendu.includes('<wf-')));
 
     // Acceptée dans un brouillon : ses vues sont figées, servies de même ; la relecture du brouillon aussi.
     const p = await appeler('GET', `/api/propositions/${id}`);
     await appeler('POST', `/api/propositions/${id}/accepter`, { indices: [0, 1, 2, 3], brouillon: true, version: p.version });
     for (const chemin of [`/api/propositions/${id}/vues`, '/api/brouillon/vues']) {
-      const f = (await appeler('GET', `${chemin}?rendu=statique`)).ecrans.find((e) => e.ecran === 'reservation-detail');
+      const f = (await appeler('GET', chemin)).ecrans.find((e) => e.ecran === 'reservation-detail');
       assert.match(f.apres, /class="w-marque est-ajout"/, chemin);
-      assert.match((await appeler('GET', chemin)).ecrans[0].apres, /<wf-device/, chemin);
     }
-    assert.ok((await appeler('GET', '/api/brouillon/apercu?rendu=statique')).ecrans[0].rendu);
+    assert.ok((await appeler('GET', '/api/brouillon/apercu')).ecrans[0].rendu);
   } finally { await studio.fermer(); }
 });
 

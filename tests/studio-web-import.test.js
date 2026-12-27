@@ -2,22 +2,14 @@
 // projet neuf, puis brouillon en différences dans un projet présent. Personnes et projets fictifs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { creerComptes } from '../src/studio-web/comptes.js';
-import { libWfLocale } from '../src/studio/serveur.js';
 import { archivesDEssai } from './studio-web/archives.js';
 import { ouvrirBanc } from './studio-web/banc.js';
+import { chromium, entrer, sauter } from './studio-web/navigateur.js';
 
-const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const wf = libWfLocale(process.env.DEFAR_WF) ? process.env.DEFAR_WF : null;
-let chromium = null;
-try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* absent */ }
-
-test('importer un projet neuf, puis dans un projet présent : rien avant l\'accord', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true, organisation: false, limites: { tailleProjet: 2 } });
+test('importer un projet neuf, puis dans un projet présent : rien avant l\'accord', { skip: sauter }, async () => {
+  const banc = await ouvrirBanc({ comptes: true, organisation: false, limites: { tailleProjet: 2 } });
   const navigateur = await chromium.launch();
   const erreurs = [];
   try {
@@ -25,16 +17,7 @@ test('importer un projet neuf, puis dans un projet présent : rien avant l\'acco
     const id = await banc.installer('gestion-salles', { awa: 'responsable', moussa: 'concepteur' }, 'Réservation de salles');
     const { adresse } = banc.config;
     const fichiers = archivesDEssai();
-    const [page, moussa] = await Promise.all(['awa', 'moussa'].map(async (nom) => {
-      const p = await (await navigateur.newContext({ locale: 'fr-FR' })).newPage();
-      p.setDefaultTimeout(15000);
-      p.on('pageerror', (e) => erreurs.push(e.message));
-      p.on('console', (e) => { if (e.type() === 'error' && /Content Security/.test(e.text())) erreurs.push(e.text()); });
-      await p.goto(`${adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe(nom)).secret}`);
-      for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await p.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
-      await Promise.all([p.waitForNavigation(), p.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
-      return p;
-    }));
+    const [page, moussa] = await Promise.all(['awa', 'moussa'].map((nom) => entrer(navigateur, banc, nom, { contexte: { locale: 'fr-FR' }, erreurs })));
     const deposer = (f) => page.locator('input[type="file"]').setInputFiles({ name: f.nom, mimeType: 'application/zip', buffer: f.octets });
     const titre = (nom) => page.getByRole('heading', { name: nom }).waitFor();
     const projets = () => readdirSync(join(banc.donnees, 'projets'));
@@ -76,7 +59,8 @@ test('importer un projet neuf, puis dans un projet présent : rien avant l\'acco
 
     // Projet présent : depuis « Versions », ce qui changerait, puis un brouillon.
     await page.goto(`${adresse}/p/${id}/#/versions`);
-    await page.getByRole('link', { name: 'Importer dans ce projet…' }).click();
+    await page.getByRole('button', { name: /^Actions/ }).click();
+    await page.getByRole('menuitem', { name: 'Importer dans ce projet…' }).click();
     await titre('Importer dans Réservation de salles');
     await deposer(fichiers.code);
     await page.getByText('Votre projet n\'a pas changé.').waitFor();
@@ -94,8 +78,8 @@ test('importer un projet neuf, puis dans un projet présent : rien avant l\'acco
 
     // Un concepteur n'a ni le bouton, ni la page.
     await moussa.goto(`${adresse}/p/${id}/#/versions`);
-    await moussa.getByRole('heading', { name: 'Versions' }).waitFor();
-    assert.equal(await moussa.getByRole('link', { name: 'Importer dans ce projet…' }).count(), 0);
+    await moussa.getByRole('heading', { name: 'Versions publiées' }).waitFor();
+    assert.equal(await moussa.getByRole('button', { name: /^Actions/ }).count(), 0, 'aucune action sur la page');
     assert.equal((await moussa.goto(`${adresse}/importer/${id}`)).status(), 403);
     assert.deepEqual(erreurs, []);
   } finally { await navigateur.close(); await banc.fermer(); }

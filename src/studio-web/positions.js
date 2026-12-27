@@ -1,5 +1,5 @@
 // « Reprendre où vous en étiez » : le dernier projet et la dernière page de chaque personne, notés par la page du projet
-// (src/studio/client/seance.js) dans <donnees>/studio/positions/<personne>.json. Chacun ne lit que la sienne.
+// (clients/studio/src/cadre/seance.ts) dans <donnees>/studio/positions/<personne>.json. Chacun ne lit que la sienne.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Refus } from './registre.js';

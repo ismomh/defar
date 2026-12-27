@@ -1,6 +1,6 @@
 // Scénarios : leur état en mots, le trajet d'un dossier sur son cycle de vie, les transitions qu'aucun scénario ne
 // franchit, et le début d'un scénario qui y mène. Calcul pur.
-import { nomTechnique } from '../../../../src/studio/client/etape-scenario.js';
+import { nomTechnique } from '../../../../src/studio/etape-scenario.js';
 import type { Element, Fiche } from '../api/types';
 import type { LienSchema, NoeudSchema } from '../schema/types';
 import { dessinDuCycle, liste, transitionsDe } from './cycles';

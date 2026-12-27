@@ -93,7 +93,7 @@ Deux serrures, vérifiées par deux programmes : **Cloudflare Access** arrête t
 | `DEFAR_STUDIO_IA_MODELE` | modèle, parmi ceux dont le tarif est connu (`src/assistant/moteurs/api.js`) |
 | `DEFAR_STUDIO_FABRIQUE` | dossier partagé avec la fabrique ; absent, le studio ne fabrique pas (`compose.yaml` le règle) |
 | `DEFAR_STUDIO_HOTE`, `_PORT`, `_PORT_ESSAI` | écoute (défaut `127.0.0.1`, 8780 et 8781) |
-| `DEFAR_STUDIO_CATALOGUE`, `DEFAR_WF` | catalogue des modules ; copie locale de wf (sinon le CDN) |
+| `DEFAR_STUDIO_CATALOGUE`, `DEFAR_WF` | catalogue des modules ; copie locale de wf, pour les maquettes (sinon le CDN) |
 
 `https` est obligatoire hors de la machine ; un mandataire porte les certificats et transmet l'en-tête `Host` tel quel. Un réglage absent ou dangereux arrête le lancement. Dans un réseau de conteneurs fermé, `DEFAR_STUDIO_OIDC_SANS_TLS=oui` admet un fournisseur en `http`.
 
@@ -151,7 +151,7 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 
 ## Barre de contexte et prise en main
 
-Dans un projet, la barre du haut (`src/studio/client/contexte.js`) dit quel brouillon ou quelle version on regarde et qui modifie. Elle permet de changer de projet, de prendre, rendre ou reprendre la main, et de choisir le thème. Le studio local garde la sienne.
+Dans un projet, la barre du haut (`clients/studio/src/cadre/`) dit quel brouillon ou quelle version on regarde et qui modifie. Elle permet de changer de projet, de prendre, rendre ou reprendre la main, et de choisir le thème. Le studio local garde la sienne.
 
 - Quand la main change, la passerelle ajoute un événement `main` (`{ cause, main, de }`, cause `prise`, `rendue`, `reprise` ou `liberee`) au flux de chaque page ouverte sur le projet. Les champs se ferment ou se rouvrent sans rechargement.
 - Une saisie en cours au moment d'une reprise est gardée dans l'onglet (`sessionStorage`), jamais envoyée. Elle peut être copiée, puis remise d'un clic quand la main est libre, à condition que son champ n'ait pas changé.
@@ -160,7 +160,7 @@ Dans un projet, la barre du haut (`src/studio/client/contexte.js`) dit quel brou
 
 ## Publier et versions
 
-Dans le Studio Web, « Publier » est une page (`src/studio/client/publication.js`) : ce qui change depuis la version de référence, l'état du modèle et des scénarios, puis la phrase de la version. Une erreur du modèle bloque ; un scénario en échec ne bloque pas, mais la version en garde la mention.
+Dans le Studio Web, « Publier » est une page (`clients/studio/src/vues/changements/Publier.tsx`) : ce qui change depuis la version de référence, l'état du modèle et des scénarios, puis la phrase de la version. Une erreur du modèle bloque ; un scénario en échec ne bloque pas, mais la version en garde la mention.
 
 - **Demander.** Un concepteur demande la publication avec une phrase, et rend la main. Le responsable voit la demande sur l'accueil et dans le projet. Une saisie ou une prise de main l'annule.
 - **Publier** rend aussi la main et clôt la demande.
@@ -169,7 +169,7 @@ Dans le Studio Web, « Publier » est une page (`src/studio/client/publication.j
 
 ## Membres
 
-La page « Membres » (`src/studio/client/membres.js`) montre à chacun qui voit le projet. Un responsable y ajoute une personne admise, change son droit, l'autorise à utiliser l'assistant, la retire, et règle « Faire publier par une autre personne ». Un changement vaut aussitôt, dans les pages déjà ouvertes aussi. Les membres se voient par leur nom ; l'identifiant n'est montré qu'à un responsable, et seulement pour distinguer deux personnes du même nom.
+La page « Membres » (`clients/studio/src/vues/membres/`) montre à chacun qui voit le projet. Un responsable y ajoute une personne admise, change son droit, l'autorise à utiliser l'assistant, la retire, et règle « Faire publier par une autre personne ». Un changement vaut aussitôt, dans les pages déjà ouvertes aussi. Les membres se voient par leur nom ; l'identifiant n'est montré qu'à un responsable, et seulement pour distinguer deux personnes du même nom.
 
 ## Administration
 
@@ -248,7 +248,7 @@ La fabrique est un conteneur à part (`Dockerfile.fabrique`), sans réseau ni se
 
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `administration.js` et `pages-administration.js` (administration), `file-fabrique.js`, `fabrications.js`, `fabrique.js` et `fabrique-travailleur.js` (applications à télécharger), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `administration.js` et `pages-administration.js` (administration), `file-fabrique.js`, `fabrications.js`, `fabrique.js` et `fabrique-travailleur.js` (applications à télécharger), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`clients/studio/src/api/client.ts`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `clients/studio/src/cadre/seance.ts`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
 `tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-essai.test.js` la page d'essai dans un navigateur (demande `clients/web/dist`) ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web-publication.test.js` la demande, la publication, la règle de l'autre personne, les versions et leur parcours à deux navigateurs ; `tests/studio-web-membres.test.js` les membres, de même ; `tests/studio-web-fabrication.test.js` la fabrication et le téléchargement, avec un travailleur d'essai, et leur parcours à deux navigateurs ; `tests/studio-web-administration.test.js` l'administration, les projets archivés et les limites ; `tests/studio-web-etats.test.js` les attentes, les refus, la panne et le retrait ; `tests/studio-web-import.test.js` l'import dans un navigateur ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

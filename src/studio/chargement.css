@@ -1,9 +1,9 @@
 /* Écran de chargement d'un projet (page.js, ecranDeChargement), partagé par le studio et par la page « projet qui
    s'ouvre » du Studio Web : le même dessin au même endroit, si bien que l'une succède à l'autre sans saut. Les jetons
-   sont ceux de la page qui l'emploie : --atelier-* (studio.css), ou leur nom court (src/studio-web/pages.css). */
+   sont ceux de la page qui l'emploie, sous leur nom court (clients/studio, src/studio-web/pages.css). */
 .chargement {
-  --encre: var(--atelier-ink, var(--ink)); --discret: var(--atelier-ink-secondary, var(--ink-secondary));
-  --fond: var(--atelier-bg, var(--bg)); --creux: var(--atelier-surface-control, var(--surface-control)); --vif: var(--atelier-accent, var(--accent));
+  --encre: var(--ink); --discret: var(--ink-secondary);
+  --fond: var(--bg); --creux: var(--surface-control); --vif: var(--accent);
   box-sizing: border-box; min-height: 100vh; min-height: 100dvh; width: 100%; padding: 32px 24px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   background: var(--fond); color: var(--encre); font: 400 13px/19px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;

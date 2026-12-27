@@ -6,18 +6,19 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ecranDeChargement } from './page.js';
-import { DOSSIER_NOUVEAU } from './refonte.js';
 
+/** Dossier des fichiers du client, sous l'adresse du studio ou du projet ; sa page y a répondu pendant la refonte. */
+const DOSSIER_NOUVEAU = 'nouveau/';
 const CLIENT = fileURLToPath(new URL('../../clients/studio/', import.meta.url));
 const CONSTRUIT = join(CLIENT, 'dist');
 /** Modules du studio que le client emporte : les changer le périme. */
-const PARTAGES = ['adresses.js', 'interface.js', 'refonte.js'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
+const PARTAGES = ['adresses.js', 'etape-scenario.js', 'interface.js', 'plan-ecran.js', 'wf-statique-css.js'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 /** Chemin des fichiers, sous l'adresse du studio ou d'un projet. */
 export const PAGE_NOUVELLE = `/${DOSSIER_NOUVEAU}`;
-/** Construit, donc servi. DEFAR_STUDIO_ANCIEN : les essais de l'ancien client le gardent à sa place, jusqu'à son retrait. */
-export const nouveauConstruit = (dossier = CONSTRUIT) => !process.env.DEFAR_STUDIO_ANCIEN && existsSync(join(dossier, 'index.html')) && existsSync(join(dossier, 'fichiers.json'));
+/** Construit, donc servi. */
+export const nouveauConstruit = (dossier = CONSTRUIT) => existsSync(join(dossier, 'index.html')) && existsSync(join(dossier, 'fichiers.json'));
 
 /** Tout vient du studio, aucun script ni feuille d'ailleurs ; les attributs de style restent permis (schémas, listes). */
 export const POLITIQUE_NOUVEAU = [
@@ -25,7 +26,7 @@ export const POLITIQUE_NOUVEAU = [
   "frame-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
-/** Page du client ; l'écran de chargement et sa feuille sont ceux de l'ancien. */
+/** Page du client, avec l'écran de chargement (page.js). */
 export function pageNouveau(dossier = CONSTRUIT) {
   return readFileSync(join(dossier, 'index.html'), 'utf8')
     .replaceAll('="./assets/', `="${DOSSIER_NOUVEAU}assets/`)
@@ -48,7 +49,7 @@ const plusRecent = (chemin) => {
 
 /**
  * Construit le client s'il manque ou s'il est plus vieux que ses sources (npm run studio). Rend null quand il est prêt,
- * sinon la phrase à afficher : ses bibliothèques ne sont pas installées, ou sa construction échoue ; l'ancien studio sert.
+ * sinon la phrase à afficher : ses bibliothèques ne sont pas installées, ou sa construction échoue.
  */
 export function preparerNouveau({ client = CLIENT, partages = PARTAGES, construire = construireNouveau } = {}) {
   const dossier = join(client, 'dist');
@@ -56,8 +57,8 @@ export function preparerNouveau({ client = CLIENT, partages = PARTAGES, construi
   const pret = nouveauConstruit(dossier);
   if (pret && Math.max(...[...sources, ...partages].map(plusRecent)) <= statSync(join(dossier, 'index.html')).mtimeMs) return null;
   const etat = pret ? 'périmé' : 'pas construit';
-  if (!existsSync(join(client, 'node_modules'))) return `Nouveau studio ${etat} : lancez « npm --prefix clients/studio ci », puis relancez le studio.`;
-  try { construire(client); return null; } catch (e) { return `Nouveau studio ${etat}, et sa construction échoue : ${String(e.stderr || e.message).trim().split('\n').at(-1)}`; }
+  if (!existsSync(join(client, 'node_modules'))) return `Studio ${etat} : lancez « npm --prefix clients/studio ci », puis relancez le studio.`;
+  try { construire(client); return null; } catch (e) { return `Studio ${etat}, et sa construction échoue : ${String(e.stderr || e.message).trim().split('\n').at(-1)}`; }
 }
 function construireNouveau(client) {
   execFileSync(process.execPath, [join(client, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error'], { cwd: client, stdio: ['ignore', 'ignore', 'pipe'] });

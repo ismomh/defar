@@ -87,16 +87,16 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
   test('étape devisExige de demande-assistant : étiquette dans l\'étape, libellé de la règle, légende liée', () => {
     const achats = ouvrir('suivi-achats');
     const [e] = rendusEcrans(achats, achats, [], { tout: true, filtre: (f) => f.endsWith('/demande-assistant.json') });
-    assert.match(e.apres, /<wf-step label="Devis"[^>]*>\s*<defar-etiquette>Affiché sous condition : Devis exigé<\/defar-etiquette>/);
-    assert.match(e.apres, /<defar-conditionne>\s*<defar-etiquette>Affiché sous condition : Devis à joindre<\/defar-etiquette>\s*<wf-alert/);
+    assert.match(e.apres, /<div class="w-pile"[^>]*>(?:<p class="w-sous-titre">[^<]*<\/p>)?<span class="w-etiquette">Affiché sous condition : Devis exigé<\/span>/);
+    assert.match(e.apres, /<div class="w-conditionne"[^>]*><span class="w-etiquette">Affiché sous condition : Devis à joindre<\/span><div class="w-alerte/);
     assert.deepEqual(e.conditions.map((c) => [c.sorte, c.regle.label, c.regle.fonctionnalite]), [['when', 'Devis exigé', 'demander-achat'], ['when', 'Devis à joindre', 'demander-achat']]);
   });
 
   test('rôles et règle décrite : « Réservé à » avec les libellés des rôles, description en info-bulle', () => {
     const cloison = ouvrir('epreuve-cloisonnement');
     const [e] = rendusEcrans(cloison, cloison, [], { tout: true, filtre: (f) => f.endsWith('demander-acces/screens/demande-detail.json') });
-    assert.match(e.apres, /<defar-conditionne>\s*<defar-etiquette>Réservé à : Responsable du site Nord<\/defar-etiquette>/);
-    assert.match(e.apres, /<defar-etiquette title="Vrai pour le chef sécurité du site Nord[^"]*">Affiché sous condition : Vue du chef sécurité du site Nord<\/defar-etiquette>/);
+    assert.match(e.apres, /<div class="w-conditionne"[^>]*><span class="w-etiquette">Réservé à : Responsable du site Nord<\/span>/);
+    assert.match(e.apres, /<span class="w-etiquette" title="Vrai pour le chef sécurité du site Nord[^"]*">Affiché sous condition : Vue du chef sécurité du site Nord<\/span>/);
     const roles = e.conditions.find((c) => c.sorte === 'roles');
     assert.deepEqual(roles.roles, [{ module: 'acces', nom: 'responsable-nord', label: 'Responsable du site Nord' }]);
     // Une condition une seule fois dans la légende, même si deux composants la portent.
@@ -110,7 +110,7 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
     delete doc.rules.devisExige.label;
     achats.fichiers.set(f, doc);
     const [e] = rendusEcrans(achats, achats, [], { tout: true, filtre: (x) => x.endsWith('/demande-assistant.json') });
-    assert.match(e.apres, /<defar-etiquette>Affiché sous condition : devisExige<\/defar-etiquette>/);
+    assert.match(e.apres, /<span class="w-etiquette">Affiché sous condition : devisExige<\/span>/);
     assert.equal(e.conditions[0].regle.label, 'devisExige');
   });
 
@@ -133,7 +133,7 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
     const [e] = rendusEcrans(avant, apres, [], { filtre: (x) => x === f });
     assert.equal(e.composants.length, 1);
     assert.match(e.composants[0].resume, /rôles autorisés : ajout de « Demandeur »/);
-    assert.match(e.apres, /<wf-marker n="1"[^>]*class="studio-marque studio-marque-modification"[^>]*>\s*<defar-conditionne>\s*<defar-etiquette>Réservé à : [^<]*Demandeur<\/defar-etiquette>/);
+    assert.match(e.apres, /<div class="w-marque est-modification"[^>]*><span class="w-numero"[^>]*>1<\/span><div class="w-conditionne"[^>]*><span class="w-etiquette">Réservé à : [^<]*Demandeur<\/span>/);
   });
 
   test('etiqueter : dedans pour un onglet ou une étape, autour sinon', () => {
@@ -150,7 +150,7 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
     assert.ok(e, `écran rendu pour ${a.persona}`);
     assert.ok(e.masques.condition >= 1, JSON.stringify(e.masques));
     assert.ok(e.conditions.some((c) => c.sorte === 'when' && c.regle.nom === 'devisExige' && c.masque), 'la condition fausse est dans la légende, notée masquée');
-    assert.doesNotMatch(e.html, /<wf-marker/, 'pas de pastille de maquette pour une condition');
+    assert.doesNotMatch(e.rendu, /w-marque/, 'pas de pastille de maquette pour une condition');
     assert.match(S.phraseMasques(e.masques), /pour cette personne : .*sous condition$/);
     // epreuve-cloisonnement : un persona qui n'est pas responsable du site Nord ne voit pas les composants réservés.
     const cloison = ouvrir('epreuve-cloisonnement');
@@ -162,7 +162,7 @@ describe('étiquettes « Réservé à » et « Affiché sous condition » dans l
     assert.ok(r, 'écran rendu ou nommé');
     if (vu.ecrans[0]) {
       assert.ok(r.masques.roles >= 1, JSON.stringify(r.masques));
-      assert.doesNotMatch(r.html, /Réservé à : Responsable du site Nord/);
+      assert.doesNotMatch(r.rendu, /Réservé à : Responsable du site Nord/);
     }
     assert.equal(S.phraseMasques({ roles: 2, condition: 1 }), '3 composants ne sont pas affichés pour cette personne : 2 réservés à un autre rôle, 1 sous condition');
     assert.equal(S.phraseMasques({ roles: 0, condition: 1 }), '1 composant n\'est pas affiché pour cette personne : 1 sous condition');
@@ -204,11 +204,11 @@ describe('écrans touchés par cause, écran non montré, revue par écran (guic
     assert.equal(a.touches, 30);
     assert.equal(a.vus, 27);
     const indirects = a.indirects.flatMap((g) => g.ecrans);
-    const rendus = a.ecrans.length + indirects.filter((e) => e.html !== undefined).length;
-    const nommes = a.nonMontres.length + indirects.filter((e) => e.html === undefined).length;
+    const rendus = a.ecrans.length + indirects.filter((e) => e.rendu !== undefined).length;
+    const nommes = a.nonMontres.length + indirects.filter((e) => e.rendu === undefined).length;
     assert.equal(rendus + nommes, 27, 'tous rendus ou nommés');
     assert.equal(a.caches.length, 3, 'les trois autres sont nommés comme non vus');
-    for (const e of indirects.filter((x) => x.html === undefined)) assert.match(e.raison, /\S/, 'raison dite');
+    for (const e of indirects.filter((x) => x.rendu === undefined)) assert.match(e.raison, /\S/, 'raison dite');
     assert.deepEqual(a.indirects.map((g) => g.texte), a.indirects.map((g) => phraseDuGroupe(g.cause, g.ecrans.length)));
     assert.ok(a.ecrans.every((e) => e.direct) && indirects.every((e) => !e.direct && e.causes.length));
   });

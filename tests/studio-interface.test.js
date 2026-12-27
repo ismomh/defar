@@ -7,7 +7,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,6 @@ import { elementsDeLIndex } from '../src/studio/index-modele.js';
 import { ouvrirSession } from '../src/assistant/outils.js';
 import { DEMANDE, OPERATIONS, PERIMETRE } from './studio-exemple.js';
 import * as S from '../src/studio/interface.js';
-import { FICHIERS_RACINE, MODULES_CLIENT } from '../src/studio/page.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -33,128 +32,6 @@ const PROPOSITION = {
     { indice: 4, signalements: ['ajouté par hypothèse'] }, { indice: 5, signalements: ['hors périmètre'] },
   ],
 };
-
-describe('menu latéral (wf-sidebar)', () => {
-  const projet = { validation: { erreurs: 0, avertissements: 2 }, besoin: { exigences: 18, hypotheses: 22, aConfirmer: 21 }, brouillon: { id: 'b1', etapes: 2 } };
-  const propositions = [{ statut: 'en attente' }, { statut: 'en attente' }, { statut: 'acceptée' }];
-
-  test('groupes, icônes, liens et compteurs réels ; l\'entrée active est marquée', () => {
-    assert.deepEqual(json(S.itemsMenu({ projet, propositions, conversation: { statut: 'en cours' }, vue: 'revue' })), [
-      '# Projet',
-      '[grid]Vue d\'ensemble@#/',
-      '[edit]Besoin@#/besoin{21 à confirmer}',
-      '[home]Application@#/modele/application',
-      '# Modèle',
-      '[box]Objets gérés@#/modele/objets{0}',
-      '[folder]Fonctionnalités@#/modele/regles{0}',
-      '[flow]Cycles de vie@#/modele/cycles{0}',
-      '[monitor]Écrans@#/modele/ecrans{0}',
-      '[shield]Droits@#/modele/droits{0}',
-      '[clock]Automatismes@#/modele/automatismes{0}',
-      '[settings]Paramètres@#/modele/parametres{0}',
-      '# Vérification',
-      '[users]Jeu d\'essai@#/modele/essai',
-      '[list-check]Scénarios@#/modele/scenarios{0}',
-      '[warning]Anomalies@#/anomalies{2}',
-      '# Changements',
-      '[message]Assistant@#/assistant{en cours}',
-      '*[inbox]Propositions@#/propositions{!2}',
-      '[git-branch]Brouillon@#/brouillon{2 étapes}',
-      '# Livraison',
-      '[check]Bon de livraison@#/bon',
-      '[upload]Mise en service@#/livrees',
-    ]);
-    // Sans l'assistant, ni lui ni la liste vide de ses propositions ; une proposition déjà là se lit encore.
-    const sans = json(S.itemsMenu({ projet, web: true, assistant: false }));
-    assert.ok(!sans.some((x) => /Assistant|Propositions/.test(x)));
-    assert.ok(sans.includes('[users]Membres@#/membres') && sans.includes('[copy]Versions publiées@#/versions'));
-    assert.ok(json(S.itemsMenu({ projet, propositions, assistant: false })).some((x) => /Propositions/.test(x)));
-    // « Saisir une proposition » (du JSON) a quitté le menu au chantier 13 (décision 3), et la liste des propositions
-    // n'y mène plus non plus.
-    assert.ok(!json(S.itemsMenu({ projet: {}, vue: 'nouvelle' })).some((x) => x.includes('#/nouvelle')));
-  });
-
-  test('sans rien à signaler : pas de compteur inventé ; des erreurs passent en pastille d\'alerte', () => {
-    const vide = json(S.itemsMenu({ projet: { validation: { erreurs: 0, avertissements: 0 }, besoin: null, brouillon: null }, propositions: [], vue: 'accueil' }));
-    assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
-    const ligne = (items, adresse) => items.find((x) => x.replace(/\{.*\}$/, '').endsWith(`@${adresse}`));
-    assert.equal(vide[2], '[edit]Besoin@#/besoin');
-    assert.equal(ligne(vide, '#/anomalies'), '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(ligne(vide, '#/assistant'), '[message]Assistant@#/assistant');
-    assert.equal(ligne(vide, '#/propositions'), '[inbox]Propositions@#/propositions');
-    assert.equal(ligne(vide, '#/brouillon'), '[git-branch]Brouillon@#/brouillon');
-    assert.equal(ligne(vide, '#/bon'), '[check]Bon de livraison@#/bon');
-    // Le compteur du bon : les réserves qui restent à lire, seulement tant qu'il peut encore être signé.
-    const entreeDuBon = (bon) => ligne(json(S.itemsMenu({ projet: { bon } })), '#/bon');
-    assert.equal(entreeDuBon({ conforme: true, perime: false, enCours: null, lues: 1, total: 5 }), '[check]Bon de livraison@#/bon{4}');
-    assert.equal(entreeDuBon({ conforme: true, perime: true, enCours: null, lues: 1, total: 5 }), '[check]Bon de livraison@#/bon');
-    const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
-    assert.equal(ligne(erreurs, '#/anomalies'), '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(ligne(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } })), '#/brouillon'), '[git-branch]Brouillon@#/brouillon{1 étape}');
-  });
-
-  test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {
-    const modeleActuel = {
-      validation: { erreurs: 0, avertissements: 0 },
-      modules: [
-        { entites: [{}, {}, {}], cycles: [{}], fonctionnalites: [{ ecrans: 3 }, { ecrans: 2 }], roles: [{}, {}] },
-        { entites: [{}], cycles: [], fonctionnalites: [{ ecrans: 4 }], roles: [{}], automatismes: [{}], reactions: 2 },
-      ],
-    };
-    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3, fonctionnalites: 3, automatismes: 3, parametres: 0 });
-    const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'cycles' }));
-    assert.deepEqual(items.slice(4, 10), [
-      '# Modèle',
-      '[box]Objets gérés@#/modele/objets{4}',
-      '[folder]Fonctionnalités@#/modele/regles{3}',
-      '*[flow]Cycles de vie@#/modele/cycles{1}',
-      '[monitor]Écrans@#/modele/ecrans{9}',
-      '[shield]Droits@#/modele/droits{3}',
-    ]);
-    assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0, fonctionnalites: 0, automatismes: 0, parametres: 0 });
-  });
-
-  test('« Droits » compte les rôles applicatifs s\'il y en a ; « Paramètres » est toujours là (relecture de l\'étape 9 du chantier 13), « Structures » n\'apparaît que si le modèle s\'en sert', () => {
-    const modeleActuel = {
-      validation: { erreurs: 0, avertissements: 0 },
-      rolesApplicatifs: [{ nom: 'agent' }, { nom: 'chef' }],
-      vues: { structures: true },
-      modules: [{ entites: [], cycles: [], fonctionnalites: [], roles: [{}, {}, {}], parametres: [{ nom: 'delai' }] }],
-    };
-    assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 0, cycles: 0, ecrans: 0, droits: 2, fonctionnalites: 0, automatismes: 0, parametres: 1 });
-    const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'structures' }));
-    assert.deepEqual(items.slice(9, 13), ['[shield]Droits@#/modele/droits{2}', '[clock]Automatismes@#/modele/automatismes{0}', '*[building]Structures@#/modele/structures', '[settings]Paramètres@#/modele/parametres{1}']);
-    const sans = json(S.itemsMenu({ projet: { ...modeleActuel, rolesApplicatifs: [], vues: { structures: false }, modules: [{ ...modeleActuel.modules[0], parametres: [] }] } }));
-    assert.equal(sans[9], '[shield]Droits@#/modele/droits{3}');
-    assert.equal(sans[11], '[settings]Paramètres@#/modele/parametres{0}');
-    assert.ok(!sans.some((x) => /Structures/.test(x)));
-  });
-
-  test('wf 0.11 et plus : registre à jour, chaque icône du menu et des vues du studio existe dans wf', () => {
-    const registre = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8'));
-    const [majeure, mineure] = registre.version.split('.').map(Number);
-    assert.ok(majeure > 0 || mineure >= 11, `registre wf ${registre.version} : le studio a besoin de wf-segmented et du menu repliable (0.11)`);
-    for (const c of ['wf-segmented', 'wf-sidebar', 'wf-tabs']) assert.ok(registre.composants[c], c);
-    assert.ok(registre.composants['wf-sidebar'].attributs?.collapsible ?? JSON.stringify(registre.composants['wf-sidebar']).includes('collapsible'));
-    const items = json(S.itemsMenu({ projet, propositions, vue: 'besoin' }));
-    const icones = items.filter((x) => !x.startsWith('#')).map((x) => x.match(/\[(\w[\w-]*)\]/)[1]);
-    // Icônes écrites en dur dans les modules du client (attribut icon= ou name=, et lienLigne).
-    const source = MODULES_CLIENT.map((m) => readFileSync(join(racine, `src/studio/client/${m}.js`), 'utf8')).join('\n');
-    for (const m of source.matchAll(/(?:icon|name)="([a-z][a-z-]*)"/g)) icones.push(m[1]);
-    for (const m of source.matchAll(/lienLigne\('[^']*', '([a-z-]+)'/g)) icones.push(m[1]);
-    const inconnues = [...new Set(icones)].filter((i) => !registre.icones.includes(i));
-    assert.deepEqual(inconnues, [], 'icônes absentes de wf');
-    assert.ok(!/wf11|anciennes(?! valeurs)/.test(source), 'plus de mode dégradé pour wf avant 0.11');
-  });
-
-  test('libellés protégés : « | », « @ », « { » et les marques de tête restent du texte', () => {
-    assert.equal(S.entreeMenu('Achats | ventes @ 2027 {brouillon}'), 'Achats \\| ventes \\@ 2027 \\{brouillon}');
-    assert.equal(S.entreeMenu('*Important'), '\\*Important');
-    assert.equal(S.entreeMenu('# titre'), '\\# titre');
-    assert.equal(S.entreeMenu('[x] case'), '\\[x] case');
-    assert.equal(S.entreeMenu('sur\ndeux lignes'), 'sur deux lignes');
-  });
-});
 
 describe('revue : lignes à trancher', () => {
   test('aucun choix d\'avance : tout reste à trancher, « Tout garder » ne touche pas les lignes signalées', () => {
@@ -271,52 +148,11 @@ describe('assistant : mode de la zone de saisie (Discuter / Proposer)', () => {
   });
 });
 
-describe('besoin : ligne de traçabilité d\'une exigence', () => {
-  const sc = (label, ok = null, autres = {}) => ({ id: `conges:${label}`, label, ok, holdout: false, existe: true, ...autres });
-  const el = (libelle) => ({ reference: `conges:${libelle}`, libelle });
-  test('nombres seuls dans la ligne, comme la maquette ; non jouée : aucun résultat inventé', () => {
-    const l = S.ligneTracabilite({ id: 'E3', scenarios: [sc('a'), sc('b')], elements: [el('Entité « A », attribut « b »'), el('E « B »'), el('E « C »'), el('E « D »')] });
-    assert.equal(l.texte, 'Réalisée par 4 éléments · vérifiée par 2 scénarios, 2 non joués');
-    assert.doesNotMatch(l.texte, /«|vert|rouge/, 'aucun nom ni résultat dans la ligne');
-    assert.equal(l.voir, 'Détail');
-    assert.equal(l.masquer, 'Masquer le détail');
-    assert.equal(l.nomBouton, 'Détail de E3 : 4 éléments et 2 scénarios', 'nom distinctif du bouton');
-    // Détail : un nom par entrée (une virgule dans un libellé ne coupe rien), scénarios « non joué ».
-    assert.deepEqual(json(l.groupes[0].items.map((x) => x.texte)), ['Entité « A », attribut « b »', 'E « B »', 'E « C »', 'E « D »']);
-    assert.deepEqual(json(l.groupes[1].items.map((x) => x.etat)), ['non joué', 'non joué']);
-    const un = S.ligneTracabilite({ id: 'E1', scenarios: [sc('a')], elements: [el('x')] });
-    assert.equal(un.texte, 'Réalisée par 1 élément · vérifiée par 1 scénario, 1 non joué');
-    assert.equal(un.nomBouton, 'Détail de E1 : 1 élément et 1 scénario');
-  });
-  test('jouée : les résultats comptés dans la ligne, les noms avec leur résultat dans le détail', () => {
-    const l = S.ligneTracabilite({ id: 'E2', scenarios: [sc('a, b', true), sc('c', false), sc('d', true, { holdout: true }), sc('e')], elements: [el('x'), el('y')] }, { joue: true });
-    assert.equal(l.texte, 'Réalisée par 2 éléments · vérifiée par 4 scénarios, 2 verts, 1 rouge, 1 non joué');
-    assert.deepEqual(json(l.groupes[1].items), [
-      { texte: 'a, b', etat: 'vert', holdout: false }, { texte: 'c', etat: 'rouge', holdout: false },
-      { texte: 'd', etat: 'vert', holdout: true }, { texte: 'e', etat: 'non joué', holdout: false },
-    ]);
-    assert.equal(S.ligneTracabilite({ scenarios: [sc('a', true), sc('b', true), sc('c', true)], elements: [el('x')] }, { joue: true }).texte, 'Réalisée par 1 élément · vérifiée par 3 scénarios, 3 verts');
-  });
-  test('rien ne la couvre : dit en alerte, pas de détail ; scénario introuvable', () => {
-    const vide = S.ligneTracabilite({ id: 'E9', scenarios: [], elements: [] }, { joue: true });
-    assert.equal(vide.texte, 'Aucun élément du modèle ne la réalise · aucun scénario ne la vérifie');
-    assert.deepEqual(json(vide.groupes.map((g) => g.alerte)), [true, true]);
-    assert.equal(vide.detail, false);
-    const perdu = S.ligneTracabilite({ scenarios: [sc('z', null, { existe: false })], elements: [] }, { joue: true });
-    assert.equal(perdu.texte, 'Aucun élément du modèle ne la réalise · vérifiée par 1 scénario, 1 introuvable');
-  });
-  test('liste des exigences : sept montrées, « Voir les N autres » en pied (nom accessible : « … exigences »)', () => {
-    assert.deepEqual(json(S.listeExigences(15)), { visibles: 7, autres: 8, voir: 'Voir les 8 autres', masquer: 'Masquer', nomVoir: 'Voir les 8 autres exigences' });
-    assert.deepEqual(json(S.listeExigences(8)), { visibles: 7, autres: 1, voir: 'Voir l\'autre', masquer: 'Masquer', nomVoir: 'Voir l\'autre exigence' });
-    assert.deepEqual(json(S.listeExigences(3)), { visibles: 3, autres: 0, voir: '', masquer: '', nomVoir: '' });
-  });
-});
-
 describe('thème « atelier » : jetons du système de design et contrastes (WCAG AA, 4,5:1 pour le texte)', () => {
-  const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
+  const css = readFileSync(join(racine, 'src/studio/jetons.css'), 'utf8');
   const systeme = JSON.parse(readFileSync(join(racine, 'docs/design/systeme-atelier/tokens.json'), 'utf8'));
-  const blocClair = css.match(/\[data-wf-theme~="atelier"\]\s*\{([^}]*)\}/)[1];
-  const blocSombre = css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*\[data-wf-theme~="atelier"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+  const blocClair = css.match(/:root\s*\{([^}]*)\}/)[1];
+  const blocSombre = css.match(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}/)?.[1] ?? '';
   const lire = (bloc) => Object.fromEntries([...bloc.matchAll(/--atelier-([\w-]+):\s*([^;]+);/g)].map(([, n, v]) => [n, v.trim()]));
   const themes = { clair: lire(blocClair), sombre: { ...lire(blocClair), ...lire(blocSombre) } };
 
@@ -341,14 +177,6 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     }
     assert.equal(themes.clair.sans, systeme.type.families.sans);
     assert.deepEqual(ecarts, []);
-  });
-
-  test('les règles du studio n\'emploient que des jetons : aucune couleur écrite en dur, aucune variable --studio-* de couleur', () => {
-    const regles = css.slice(css.indexOf('/* ---- Base'));
-    assert.deepEqual(regles.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'couleurs hors jetons');
-    const inconnues = [...new Set([...regles.matchAll(/var\(--atelier-([\w-]+)\)/g)].map((m) => m[1]))].filter((n) => !(n in themes.clair));
-    assert.deepEqual(inconnues, [], 'variables --atelier-* sans jeton');
-    assert.deepEqual([...new Set([...regles.matchAll(/var\(--(wf-[\w-]+)\)/g)].map((m) => m[1]))], [], 'les règles passent par les jetons, pas par --wf-*');
   });
 
   const luminance = (hex) => {
@@ -379,16 +207,10 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
       assert.ok(contraste(jetons['control-border'], jetons.bg) < 3, 'control-border reste sous 3:1 : il ne sert pas aux champs');
     });
   }
-  test('les champs du studio prennent le contour field-border, pas control-border', () => {
-    assert.match(css, /\.studio-app \.wf-control \{ border-color: var\(--atelier-field-border\);/);
-  });
   // Associations interdites (sous 4,5:1 dans au moins un thème) : la feuille du studio ne les emploie pas.
   const INTERDITES = [['ink-secondary', 'surface-active'], ['ink-secondary', 'surface-control'], ['added', 'surface-active'], ['removed', 'surface-active']];
-  test('associations interdites : sous 4,5:1, et la ligne choisie (surface-control) passe son texte secondaire en ink-tertiary', () => {
+  test('associations interdites : sous 4,5:1 dans au moins un thème', () => {
     for (const [texte, fond] of INTERDITES) assert.ok(Object.values(themes).some((j) => contraste(j[texte], j[fond]) < 4.5), `${texte} sur ${fond} n'est plus interdite`);
-    const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
-    assert.match(css, /\.studio-lien-ligne\.est-actif \.studio-petit \{ color: var\(--atelier-ink-tertiary\); \}/);
-    for (const ligne of ['studio-lien-ligne', 'studio-ligne-objet']) assert.match(css, new RegExp(`\\.${ligne}\\.est-actif \\{ background: var\\(--atelier-surface-control\\); \\}`));
   });
   for (const [nom, jetons] of Object.entries(themes)) {
     for (const [texte, fond] of PAIRES) {
@@ -416,67 +238,6 @@ describe('API servie à la page', () => {
     };
     return { dossier, studio, appeler };
   }
-
-  test('page : thème atelier choisi d\'office, client en modules ES servis par une liste fermée', async () => {
-    const { studio } = await ouvrir('page');
-    try {
-      const html = await (await fetch(studio.base)).text();
-      assert.match(html, /<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier"( data-nouveau-studio)?>/);
-      assert.match(html, /<body class="studio-app">/);
-      // Sans copie locale, wf vient du CDN à la version du registre (0.11 ou plus : menu repliable, wf-segmented).
-      const version = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8')).version;
-      assert.ok(html.includes(`https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.js`), 'wf.js du CDN à la version du registre');
-      assert.ok(html.includes(`https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.css`));
-      // Intégrité des sous-ressources : empreintes du registre, crossorigin anonyme.
-      const { integrite } = JSON.parse(readFileSync(join(racine, 'src/wf-registre.json'), 'utf8'));
-      assert.match(integrite['wf.js'], /^sha384-[A-Za-z0-9+/]{64}$/);
-      assert.match(integrite['wf.css'], /^sha384-[A-Za-z0-9+/]{64}$/);
-      assert.ok(html.includes(`<script src="https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.js" integrity="${integrite['wf.js']}" crossorigin="anonymous" defer>`), 'wf.js avec son empreinte');
-      assert.ok(html.includes(`<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ismomh/wf@${version}/lib/wf.css" integrity="${integrite['wf.css']}" crossorigin="anonymous">`), 'wf.css avec son empreinte');
-      // Politique de contenu : scripts du studio et du seul dossier de wf sur le CDN, requêtes vers le studio.
-      const politique = (await fetch(studio.base)).headers.get('content-security-policy');
-      assert.match(politique, new RegExp(`script-src 'self' https://cdn\\.jsdelivr\\.net/gh/ismomh/wf@${version.replace(/\./g, '\\.')}/lib/;`));
-      assert.match(politique, /default-src 'self'/);
-      assert.match(politique, /connect-src 'self'/);
-      assert.match(politique, /object-src 'none'/);
-      assert.doesNotMatch(politique.match(/script-src [^;]*/)[0], /unsafe/);
-      // Client découpé (décision 7) : un module ES d'entrée, après wf.js ; chaque module préchargé.
-      assert.ok(html.includes('<script type="module" src="/client/studio.js"></script>'));
-      assert.ok(html.indexOf('/lib/wf.js') < html.indexOf('/client/studio.js'), 'wf.js avant le client');
-      for (const m of MODULES_CLIENT) assert.ok(html.includes(`<link rel="modulepreload" href="/client/${m}.js">`), m);
-      for (const f of [...FICHIERS_RACINE.filter((x) => x.endsWith('.js')).map((x) => `/${x}`), ...MODULES_CLIENT.map((m) => `/client/${m}.js`)]) {
-        const script = await fetch(`${studio.base}${f}`);
-        assert.equal(script.status, 200, f);
-        assert.match(script.headers.get('content-type'), /javascript/, f);
-      }
-      assert.match(await (await fetch(`${studio.base}/interface.js`)).text(), /^export \{/m);
-      // Liste fermée : ni l'ancien script, ni un module absent de la liste, ni un fichier du serveur.
-      for (const f of ['/studio.js', '/client/inconnu.js', '/client/../serveur.js', '/serveur.js', '/client/studio.css']) assert.equal((await fetch(`${studio.base}${f}`)).status, 404, f);
-      // Chaque fichier du dossier client est dans la liste (sans quoi la page le demanderait en vain).
-      assert.deepEqual(readdirSync(join(racine, 'src/studio/client')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort(), [...MODULES_CLIENT].sort());
-    } finally {
-      await studio.fermer();
-    }
-  });
-
-  test('copie locale de wf : ni empreinte ni CDN dans la page, politique limitée au studio', async () => {
-    const wf = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-    if (!existsSync(join(wf, 'lib', 'wf.js'))) {
-      // Joué par le job « Studio dans un navigateur » : là, une copie de wf absente est une faute, pas un abandon.
-      assert.notEqual(process.env.DEFAR_NAVIGATEUR, 'obligatoire', `wf introuvable dans ${wf} (DEFAR_WF) alors que DEFAR_NAVIGATEUR=obligatoire`);
-      return;
-    }
-    const dossier = join(temporaire, 'page-locale');
-    cpSync(join(racine, 'examples/gestion-salles'), dossier, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
-    const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf });
-    try {
-      const r = await fetch(studio.base);
-      const html = await r.text();
-      assert.ok(html.includes('<script src="/wf/wf.js" defer>'));
-      assert.doesNotMatch(html, /integrity=|jsdelivr/);
-      assert.match(r.headers.get('content-security-policy'), /script-src 'self';/);
-    } finally { await studio.fermer(); }
-  });
 
   test('empreintes du registre : celles de lib/wf.js et lib/wf.css à l\'étiquette de la version, dans le clone de wf', (t) => {
     const wf = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
@@ -534,7 +295,7 @@ describe('API servie à la page', () => {
       // Aperçu : écrans modifiés rendus pour un persona, écrans touchés indirectement groupés par cause (rendus aussi,
       // insérés par la page à la demande), sans lien ni annotation.
       const a = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3`)).corps;
-      const rendus = (x) => [...x.ecrans, ...x.indirects.flatMap((g) => g.ecrans).filter((e) => e.html !== undefined)];
+      const rendus = (x) => [...x.ecrans, ...x.indirects.flatMap((g) => g.ecrans).filter((e) => e.rendu !== undefined)];
       assert.ok(a.personas.length >= 3);
       assert.ok(a.personas.every((p) => p.id && p.label && Array.isArray(p.roles) && Number.isInteger(p.visibles)));
       assert.equal(a.ecrans[0].ref, 'reservations:reservation-validation');
@@ -548,13 +309,13 @@ describe('API servie à la page', () => {
       assert.ok(a.personas.find((p) => p.id === a.persona).visibles > 0, 'persona choisi : il voit un écran touché');
       assert.ok(a.horloge);
       for (const e of rendus(a)) {
-        assert.doesNotMatch(e.html, /href=/, `aucun lien (${e.ref})`);
-        assert.doesNotMatch(e.html, /<wf-(marker|note|specs)\b/, `aucune annotation de maquette (${e.ref})`);
-        assert.doesNotMatch(e.html, /<script|javascript:/i);
+        assert.doesNotMatch(e.rendu, /<a |href=/, `aucun lien (${e.ref})`);
+        assert.doesNotMatch(e.rendu, /<wf-|w-marque/, `ni balise de wf, ni annotation (${e.ref})`);
+        assert.doesNotMatch(e.rendu, /<script|javascript:/i);
         // Relecture : un écran rendu ne pose pas de titre de niveau 1 dans la page du studio (un seul h1 : la proposition).
-        assert.doesNotMatch(e.html, /<wf-heading(?![^>]*level="3")/, `titres de l'écran au niveau 3 (${e.ref})`);
+        assert.doesNotMatch(e.rendu, /<h[1-6]\b/, `aucun titre de la page (${e.ref})`);
       }
-      assert.match(rendus(a).find((e) => e.ref === 'reservations:reservation-detail').html, /Atelier budget/, 'données du jeu d\'essai');
+      assert.match(rendus(a).find((e) => e.ref === 'reservations:reservation-detail').rendu, /Atelier budget/, 'données du jeu d\'essai');
       // Relecture : le jeu d'essai ne met rien dans la file « Réservations à valider » du gestionnaire ; la fiche
       // (où le champ est ajouté) n'y paraît donc pas. L'aperçu le dit au lieu de laisser croire que rien ne change.
       const validation = a.ecrans.find((e) => e.ref === 'reservations:reservation-validation');
@@ -562,8 +323,8 @@ describe('API servie à la page', () => {
       assert.equal(rendus(a).find((e) => e.ref === 'reservations:reservation-detail').sansEnregistrement, false);
       // L'hypothèse gardée apparaît dans l'aperçu (aide du commentaire).
       const garde = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3,4`)).corps;
-      assert.equal(rendus(garde).some((e) => e.html.includes('Obligatoire si le motif est « autre »')), true);
-      assert.equal(rendus(a).some((e) => e.html.includes('Obligatoire si le motif est « autre »')), false);
+      assert.equal(rendus(garde).some((e) => e.rendu.includes('Obligatoire si le motif est « autre »')), true);
+      assert.equal(rendus(a).some((e) => e.rendu.includes('Obligatoire si le motif est « autre »')), false);
       // Persona demandé : un persona qui ne voit pas l'écran de validation ne l'a pas, et le sait.
       const autre = a.personas.find((p) => p.id !== a.persona);
       const vu = (await appeler('GET', `/api/propositions/${id}/apercu?indices=0,1,2,3&persona=${encodeURIComponent(autre.id)}`)).corps;
@@ -571,7 +332,7 @@ describe('API servie à la page', () => {
       assert.equal(vu.caches.length, vu.touches - autre.visibles, 'les écrans touchés qu\'il ne voit pas sont nommés');
       // Chaque écran qu'il voit est rendu ou nommé (sans page à lui montrer).
       assert.equal(vu.vus, autre.visibles);
-      assert.equal(rendus(vu).length + vu.nonMontres.length + vu.indirects.flatMap((g) => g.ecrans).filter((e) => e.html === undefined).length, autre.visibles);
+      assert.equal(rendus(vu).length + vu.nonMontres.length + vu.indirects.flatMap((g) => g.ecrans).filter((e) => e.rendu === undefined).length, autre.visibles);
       // Rien de retenu : aucun écran touché.
       const vide = (await appeler('GET', `/api/propositions/${id}/apercu?indices=`)).corps;
       assert.equal(vide.touches, 0);

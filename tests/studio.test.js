@@ -1,11 +1,9 @@
-// Studio de l'analyste : API (lister, lire, accepter un sous-ensemble, refuser, refus d'une proposition
-// invalide, écriture limitée au projet), registre partagé avec l'assistant, et page dans un navigateur
-// (Playwright et copie locale de wf, ignoré s'ils manquent).
+// Studio de l'analyste : API (lister, lire, accepter un sous-ensemble, refuser, refus d'une proposition invalide,
+// écriture limitée au projet), registre partagé avec l'assistant. Les parcours : clients/studio/e2e/.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { get } from 'node:http';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +12,6 @@ import { ouvrirSession } from '../src/assistant/outils.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-studio-')); });
 after(() => { rmSync(temporaire, { recursive: true, force: true }); });
@@ -43,8 +40,7 @@ describe('API du studio', () => {
     const { studio, appeler } = await ouvrir('resume');
     try {
       const page = await fetch(studio.base);
-      assert.equal(page.status, 200);
-      assert.match(await page.text(), /wf\.js/);
+      assert.match(await page.text(), /<title>Studio defar<\/title>/);
       assert.equal((await appeler('GET', '/api/projet', undefined, { jeton: null })).status, 401);
       assert.equal((await appeler('GET', '/api/projet', undefined, { jeton: 'mauvais' })).status, 401);
       const { status, corps } = await appeler('GET', '/api/projet');
@@ -208,84 +204,3 @@ describe('API du studio', () => {
   });
 });
 
-// ---- Dans un navigateur (Playwright et copie locale de wf ; ignoré s'ils manquent) --------------------
-
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-// DEFAR_NAVIGATEUR=obligatoire (intégration continue) : pas d'abandon silencieux, un manque fait échouer.
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-
-test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélection', { skip: avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent` }, async (t) => {
-  if (!avecNavigateur) throw new Error(`Playwright ou wf (${WF}) absent alors que DEFAR_NAVIGATEUR=obligatoire`);
-  const dossier = copie('navigateur');
-  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
-  let navigateur;
-  try {
-    navigateur = await playwright.chromium.launch();
-  } catch (e) {
-    await studio.fermer();
-    if (obligatoire) throw e;
-    t.skip(`chromium indisponible : ${e.message}`);
-    return;
-  }
-  const problemes = [];
-  try {
-    const assistant = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
-    const { id } = await assistant.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
-    const page = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
-    page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-    page.on('pageerror', (e) => problemes.push(e.message));
-    await page.goto(studio.adresse);
-    await page.getByRole('heading', { name: 'À traiter' }).waitFor();
-    assert.equal(await page.locator('.wf-broken').count(), 0);
-    await page.goto(`${studio.adresse}#/propositions/${id}`);
-    await page.locator('[data-ligne]').first().waitFor();
-    assert.equal(await page.locator('[data-ligne]').count(), 6);
-    assert.equal(await page.locator('[data-point]').count(), 2, 'deux lignes à trancher : l\'hypothèse et le droit hors de la demande');
-    assert.equal(await page.getByText('Hors de la demande', { exact: true }).count(), 1);
-    assert.equal(await page.getByText('Hypothèse de l\'assistant', { exact: true }).count(), 1);
-    // Résumés en termes du modèle ; les pointeurs JSON ne sont que dans le détail technique, replié.
-    // (la vue « écran » le reprend dans sa liste des changements : on compte dans les lignes)
-    assert.equal(await page.locator('[data-ligne]').getByText('Champ « Motif de rejet » ajouté dans la carte « Détail » de l\'écran « Réservations à valider ».', { exact: true }).count(), 1);
-    // L'onglet « Modèle » se dessine quand on l'ouvre (docs/conception-studio-echelle.md, section 4).
-    assert.equal(await page.locator('[data-vue-ecran]').count(), 0, 'onglet « Modèle » pas encore dessiné');
-    await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
-    await page.locator('[data-vue-ecran] wf-specs').first().waitFor();
-    assert.equal(await page.locator('[data-vue-ecran] wf-specs').getByText('Champ « Motif de rejet » ajouté', { exact: false }).count(), 1);
-    assert.equal(await page.locator('[data-ligne]').getByText('La transition « Rejeter » exige désormais « Motif de rejet ».', { exact: true }).count(), 1);
-    assert.equal(await page.locator('[data-ligne] details.studio-technique > summary', { hasText: 'Détail technique' }).count(), 6);
-    assert.equal(await page.locator('details.studio-technique[open]').count(), 0);
-    assert.equal(await page.getByText('/transitions/2/requires/1', { exact: false }).first().isVisible(), false);
-    // Aucun choix d'office ; « Écrire dans le projet » reste inactif tant qu'il en manque un ; « Tout garder » laisse les points.
-    const accepter = page.locator('[data-actions-revue] wf-button[data-action="accepter"] button');
-    const compte = page.locator('[data-compte-revue]');
-    assert.equal(await page.locator('wf-segmented[data-decision]').count(), 6, 'un choix par ligne');
-    assert.equal(await page.locator('[data-point] [aria-checked="true"], [data-point] [aria-pressed="true"]').count(), 0, 'aucune décision prise d\'office');
-    assert.equal(await accepter.isDisabled(), true);
-    assert.equal((await compte.textContent()).trim(), 'Il reste 6 choix à faire');
-    await page.locator('wf-button[data-action="revue-tout-garder"]').click();
-    assert.equal((await compte.textContent()).trim(), 'Il reste 2 choix à faire');
-    await page.locator('[data-point="4"] button', { hasText: 'Garder' }).click();
-    assert.equal(await accepter.isDisabled(), true, 'un point attend encore');
-    assert.equal((await compte.textContent()).trim(), 'Il reste 1 choix à faire');
-    await page.locator('[data-point="5"] button', { hasText: 'Écarter' }).click();
-    assert.equal(await accepter.isDisabled(), false);
-    assert.match((await compte.textContent()).trim(), /^5 lignes gardées sur 6/);
-    // L'API reçoit la liste des lignes retenues, les lignes gardées.
-    const envoyes = [];
-    page.on('request', (r) => { if (r.method() === 'POST' && /\/accepter$/.test(r.url())) envoyes.push(JSON.parse(r.postData())); });
-    await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();
-    await page.getByText('5 lignes écrites dans le projet').waitFor();
-    assert.deepEqual(envoyes.map((c) => c.indices), [[0, 1, 2, 3, 4]]);
-    assert.equal(await page.locator('wf-badge', { hasText: 'Non retenue' }).count(), 1, 'la ligne hors périmètre est marquée non retenue');
-    assert.equal(await page.locator('.wf-broken').count(), 0);
-    const domaine = lireJson(join(dossier, 'modules/reservations/domain.json'));
-    assert.equal(domaine.entities.Reservation.attributes.commentaire.help, 'Obligatoire si le motif est « autre »');
-    assert.ok(!lireJson(join(dossier, 'modules/reservations/roles.json')).roles.demandeur.features.includes('gerer-salles'));
-    assert.deepEqual(problemes, []);
-  } finally {
-    await navigateur.close();
-    await studio.fermer();
-  }
-});

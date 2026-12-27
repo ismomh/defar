@@ -15,8 +15,7 @@ import { archiverProjet } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
 import { fichierDuNouveau, PAGE_NOUVELLE } from '../studio/nouveau.js';
-import { ANCIEN } from '../studio/refonte.js';
-import { ecranDeChargement, FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
+import { ecranDeChargement } from '../studio/page.js';
 import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
@@ -262,7 +261,7 @@ export function creerPasserelle(config) {
       const cible = await processus.ouvrir(projet);
       resumes.prevoir(projet);
       // Le thème choisi dans le menu du compte s'applique avant le dessin ; l'écran de chargement porte le nom du projet.
-      return transmettre(req, res, { ...cible, chemin: recherche.has(ANCIEN) ? `/?${ANCIEN}` : '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
+      return transmettre(req, res, { ...cible, chemin: '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>').replace(ecranDeChargement(), () => ecranDeChargement(registre.projet(projet).libelle)) });
     }
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle || (regle.sansFabrique && fabrications)) throw new Refus(404, 'introuvable');
@@ -360,12 +359,10 @@ export function creerPasserelle(config) {
   // ---- Fichiers du client : les mêmes pour tous, sans contenu d'un projet
   function servirFichier(res, chemin) {
     let fichier = null;
-    if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
+    if (chemin === '/chargement.css') fichier = new URL('./chargement.css', STUDIO);
     if (chemin === '/pages.css') fichier = new URL('./pages.css', import.meta.url);
     if (['/entree.js', '/theme.js', '/essai.js', '/administration.js', '/import.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
-    const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
-    if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
-    // Nouveau client : les fichiers sont les mêmes pour tous les projets, à une adresse relative à chacun.
+    // Client du studio : les fichiers sont les mêmes pour tous les projets, à une adresse relative à chacun.
     const nouveau = fichierDuNouveau(chemin.replace(/^\/p\/[a-z0-9-]{1,60}(?=\/nouveau\/)/, ''));
     if (nouveau) { envoyer(res, 200, nouveau.octets, nouveau.type, nouveau.entetes); return true; }
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];

@@ -3,7 +3,7 @@
 // diagramme d'états de chaque workflow touché, avant et après, au format de wf-flow (wf 0.8.0) :
 //   boîtes : « +Nom » nouvel état, « *Nom » état concerné par un changement, « !Nom » état final ;
 //   flèches : « ~> » transition ajoutée, « => » transition modifiée (après) ou modifiée/retirée (avant).
-// S'y ajoutent les écrans touchés (rendu wf avant et après, composants marqués) et les droits touchés
+// S'y ajoutent les écrans touchés (rendu avant et après, composants marqués) et les droits touchés
 // (matrice rôles × fonctionnalités, rôles × entité).
 // Tout est calculé par la plateforme à partir des deux états du modèle, jamais par l'IA.
 import { comparer, TYPES } from '../comparaison.js';
@@ -404,7 +404,7 @@ export function automatismes(avant, apres, changements = comparer(avant, apres),
 }
 
 /**
- * Vues métier d'un changement entre deux espaces : fiches d'entité, cycles de vie, écrans (rendu wf avant et
+ * Vues métier d'un changement entre deux espaces : fiches d'entité, cycles de vie, écrans (rendu avant et
  * après, src/studio/vues-ecrans.js) et droits (src/studio/vues-droits.js). Seuls les fichiers des modules
  * (domaine, workflows, écrans, rôles, descripteurs) sont lus : jamais le jeu d'essai ni ses scénarios.
  * `modeles` : { avant, apres }, modèles résolus des deux espaces (aperçu partagé), qui disent en phrase les gardes
@@ -417,7 +417,7 @@ export function vuesMetier(avant, apres, { modeles = {}, journal = [] } = {}) {
   return {
     entites: fichesEntites(avant, apres, changements, { renommages }),
     workflows: diagrammesWorkflows(avant, apres, changements, { modeles }),
-    ecrans: rendusEcrans(avant, apres, changements, { statique: true }),
+    ecrans: rendusEcrans(avant, apres, changements),
     droits: vuesDroits(avant, apres),
     // Automatismes (éléments typés autres que les workflows, réactions aux événements) : présents s'il y en a.
     ...avecAutomatismes(automatismes(avant, apres, changements)),

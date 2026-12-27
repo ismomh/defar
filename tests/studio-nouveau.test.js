@@ -45,7 +45,7 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
     assert.match(page, /class="chargement"/);
   };
 
-  test('le studio local le sert à sa racine, l\'ancien avec « ?ancien »', async () => {
+  test('le studio local le sert à sa racine', async () => {
     const dossier = mkdtempSync(join(tmpdir(), 'defar-nouveau-'));
     cpSync(join(RACINE, 'examples/gestion-salles'), dossier, { recursive: true });
     const studio = await demarrerStudio(dossier, { catalogue: join(RACINE, 'examples/catalogue'), port: 0, moteur: 'simule' });
@@ -54,7 +54,7 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
       const r = await fetch(`${origin}/`);
       const page = await r.text();
       verifierPage(r, page);
-      assert.match(await (await fetch(`${origin}/?ancien=1`)).text(), /data-wf-theme="atelier"/);
+      assert.doesNotMatch(page, /wf\.(js|css)/, 'la page ne charge plus wf');
       const gardee = await fetch(`${origin}/nouveau/?jeton=x`, { redirect: 'manual' });
       assert.deepEqual([gardee.status, gardee.headers.get('location')], [302, '/?jeton=x']);
       let poids = 0;
@@ -77,7 +77,6 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
       const p = await banc.installer('gestion-salles', { awa: 'responsable' }, 'Salles');
       const [awa, moussa] = [await banc.connecter('awa'), await banc.connecter('moussa')];
       const r = await awa.aller(`/p/${p}/`);
-      assert.match((await awa.aller(`/p/${p}/?ancien=1`)).texte, /data-wf-theme="atelier"/);
       assert.equal((await awa.aller(`/p/${p}/nouveau/`)).entetes.get('location'), `/p/${p}/`);
       verifierPage({ status: r.status, headers: r.entetes }, r.texte);
       assert.match(r.texte, /class="chargement-nom">Salles</);

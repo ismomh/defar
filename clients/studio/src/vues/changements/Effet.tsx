@@ -16,7 +16,7 @@ import { MarqueNature } from './commun';
 
 /** Ce que l'effet décrit : une proposition et ses lignes gardées, ou le brouillon ouvert. */
 export interface Source { cle: readonly unknown[]; base: string; indices?: string; /** Rien à montrer : tout est écarté. */ vide?: boolean }
-const adresse = (s: Source, quoi: string, plus: Record<string, string> = {}) => `${s.base}/${quoi}?${new URLSearchParams({ rendu: 'statique', ...(s.indices !== undefined ? { indices: s.indices } : {}), ...plus })}`;
+const adresse = (s: Source, quoi: string, plus: Record<string, string> = {}) => `${s.base}/${quoi}?${new URLSearchParams({ ...(s.indices !== undefined ? { indices: s.indices } : {}), ...plus })}`;
 const requete = (s: Source, quoi: string, plus: Record<string, string> = {}) => ({ queryKey: [...s.cle, quoi, s.indices ?? '', plus], queryFn: () => appeler<any>('GET', adresse(s, quoi, plus)), placeholderData: (avant: any) => avant });
 export const useVues = (s: Source) => useQuery(requete(s, 'vues'));
 export const useApercuChangement = (s: Source, persona: string | null, enabled: boolean) => useQuery({ ...requete(s, 'apercu', persona ? { persona } : {}), enabled });

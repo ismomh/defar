@@ -1,21 +1,16 @@
 // Studio Web : l'essai d'un projet dans un navigateur (docs/design/maquettes/UX-E/, « Essayer »). Chacun le sien, la
 // personne choisie dans l'en-tête, les données remises au départ, le retour à la page d'où l'on venait ; un projet sans
-// écran. Demande wf, Playwright et l'interface construite (clients/web/dist). Personnes et projets fictifs.
+// écran. Demande Playwright et les deux clients construits (clients/studio/dist, clients/web/dist). Personnes et projets fictifs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { creerComptes } from '../src/studio-web/comptes.js';
 import { ouvrirBanc } from './studio-web/banc.js';
+import { chromium, description, entrer, exige, pret, sauter } from './studio-web/navigateur.js';
 
-const wf = process.env.DEFAR_WF;
-let chromium = null;
-try { ({ chromium } = (await import('playwright')).default ?? await import('playwright')); } catch { /* absent : test sauté */ }
 const construite = existsSync(new URL('../clients/web/dist/index.html', import.meta.url));
-const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
 
-test('essayer : chacun ses données, choisir la personne, remettre au départ, quitter ; projet sans écran', { skip: !exige && (!wf || !chromium || !construite) && 'wf, Playwright ou clients/web/dist absent' }, async () => {
-  assert.ok(wf && chromium && construite, 'wf, Playwright et clients/web/dist sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true });
+test('essayer : chacun ses données, choisir la personne, remettre au départ, quitter ; projet sans écran', { skip: sauter || (!exige && !construite && 'clients/web/dist non construit') }, async () => {
+  const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();
   const erreurs = [];
   try {
@@ -23,25 +18,15 @@ test('essayer : chacun ses données, choisir la personne, remettre au départ, q
     const id = await banc.installer('gestion-salles', { awa: 'concepteur', moussa: 'responsable' }, 'Réservation de salles');
     const { adresse } = banc.config;
     const fiche = `${adresse}/p/${id}/#/modele/objets/reservations/Salle`;
-    const entrer = async (n) => {
-      const page = await (await navigateur.newContext({ locale: 'fr-FR' })).newPage();
-      page.setDefaultTimeout(15000);
-      page.on('pageerror', (e) => erreurs.push(e.message));
-      page.on('console', (m) => { if (/Content Security Policy|X-Frame-Options/.test(m.text())) erreurs.push(m.text()); });
-      await page.goto(`${adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe(n)).secret}`);
-      for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
-      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
-      return page;
-    };
-    const essayer = async (page) => { await page.getByRole('button', { name: 'Essayer', exact: true }).click(); await page.waitForURL(/\/__essai/); };
+    const essayer = async (page) => { await page.getByRole('button', { name: 'Essayer l\'application' }).click(); await page.waitForURL(/\/__essai/); };
     const app = (page) => page.frameLocator('.essai-cadre');
     const horloge = (page) => app(page).locator('.df-essai-horloge').getAttribute('data-instant');
-    const [a, m] = await Promise.all(['awa', 'moussa'].map(entrer));
+    const [a, m] = await Promise.all(['awa', 'moussa'].map((n) => entrer(navigateur, banc, n, { contexte: { locale: 'fr-FR' }, erreurs })));
 
     // Une saisie encore en cours part avant l'essai, qui la montre.
     await a.goto(fiche);
-    await a.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
-    await a.locator('[data-modele-detail] textarea').first().fill('Salle de réunion du siège.');
+    await pret(a);
+    await description(a).fill('Salle de réunion du siège.');
     await essayer(a);
     await a.getByRole('heading', { name: 'Essai de Réservation de salles' }).waitFor();
     await a.getByText('Premier brouillon · données fictives').waitFor();
@@ -73,7 +58,7 @@ test('essayer : chacun ses données, choisir la personne, remettre au départ, q
 
     await a.getByRole('button', { name: 'Quitter l\'essai' }).click();
     await a.waitForURL(fiche);
-    await a.locator('[data-titre-fiche]').filter({ hasText: 'Salle' }).waitFor();
+    await a.getByRole('heading', { name: 'Salle' }).first().waitFor();
     await a.goBack();
     await a.getByText('Relancez l\'essai depuis le studio.').waitFor();
     await m.reload();

@@ -1,8 +1,6 @@
 # Parité du studio : avant et après la refonte
 
-Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne pas la modifier à la main.
-
-Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
+Trace figée le 27 décembre 2026, au retrait de l'ancien client : chaque geste de la page d'avant (opération, route, bouton, page, adresse) et le test qui l'éprouve dans la nouvelle. Pendant la refonte, un test lisait l'ancien client et refusait qu'il en manque un. « Avant » nomme des tests retirés avec lui.
 
 **197 lignes sur 197 refaites.**
 

@@ -4,7 +4,7 @@
 // touché une fois, vu par un persona qui le voit, les autres nommés ; personas demandés en plus à la suite), et les
 // vues métier.
 //
-// Autonome : styles en ligne (jetons --atelier-* repris de studio.css, clair et sombre), aucun script, aucun
+// Autonome : styles en ligne (jetons --atelier-* repris de jetons.css, clair et sombre), aucun script, aucun
 // appel réseau (une politique de sécurité du contenu interdit scripts, images distantes, cadres et formulaires),
 // les composants wf de l'aperçu rendus en HTML statique (wf-statique.js).
 //
@@ -21,12 +21,12 @@ import * as S from './interface.js';
 const ICI = new URL('.', import.meta.url);
 
 /**
- * Jetons du système de design repris de studio.css (une seule source) : déclarations --atelier-* du thème
+ * Jetons du système de design repris de jetons.css (une seule source) : déclarations --atelier-* du thème
  * clair et du thème sombre.
  */
-export function jetonsAtelier(css = readFileSync(new URL('./studio.css', ICI), 'utf8')) {
+export function jetonsAtelier(css = readFileSync(new URL('./jetons.css', ICI), 'utf8')) {
   const bloc = (depuis) => {
-    const debut = css.indexOf('[data-wf-theme~="atelier"] {', depuis);
+    const debut = css.indexOf(':root {', depuis);
     if (debut < 0) return '';
     return css.slice(debut, css.indexOf('}', debut));
   };
@@ -131,7 +131,7 @@ function sectionApercu({ apercu, vues, sujet = 'la proposition' }) {
     ? `<h3>${echapper(`Écrans touchés indirectement (${apercu.indirects.reduce((n, g) => n + g.ecrans.length, 0)})`)}</h3>${apercu.indirects.map((g) => `<details class="r-groupe"><summary>${echapper(g.texte)}</summary>${g.ecrans.map(rendu).join('\n')}</details>`).join('\n')}` : '';
   const enPlus = (apercu.personasEnPlus ?? []).map(({ persona, ecrans }) => `<section class="r-persona">
   <h3>${echapper(`Vu aussi par ${persona.label}${libelleRoles(persona)}`)} <span class="r-petit">${echapper(pluriel(ecrans.length, 'écran touché', 'écrans touchés'))}</span></h3>
-  ${ecrans.length ? ecrans.map((e) => (e.html !== undefined ? ecranRendu(e, { vuPar: persona, composants: ecransVues.get(e.ref)?.composants ?? [] }) : `<ul class="r-nommes">${ecranNomme({ ...e, autres: [persona.label] })}</ul>`)).join('\n') : '<p class="r-petit">Cette personne ne voit aucun écran touché.</p>'}
+  ${ecrans.length ? ecrans.map((e) => (e.noeuds !== undefined ? ecranRendu(e, { vuPar: persona, composants: ecransVues.get(e.ref)?.composants ?? [] }) : `<ul class="r-nommes">${ecranNomme({ ...e, autres: [persona.label] })}</ul>`)).join('\n') : '<p class="r-petit">Cette personne ne voit aucun écran touché.</p>'}
 </section>`).join('\n');
   const vus = apercu.ecrans.length + (apercu.indirects ?? []).reduce((n, g) => n + g.ecrans.length, 0);
   return `<p class="r-petit">Le modèle après ${echapper(sujet === 'la proposition' ? 'la proposition entière' : sujet)} est exécuté par le moteur de référence avec le jeu d'essai${apercu.horloge ? ` (horloge au ${echapper(S.horlogeEnClair(apercu.horloge))})` : ''}. ${echapper(`${pluriel(apercu.touches, 'écran touché', 'écrans touchés')}, ${pluriel(vus, 'montré', 'montrés')} une fois chacun, tel que le voit une personne qui le voit ; les autres personas qui le voient sont nommés. Liens retirés.`)}</p>

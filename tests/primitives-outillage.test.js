@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { appliquerOperations, proposer } from '../src/edition.js';
 import { comparer } from '../src/comparaison.js';
-import { ecrireEspace, ouvrirEspace, validerEspace } from '../src/espace.js';
+import { ouvrirEspace, validerEspace } from '../src/espace.js';
 import { chargerTableDesTypes } from '../src/operations-types.js';
 import { dureeAvantEchec, minutesAvantEchec, phraseAbonnement, phraseElement } from '../src/phrases-primitives.js';
 import { canonique } from '../src/primitives.js';
@@ -37,12 +37,6 @@ import { CONTRAT_FOURNISSEUR, PROPOSITION_9_1, PROPOSITION_9_2, SCRIPT_9_1, SCRI
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
 const ICI = join(racine, 'tests/primitives-outillage');
-// Parcours dans Chromium : avec Playwright et un clone de wf (comme tests/studio-modele.test.js).
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const sansNavigateur = (playwright && existsSync(join(WF, 'lib', 'wf.js'))) || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
 let temporaire;
 let CATALOGUE_V2;
 let CATALOGUE_FAUTIF;
@@ -463,13 +457,6 @@ describe('studio : vue des automatismes', () => {
     assert.throws(() => decrireElement(conges(), { sorte: 'automatisme', module: 'conges', fonctionnalite: 'saisir-demandes', nom: 'workflow' }), /n'existe pas/);
   });
 
-  test('menu : l\'entrée « Automatismes » toujours là, avec son compte (maquette UX-L5)', () => {
-    const avec = JSON.parse(JSON.stringify(S.itemsMenu({ projet: { modules: [{ automatismes: [{}, {}] }] }, vue: 'automatismes' })));
-    assert.ok(avec.includes('*[clock]Automatismes@#/modele/automatismes{2}'), avec.join('\n'));
-    const sans = JSON.parse(JSON.stringify(S.itemsMenu({ projet: { modules: [{}] }, vue: 'accueil' })));
-    assert.ok(sans.includes('[clock]Automatismes@#/modele/automatismes{0}'));
-  });
-
   test('API du studio : l\'index et la fiche d\'un automatisme portent les automatismes (GET /api/modele retiré)', async () => {
     const dossier = copier(join(racine, 'examples/conges'), 'studio');
     const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE });
@@ -488,43 +475,6 @@ describe('studio : vue des automatismes', () => {
     } finally { await studio.fermer(); }
   });
 
-  test('navigateur : menu « Automatismes », phrases par défaut, JSON en dépliant, sans erreur', { skip: sansNavigateur }, async () => {
-    const dossier = copier(join(racine, 'examples/conges'), 'studio-navigateur');
-    const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
-    const nav = await playwright.chromium.launch();
-    try {
-      const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
-      const problemes = [];
-      page.on('pageerror', (e) => problemes.push(e.message));
-      page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-      // Étape 4 du chantier 14 : la colonne d'objet liste les automatismes ; le résumé du module dit la phrase de
-      // chacun et les réactions aux événements ; la fiche d'un automatisme montre son JSON en dépliant.
-      await page.goto(`${studio.adresse}#/modele/automatismes`);
-      await page.locator('[data-automatismes-module]').waitFor();
-      // Deux traitements, et les quatre réactions du module dans leur groupe.
-      assert.equal(await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]').count(), 6);
-      assert.equal(await page.locator('[data-automatismes-module] > li').count(), 2);
-      const lien = page.locator('wf-sidebar .wf-sidebar-link', { hasText: 'Automatismes' });
-      assert.equal((await lien.locator('.wf-sidebar-badge').textContent()).trim(), '6');
-      assert.match(await page.locator('[data-automatisme-module="conges:saisir-demandes:classement"] [data-phrase]').textContent(), /^Chaque nuit à 02:00 \(heure de Dakar\)/);
-      assert.equal(await page.locator('[data-reactions] li').count(), 1);
-      await page.locator('[data-colonne="automatismes"] a[data-ligne-objet]', { hasText: 'SIRH de la direction' }).click();
-      await page.waitForFunction(() => location.hash === '#/modele/automatismes/conges/valider-demandes/sirh');
-      await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"]').waitFor();
-      // Le JSON est replié : visible seulement une fois le dépliant ouvert.
-      const json = page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] .studio-technique pre');
-      assert.equal(await json.isVisible(), false);
-      await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] .studio-technique summary').click();
-      assert.match(await json.textContent(), /"contract": "contracts\/sirh\.openapi\.json"/);
-      await page.goto(`${studio.adresse}#/modele/automatismes/conges`);
-      await page.locator('[data-reactions]').waitFor();
-      assert.equal(await page.locator('[data-reactions] li').count(), 1);
-      assert.deepEqual(problemes, []);
-    } finally {
-      await nav.close();
-      await studio.fermer();
-    }
-  });
 });
 
 // ---------------------------------------------------------------- assistant

@@ -1,4 +1,4 @@
-// Feuille du rendu statique des écrans (wf-statique.js) : à part, parce que le nouveau client la charge aussi, dans la
+// Feuille du rendu statique des écrans (wf-statique.js) : à part, parce que le client du studio la charge aussi, dans la
 // fenêtre isolée où il montre un écran.
 /** Feuille de style du rendu statique : jetons --atelier-* seulement. */
 export const CSS_WF_STATIQUE = `

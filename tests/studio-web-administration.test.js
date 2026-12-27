@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { creerComptes } from '../src/studio-web/comptes.js';
 import { phraseDeLActe } from '../src/studio-web/pages-administration.js';
 import { ouvrirBanc } from './studio-web/banc.js';
+import { chromium, entrer as ouvrirPage, sauter } from './studio-web/navigateur.js';
 
 const NOMS = { awa: 'Awa Exemple', moussa: 'Moussa Exemple', fatou: 'Fatou Exemple' };
 const IA = { cle: 'sans-objet', modele: 'claude-opus-5-5', plafondMois: 20, plafondProjet: 20, fournisseur: 'http://127.0.0.1:9' };
@@ -235,31 +236,14 @@ test('journal : des actes en mots, le numéro d\'une version sans sa phrase, par
   } finally { await banc.fermer(); }
 });
 
-const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const wf = process.env.DEFAR_WF;
-let chromium = null;
-try { ({ chromium } = (await import('playwright')).default); } catch { /* absent en local */ }
-
-test('dans deux navigateurs : admettre, copier le lien, archiver un projet ouvert ailleurs, couper l\'assistant', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await preparer({ wf, comptes: true });
+test('dans deux navigateurs : admettre, copier le lien, archiver un projet ouvert ailleurs, couper l\'assistant', { skip: sauter }, async () => {
+  const banc = await preparer({ comptes: true });
   banc.registre.definirMembre('gestion-des-salles', { personne: banc.idDe('moussa'), assistant: true });
   const navigateur = await chromium.launch();
   const erreurs = [];
   try {
-    const [o, m] = await Promise.all(['oumar', 'moussa'].map(async (nom) => {
-      const contexte = await navigateur.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
-      const page = await contexte.newPage();
-      page.setDefaultTimeout(15000);
-      page.on('pageerror', (e) => erreurs.push(e.message));
-      page.on('console', (e) => { if (e.type() === 'error' && /Content Security/.test(e.text())) erreurs.push(e.text()); });
-      await page.goto(`${banc.config.adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe(nom)).secret}`);
-      for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
-      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
-      return page;
-    }));
+    const [o, m] = await Promise.all(['oumar', 'moussa'].map((nom) => ouvrirPage(navigateur, banc, nom, { contexte: { permissions: ['clipboard-read', 'clipboard-write'] }, erreurs })));
     await m.goto(`${banc.config.adresse}/p/gestion-des-salles/`);
-    await m.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
     await m.getByRole('link', { name: 'Assistant' }).first().waitFor();
 
     // On y vient par le menu du compte.
@@ -301,12 +285,12 @@ test('dans deux navigateurs : admettre, copier le lien, archiver un projet ouver
     await o.getByRole('link', { name: 'Archiver Gestion des salles' }).click();
     await o.getByRole('button', { name: 'Archiver le projet' }).click();
     await o.getByText('Gestion des salles est archivé.').waitFor();
-    await m.getByRole('heading', { name: 'Ce projet est archivé' }).waitFor();
+    await m.getByText('Ce projet est archivé', { exact: true }).waitFor();
     await m.goto(`${banc.config.adresse}/p/gestion-des-salles/#/membres`);
-    await m.getByText('ses membres ne changent plus').waitFor();
-    assert.equal(await m.locator('.studio-membres select').count(), 0);
+    await m.getByText('Ses membres ne changent plus.').waitFor();
+    assert.equal(await m.getByRole('button', { name: /Droit d'Awa Exemple$/ }).count(), 0);
     await o.getByRole('button', { name: 'Rouvrir Gestion des salles' }).click();
-    await m.locator('.studio-membres select').first().waitFor();
+    await m.getByRole('button', { name: /Droit d'Awa Exemple$/ }).first().waitFor();
     assert.deepEqual(erreurs, []);
   } finally { await navigateur.close(); await banc.fermer(); }
 });

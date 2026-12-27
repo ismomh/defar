@@ -311,7 +311,136 @@ Les maquettes des parcours « Faire évoluer » et « Corriger » sont dans [`ma
 
 Limites de wf relevées en maquettant (propositions détaillées dans [`propositions-wf.md`](propositions-wf.md), transmises pour mise en œuvre) : `wf-row` aligne ses colonnes en bas (les maquettes passent par `wf-columns cols="12"`) ; `wf-flow` ne permet pas de mettre en évidence une boîte ou une flèche (un état ou une transition « proposés »).
 
-## Ce qui est fait
+## Le studio aujourd'hui (refonte, DA-40)
+
+Conception et lots : [`refonte-studio-defar.md`](refonte-studio-defar.md). Le client du studio (`clients/studio/`, React et TypeScript) s'ouvre à `/` dans le studio local et à `/p/<projet>/` dans le Studio Web. Il a remplacé la page en composants wf le 27 décembre 2026 ; les adresses `nouveau/` d'avant la bascule mènent au même endroit. wf ne sert plus qu'aux maquettes à montrer, au rendu d'un écran (`src/studio/wf-statique.js`, du HTML simple) et à l'aller-retour des écrans avec son éditeur.
+
+![La vue d'ensemble](captures/studio/1-vue-d-ensemble.png)
+
+Fait au lot S1, le socle :
+
+- **Construire.** `npm run studio` le construit quand il manque ou que ses sources ont changé ; si ses bibliothèques ne sont pas installées, il écrit la commande à lancer (`npm --prefix clients/studio ci`) et la page le dit. L'image du Studio Web le construit elle-même.
+- **Servir.** `src/studio/nouveau.js` ne sert que les fichiers listés par la construction ; tout vient du studio, aucun script d'ailleurs ni en ligne.
+- **Composants.** `src/atelier/` : boutons, menus, tableaux, champs à étiquettes, états vides, et `saisie.tsx` : une propriété se modifie sur place et part à la sortie du champ, une suppression dit d'abord ses conséquences, l'état « Enregistré dans le brouillon · Annuler » est toujours au même endroit. Les couleurs viennent de `docs/design/systeme-atelier/tokens.json` (`npm run jetons`, comparées par un test).
+- **Gabarits.** `src/gabarits/` : liste et fiche, page, décision, schéma. **Cadre** : `src/cadre/` (menu en quatre verbes, recherche `/` ou Ctrl+K, panneau de détail, avis, main du Studio Web).
+- **Schéma.** `src/schema/` : un seul composant pour tous les schémas, disposition calculée (même modèle, même dessin), clavier, image PNG ou SVG ; React Flow n'est chargé qu'à l'ouverture d'un schéma.
+- **Galerie.** En développement seulement : `npm --prefix clients/studio run dev`, puis `/galerie.html`. Elle montre chaque composant et chaque gabarit avec des données fictives, et sert aux contrôles d'accessibilité.
+
+Fait au lot S2, les objets gérés (page « Objets gérés », fiches d'un objet, d'une liste de valeurs et du module) :
+
+- **Schéma.** Un module à la fois : ses objets, leurs relations, et en gris ceux des autres modules (case « Autres modules »). Un bloc montre quatre attributs au plus, tous quand il est choisi. On crée un objet en double-cliquant le fond ou par « Créer un objet », une relation en tirant un trait d'un bloc à l'autre ; lâché dans le vide, il crée l'objet puis la relation. Sur téléphone, le schéma se lit seulement.
+- **Liste.** Tout s'y fait aussi, au clavier et au doigt. Le choix « Schéma | Liste » est retenu par personne.
+- **Fiche.** Attributs, relations, cycle de vie, règles, qui y a droit, utilisé par, réglages, toujours dans cet ordre. Une valeur se modifie sur place ; un attribut ou une relation s'ouvre dans le panneau de droite.
+- **Relier à un objet d'un autre module.** Le studio dit ce qui manque (dépendance, export) et prépare le tout en une proposition à relire.
+- **API.** `GET /api/modele/schema?vue=objets&module=<nom>` : `{ empreinte, noeuds, liens }`, calculé par `src/studio/graphes.js`, sans position. Sur `guichet-epreuve`, la page affiche son schéma en 0,5 à 0,6 s, rechargement compris.
+
+![Le schéma des objets](captures/refonte-studio/s2-schema.png)
+![Un objet choisi dans le schéma](captures/refonte-studio/s2-schema-panneau.png)
+![La fiche d'un objet](captures/refonte-studio/s2-fiche.png)
+
+Fait au lot S3, les cycles de vie et les circuits d'approbation :
+
+- **Schéma d'un cycle.** Ses états et ses transitions ; double trait pour un état final, pointillé pour ce que fait le système. On ajoute un état en double-cliquant le fond, une transition en tirant un trait d'un état à l'autre. Un état qu'on n'atteint jamais ou dont on ne sort pas porte un avertissement.
+- **Fiche d'un cycle.** Transitions, états, circuits (chacun avec son schéma : qui approuve, à quelle condition, sous quel délai, où mène un refus), qui y a droit, utilisé par, réglages. Transition, état, circuit et étape s'ouvrent dans le panneau de droite et ont leur adresse (`?etat=<code>`, `?circuit=<nom>`, `?circuit=<nom>&etape=<rang>`).
+- **Créer un cycle.** L'objet, ses états (existants ou nouveaux), un premier bouton et sa fonctionnalité, en une seule saisie ; la capacité ou la dépendance qui manque est ajoutée avec.
+
+![Le schéma d'un cycle](captures/refonte-studio/s3-schema.png)
+![Une transition choisie dans le schéma](captures/refonte-studio/s3-schema-panneau.png)
+![Les circuits d'un cycle](captures/refonte-studio/s3-circuits.png)
+
+Fait au lot S4, les écrans, les fonctionnalités et les règles :
+
+- **Parcours des écrans.** Les écrans d'un module et ce qui mène de l'un à l'autre : un bouton, une ligne d'une liste. Un bloc dit comment on y arrive (menu, « Mes tâches », notification). Tirer un trait d'un écran à l'autre y met un bouton qui l'ouvre.
+- **Fiche d'un écran.** Le rendu pour une personne du jeu d'essai et le plan côte à côte : choisir un composant dans l'un le montre dans l'autre, son onglet ouvert. Dessous, les réglages du composant choisi ; plus bas, le parcours, qui y a droit, l'en-tête de fiche. Une ligne du plan se déplace à la souris ou par Alt et les flèches. À l'ajout d'un champ, ceux que l'écran ne montre pas encore viennent d'abord ; s'il n'en manque qu'un, il est déjà choisi.
+- **Rendu isolé.** Le HTML de `src/studio/wf-statique.js` dans une fenêtre où aucun script ne tourne ; l'essai du vrai client et pourquoi il n'est pas retenu : [`refonte-studio-defar.md`](refonte-studio-defar.md), section 6.1. Quand le modèle a une erreur, l'écran se montre sans données et le dit.
+- **Créer un écran.** L'objet, la forme, ce qu'il montre, qui l'ouvre et d'où, sur une page, l'écran rendu à côté ; rien n'est écrit avant « Créer ».
+- **Fonctionnalités.** La fiche réunit ses écrans, son cycle de vie, ses règles, ses entrées de menu, ses rôles et ses scénarios, et dit ce qui lui manque pour servir.
+- **Règles.** Une condition s'écrit en une phrase (un champ, une comparaison, une valeur), depuis la fonctionnalité ou à côté de la condition où elle sert ; elle y est alors choisie. Une expression de l'assistant se lit, sans se modifier.
+
+![Le parcours des écrans](captures/refonte-studio/s4-parcours.png)
+![Un écran et son plan](captures/refonte-studio/s4-ecran.png)
+![Créer un écran](captures/refonte-studio/s4-creation.png)
+![Une fonctionnalité](captures/refonte-studio/s4-fonctionnalite.png)
+
+Fait au lot S5, les droits et le cadre du modèle :
+
+- **Droits.** La matrice reste un tableau : on coche pour ouvrir une fonctionnalité, une case d'accès s'ouvre dans le panneau de droite (opérations, fiches visibles, champs masqués, portée). La case dit en mots ce qu'elle donne : « Modifie », « Consulte », « une partie des fiches ». Un accès et une ouverture ont leur adresse (`?objet=<objet>`, `?ouvre=<module>:<fonctionnalité>`).
+- **Fiche d'un rôle.** Ce qu'il permet, ses accès, sa portée par structure, qui le porte ; ce qui ne peut pas s'appliquer est dit (« Non : ce rôle ne vaut que pour une partie des structures »).
+- **Expliquer un droit.** Une personne, une action, un objet, un enregistrement ; la réponse, puis le raisonnement étape par étape. S'ouvre aussi du menu « Actions » d'un objet. Rien ne s'y modifie.
+- **Structures.** L'arbre du jeu d'essai, en schéma ou en liste, avec les personnes et les rôles réservés. En lecture seule.
+- **Application.** Modules, menu, connexion, apparence et capacités sur une seule page, ouverte du menu du projet.
+- **Utilisé par.** En liste, ou en schéma d'impact : l'élément au milieu, ce qui en dépend autour, par sorte. Le schéma se dessine de ce que la fiche porte déjà ; il n'a pas de route à lui.
+
+![La matrice des droits d'un module](captures/refonte-studio/s5-droits.png)
+![Expliquer un droit](captures/refonte-studio/s5-explication.png)
+![Le schéma d'impact d'un objet](captures/refonte-studio/s5-impact.png)
+![L'arbre des structures](captures/refonte-studio/s5-structures.png)
+![La page Application](captures/refonte-studio/s5-application.png)
+
+Fait au lot S6, ce qui se fait tout seul, les documents et les reprises :
+
+- **Automatismes.** Un schéma de gauche à droite : ce qui arrive (transition, traitement planifié), l'événement, ce qui se fait alors (message, écriture, appel), et la suite d'un appel réussi ou échoué. Tirer un trait depuis un événement lui ajoute une réaction. La liste range traitements planifiés, services externes, numéros et réactions ; chaque fiche se lit « Quand… alors… ». Un événement a son adresse (`#/modele/automatismes/<module>/@evenement/<nom>`).
+- **Documents.** Un tableau : le champ du gabarit, ce qu'il montre, ce que cela donne à l'aperçu, pour un scénario et une personne choisis. Un champ à lier passe en tête. On dépose un gabarit, on répète des lignes, on produit le document à une transition, on approuve le rendu sur la même page.
+- **Reprises de données.** Un tableau : la colonne du fichier, ses valeurs d'essai, ce qu'elle remplit ; le format et la traduction des valeurs s'ouvrent sous la colonne. Le compte rendu du contrôle à blanc suit le fichier d'essai choisi. Le vrai fichier n'entre jamais dans le studio.
+
+![La chaîne des automatismes](captures/refonte-studio/s6-chaine.png)
+![Un document et son aperçu](captures/refonte-studio/s6-document.png)
+![Une reprise et ses valeurs d'essai](captures/refonte-studio/s6-reprise.png)
+![Un document sur téléphone, en sombre](captures/refonte-studio/s6-document-telephone-sombre.png)
+
+Fait au lot S7, vérifier que l'application fait ce qu'on voulait :
+
+- **Besoin.** Chaque exigence dit d'un mot où elle en est ; ce qui n'est pas couvert ou échoue vient en tête, ouvert. On la relie à un élément ou à un scénario depuis une fenêtre de recherche. Les hypothèses se tranchent à la suite, au clavier (C, R, flèches).
+- **Scénarios.** Le trajet du dossier est dessiné sur son cycle de vie, avec le numéro de l'étape et, après un passage, l'étape en échec. Les étapes se lisent en phrases, avec l'attendu et le constaté ; un constat devient une attente d'un clic. On écrit, déplace, retire une étape sur place.
+- **Ce qu'aucun scénario ne vérifie.** Une transition jamais franchie porte « non vérifiée » sur le cycle, sur la fiche de sa transition et en tête des scénarios, avec « Écrire son scénario ». Un geste refusé ne compte pas ; une transition du système non plus. `GET /api/scenarios` le calcule (`franchit`, `nonVerifiees`).
+- **Jeu d'essai.** Les personnes et leurs rôles, la date de l'essai, puis les enregistrements par objet, avec leurs lignes et leur usage.
+- **Anomalies.** Par gravité, avec des filtres gardés dans l'adresse ; chacune ouvre l'élément en cause.
+
+![Les exigences et leur état](captures/refonte-studio/s7-besoin.png)
+![Un scénario et le trajet du dossier](captures/refonte-studio/s7-scenario.png)
+![Le jeu d'essai](captures/refonte-studio/s7-essai.png)
+![Le besoin sur téléphone, en sombre](captures/refonte-studio/s7-besoin-telephone-sombre.png)
+
+Fait au lot S8, changer sans rien perdre des gardes :
+
+- **Revue.** Les changements et les choix à gauche, l'effet à droite, la décision en bas. Rien n'est choisi d'avance ; « Ajouter au brouillon » attend que tout soit tranché ; « Tout garder » ne touche pas ce qui est à regarder de près ; la version acceptée est celle qui est à l'écran, et une proposition périmée ne peut qu'être recalculée. Les lignes qu'un recalcul change perdent leur choix, les autres le gardent.
+- **Effet d'un changement.** « À l'écran » d'abord (la personne choisie, les écrans modifiés, puis ceux touchés indirectement), « Schémas » (le cycle de vie et les objets touchés : ce qui change, avant, après), « Scénarios » (ce qui ne passe plus, et le choix qui en est la cause), « Données » dans la relecture d'un brouillon quand une version est en service, « Détail ». Au-delà de 40 blocs, le détail remplace le schéma.
+- **Assistant.** En page, ou à côté de la page ouverte avec l'élément pour cible (menu « Actions », ou la recherche). Ce qu'on lui écrit est gardé quand on ouvre autre chose. Il est absent quand le studio en ligne ne l'offre pas.
+- **Mon agent** (lot D). « Demander à mon agent » copie une demande avec le projet et l'adresse de l'élément ; sans agent, le lien mène à « Agents connectés ». Sa proposition arrive seule dans « Changements », avec « Proposée par Awa (avec Claude) ». `GET /studio/projets/<id>` dit où en est l'agent de la personne (`agent`).
+- **Brouillon, publication, versions.** Étapes et retours en arrière, saisies annulées une à une, relecture de la différence entière, publication avec sa phrase, versions comparées et reprises.
+- **Mots.** Les résumés calculés disent « objet » et « cycle de vie » à l'écran ; le texte enregistré ne change pas, les propositions s'y comparent au rejeu.
+
+![Une proposition à relire](captures/refonte-studio/s8-revue.png)
+![Le cycle de vie avant et après](captures/refonte-studio/s8-revue-schema.png)
+![L'assistant](captures/refonte-studio/s8-assistant.png)
+![Une revue sur téléphone, en sombre](captures/refonte-studio/s8-revue-telephone-sombre.png)
+
+Fait au lot S9, l'accueil et la livraison ; toutes les pages sont refaites :
+
+- **Accueil.** Une seule prochaine étape, avec sa raison et son bouton : ce qui manque à un projet neuf, une anomalie, un scénario rouge, une proposition, un brouillon, puis le bon. Un lecteur lit l'état, sans bouton d'écriture. La carte du projet montre les modules et ce qui les relie, en liste sur téléphone. Les changements récents nomment leur auteur, agents compris.
+- **Bon de livraison.** Le verdict et les réserves en tête, puis les vérifications une à une ; on signe, ou on exporte. Un changement périme le bon, qui ne se signe plus.
+- **Mise en service.** Une frise dit où en est la version ; les décisions sur les données se prennent ligne à ligne. Dans le Studio Web, la fabrication, le bon et le téléchargement sont sur la même page.
+- **Membres.** Chacun et son droit, modifiable par un responsable.
+- **Cadre.** Le menu se replie (Ctrl+\), la recherche se restreint à une sorte (« Voir les 14 »). Ce qui s'écrivait quand une autre personne reprend la main est gardé en tête de page, même si le champ n'avait pas été quitté.
+
+Les 197 gestes de l'ancienne page ont leur équivalent ([table de parité](design/refonte-studio/parite.md)), et [les cinq parcours](design/refonte-studio/mesures-depart.md) sont remesurés.
+
+![L'accueil](captures/refonte-studio/s9-accueil.png)
+![Le bon de livraison](captures/refonte-studio/s9-bon.png)
+![La mise en service](captures/refonte-studio/s9-mise-en-service.png)
+![L'accueil sur téléphone, en sombre](captures/refonte-studio/s9-accueil-telephone-sombre.png)
+
+Fait au lot S11 :
+
+- **Besoin couvert.** La page « Besoin » a deux présentations. En schéma, chaque exigence se lit entre ce qui la réalise, à gauche, et ce qui la vérifie, à droite ; l'exigence choisie s'ouvre dessous, avec les gestes de la liste, et un trait tiré d'un bloc à l'autre les relie. Au-delà de quarante blocs, seuls les voisins de l'exigence choisie sont dessinés, avec les autres exigences qu'ils servent (`clients/studio/src/vues/besoin/dessin.ts`).
+
+Captures : `node scripts/capturer-studio.mjs` (`captures/studio/`). Celles des lots, dans `captures/refonte-studio/`, sont datées.
+
+Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
+
+## Comment le studio s'est construit
+
+Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.
 
 **Première page du studio** (5 décembre 2026) : prototype du parcours 5, branché sur la bibliothèque d'édition et sur l'assistant ([`assistant.md`](assistant.md)).
 
@@ -339,8 +468,6 @@ lance un serveur local (`bin/studio.js`, `src/studio/`, `node:http` sans framewo
 
 **Tests** : `tests/studio.test.js` (API sur une copie de `gestion-salles`, registre partagé avec une session de l'assistant, et un test Playwright qui ouvre la page et accepte une sélection, ignoré sans Playwright ou sans copie locale de wf). Captures : `node scripts/capturer-studio.mjs` → [`captures/studio/`](captures/studio/) (tableau de bord, revue d'une proposition, après acceptation).
 
-![Revue d'une proposition](captures/studio/2-revue-proposition.png)
-
 **Conversation, brouillons, vues métier, besoin** (6 décembre 2026). Le studio prend en charge la boucle entière du parcours 5 sans client MCP séparé.
 
 ```
@@ -353,8 +480,6 @@ npm run studio -- <projet> [--catalogue …] [--moteur claude-code|api|simule] [
 | Revue d'une proposition | En plus des lignes : **« Ce que le changement donne »**, la fiche de chaque entité touchée (champs, type, obligatoire, badge Ajouté / Modifié / Supprimé avec le détail) et le **diagramme d'états** de chaque cycle de vie touché, après puis avant, avec les marques de wf-flow 0.8.0 (`+État` nouveau, `!État` final, `*État` touché, `~>` transition ajoutée, `=>` transition modifiée) ; chaque **écran** touché rendu en composants wf, après et avant, composants marqués ; les **droits** touchés (rôles × fonctionnalités, rôles × entité), cases changées marquées (voir plus bas). Deux boutons : « Accepter dans un brouillon » (par défaut) et « Accepter dans le projet » ; un seul, « Accepter dans le brouillon bN », quand un brouillon est ouvert |
 | Brouillon (`#/brouillon`) | Brouillon ouvert : validation, changements par rapport au projet (résumés de la plateforme), propositions acceptées dedans, « Essayer l'application », « Voir les maquettes », « Jouer les scénarios » (tous portent sur le brouillon), « Publier dans le projet », « Abandonner » (avec motif) ; historique des brouillons publiés ou abandonnés |
 | Besoin et hypothèses (`#/besoin`) | Énoncé de `requirements.json` ; exigences avec les éléments qui les réalisent (en termes du modèle) et la **couverture** : scénarios verts ou rouges sur le moteur de référence, verdict couverte / en échec / non couverte / non jouée (calcul partagé avec le bon de livraison, `src/tracabilite.js`), en une **ligne de traçabilité** par exigence ; hypothèses avec leur statut, « Confirmer » / « Rejeter » (motif facultatif) ; tous les scénarios, **y compris ceux tenus à l'écart** de l'IA, à jouer d'un coup ou un par un. Les résultats restent valables tant que le modèle ne change pas (décider d'une hypothèse ne les rend pas caducs) |
-
-![Conversation avec le moteur claude-code](captures/studio/8-conversation-claude-code.png)
 
 **Moteurs d'IA** (`src/assistant/moteurs/`, détail dans [`assistant.md`](assistant.md#moteurs)) : `claude-code` (défaut ; `claude -p` avec le serveur MCP de defar et lui seul), `api` (API Messages d'Anthropic par `fetch`, clé dans `ANTHROPIC_API_KEY`, indisponible sans elle), `simule` (script, pour les tests et les démonstrations). Choix par `--moteur`, sinon `DEFAR_MOTEUR`. Limites par conversation : durée (`--duree-max`, 900 s), coût (`--cout-max`, 3 USD, passé aussi au moteur), une conversation à la fois (409 sinon) ; arrêt par l'analyste. Chaque conversation est tracée dans `<projet>/.defar/conversations/<id>.json` (`defar-conversation/1` : demande, moteur, cible, événements, réponse, questions, coût, tours, propositions, statut `terminée`, `arrêtée` ou `échouée`).
 
@@ -373,16 +498,12 @@ npm run studio -- <projet> [--catalogue …] [--moteur claude-code|api|simule] [
 
 À la publication, seules les propositions des étapes actives sont notées publiées ; la fiche archivée garde toutes les étapes.
 
-![Étapes d'un brouillon après un retour à l'étape 1](captures/studio/9-brouillon-etapes.png)
-
 **Vues métier des écrans et des droits** (6 décembre 2026). La revue d'une proposition montre, sous les fiches d'entité et les cycles de vie, deux nouvelles vues, calculées par la plateforme à partir des fichiers avant et après (`vuesMetier` dans `src/studio/vues.js`), jamais fournies par l'IA. Une proposition qui ne touche ni écran ni droit n'en montre aucune.
 
 - **Écran** (`src/studio/vues-ecrans.js`) : pour chaque fichier d'écran ajouté, retiré ou modifié, une carte avec l'écran **rendu en composants wf** dans un cadre `wf-device`, « Après le changement » et « Avant » au choix (`wf-states`). L'écran est rendu **tel qu'écrit**, sans moteur ni jeu d'essai, et même si le modèle est invalide : un `field` devient le composant de saisie que le domaine de la même version implique (libellé, obligatoire, lecture seule, type de saisie, liste de valeurs pour une énumération, liste pour une relation, interrupteur pour un booléen, aide) ; les colonnes d'un tableau prennent les libellés de leurs `bind` (à travers les relations, y compris vers un module du catalogue), ou de `group`/`measure` pour un agrégat ; tableaux, listes et graphiques montrent les rangées fictives de wf ; les attributs de la plateforme (`bind`, `transition`, `roles`, `when`…) disparaissent. Chaque composant **ajouté**, **modifié**, **déplacé** ou **retiré** (ce dernier dans la version « Avant ») est entouré d'une pastille numérotée (`wf-marker`, cadre vert, orange, bleu ou rouge en pointillés) que détaille la liste « Ce qui change dans l'écran » (`wf-specs`, résumés de la comparaison). L'appariement des composants est celui des résumés (`marquesEcran` dans `src/comparaison.js`) ; un texte modifié directement dans le contenu de l'écran, hors de tout composant, figure dans la liste sans pastille. Un onglet qui contient un changement est ouvert ; une fenêtre fermée (`modal`/`drawer` `closed`) est montrée comme une carte (qui ne garde que ses propres attributs).
 - **Droits** (`src/studio/vues-droits.js`) : pour chaque module dont `roles.json` ou la liste des fonctionnalités change, la **matrice rôles × fonctionnalités** (case accordée ou retirée marquée, rôle ou fonctionnalité ajouté ou retiré signalé), puis, pour chaque entité dont les droits d'au moins un rôle changent, un tableau **rôle × entité** : accès (lecture, écriture, aucun), opérations permises (création, modification, suppression), données visibles (filtre de rôle : sa description, sinon la règle et ses paramètres), attributs masqués (`none`), autres exceptions. Les cases changées sont marquées « modifié » et rappellent la valeur d'avant ; un rôle retiré apparaît barré. La comparaison porte sur ce que les droits veulent dire, pas sur leur écriture : forme courte (`"read"`) ou longue (`{ "access": "read" }`), clés dans un autre ordre, rien n'est marqué.
 
 **Sûreté du rendu** : le texte du modèle (écrit par l'analyste ou proposé par l'IA) n'entre jamais tel quel dans la page. Le HTML de l'écran est produit côté serveur par le sérialiseur des maquettes (`src/maquettes/html.js`) : chaînes échappées, seuls les composants et attributs du registre wf sont gardés (un composant inconnu devient un `wf-placeholder`), sans lien (`href`, et les entrées « Libellé@lien » d'un attribut de liste écrit en chaîne, `items`, `options`, `columns`, `steps`, `series`, sont neutralisées en « \@ »), style, identifiant, `opens` ni attribut d'événement. Les vues ne lisent que les fichiers des modules (domaine, workflows, écrans, rôles, descripteurs), jamais le jeu d'essai ni ses scénarios : les scénarios tenus à l'écart n'y apparaissent pas. Elles ne sont pas exposées à l'assistant.
-
-![Vues « écran » et « droits » d'une proposition](captures/studio/10-vues-ecran-droits.png)
 
 **Flux poussé** (6 décembre 2026). La page n'interroge plus le serveur : elle ouvre un flux **Server-Sent Events** (`GET /api/flux`, `text/event-stream`, `src/studio/flux.js`) et se met à jour sur événement. Au repos, elle ne fait plus aucun appel.
 
@@ -491,20 +612,6 @@ Les événements de la conversation viennent du gestionnaire des conversations (
 
 **Relecture de l'écart au design** (7 décembre 2026) : dix-huit défauts établis, chacun reproduit par un test qui échouait avant sa correction. Page de revue et IA : une anomalie qui cite un scénario tenu à l'écart (par exemple celle de `requirements.json` quand un tel scénario est supprimé) est masquée, d'après les identifiants et libellés des deux espaces (`masquerAnomalies(anomalies, espace, autres)` de `src/assistant/scenarios.js`) ; conversation qui ne s'attribue que ses propositions ; intégrité de wf et politique de contenu ; retours plafonnés à 50 ; traçabilité en nombres, détail nommé et liste tronquée ; « Proposer un changement » entier à 390 px et zones défilantes au clavier ; contraste de la ligne active ; aide et état vide selon le mode ; focus rendu ; légendes ; aperçus inertes ; nom court du brouillon ; titres hiérarchisés ; repli de `ecransTouches` sur la fonctionnalité qualifiée par le module (`src/studio/apercu.js`). Tests : `tests/studio-revue.test.js` (suppression d'un scénario tenu à l'écart cité par une exigence de `conges` : aucun identifiant ni libellé dans la page ; plafond ; retour après décision ; focus), `tests/studio-conversation.test.js` (proposition faite à côté pendant une conversation Discuter, puis Proposer : non attribuée ; `--conversation c1` passé au serveur MCP), `tests/studio-cdn.test.js` et `tests/maquettes.test.js` (intégrité, politique, faux CDN), `tests/studio-interface.test.js` (empreintes du registre, paires de contraste, `ligneTracabilite`, `listeExigences`, `saisieAssistant`), `tests/brouillon.test.js` (`nomCourt`), `tests/studio-pages.test.js` et `tests/studio-modele.test.js` (Playwright : page Besoin, aide et état vide selon le mode, boutons dans leur carte et zones défilantes à 390 px, contraste calculé dans les deux thèmes, focus sur le titre de l'écran choisi, légende, titres, aperçus inertes, repli de `ecransTouches`). Captures 2, 3, 5 à 7, 9, 10, 12, 15, 16, 19 à 22 refaites, et 13 (thème sombre) refaite avec le bouton « Demander une revue ».
 
-![Revue d'une proposition : lignes à trancher et ce que verra l'utilisateur](captures/studio/2-revue-proposition.png)
-
-![Ce que verra l'utilisateur, vu par un persona du jeu d'essai](captures/studio/12-ce-que-verra-l-utilisateur.png)
-
-![Menu latéral replié](captures/studio/11-menu-replie.png)
-
-![Revue demandée : encart, retour du relecteur](captures/studio/21-revue-demandee.png)
-
-![Page de revue exportée, lue sans JavaScript](captures/studio/22-page-de-revue.png)
-
-![Assistant en mode Discuter : une question, une réponse, aucune proposition](captures/studio/19-assistant-discuter.png)
-
-![« Proposer un changement » : l'assistant avec sa cible](captures/studio/18-proposer-un-changement.png)
-
 ### Studio à l'échelle (chantier 14)
 
 **Réalisé le 9 décembre 2026, en neuf étapes** ([`conception-studio-echelle.md`](conception-studio-echelle.md), validée le même jour : quinze décisions, forme 8a des droits, aucun rattachement simulé). Le studio garde ses vues et ses gestes ; il ne dessine plus, ne transfère plus et ne recalcule plus tout le modèle, si bien que ce qu'il montre sur `gestion-salles` reste vrai sur un projet de la taille de `examples/guichet-epreuve` (7 modules, 45 entités, 69 écrans, 30 cycles de vie, 12 rôles applicatifs, 126 scénarios). Le détail de chaque étape, ses mesures et ses écarts de réalisation sont dans les notes de réalisation de la conception ; ce qui suit dit ce qui est en place.
@@ -537,14 +644,6 @@ Les événements de la conversation viennent du gestionnaire des conversations (
 | Contexte du parcours de référence de l'assistant | 154 Ko | 89 Ko | ≤ 108 Ko |
 
 **Limites du chantier.** Le redessin poussé (530-620 ms) et les scénarios joués depuis le studio (1,3-1,8 s) restent au-delà de leur cible, sous leur plafond ; l'entrée dans « Objets gérés » (120-160 ms) est à surveiller. Les plafonds sont à revoir après une semaine de passages en CI. La recherche ne regroupe pas les champs homonymes de plusieurs objets. La relecture d'un brouillon n'a pas de cible (5 040 px pour 44 changements, liste non repliée ; *cible et repli faits au chantier 13* : 1 423 nœuds et 4 148 px pour 150 changements, liste repliée par module puis par élément). L'aperçu des écrans indirects est calculé avec l'aperçu de la revue et seulement inséré au dépli, sans route par écran. « Utilisé par » est le même pour l'assistant que pour le studio, ce qui alourdit la fiche d'une entité très citée (`DemandeAchat` de `suivi-achats`). Le menu de `app.json` n'est pas dans l'index « où est utilisé ». Paramètres, rôles applicatifs et entités du catalogue n'ont pas de « Proposer un changement ». La sérialisation des écritures avec un serveur MCP lancé à part, les surfaces de saisie et le recalcul d'une proposition périmée vont au chantier 13 (*faits le 14 décembre 2026, avec « Proposer un changement » sur les paramètres, les rôles applicatifs et les entités du catalogue*) ; la vue du bon de livraison dans le studio, au rang 10 ; le diagramme global des relations n'est pas fait (relations entrantes et sortantes sur la fiche d'une entité).
-
-![Objets gérés : colonne groupée par module, fiche de « Demande de niveau d'accès »](captures/studio/14-modele-objets.png)
-
-![Cycles de vie : cycle d'une demande de niveau d'accès, transition « Valider » choisie](captures/studio/15-modele-cycles.png)
-
-![Écrans : écran rendu pour un persona, étiquette « Réservé à » et composants masqués](captures/studio/16-modele-ecrans.png)
-
-![Droits : matrice des rôles applicatifs, module Accès déplié](captures/studio/17-modele-droits.png)
 
 ### Édition directe (chantier 13)
 
@@ -580,12 +679,6 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 | Publication interrompue | projet à moitié écrit | 0 état incohérent | 0 |
 
 **Limites du chantier.** Les temps les plus serrés passent parfois leur cible, loin de leur plafond : la saisie sur une fiche d'objet (353 ms sur un passage), la première saisie à froid (455 ms), la liste des propositions (29,8 ms) ; le redessin poussé d'une autre page reste à 537-680 ms (cible 500 du chantier 14). Il n'y a pas de surface pour les automatismes : les opérations des types (`job`, `service`) restent à l'assistant, leurs paramètres étant des objets (périodicité, appel) qu'aucun formulaire ne dit encore. Aucune surface non plus pour le projet et les modules eux-mêmes (hors version d'un module du catalogue), les capacités, le cloisonnement d'une entité, la création d'un écran, le menu de l'application, les événements et abonnements, le jeu d'essai et les scénarios : l'assistant les propose. Les formules restent hors champ (question 2) ; une expression plus riche qu'une phrase guidée reste en lecture. Le diagramme d'états reste en lecture. Un seul analyste à la fois : le verrou sérialise les écritures, il ne fait pas travailler deux analystes sur le même brouillon.
-
-![Saisie directe sur la fiche d'un objet : description enregistrée dans le brouillon, attribut en cours d'ajout](captures/studio/23-saisie-fiche-objet.png)
-
-![Confirmation d'une suppression : « Utilisé par » chiffré, références qui resteront à corriger, ce que l'assistant devra corriger](captures/studio/24-confirmation-suppression.png)
-
-![Brouillon : étape « Saisies directes » et son journal, « Annuler la dernière saisie »](captures/studio/25-brouillon-saisies.png)
 
 ### Documents (chantier 2, étape 7)
 
@@ -794,130 +887,6 @@ Tous les écrans ont été relus sur cinq projets, à 1 440 et 390 px, pour leur
 | Un projet du Studio Web ne se renommait pas | Page **Membres**, « Nom du projet » (responsable seulement) |
 
 **Reste recommandé, non fait :** un schéma des relations entre objets ; créer des objets à partir d'un tableur ; renommer l'application elle-même (il y faut une opération typée) ; « entité » dans les résumés des changements (le texte sert au rejeu des propositions en attente) ; fabriquer et télécharger l'application depuis le Studio Web.
-
-## Nouveau studio (refonte, DA-40)
-
-Conception et lots : [`refonte-studio-defar.md`](refonte-studio-defar.md). Le client du studio (`clients/studio/`, React et TypeScript) s'ouvre à `/` dans le studio local et à `/p/<projet>/` dans le Studio Web. L'ancien reste à un clic le temps d'un lot, à la même adresse suivie de `?ancien=1` ; les adresses `nouveau/` d'avant la bascule mènent au même endroit. `DEFAR_STUDIO_ANCIEN=1` force l'ancien, pour ses propres tests.
-
-Fait au lot S1, le socle, sans page refaite :
-
-- **Construire.** `npm run studio` le construit quand il manque ou que ses sources ont changé ; si ses bibliothèques ne sont pas installées, il écrit la commande à lancer (`npm --prefix clients/studio ci`) et l'ancien studio sert. L'image du Studio Web le construit elle-même.
-- **Servir.** `src/studio/nouveau.js` ne sert que les fichiers listés par la construction ; tout vient du studio, aucun script d'ailleurs ni en ligne.
-- **Composants.** `src/atelier/` : boutons, menus, tableaux, champs à étiquettes, états vides, et `saisie.tsx` : une propriété se modifie sur place et part à la sortie du champ, une suppression dit d'abord ses conséquences, l'état « Enregistré dans le brouillon · Annuler » est toujours au même endroit. Les couleurs viennent de `docs/design/systeme-atelier/tokens.json` (`npm run jetons`, comparées par un test).
-- **Gabarits.** `src/gabarits/` : liste et fiche, page, décision, schéma. **Cadre** : `src/cadre/` (menu en quatre verbes, recherche `/` ou Ctrl+K, panneau de détail, avis, main du Studio Web).
-- **Schéma.** `src/schema/` : un seul composant pour tous les schémas, disposition calculée (même modèle, même dessin), clavier, image PNG ou SVG ; React Flow n'est chargé qu'à l'ouverture d'un schéma.
-- **Galerie.** En développement seulement : `npm --prefix clients/studio run dev`, puis `/galerie.html`. Elle montre chaque composant et chaque gabarit avec des données fictives, et sert aux contrôles d'accessibilité.
-
-Fait au lot S2, les objets gérés (page « Objets gérés », fiches d'un objet, d'une liste de valeurs et du module) :
-
-- **Schéma.** Un module à la fois : ses objets, leurs relations, et en gris ceux des autres modules (case « Autres modules »). Un bloc montre quatre attributs au plus, tous quand il est choisi. On crée un objet en double-cliquant le fond ou par « Créer un objet », une relation en tirant un trait d'un bloc à l'autre ; lâché dans le vide, il crée l'objet puis la relation. Sur téléphone, le schéma se lit seulement.
-- **Liste.** Tout s'y fait aussi, au clavier et au doigt. Le choix « Schéma | Liste » est retenu par personne.
-- **Fiche.** Attributs, relations, cycle de vie, règles, qui y a droit, utilisé par, réglages, toujours dans cet ordre. Une valeur se modifie sur place ; un attribut ou une relation s'ouvre dans le panneau de droite.
-- **Relier à un objet d'un autre module.** Le studio dit ce qui manque (dépendance, export) et prépare le tout en une proposition à relire.
-- **API.** `GET /api/modele/schema?vue=objets&module=<nom>` : `{ empreinte, noeuds, liens }`, calculé par `src/studio/graphes.js`, sans position. Sur `guichet-epreuve`, la page affiche son schéma en 0,5 à 0,6 s, rechargement compris.
-
-![Le schéma des objets](captures/refonte-studio/s2-schema.png)
-![Un objet choisi dans le schéma](captures/refonte-studio/s2-schema-panneau.png)
-![La fiche d'un objet](captures/refonte-studio/s2-fiche.png)
-
-Fait au lot S3, les cycles de vie et les circuits d'approbation :
-
-- **Schéma d'un cycle.** Ses états et ses transitions ; double trait pour un état final, pointillé pour ce que fait le système. On ajoute un état en double-cliquant le fond, une transition en tirant un trait d'un état à l'autre. Un état qu'on n'atteint jamais ou dont on ne sort pas porte un avertissement.
-- **Fiche d'un cycle.** Transitions, états, circuits (chacun avec son schéma : qui approuve, à quelle condition, sous quel délai, où mène un refus), qui y a droit, utilisé par, réglages. Transition, état, circuit et étape s'ouvrent dans le panneau de droite et ont leur adresse (`?etat=<code>`, `?circuit=<nom>`, `?circuit=<nom>&etape=<rang>`) ; l'ancien studio ouvre alors le cycle.
-- **Créer un cycle.** L'objet, ses états (existants ou nouveaux), un premier bouton et sa fonctionnalité, en une seule saisie ; la capacité ou la dépendance qui manque est ajoutée avec.
-- **Revenir à l'ancien studio.** « Ouvrir l'ancien studio », au bas du menu, l'ouvre à la même page, une saisie en cours étant d'abord enregistrée ; « Revenir au nouveau studio » fait l'inverse (`src/studio/client/passage.js`). Rien n'est retenu : le projet se rouvre toujours dans le nouveau. Une liste où l'on tape reste ouverte quand la page se redessine sous elle, et la place d'un écran rendu est tenue d'avance.
-
-![Le schéma d'un cycle](captures/refonte-studio/s3-schema.png)
-![Une transition choisie dans le schéma](captures/refonte-studio/s3-schema-panneau.png)
-![Les circuits d'un cycle](captures/refonte-studio/s3-circuits.png)
-
-Fait au lot S4, les écrans, les fonctionnalités et les règles :
-
-- **Parcours des écrans.** Les écrans d'un module et ce qui mène de l'un à l'autre : un bouton, une ligne d'une liste. Un bloc dit comment on y arrive (menu, « Mes tâches », notification). Tirer un trait d'un écran à l'autre y met un bouton qui l'ouvre.
-- **Fiche d'un écran.** Le rendu pour une personne du jeu d'essai et le plan côte à côte : choisir un composant dans l'un le montre dans l'autre, son onglet ouvert. Dessous, les réglages du composant choisi ; plus bas, le parcours, qui y a droit, l'en-tête de fiche. Une ligne du plan se déplace à la souris ou par Alt et les flèches. À l'ajout d'un champ, ceux que l'écran ne montre pas encore viennent d'abord ; s'il n'en manque qu'un, il est déjà choisi.
-- **Rendu isolé.** Le HTML de `src/studio/wf-statique.js` dans une fenêtre où aucun script ne tourne ; l'essai du vrai client et pourquoi il n'est pas retenu : [`refonte-studio-defar.md`](refonte-studio-defar.md), section 6.1. Quand le modèle a une erreur, l'écran se montre sans données et le dit.
-- **Créer un écran.** L'objet, la forme, ce qu'il montre, qui l'ouvre et d'où, sur une page, l'écran rendu à côté ; rien n'est écrit avant « Créer ».
-- **Fonctionnalités.** La fiche réunit ses écrans, son cycle de vie, ses règles, ses entrées de menu, ses rôles et ses scénarios, et dit ce qui lui manque pour servir.
-- **Règles.** Une condition s'écrit en une phrase (un champ, une comparaison, une valeur), depuis la fonctionnalité ou à côté de la condition où elle sert ; elle y est alors choisie. Une expression de l'assistant se lit, sans se modifier.
-
-![Le parcours des écrans](captures/refonte-studio/s4-parcours.png)
-![Un écran et son plan](captures/refonte-studio/s4-ecran.png)
-![Créer un écran](captures/refonte-studio/s4-creation.png)
-![Une fonctionnalité](captures/refonte-studio/s4-fonctionnalite.png)
-
-Fait au lot S5, les droits et le cadre du modèle :
-
-- **Droits.** La matrice reste un tableau : on coche pour ouvrir une fonctionnalité, une case d'accès s'ouvre dans le panneau de droite (opérations, fiches visibles, champs masqués, portée). La case dit en mots ce qu'elle donne : « Modifie », « Consulte », « une partie des fiches ». Un accès et une ouverture ont leur adresse (`?objet=<objet>`, `?ouvre=<module>:<fonctionnalité>`) ; l'ancien studio ouvre alors la fiche du rôle.
-- **Fiche d'un rôle.** Ce qu'il permet, ses accès, sa portée par structure, qui le porte ; ce qui ne peut pas s'appliquer est dit (« Non : ce rôle ne vaut que pour une partie des structures »).
-- **Expliquer un droit.** Une personne, une action, un objet, un enregistrement ; la réponse, puis le raisonnement étape par étape. S'ouvre aussi du menu « Actions » d'un objet. Rien ne s'y modifie.
-- **Structures.** L'arbre du jeu d'essai, en schéma ou en liste, avec les personnes et les rôles réservés. En lecture seule.
-- **Application.** Modules, menu, connexion, apparence et capacités sur une seule page, ouverte du menu du projet.
-- **Utilisé par.** En liste, ou en schéma d'impact : l'élément au milieu, ce qui en dépend autour, par sorte. Le schéma se dessine de ce que la fiche porte déjà ; il n'a pas de route à lui.
-
-![La matrice des droits d'un module](captures/refonte-studio/s5-droits.png)
-![Expliquer un droit](captures/refonte-studio/s5-explication.png)
-![Le schéma d'impact d'un objet](captures/refonte-studio/s5-impact.png)
-![L'arbre des structures](captures/refonte-studio/s5-structures.png)
-![La page Application](captures/refonte-studio/s5-application.png)
-
-Fait au lot S6, ce qui se fait tout seul, les documents et les reprises :
-
-- **Automatismes.** Un schéma de gauche à droite : ce qui arrive (transition, traitement planifié), l'événement, ce qui se fait alors (message, écriture, appel), et la suite d'un appel réussi ou échoué. Tirer un trait depuis un événement lui ajoute une réaction. La liste range traitements planifiés, services externes, numéros et réactions ; chaque fiche se lit « Quand… alors… ». Un événement a son adresse (`#/modele/automatismes/<module>/@evenement/<nom>`).
-- **Documents.** Un tableau : le champ du gabarit, ce qu'il montre, ce que cela donne à l'aperçu, pour un scénario et une personne choisis. Un champ à lier passe en tête. On dépose un gabarit, on répète des lignes, on produit le document à une transition, on approuve le rendu sur la même page.
-- **Reprises de données.** Un tableau : la colonne du fichier, ses valeurs d'essai, ce qu'elle remplit ; le format et la traduction des valeurs s'ouvrent sous la colonne. Le compte rendu du contrôle à blanc suit le fichier d'essai choisi. Le vrai fichier n'entre jamais dans le studio.
-
-![La chaîne des automatismes](captures/refonte-studio/s6-chaine.png)
-![Un document et son aperçu](captures/refonte-studio/s6-document.png)
-![Une reprise et ses valeurs d'essai](captures/refonte-studio/s6-reprise.png)
-![Un document sur téléphone, en sombre](captures/refonte-studio/s6-document-telephone-sombre.png)
-
-Fait au lot S7, vérifier que l'application fait ce qu'on voulait :
-
-- **Besoin.** Chaque exigence dit d'un mot où elle en est ; ce qui n'est pas couvert ou échoue vient en tête, ouvert. On la relie à un élément ou à un scénario depuis une fenêtre de recherche. Les hypothèses se tranchent à la suite, au clavier (C, R, flèches).
-- **Scénarios.** Le trajet du dossier est dessiné sur son cycle de vie, avec le numéro de l'étape et, après un passage, l'étape en échec. Les étapes se lisent en phrases, avec l'attendu et le constaté ; un constat devient une attente d'un clic. On écrit, déplace, retire une étape sur place.
-- **Ce qu'aucun scénario ne vérifie.** Une transition jamais franchie porte « non vérifiée » sur le cycle, sur la fiche de sa transition et en tête des scénarios, avec « Écrire son scénario ». Un geste refusé ne compte pas ; une transition du système non plus. `GET /api/scenarios` le calcule (`franchit`, `nonVerifiees`).
-- **Jeu d'essai.** Les personnes et leurs rôles, la date de l'essai, puis les enregistrements par objet, avec leurs lignes et leur usage.
-- **Anomalies.** Par gravité, avec des filtres gardés dans l'adresse ; chacune ouvre l'élément en cause.
-
-![Les exigences et leur état](captures/refonte-studio/s7-besoin.png)
-![Un scénario et le trajet du dossier](captures/refonte-studio/s7-scenario.png)
-![Le jeu d'essai](captures/refonte-studio/s7-essai.png)
-![Le besoin sur téléphone, en sombre](captures/refonte-studio/s7-besoin-telephone-sombre.png)
-
-Fait au lot S8, changer sans rien perdre des gardes :
-
-- **Revue.** Les changements et les choix à gauche, l'effet à droite, la décision en bas. Rien n'est choisi d'avance ; « Ajouter au brouillon » attend que tout soit tranché ; « Tout garder » ne touche pas ce qui est à regarder de près ; la version acceptée est celle qui est à l'écran, et une proposition périmée ne peut qu'être recalculée. Les lignes qu'un recalcul change perdent leur choix, les autres le gardent.
-- **Effet d'un changement.** « À l'écran » d'abord (la personne choisie, les écrans modifiés, puis ceux touchés indirectement), « Schémas » (le cycle de vie et les objets touchés : ce qui change, avant, après), « Scénarios » (ce qui ne passe plus, et le choix qui en est la cause), « Données » dans la relecture d'un brouillon quand une version est en service, « Détail ». Au-delà de 40 blocs, le détail remplace le schéma.
-- **Assistant.** En page, ou à côté de la page ouverte avec l'élément pour cible (menu « Actions », ou la recherche). Ce qu'on lui écrit est gardé quand on ouvre autre chose. Il est absent quand le studio en ligne ne l'offre pas.
-- **Mon agent** (lot D). « Demander à mon agent » copie une demande avec le projet et l'adresse de l'élément ; sans agent, le lien mène à « Agents connectés ». Sa proposition arrive seule dans « Changements », avec « Proposée par Awa (avec Claude) ». `GET /studio/projets/<id>` dit où en est l'agent de la personne (`agent`).
-- **Brouillon, publication, versions.** Étapes et retours en arrière, saisies annulées une à une, relecture de la différence entière, publication avec sa phrase, versions comparées et reprises.
-- **Mots.** Les résumés calculés disent « objet » et « cycle de vie » à l'écran ; le texte enregistré ne change pas, les propositions s'y comparent au rejeu.
-
-![Une proposition à relire](captures/refonte-studio/s8-revue.png)
-![Le cycle de vie avant et après](captures/refonte-studio/s8-revue-schema.png)
-![L'assistant](captures/refonte-studio/s8-assistant.png)
-![Une revue sur téléphone, en sombre](captures/refonte-studio/s8-revue-telephone-sombre.png)
-
-Fait au lot S9, l'accueil et la livraison ; toutes les pages sont refaites :
-
-- **Accueil.** Une seule prochaine étape, avec sa raison et son bouton : ce qui manque à un projet neuf, une anomalie, un scénario rouge, une proposition, un brouillon, puis le bon. Un lecteur lit l'état, sans bouton d'écriture. La carte du projet montre les modules et ce qui les relie, en liste sur téléphone. Les changements récents nomment leur auteur, agents compris.
-- **Bon de livraison.** Le verdict et les réserves en tête, puis les vérifications une à une ; on signe, ou on exporte. Un changement périme le bon, qui ne se signe plus.
-- **Mise en service.** Une frise dit où en est la version ; les décisions sur les données se prennent ligne à ligne. Dans le Studio Web, la fabrication, le bon et le téléchargement sont sur la même page.
-- **Membres.** Chacun et son droit, modifiable par un responsable.
-- **Cadre.** Le menu se replie (Ctrl+\), la recherche se restreint à une sorte (« Voir les 14 »). Ce qui s'écrivait quand une autre personne reprend la main est gardé en tête de page, même si le champ n'avait pas été quitté.
-
-[La table de parité](design/refonte-studio/parite.md) est entièrement verte, et [les cinq parcours](design/refonte-studio/mesures-depart.md) sont remesurés.
-
-![L'accueil](captures/refonte-studio/s9-accueil.png)
-![Le bon de livraison](captures/refonte-studio/s9-bon.png)
-![La mise en service](captures/refonte-studio/s9-mise-en-service.png)
-![L'accueil sur téléphone, en sombre](captures/refonte-studio/s9-accueil-telephone-sombre.png)
-
-Fait au lot S11 :
-
-- **Besoin couvert.** La page « Besoin » a deux présentations. En schéma, chaque exigence se lit entre ce qui la réalise, à gauche, et ce qui la vérifie, à droite ; l'exigence choisie s'ouvre dessous, avec les gestes de la liste, et un trait tiré d'un bloc à l'autre les relie. Au-delà de quarante blocs, seuls les voisins de l'exigence choisie sont dessinés, avec les autres exigences qu'ils servent (`clients/studio/src/vues/besoin/dessin.ts`).
-
-Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé
 

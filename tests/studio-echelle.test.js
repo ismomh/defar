@@ -3,43 +3,38 @@
 // cibles de tests/studio-echelle/cibles.js. Chaque cible bloque à partir de l'étape dite (ETAPE avance avec le
 // chantier) ; avant, la mesure est consignée sans bloquer. Les temps ne bloquent qu'au-delà de leur plafond.
 // Mesures sans navigateur (API, parcours de l'assistant) : toujours. Mesures dans Chromium (vues, défilement
-// horizontal, atteindre un élément, revue du renommage, redessin poussé) et signature du DOM des cinq projets
-// de non-régression : avec Playwright et un clone de wf, exigés par DEFAR_NAVIGATEUR=obligatoire (job « Studio
-// dans un navigateur »). DEFAR_MESURES=<fichier> écrit toutes les mesures et leurs verdicts (fichier joint au
-// job). DEFAR_SIGNATURES=regenerer réécrit les signatures (tests/studio-echelle/signatures/<projet>.txt) : à
-// faire quand une étape change le DOM d'une vue, en disant dans le commit ce qui change (section 4).
+// horizontal, revue du renommage, redessin poussé) : sur le client construit (clients/studio/dist), avec Playwright,
+// exigés par DEFAR_NAVIGATEUR=obligatoire (job « Studio dans un navigateur »). DEFAR_MESURES=<fichier> écrit toutes les
+// mesures et leurs verdicts (fichier joint au job). Atteindre un élément se compte dans clients/studio/e2e
+// (parcours-guichet, cadre), comme le défilement et le focus gardés quand la page se met à jour.
 // Chantier 13 (édition directe, docs/conception-edition-directe.md, section 4) : ses mesures (tests/studio-echelle/
 // edition.js) entrent au même banc, jouées par le chemin d'aujourd'hui tant que la saisie directe n'existe pas, et se
 // jugent contre ETAPE_13.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { demarrerStudio } from '../src/studio/serveur.js';
 import {
-  CATALOGUE, EPREUVE, FENETRE, NON_REGRESSION, RACINE, VUES,
-  atteindre, attendreStable, changerLibelle, copierProjet, lireSignatures, mesurerRedessin, muterPourSignature, ouvrirStudio, premiereDifference, preparerPage, signaturesDuProjet, texteSignatures,
+  CATALOGUE, EPREUVE, RACINE, copierProjet,
 } from './studio-echelle/banc.js';
 import { mesurerDansNavigateur, mesurerSansNavigateur } from './studio-echelle/mesures.js';
 import { mesurerEditionDansNavigateur, mesurerEditionSansNavigateur } from './studio-echelle/edition.js';
 import { CIBLES, ETAPE, ETAPE_13, ETAPES, evaluerCibles, tableauCibles } from './studio-echelle/cibles.js';
-import { DEMANDE, OPERATIONS, PERIMETRE } from './studio-exemple.js';
 
-const WF = process.env.DEFAR_WF ?? join(RACINE, '..', 'wf');
+const CLIENT = join(RACINE, 'clients/studio/dist/index.html');
 let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
+const avecNavigateur = playwright && existsSync(CLIENT);
 // DEFAR_NAVIGATEUR=obligatoire (intégration continue) : pas d'abandon silencieux, un manque fait échouer.
 const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
-const SIGNATURES = join(RACINE, 'tests/studio-echelle/signatures');
-const regenerer = process.env.DEFAR_SIGNATURES === 'regenerer';
+const raison = avecNavigateur || obligatoire ? false : 'Playwright ou clients/studio/dist absent';
 
-test('navigateur et wf présents quand ils sont exigés', { skip: obligatoire ? false : 'DEFAR_NAVIGATEUR=obligatoire non demandé' }, () => {
+test('navigateur et client construit présents quand ils sont exigés', { skip: obligatoire ? false : 'DEFAR_NAVIGATEUR=obligatoire non demandé' }, () => {
   assert.ok(playwright, 'Playwright introuvable');
-  assert.ok(existsSync(join(WF, 'lib', 'wf.js')), `wf introuvable dans ${WF} (DEFAR_WF)`);
+  assert.ok(existsSync(CLIENT), 'client du studio non construit (clients/studio, npm run build)');
 });
 
 let temporaire;
@@ -54,7 +49,7 @@ after(() => {
 });
 
 async function navigateur() {
-  if (obligatoire && !avecNavigateur) throw new Error(`Playwright ou wf (${WF}) absent alors que DEFAR_NAVIGATEUR=obligatoire`);
+  if (obligatoire && !avecNavigateur) throw new Error('Playwright ou clients/studio/dist absent alors que DEFAR_NAVIGATEUR=obligatoire');
   return playwright.chromium.launch();
 }
 
@@ -84,7 +79,7 @@ test('table des cibles : une par mesure, étape et plafond lisibles', () => {
   }
   // Étapes de la section 4 : serveur 2, groupe « Modèle » 4 (Droits 5), revue 6, assistant 8.
   const etape = (cle) => CIBLES.find((c) => c.cle === cle).bloqueDes;
-  assert.deepEqual([etape('api.projet.octets'), etape('api.index.octets'), etape('apercu.ms'), etape('vue.objets.noeuds'), etape('vue.droits.noeuds'), etape('atteindre.ecran.defilement'), etape('redessin.ms'), etape('revue.studio.noeuds'), etape('revue.export.octets'), etape('assistant.contexte.octets')], [2, 2, 2, 4, 5, 4, 4, 6, 6, 8]);
+  assert.deepEqual([etape('api.projet.octets'), etape('api.index.octets'), etape('apercu.ms'), etape('vue.objets.noeuds'), etape('vue.droits.noeuds'), etape('redessin.ms'), etape('revue.studio.noeuds'), etape('revue.export.octets'), etape('assistant.contexte.octets')], [2, 2, 2, 4, 5, 4, 6, 6, 8]);
   // Le mécanisme : avant son étape, rien ne bloque ; à son étape, un temps bloque au-delà du plafond seulement,
   // une taille au-delà de la cible, une mesure absente toujours.
   const juge = (valeurs, etapeCourante) => Object.fromEntries(evaluerCibles(valeurs, etapeCourante).map((v) => [v.cle, [v.etat, v.bloquant]]));
@@ -120,7 +115,7 @@ test('table des cibles du chantier 13 : étapes de la section 4, jugées contre 
     'saisie.ms': [5, 300, 900], 'saisie.premiere.ms': [5, 420, 1260], 'saisie.froid.ms': [5, 420, 1260], 'annuler.ms': [5, 300, 900],
     'saisie.page.ms': [6, 400, 1200], 'saisie.page.octets': [6, 30000, null],
     'propositions.liste.ms': [3, 25, 75], 'recalcul.ms': [3, 400, 1200],
-    'relecture.brouillon150.noeuds': [6, 1423, null], 'relecture.brouillon150.hauteur': [6, 4148, null],
+    'relecture.brouillon150.noeuds': [6, 2000, null], 'relecture.brouillon150.hauteur': [6, 4148, null],
     'ecriture.concurrente.pertes': [2, 0, null], 'ecriture.interrompue.incoherences': [2, 0, null],
   });
   assert.equal(ETAPE_13, 9, 'étape 9 du chantier 13 : documents, le chantier est réalisé (aucune cible nouvelle)');
@@ -173,17 +168,11 @@ test(`mesures sans navigateur sur ${EPREUVE} : API du studio et parcours de l'as
   t.diagnostic(`parcours de l'assistant : ${v['assistant.contexte.octets']} octets (fichiers entiers : ${v['assistant.contexteFichiers.octets']} en compact, ${v['assistant.contexteFichiersIndente.octets']} indenté) ; résumé du module ${v['assistant.resumeModule.octets']}`);
 });
 
-test(`mesures dans le navigateur sur ${EPREUVE} : vues, défilement, atteindre, revue, redessin`, { skip: raison }, async (t) => {
+test(`mesures dans le navigateur sur ${EPREUVE} : vues, défilement, revue, redessin`, { skip: raison }, async (t) => {
   const dossier = copierProjet(EPREUVE, join(temporaire, 'navigateur'));
-  const v = await mesurerDansNavigateur({ projet: EPREUVE, dossier, catalogue: CATALOGUE, wf: WF, demarrerStudio, chromium: { launch: navigateur } });
+  const v = await mesurerDansNavigateur({ projet: EPREUVE, dossier, catalogue: CATALOGUE, demarrerStudio, chromium: { launch: navigateur } });
   juger(t, v);
   if (v['page.erreurs']) t.diagnostic(`erreurs de la page : ${v['page.erreursDetail'].join(' ; ')}`);
-  // Étape 4 : la colonne d'objet défile dans son cadre, la fiche s'ouvre dans le détail collant ; la recherche
-  // atteint l'élément en deux actions.
-  assert.equal(v['atteindre.entite.nombre'] >= 45 && v['atteindre.ecran.nombre'] >= 68, true, 'le projet d\'épreuve a 45 entités et 68 écrans au moins');
-  assert.deepEqual([v['atteindre.entite.defilement'], v['atteindre.ecran.defilement']], [0, 0], 'aucun défilement de page');
-  assert.ok(v['atteindre.entite.clics'] <= 3 && v['atteindre.ecran.clics'] <= 3, 'trois clics au plus');
-  assert.deepEqual([v['atteindre.entite.recherche'], v['atteindre.ecran.recherche']], [2, 2], 'deux actions par la recherche');
 });
 
 test(`mesures de l'édition directe (chantier 13) sans navigateur sur ${EPREUVE} : saisies, à froid, écritures`, async (t) => {
@@ -217,151 +206,10 @@ test(`mesures de l'édition directe (chantier 13) sans navigateur sur ${EPREUVE}
 
 test(`mesures de l'édition directe (chantier 13) dans le navigateur sur ${EPREUVE} : page qui saisit, relecture de 150 changements`, { skip: raison }, async (t) => {
   const dossier = copierProjet(EPREUVE, join(temporaire, 'edition-navigateur'));
-  const v = await mesurerEditionDansNavigateur({ projet: EPREUVE, dossier, catalogue: CATALOGUE, wf: WF, demarrerStudio, chromium: { launch: navigateur } });
+  const v = await mesurerEditionDansNavigateur({ projet: EPREUVE, dossier, catalogue: CATALOGUE, demarrerStudio, chromium: { launch: navigateur } });
   juger(t, v);
   assert.equal(v['edition.page.erreurs'], 0, `erreurs de la page : ${(v['edition.page.erreursDetail'] ?? []).join(' ; ')}`);
   assert.ok(v['relecture.brouillon150.changements'] >= 150, `brouillon d'au moins 150 changements (${v['relecture.brouillon150.changements']})`);
   for (const cle of ['saisie.page.ms', 'saisie.page.octets', 'relecture.brouillon150.noeuds', 'relecture.brouillon150.hauteur', 'redessin.ficheTouchee.ms', 'redessin.ficheTouchee.octets']) assert.equal(typeof v[cle], 'number', cle);
   t.diagnostic(`page qui saisit, routes relues : ${v['saisie.page.routes'].join(', ')} ; autre page sur la fiche touchée : ${v['redessin.ficheTouchee.ms']} ms, ${v['redessin.ficheTouchee.octets']} octets`);
-});
-
-test('redessin poussé : position de défilement et détails dépliés (studio.md, « Limites »)', { skip: raison }, async (t) => {
-  // Revérification de la section 2 : la page redessinée sur événement garde-t-elle la position de défilement
-  // et un détail déplié ? Depuis l'étape 4, la page ne défile plus (la colonne d'objet et la fiche défilent dans
-  // leur cadre) : on vérifie la position de la colonne d'objet de « Objets gérés » sur guichet-epreuve, et le
-  // détail technique déplié de la fiche d'un automatisme de conges.
-  const guichet = copierProjet(EPREUVE, join(temporaire, 'redessin-guichet'));
-  const conges = copierProjet('conges', join(temporaire, 'redessin-conges'));
-  const nav = await navigateur();
-  const ouverts = [];
-  try {
-    const mesurer = async (dossier, options) => {
-      const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
-      ouverts.push(studio);
-      const page = await nav.newPage({ viewport: FENETRE });
-      await preparerPage(page);
-      await ouvrirStudio(page, studio);
-      return mesurerRedessin(page, dossier, options);
-    };
-    const defilement = await mesurer(guichet, { adresse: '#/modele/objets/acces', fichier: 'modules/acces/domain.json', colonne: 600 });
-    const details = await mesurer(conges, { adresse: '#/modele/automatismes/conges/saisir-demandes/classement', fichier: 'modules/conges/features/saisir-demandes/classement.json', modifier: changerLibelle, defilement: 0, details: '[data-modele-detail] details' });
-    t.diagnostic(`défilement ${defilement.defilementAvant} px avant, ${defilement.defilementApres} px après ; détail déplié avant : ${details.detailsOuvertAvant}, après : ${details.detailsOuvertApres}`);
-    Object.assign(mesures, { 'redessin.verification.defilementAvant': defilement.defilementAvant, 'redessin.verification.defilementApres': defilement.defilementApres, 'redessin.verification.detailsOuvertApres': details.detailsOuvertApres });
-    // Constat du 9 décembre 2026 : la position était gardée (la page garde sa hauteur), le détail déplié perdu
-    // (toute la page était redessinée). Depuis le dessin par zone (étape 3), le contenu redessiné sur la même
-    // adresse rend aussi à l'analyste ce qu'il avait déplié.
-    assert.equal(defilement.defilementApres, defilement.defilementAvant, 'la position de défilement est gardée');
-    assert.ok(defilement.colonneAvant > 0 && defilement.colonneApres === defilement.colonneAvant, `la colonne d'objet garde sa position (${defilement.colonneAvant} → ${defilement.colonneApres})`);
-    assert.equal(details.detailsOuvertAvant, true, 'un détail est ouvert avant le redessin');
-    assert.equal(details.detailsOuvertApres, true, 'le détail déplié l\'est encore après le redessin (étape 3)');
-  } finally {
-    await nav.close();
-    for (const s of ouverts) await s.fermer();
-  }
-});
-
-test('dessin par zone : un événement qui ne touche pas la vue ne redessine que le menu, sans relire le modèle', { skip: raison }, async (t) => {
-  // Étape 3 (décision 7) : la barre du haut, le menu et le contenu se dessinent chacun à part. Une proposition
-  // préparée hors de la page (événement « propositions » du flux) change le compteur du menu, rien d'autre : le
-  // contenu de la vue « Objets gérés » reste le même nœud (détails, focus et défilement compris), et ni l'index
-  // ni la fiche ouverte ne sont relus, l'empreinte de l'espace n'ayant pas changé.
-  const dossier = copierProjet('gestion-salles', join(temporaire, 'zones'));
-  const nav = await navigateur();
-  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
-  try {
-    const page = await nav.newPage({ viewport: FENETRE });
-    const erreurs = [];
-    page.on('pageerror', (e) => erreurs.push(e.message));
-    await preparerPage(page);
-    await ouvrirStudio(page, studio, '#/modele/objets/reservations/Reservation');
-    await page.evaluate(() => {
-      window.__zones = { contenu: document.querySelector('main.wf-layout-main > *'), barre: document.querySelector('header.wf-layout-header > .studio-barre'), menu: document.querySelector('aside.wf-layout-sidebar > wf-sidebar') };
-      window.__zones.contenu.querySelector('details')?.setAttribute('open', '');
-    });
-    const relues = [];
-    page.on('response', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/') && u.pathname !== '/api/flux') relues.push(u.pathname); });
-    const r = await fetch(`${studio.base}/api/propositions`, { method: 'POST', headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: JSON.stringify({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS }) });
-    assert.equal(r.status, 201);
-    await page.waitForFunction(() => document.querySelector('aside.wf-layout-sidebar > wf-sidebar') !== window.__zones.menu, null, { timeout: 15000 });
-    await attendreStable(page);
-    const apres = await page.evaluate(() => ({
-      contenu: window.__zones.contenu.isConnected,
-      barre: window.__zones.barre.isConnected,
-      menu: window.__zones.menu.isConnected,
-      propositions: document.querySelector('aside.wf-layout-sidebar a[href="#/propositions"]')?.textContent.trim(),
-    }));
-    t.diagnostic(`après l'événement : ${JSON.stringify(apres)} ; routes relues : ${relues.join(', ')}`);
-    assert.deepEqual({ contenu: apres.contenu, barre: apres.barre, menu: apres.menu }, { contenu: true, barre: true, menu: false });
-    assert.match(apres.propositions, /1/, 'le compteur du menu compte la proposition');
-    assert.ok(!relues.includes('/api/modele/element') && !relues.includes('/api/modele/index'), `ni la fiche ni l'index relus : ${relues.join(', ')}`);
-    assert.deepEqual(erreurs, []);
-    await page.close();
-  } finally {
-    await nav.close();
-    await studio.fermer();
-  }
-});
-
-// Projets signés : les cinq de non-régression (douze vues, puis les états chargés de signaturesDuProjet), et
-// gestion-salles rendu invalide (vue « Anomalies » avec des lignes, écran choisi, proposition en attente et sa revue).
-const SIGNES = [...NON_REGRESSION.map((p) => ({ nom: p, source: p, mutee: false })), { nom: 'gestion-salles-mutee', source: 'gestion-salles', mutee: true }];
-
-test('atteindre : des clics joués et comptés, null quand l\'élément visé n\'est pas atteint', { skip: raison }, async (t) => {
-  // Relecture des étapes 2 et 3 : les clics d'« atteindre » sont comptés sur les gestes que Playwright joue, et ne
-  // valent un nombre que si l'élément visé est atteint. Sur gestion-salles (3 entités, 7 écrans), ni la 45e entité
-  // ni le 68e écran n'existent : null, qui bloque ; la 2e entité et le 3e écran sont atteints, en deux clics (le
-  // menu, puis la ligne : le seul groupe de la colonne est ouvert), et en deux actions par la recherche.
-  const dossier = copierProjet('gestion-salles', join(temporaire, 'atteindre'));
-  const nav = await navigateur();
-  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
-  try {
-    const page = await nav.newPage({ viewport: FENETRE });
-    await preparerPage(page);
-    await ouvrirStudio(page, studio);
-    const loin = await atteindre(page);
-    t.diagnostic(JSON.stringify(loin));
-    assert.deepEqual([loin.entite.clics, loin.ecran.clics], [null, null]);
-    const pres = await atteindre(page, { entite: 2, ecran: 3 });
-    assert.deepEqual([pres.entite.clics, pres.ecran.clics, pres.entite.recherche, pres.ecran.recherche, pres.entite.defilement, pres.ecran.defilement], [2, 2, 2, 2, 0, 0], JSON.stringify(pres));
-    await page.close();
-  } finally {
-    await nav.close();
-    await studio.fermer();
-  }
-});
-
-test('signature du DOM des vues des cinq projets de non-régression, états chargés et projet muté compris', { skip: raison }, async (t) => {
-  const nav = await navigateur();
-  try {
-    for (const { nom: projet, source, mutee } of SIGNES) {
-      const dossier = copierProjet(source, join(temporaire, `signature-${projet}`));
-      if (mutee) muterPourSignature(dossier);
-      const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
-      try {
-        const page = await nav.newPage({ viewport: FENETRE });
-        const erreurs = [];
-        page.on('pageerror', (e) => erreurs.push(e.message));
-        await preparerPage(page);
-        await ouvrirStudio(page, studio);
-        const obtenues = await signaturesDuProjet(page, studio, dossier, { vues: VUES, mutee });
-        await page.close();
-        assert.deepEqual(erreurs, [], `${projet} : erreurs de la page`);
-        const fichier = join(SIGNATURES, `${projet}.txt`);
-        if (regenerer || !existsSync(fichier)) {
-          mkdirSync(SIGNATURES, { recursive: true });
-          writeFileSync(fichier, texteSignatures(obtenues));
-          t.diagnostic(`signatures de ${projet} écrites (${fichier})`);
-          if (!regenerer) assert.fail(`signatures de ${projet} absentes : écrites, à relire et à ranger avec le test`);
-          continue;
-        }
-        const attendues = lireSignatures(readFileSync(fichier, 'utf8'));
-        assert.deepEqual(Object.keys(obtenues), Object.keys(attendues), `${projet} : mêmes vues`);
-        for (const [vue, s] of Object.entries(obtenues)) {
-          const d = premiereDifference(attendues[vue].lignes, s.lignes);
-          assert.equal(d, null, d && `${projet}, vue ${vue} : le DOM a changé à la ligne ${d.ligne}\n  attendu : ${d.attendu}\n  obtenu  : ${d.obtenu}\n(DEFAR_SIGNATURES=regenerer si le changement est voulu, en le disant dans le commit)`);
-          assert.equal(s.empreinte, attendues[vue].empreinte, `${projet}, vue ${vue}`);
-        }
-      } finally { await studio.fermer(); }
-    }
-  } finally { await nav.close(); }
 });

@@ -4,8 +4,7 @@
 // scénarios tenus à l'écart ; publier reste le geste qui conclut.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -232,69 +231,4 @@ describe('revue d\'un brouillon entier : scénarios tenus à l\'écart', () => {
       assert.ok(!html.includes(`/scenarios/${rang}/`), 'pointeur vers un scénario tenu à l\'écart');
     });
   });
-});
-
-// ---- Navigateur ------------------------------------------------------------------------------------
-const WF = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
-let playwright = null;
-try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
-const avecNavigateur = playwright && existsSync(join(WF, 'lib', 'wf.js'));
-const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const raison = avecNavigateur || obligatoire ? false : `wf (${WF}) ou Playwright absent`;
-
-test('navigateur : relire le brouillon, demander une revue, publier ; hors étapes signalé, sans défilement horizontal', { skip: raison }, async (t) => {
-  const dossier = copie();
-  await avecStudio(dossier, async ({ studio, appeler }) => {
-    await dansLeBrouillon(appeler, RENOMMER, LIBELLE);
-    const f = join(dossierBrouillon(dossier), 'app.json');
-    const app = JSON.parse(readFileSync(f, 'utf8'));
-    writeFileSync(f, JSON.stringify({ ...app, label: `${app.label} retouché` }, null, 2));
-    let nav;
-    try { nav = await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
-    try {
-      const page = await nav.newPage({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
-      const problemes = [];
-      page.on('pageerror', (e) => problemes.push(e.message));
-      page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-      await page.goto(`${studio.adresse}#/brouillon`);
-      // Page Brouillon : le changement hors étapes est signalé, « Relire le brouillon » mène à la relecture.
-      await page.locator('[data-hors-etapes]').waitFor();
-      assert.match(await page.locator('[data-hors-etapes]').textContent(), /retouché/);
-      await page.locator('wf-button[href="#/brouillon/revue"]').click();
-      await page.waitForFunction(() => location.hash === '#/brouillon/revue');
-      await page.locator('[data-etapes-lecture]').waitFor();
-      assert.equal(await page.locator('[data-etape-lecture]').count(), 2);
-      assert.equal(await page.locator('[data-hors-etapes]').count(), 1);
-      assert.equal(await page.locator('[data-changement] wf-badge', { hasText: 'hors des étapes' }).count(), 1);
-      // Menu : la relecture est une page du brouillon.
-      assert.match(await page.locator('.wf-sidebar-link.is-active').textContent(), /Brouillon/);
-      assert.match(await page.locator('.studio-barre').textContent(), /Relecture/);
-      // « Ce que verra l'utilisateur » sur la différence finale, puis « Modèle ».
-      await page.locator('[data-bilan-apercu]').waitFor({ timeout: 30000 });
-      assert.match(await page.locator('[data-bilan-apercu]').textContent(), /écrans? touchés?/);
-      await page.locator('wf-tabs [role="tab"]', { hasText: 'Modèle' }).click();
-      await page.locator('[data-vues-metier]').waitFor();
-      // Demander une revue : la page se télécharge et l'encart s'affiche.
-      const bouton = page.locator('.studio-barre wf-button[data-action="revue-brouillon-demander"] button');
-      const [telechargement] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), bouton.click()]);
-      assert.match(telechargement.suggestedFilename(), /^brouillon-.+\.html$/);
-      await page.locator('[data-revue-demandee]').waitFor();
-      // À 390 px : rien ne déborde.
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(300);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
-      await page.setViewportSize({ width: 1360, height: 900 });
-      // Publier depuis la relecture : le projet reçoit la différence, retour à la page Brouillon.
-      await page.locator('[data-actions-relecture] wf-button[data-action="brouillon-publier"] button').click();
-      await page.waitForFunction(() => location.hash === '#/brouillon');
-      await page.locator('wf-alert[variant="success"]').first().waitFor({ timeout: 30000 });
-      assert.equal(brouillonOuvert(dossier), null);
-      assert.ok(readFileSync(join(dossier, SCENARIOS), 'utf8').includes('intitule'));
-      assert.match(JSON.parse(readFileSync(join(dossier, 'app.json'), 'utf8')).label, /retouché/);
-      // Sans brouillon, la relecture le dit.
-      await page.goto(`${studio.adresse}#/brouillon/revue`);
-      await page.locator('wf-empty[title="Aucun brouillon ouvert"]').waitFor();
-      assert.deepEqual(problemes, []);
-    } finally { await nav.close(); }
-  }, { wf: WF });
 });

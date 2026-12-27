@@ -2,12 +2,10 @@
 // chargement, taille atteinte, studio en panne, retrait du projet. Personnes et projets fictifs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { creerComptes } from '../src/studio-web/comptes.js';
-import { libWfLocale } from '../src/studio/serveur.js';
 import { ouvrirBanc, RACINE } from './studio-web/banc.js';
+import { chromium, description, entrer, pret, sauter } from './studio-web/navigateur.js';
 
 const NAVIGATION = { accept: 'text/html', 'sec-fetch-dest': 'document' };
 const P = '/p/gestion-salles';
@@ -88,41 +86,30 @@ test('un fichier de trop : le refus dit la limite', async () => {
   } finally { await banc.fermer(); }
 });
 
-const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
-const wf = [process.env.DEFAR_WF, join(RACINE, '..', 'wf')].find((d) => d && libWfLocale(d)) ?? null;
-let chromium = null;
-try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* Playwright absent */ }
-
-test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé, taille atteinte, retrait', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent', timeout: 180000 }, async () => {
-  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf, comptes: true, limites: { patience: 0 } });
+test('dans un navigateur : ouverture, saisies qui se suivent, réponse du mandataire, taille atteinte, retrait', { skip: sauter, timeout: 180000 }, async () => {
+  const banc = await ouvrirBanc({ comptes: true, limites: { patience: 0 } });
   const navigateur = await chromium.launch();
   try {
     banc.admettre('awa', 'moussa');
     await banc.installer('epreuve-documents', { moussa: 'responsable', awa: 'concepteur' }, 'Sorties de matériel');
-    const page = await (await navigateur.newContext()).newPage();
     const erreurs = [];
-    page.on('pageerror', (e) => erreurs.push(e.message));
-    const phrase = 'trois baobabs au bord';
-    await page.goto(`${banc.config.adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe('awa')).secret}`);
-    for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill(phrase);
-    await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
+    const page = await entrer(navigateur, banc, 'awa', { erreurs });
     await page.getByRole('heading', { name: 'Mes projets' }).waitFor();
     await fermerTout(banc, 'sorties-de-materiel');
 
     // Le projet s'ouvre : la page l'annonce, puis montre la fiche demandée, ancre comprise.
     await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/objets`);
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    await pret(page);
     assert.equal(new URL(page.url()).hash, '#/modele/objets');
-    await page.locator('a[href="#/modele/objets/materiel/Equipement"]').first().click();
-    const champ = page.locator('[data-modele-detail] textarea').first();
+    await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/objets/materiel/Equipement`);
+    const champ = description(page);
     await champ.waitFor();
 
     // Écrire de nouveau avant que la page ait fini de prendre en compte la saisie précédente : le redessin remis à la
     // sortie du champ ne remplace pas la saisie encore en route par la valeur d'avant.
     const retenir = async (adresse) => { let laisser; const tenue = new Promise((ok) => { laisser = ok; }); await page.route(adresse, async (r) => { await tenue; await r.continue(); }); return laisser; };
-    const relire = await retenir('**/api/modele/index?modules=*');
-    const relecture = page.waitForRequest(/index\?modules=/);
+    const relire = await retenir('**/api/modele/element?*');
+    const relecture = page.waitForRequest(/modele\/element\?/);
     await champ.fill('Une première description.');
     await champ.blur();
     await relecture;
@@ -140,61 +127,32 @@ test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé,
     enregistrer();
     await reprise;
 
-    // Une coupure : la saisie attend, reste à l'écran, puis part d'elle-même.
-    await page.context().setOffline(true);
-    await champ.fill('Première description, pendant la coupure.');
-    await champ.blur();
-    await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
-    await page.getByRole('button', { name: 'Réessayer maintenant' }).click();
-    await page.waitForTimeout(2500);
-    assert.equal(await champ.inputValue(), 'Première description, pendant la coupure.');
-    const enregistree = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
-    await page.context().setOffline(false);
-    await page.getByRole('button', { name: 'Réessayer maintenant' }).click();
-    await page.getByText('Le studio répond de nouveau.').waitFor();
-    await enregistree;
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
-
-    // Le studio relancé a oublié les sessions : panne, puis mot de passe sur place, puis la saisie part.
-    await banc.couper();
-    await champ.fill('Seconde description, pendant la relance.');
-    await champ.blur();
-    await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
-    await banc.relancer();
-    await page.getByRole('heading', { name: 'Votre session a expiré' }).waitFor({ timeout: 20000 }); // sans rien toucher
-    await page.getByLabel('Mot de passe de awa@exemple.test').fill(phrase);
-    const seconde = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
-    await page.getByRole('button', { name: 'Se reconnecter' }).click();
-    await seconde;
-    await page.getByText(/Enregistré dans le brouillon/).waitFor();
-    assert.equal(await champ.inputValue(), 'Seconde description, pendant la relance.');
-    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
-
+    // Panne, studio relancé, session expirée : clients/studio/e2e/cadre-web.spec.ts.
     // La réponse du mandataire à la place du studio vaut une panne ; un geste qui n'est pas sûr n'est pas refait.
     let envois = 0;
     await page.route('**/api/maquettes', (r) => { envois += 1; return r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Le studio est indisponible</h1>' }); });
     await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/ecrans`);
-    await page.getByRole('button', { name: 'Maquettes' }).click();
+    await page.getByRole('radio', { name: 'Liste' }).click();
+    await page.getByRole('button', { name: 'Maquettes à montrer' }).click();
     await page.getByText(/Le studio n'a pas répondu/i).waitFor();
     assert.equal(envois, 1);
 
-    // Taille atteinte : l'avis nomme le fichier.
+    // Taille atteinte : la fenêtre le dit sous le champ.
     banc.passerelle.registre.definirLimites({ ...banc.passerelle.registre.limites(), tailleProjet: 1 });
-    await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/documents`);
-    const depot = page.locator('[data-depot-gabarit]').first();
-    await depot.locator('input[type="file"]').setInputFiles({ name: 'plan-du-site.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(1024 * 1024, '%PDF-1.7 ') });
-    await depot.locator('[data-action="deposer-gabarit"]').click();
-    await page.getByRole('heading', { name: 'Ce projet a atteint sa taille maximale (1 Mo)' }).waitFor();
-    await page.getByText('« plan-du-site.pdf » n\'a pas été ajouté').waitFor();
-    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/documents/materiel/bon-de-sortie`);
+    await page.getByRole('button', { name: /^Actions/ }).click();
+    await page.getByRole('menuitem', { name: 'Remplacer le gabarit…' }).click();
+    await page.locator('input[type="file"]').setInputFiles({ name: 'plan-du-site.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(1024 * 1024, '%PDF-1.7 ') });
+    await page.getByRole('alert').getByText('Ce projet a atteint sa taille maximale').waitFor();
+    assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Remplacer' }).getAttribute('aria-disabled'), 'true');
+    await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 
     // Retirée du projet pendant une saisie : la page le dit, garde ce qui s'écrivait, et se ferme à la modification.
     await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/objets`);
-    // La fiche est nommée : la page quittée, encore affichée, a d'autres liens vers les objets (son module, par exemple).
-    await page.locator('a[href="#/modele/objets/materiel/Equipement"]').first().click();
+    await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/objets/materiel/Equipement`);
     await champ.fill('Troisième description, jamais enregistrée.');
     banc.passerelle.registre.retirerMembre('sorties-de-materiel', banc.idDe('awa'), banc.registre.personne(banc.idDe('moussa')));
-    await page.getByRole('heading', { name: 'Vous n\'êtes plus membre de ce projet' }).waitFor({ timeout: 20000 });
+    await page.getByText('Vous n\'êtes plus membre de ce projet', { exact: true }).waitFor({ timeout: 20000 });
     await page.getByText('Troisième description, jamais enregistrée.').waitFor();
     assert.equal(await champ.count() && await champ.isEditable(), false);
     await page.getByRole('link', { name: 'Aller à mes projets' }).click();

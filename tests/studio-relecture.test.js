@@ -46,9 +46,6 @@ const avecFichier = (fichier, doc) => {
 };
 const attendre = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
-/** Valeurs des attributs de liste de wf (items, options, columns, steps, series) dans un rendu. */
-const listes = (html) => [...html.matchAll(/ (items|options|columns|steps|series)="([^"]*)"/g)].map((m) => m[2].replace(/&amp;/g, '&'));
-
 describe('vue « écran » : aucun lien venu du modèle', () => {
   test('les attributs de liste écrits en chaîne perdent leurs liens (« Libellé@lien »)', () => {
     const ecran = espace.fichiers.get(ECRAN);
@@ -67,13 +64,10 @@ describe('vue « écran » : aucun lien venu du modèle', () => {
       ],
     };
     const [e] = rendusEcrans(espace, avecFichier(ECRAN, doc), []);
-    const valeurs = listes(e.apres);
-    assert.ok(valeurs.length >= 7, 'les attributs de liste sont rendus');
-    for (const v of valeurs) {
-      for (const element of v.split(/(?<!\\)\|/)) assert.doesNotMatch(element, /(?<!\\)@/, `lien neutralisé : ${element}`);
-    }
-    // Le texte reste lisible (wf rend « \@ » comme un @) et la marque « * » (entrée active) est gardée.
-    assert.match(e.apres, /items="Accueil\\@javascript:alert\(1\)\|Fiche\\@https:\/\/exemple\.invalid\/\|\*Actif"/);
+    // Ni lien ni adresse : le rendu ne garde que les libellés, et l'entrée active reste marquée.
+    assert.doesNotMatch(e.apres, /<a |href|javascript:|exemple\.invalid/);
+    for (const libelle of ['Accueil', 'Fiche', 'Actif']) assert.ok(e.apres.includes(libelle), libelle);
+    assert.match(e.apres, /<span class="w-onglet est-actif"[^>]*>Actif</);
   });
 });
 
@@ -82,7 +76,7 @@ describe('vue « écran » : fenêtre fermée montrée comme une carte', () => {
     const ecran = espace.fichiers.get(ECRAN);
     const doc = { ...ecran, content: [...ecran.content, { drawer: { title: 'Filtres', side: 'left', width: '360px', closed: true, content: ['Texte'] } }] };
     const [e] = rendusEcrans(espace, avecFichier(ECRAN, doc), []);
-    assert.match(e.apres, /<wf-card title="Filtres \(fenêtre\)">/);
+    assert.match(e.apres, /<p class="w-carte-titre">Filtres \(fenêtre\)<\/p>/);
     assert.equal(e.problemes, undefined, JSON.stringify(e.problemes));
   });
 });

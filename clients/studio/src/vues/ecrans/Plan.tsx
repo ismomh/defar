@@ -6,7 +6,7 @@ import type { Fiche } from '../../api/types';
 import { BoutonIcone, LigneAjouter } from '../../atelier/base';
 import { useLecture } from '../../atelier/saisie';
 import { composantsDe, deplacerDUnCran, elementEcran, libelleDe, marquesDe, natureDe, planDeLEcran, recoit, sujetDe, surComposant, trouver, typeDe, type AvecChoix, type Composant, type Geste } from '../../metier/ecrans';
-import { placer } from '../../../../../src/studio/client/plan-ecran.js';
+import { placer } from '../../../../../src/studio/plan-ecran.js';
 import { choisir, fenetre } from './commun';
 
 /** Envoie un geste et choisit le composant à sa nouvelle place. Un refus se lit dans l'état de la saisie. */

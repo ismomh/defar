@@ -1,7 +1,7 @@
 // Fiche d'un élément du modèle (GET /api/modele/element, docs/conception-studio-echelle.md, décisions 5 et 9,
 // sections 6 et 7) : ce que les vues du groupe « Modèle » montrent d'un seul élément, calculé par les fonctions
 // de vues.js restreintes à cet élément, avec « Utilisé par » (index src/utilisations.js) et l'empreinte complète.
-// Seul un écran porte un rendu HTML. Seule la fiche porte son adresse : les éléments qu'elle cite (Utilisé par,
+// Seule la fiche porte son adresse : les éléments qu'elle cite (Utilisé par,
 // relations entrantes, rôles…) donnent sorte, module et nom, et le client en calcule l'adresse (adresses.js), comme
 // pour l'index. Rien n'est inventé : un élément introuvable est refusé ; les scénarios tenus à l'écart ne sont jamais
 // lus, et le jeu d'essai ne l'est que par ses propres fiches (`jeuEssai`, `donnees`, fiche-application.js).
@@ -321,14 +321,14 @@ function calculerFiche(espace, element, { index, modele = null }) {
     case 'ecran': {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
       const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
-      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, rendu: _r, composants: _c, proprietes, ...reste } = e;
+      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant: _av, apres: _ap, composants: _c, proprietes, ...reste } = e;
       const composants = composantsDeLEcran(espace, module, contenu);
       // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
       // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du
       // module, et de quoi créer une règle depuis la condition d'un composant.
       const ent = typeof contenu.entity === 'string' ? resoudre(contenu.entity, module) : null;
       return {
-        ...entete(titre), ...reste, html: apres,
+        ...entete(titre), ...reste,
         titreEcrit: typeof contenu.title === 'string' ? contenu.title : null,
         description: typeof contenu.description === 'string' ? contenu.description : null,
         composants,

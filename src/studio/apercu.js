@@ -22,7 +22,7 @@ import { creerSource, REGISTRE } from '../maquettes/index.js';
 import { creerFormat } from '../maquettes/format.js';
 import { pagesDuPersona } from '../maquettes/pages.js';
 import { arobaseDeLien, reecrireLiens, serialiser } from '../maquettes/html.js';
-import { avecReperes, sansReperes } from '../maquettes/reperes.js';
+import { avecReperes } from '../maquettes/reperes.js';
 import { rendreAvecReperes } from './wf-statique.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteDossier, empreinteImplementations } from '../empreintes.js';
@@ -155,7 +155,7 @@ export async function apercuEcran(espace, { module, fonctionnalite, ecran }, opt
   if (lu.ecrans?.length) return lu;
   const fichier = `modules/${module}/features/${fonctionnalite}/screens/${ecran}.json`;
   const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
-  return e ? { ...lu, sansDonnees: { rendu: e.rendu, conditions: e.conditions } } : lu;
+  return e ? { ...lu, sansDonnees: { rendu: e.apres, conditions: e.conditions } } : lu;
 }
 
 /**
@@ -293,14 +293,15 @@ function raisonSansPage(s) {
  * conditions de l'écran (légende liée) et composants qu'il ne voit pas (réservés à un autre rôle, masqués par une
  * condition fausse ici).
  */
-function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = false, statique = reperes }) {
+function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
   const trouvee = pageDeLEcran(pagesPersona.pages, ref);
   if (!trouvee) return null;
   const { fichier, page } = trouvee;
   // Page d'un enregistrement existant (et non la page « nouveau » de la création, ni la liste d'un maître-détail).
   const surUnEnregistrement = /--/.test(fichier) && !/--nouveau\.html$/.test(fichier);
   const contenu = sansLiens(page.contenu);
-  const html = serialiser(contenu, { registre: REGISTRE, signaler: avertir });
+  // Pour ses seuls avertissements (attribut inconnu de wf…).
+  serialiser(contenu, { registre: REGISTRE, signaler: avertir });
   const reserves = composantsReserves(modele.screens[ref].content, pagesPersona.session?.moduleRoles);
   // Chaque composant réservé à d'autres rôles : nommé dans la légende, avec les rôles (liés) qui le voient.
   const libelleRole = (r) => {
@@ -315,13 +316,11 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = fa
     page: page.titre,
     // Maître-détail sans aucune ligne pour ce persona : la fiche (et ce qui y change) n'est pas montrée.
     sansEnregistrement: modele.screens[ref].template === 'masterDetail' && !/--/.test(fichier),
-    html: reperes ? html : sansReperes(html),
-    // Le même, en HTML simple, pour la fenêtre isolée du nouveau client (clients/studio, section 6.1 de la refonte).
-    ...(statique ? { rendu: rendreAvecReperes(contenu) } : {}),
+    // HTML simple, pour la fenêtre isolée du client (clients/studio, section 6.1 de la refonte) ; la page de revue
+    // exportée le tire elle-même de l'arbre des nœuds (option `noeuds`).
+    ...(noeuds ? { noeuds: contenu } : { rendu: rendreAvecReperes(contenu) }),
     conditions: [...ajouterConditions([], page.legende ?? []), ...masquesParRole],
     masques: { roles: reserves.length, condition: page.masques?.condition ?? 0 },
-    // Arbre des nœuds wf (option `noeuds`) : pour un rendu statique, sans wf.js (page de revue exportée).
-    ...(noeuds ? { noeuds: contenu } : {}),
     // Écran d'un enregistrement d'une entité à cycle de vie : le client web montre le panneau « Historique » sur la
     // page d'un enregistrement existant. Le jeu d'essai n'a pas d'historique (il ne s'écrit qu'aux actes) : l'aperçu
     // l'offre à la demande, en jouant un scénario (src/studio/apercu-historique.js, GET /api/apercu/historique).
@@ -424,7 +423,7 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
     for (const t of touches) {
       if (!choisi.meta.screens[t.ref]) continue;
       const s = modele.screens[t.ref];
-      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds, reperes: t.nature === 'modele', statique: !noeuds });
+      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds });
       const base = { ref: t.ref, module: s.module, ecran: s.id, titre: titre(t.ref), direct: t.direct, nature: t.nature };
       if (t.direct) {
         if (rendu) ecrans.push({ ...base, ...rendu });

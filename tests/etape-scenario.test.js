@@ -6,7 +6,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
-import { decrireEtape, avecConstats } from '../src/studio/client/etape-scenario.js';
+import { decrireEtape, avecConstats } from '../src/studio/etape-scenario.js';
 import { gesteDe, GESTES_ECRITS } from '../src/studio/phrases-scenario.js';
 import { vocabulaireDuScenario } from '../src/studio/vocabulaire-scenario.js';
 
