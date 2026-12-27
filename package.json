@@ -16,6 +16,7 @@
     "implementer": "node bin/implementer.js",
     "mettre-a-jour": "node bin/mettre-a-jour.js",
     "assistant": "node bin/assistant-mcp.js",
+    "evaluer-assistant": "node bin/evaluer-assistant.js",
     "maquettes": "node bin/maquettes.js",
     "ecrans-wf": "node bin/ecrans-wf.js",
     "deposer": "node bin/deposer.js",

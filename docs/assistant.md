@@ -144,6 +144,12 @@ Choix : `npm run studio -- <projet> --moteur …`, sinon `DEFAR_MOTEUR`.
 
 **Réponse tronquée (moteur `api`).** Quand une réponse est coupée par la limite de sortie pendant un appel d'outil, aucun de ses appels n'est exécuté, car le dernier peut être incomplet. Chacun reçoit un résultat en erreur, qui demande de refaire l'appel en propositions plus petites, chacune valide seule. L'analyste lit « Réponse trop longue, l'assistant découpe sa proposition ». Il y a deux reprises au plus par conversation (`REPRISES_MAX`), puis la conversation est « échouée », avec son coût ; le coût maximal, le nombre de tours et l'arrêt valent aussi pendant les reprises. Un texte seul tronqué est rendu avec un avertissement. Une réponse sans texte ni appel, ou des appels interrompus pour une autre raison (contexte plein), font échouer la conversation au lieu de la dire terminée. Tests : `tests/assistant-fiabilite.test.js`.
 
+## Mesurer l'assistant
+
+`npm run evaluer-assistant -- --cout-max <USD>` pose des demandes fictives à l'assistant, plusieurs fois, et juge le résultat sans IA : validateur, moteur de référence, contrôles écrits. La commande est payante, se lance à la main et s'arrête avant de dépasser son plafond. Mode d'emploi : `evaluations/assistant/README.md`, à la racine du dépôt.
+
+L'option `operations: 'a-la-demande'` du moteur `api` remplace, dans l'outil `proposer`, le schéma de toutes les opérations par l'outil `operations_lire`, comme pour les agents extérieurs. Elle n'est réglable que par ce banc ; le studio sert toutes les opérations d'office.
+
 ## Saisies directes de l'analyste
 
 Depuis l'étape 5 du chantier 13 (14 décembre 2026, [`conception-edition-directe.md`](conception-edition-directe.md), décision 13 et section 13), l'analyste modifie aussi le modèle sans l'IA : chaque saisie du studio est une opération typée écrite dans le brouillon, notée au journal des saisies (`.defar/brouillon/saisies.json`, `src/assistant/saisies.js`). L'assistant l'apprend de deux façons, sans relire ce journal lui-même :
