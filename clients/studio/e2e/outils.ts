@@ -2,7 +2,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,13 +10,22 @@ import { fileURLToPath } from 'node:url';
 const RACINE = fileURLToPath(new URL('../../../', import.meta.url));
 export interface Studio { dossier: string; ouvrir: (page: Page, adresse?: string) => Promise<void>; api: (chemin: string, corps?: unknown) => Promise<any> }
 
+/** Projet encore vide : ni module, ni rôle, ni menu, ni jeu d'essai. */
+function vider(dossier: string) {
+  rmSync(join(dossier, 'modules'), { recursive: true, force: true });
+  for (const f of ['requirements.json', 'trial.json']) rmSync(join(dossier, f), { force: true });
+  const { roles: _r, menu: _m, ...app } = JSON.parse(readFileSync(join(dossier, 'app.json'), 'utf8'));
+  writeFileSync(join(dossier, 'app.json'), `${JSON.stringify({ ...app, modules: { local: [], catalog: [] } }, null, 2)}\n`);
+}
+
 export const test = base.extend<object, { projet: string; aPart: string; studio: Studio }>({
   projet: ['gestion-salles', { option: true, scope: 'worker' }],
   // Les tests d'un même programme partagent leur projet. Un parcours qui compte sur l'exemple intact se met à part.
   aPart: ['', { option: true, scope: 'worker' }],
   studio: [async ({ projet, aPart: _aPart }, use) => {
     const dossier = mkdtempSync(join(tmpdir(), 'defar-e2e-'));
-    cpSync(join(RACINE, 'examples', projet), dossier, { recursive: true });
+    cpSync(projet === 'vide' ? join(RACINE, 'pilote/projet') : join(RACINE, 'examples', projet), dossier, { recursive: true });
+    if (projet === 'vide') vider(dossier);
     // Le vrai programme, à part : dans celui de Playwright, les parties à implémenter d'un projet ne se chargent pas.
     const programme = spawn(process.execPath, [join(RACINE, 'bin/studio.js'), dossier, '--catalogue', join(RACINE, 'examples/catalogue'), '--port', '0', '--moteur', 'simule'], { stdio: ['ignore', 'pipe', 'inherit'] });
     const url = await new Promise<URL>((dire, rater) => {

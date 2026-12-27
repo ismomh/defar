@@ -419,3 +419,39 @@
 /* Dans une ligne, un repli se lit comme une mention, pas comme un bloc de plus. */
 :is(.changement, .detail-changement, .fil-etapes, .decision-changements) .technique { background: none; padding: 0; margin: 0; }
 .fil-etapes h3 a { text-decoration: underline; }
+
+/* Accueil. */
+.prochaine { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3) var(--space-5); padding: var(--space-5); border: 1px solid var(--field-border); border-radius: var(--radius-lg); }
+.prochaine > div { display: grid; gap: 4px; max-width: 68ch; }
+.prochaine-suite { grid-column: 1 / -1; color: var(--ink-secondary); }
+.prochaine-suite a { text-decoration: underline; }
+.depart { list-style: none; padding: 0; display: grid; }
+.depart > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline-soft); }
+.depart a { text-decoration: underline; }
+.depart small { display: block; color: var(--ink-secondary); }
+.depart > .est-reussi .icone { color: var(--added); }
+.carte-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.carte { display: grid; gap: var(--space-3); min-width: 0; }
+
+/* Livraison : vérifications d'un bon ou d'une fabrication, étapes d'une version. */
+.pile { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.frise { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2) var(--space-3); }
+.frise > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-2); align-items: center; overflow-wrap: anywhere; }
+.frise small { display: block; color: var(--ink-secondary); }
+:is(.frise, .marche) > .est-reussi > .etape-rang { color: var(--added); border-color: var(--added); }
+.frise > .est-reserve > .etape-rang { color: var(--changed); border-color: var(--changed); }
+.frise > .est-echoue > .etape-rang { color: var(--removed); border-color: var(--removed); }
+:is(.frise, .marche) > .est-en-cours > .etape-rang { color: var(--accent); border-color: var(--accent); border-width: 2px; }
+.marche { list-style: none; padding: 0; display: grid; gap: var(--space-5); }
+.marche > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); }
+.marche h2 { font: var(--type-body-strong); min-height: 28px; display: flex; align-items: center; }
+.marche .champ { max-width: 320px; }
+.depot, .ligne-formulaire { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.ligne-formulaire > .champ { flex: 1 1 200px; max-width: 360px; }
+.puces { padding-left: 20px; display: grid; gap: 4px; }
+.liens { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.liens a { text-decoration: underline; }
+.deux-colonnes { display: grid; }
+.deux-colonnes > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-3); padding: 6px 0; border-bottom: 1px solid var(--hairline-soft); }
+.deux-colonnes dt { color: var(--ink-secondary); }
+@media (max-width: 720px) { .prochaine { grid-template-columns: minmax(0, 1fr); justify-items: start; padding: var(--space-4); } }

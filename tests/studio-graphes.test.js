@@ -118,3 +118,18 @@ test('GET /api/modele/schema : ETag, 304, et 404 en français', async () => {
     rmSync(dossier, { recursive: true, force: true });
   }
 });
+
+test('carte du projet : ses modules, ceux du catalogue, et par où l\'un se sert de l\'autre', () => {
+  const s = schemaDuModele(espaceDe('suivi-achats'), { vue: 'modules' });
+  assert.deepEqual(s.noeuds.map((n) => [n.id, Boolean(n.voisin)]), [['achats', false], ['budget', false], ['rh-socle', true], ['business-lifecycle', true]]);
+  assert.deepEqual([s.noeuds[0].objets, s.noeuds[0].fonctionnalites, s.noeuds[0].ecrans], [6, 5, 12]);
+  const lien = (id) => s.liens.find((l) => l.id === id);
+  assert.ok(lien('achats>rh-socle').usages.relations.length > 0);
+  assert.deepEqual(lien('achats>business-lifecycle').usages, { relations: [], messages: [] }, 'une dépendance sans relation garde son lien');
+  assert.ok(s.liens.some((l) => l.usages.messages.length), 'un module écoute les messages de l\'autre');
+  const grand = schemaDuModele(espaceDe('guichet-epreuve'), { vue: 'modules' });
+  assert.ok(grand.noeuds.length <= 40);
+  const vide = copie(espaceDe('gestion-salles'));
+  vide.fichiers.set('app.json', { name: 'x', modules: {} });
+  assert.deepEqual([schemaDuModele(vide, { vue: 'modules' }).noeuds, schemaDuModele(vide, { vue: 'modules' }).liens], [[], []]);
+});

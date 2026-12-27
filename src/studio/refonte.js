@@ -3,7 +3,7 @@
 // s'ouvre en entier dans l'ancien, à la même adresse. Module ES sans dépendance ; il disparaît avec l'ancien client.
 
 /** Vues refaites, par leur nom dans la route du studio (#/modele/<vue>, #/besoin…). */
-export const PAGES_REFAITES = ['objets', 'cycles', 'ecrans', 'regles', 'droits', 'structures', 'parametres', 'application', 'automatismes', 'documents', 'reprises', 'besoin', 'scenarios', 'essai', 'anomalies', 'assistant', 'propositions', 'revue', 'nouvelle', 'brouillon', 'relecture', 'publier', 'versions'];
+export const PAGES_REFAITES = ['objets', 'cycles', 'ecrans', 'regles', 'droits', 'structures', 'parametres', 'application', 'automatismes', 'documents', 'reprises', 'besoin', 'scenarios', 'essai', 'anomalies', 'assistant', 'propositions', 'revue', 'nouvelle', 'brouillon', 'relecture', 'publier', 'versions', 'accueil', 'bon', 'livrees', 'effet', 'membres'];
 
 /** Clé du navigateur où une personne garde son choix : « oui » quand elle a pris le nouveau studio. */
 export const CLE_NOUVEAU = 'defar-nouveau-studio';

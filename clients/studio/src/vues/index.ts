@@ -136,3 +136,15 @@ inscrireActions(
   { libelle: 'Écrire à l\'assistant', mots: 'demander proposer question discuter ia', icone: 'assistant', assistant: true, faire: () => { const e = route.lire().panneau ?? route.lire().element; const label = e && ficheConnue(e)?.label; confierALAssistant(e && label && !parentDe(e) ? { cible: { element: e, libelle: label }, suite: false } : {}); } },
   { libelle: 'Relire le brouillon', mots: 'publier changements différence', icone: 'changements', faire: () => aller('#/brouillon/revue') },
 );
+
+// ---- Accueil, livraison, membres (lot S9) --------------------------------------------------------------------------
+inscrireVue('accueil', () => import('./accueil/index'));
+inscrireVue('bon', () => import('./livraison/Bon'));
+const miseEnService = () => import('./livraison/MiseEnService');
+inscrireVue('livrees', miseEnService);
+inscrireVue('effet', miseEnService);
+inscrireVue('membres', () => import('./membres/index'));
+inscrireActions(
+  { libelle: 'Lire le bon de livraison', mots: 'vérifier signer réserves fabriquer contrôle', icone: 'livraison', faire: () => aller('#/bon') },
+  { libelle: 'Mettre en service', mots: 'livrer version installer télécharger fabriquer données', icone: 'livraison', faire: () => aller('#/livrees') },
+);

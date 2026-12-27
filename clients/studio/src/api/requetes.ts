@@ -81,3 +81,10 @@ export async function relireModules(modules: string[]) {
 export const perimer = (sauf: readonly (readonly unknown[])[] = []) => clientRequetes.invalidateQueries({
   predicate: (q) => !sauf.some((cle) => cle.every((x, i) => q.queryKey[i] === x)),
 });
+
+/** Range la réponse d'une action. Une lecture partie avant elle dirait l'état d'avant : elle est abandonnée. */
+export async function rangerReponse<T>(cle: readonly unknown[], reponse: T): Promise<T> {
+  await clientRequetes.cancelQueries({ queryKey: cle });
+  clientRequetes.setQueryData(cle, reponse);
+  return reponse;
+}

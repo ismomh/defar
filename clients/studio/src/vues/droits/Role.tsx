@@ -100,7 +100,8 @@ export function FicheRole({ element }: { element: Element }) {
           <Partie id="ouvre" titre="Ce qu'il permet"><div><Fonctionnalites f={f} /><Autres f={f} /></div></Partie>
           <Objets f={f} />
           <Rattachement f={f} />
-          <Partie id="portepar" titre="Qui le porte" compte={portePar.length} estVide={!portePar.length} vide="Aucun rôle de l'application ne le réunit : personne n'a encore ces droits.">
+          <Partie id="portepar" titre="Qui le porte" compte={portePar.length} estVide={!portePar.length} vide="Aucun rôle de l'application ne le réunit : personne n'a encore ces droits."
+            ajouter={portePar.length ? undefined : { libelle: 'Créer un rôle de l\'application', faire: () => fenetre.poser({ sorte: 'roleApplicatif', depuis: { cle: `${f.module}:${f.nom}`, label: f.label! } }) }}>
             <ul className="lignes">{portePar.map((x) => <li key={x.nom}><a href={adresseDe({ sorte: 'roleApplicatif', nom: x.nom })!}>{x.label}</a></li>)}</ul>
           </Partie>
           <Partie id="utilise" titre="Utilisé par" compte={reste.length} estVide={!reste.length} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={reste} module={f.module} sujet={{ sorte: 'Rôle', titre: f.label! }} /></Partie>

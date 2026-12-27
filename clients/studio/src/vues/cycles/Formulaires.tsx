@@ -24,9 +24,11 @@ const NOUVELLE = '@nouvelle';
 export function CreerCycle({ module: depart, entite, fonctionnalite }: { module: string; entite?: string; fonctionnalite?: string }) {
   const { data: index } = useIndex();
   const [module, setModule] = useState(depart);
-  const [objet, setObjet] = useState<string | null>(entite ?? null);
+  const [voulu, setObjet] = useState<string | null>(entite ?? null);
   const m = index?.modules.find((x) => x.nom === module);
   const objets = m?.entites ?? [];
+  // Un seul objet : il est déjà choisi.
+  const objet = voulu ?? (objets.length === 1 ? objets[0]!.nom : null);
   const requete = useFiche(objet ? { sorte: 'entite', module, nom: objet } : null);
   const application = useFiche({ sorte: 'application' });
   if (!index || !application.data) return <Silhouette lignes={3} annonce="Lecture du projet…" />;

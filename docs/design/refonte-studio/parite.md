@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**171 lignes sur 197 refaites.**
+**180 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -308,27 +308,27 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir l'état du projet et par où commencer | `studio-application.test.js` |  |
+| Voir l'état du projet et par où commencer | `studio-application.test.js` | `accueil.spec.ts` |
 
 ## S9 : Bon de livraison
 
 | Geste | Avant | Après |
 |---|---|---|
-| Fabriquer et lire le bon, une section à la fois | `studio-bon.test.js` |  |
-| Voir le détail, l'exporter, l'imprimer | `studio-bon.test.js` |  |
-| Lire les réserves et signer | `studio-bon.test.js` |  |
+| Fabriquer et lire le bon, une section à la fois | `studio-bon.test.js` | `bon.spec.ts` |
+| Voir le détail, l'exporter, l'imprimer | `studio-bon.test.js` | `bon.spec.ts` |
+| Lire les réserves et signer | `studio-bon.test.js` | `bon.spec.ts` |
 
 ## S9 : Mise en service
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir les versions livrées et préparer la suivante | `studio-mise-a-jour.test.js` |  |
-| Décider de l'effet sur les données | `studio-mise-a-jour.test.js` |  |
-| Déposer le compte rendu d'une répétition | `studio-mise-a-jour.test.js` |  |
-| Studio Web : fabriquer une version publiée et la télécharger | `studio-web-fabrication.test.js` |  |
+| Voir les versions livrées et préparer la suivante | `studio-mise-a-jour.test.js` | `mise-en-service.spec.ts` |
+| Décider de l'effet sur les données | `studio-mise-a-jour.test.js` | `mise-en-service.spec.ts` |
+| Déposer le compte rendu d'une répétition | `studio-mise-a-jour.test.js` | `mise-en-service.spec.ts` |
+| Studio Web : fabriquer une version publiée et la télécharger | `studio-web-fabrication.test.js` | `studio-nouveau-web.test.js` |
 
 ## S9 : Membres (Studio Web)
 
 | Geste | Avant | Après |
 |---|---|---|
-| Renommer le projet, ajouter, changer ou retirer un membre | `studio-revue-brouillon.test.js` |  |
+| Renommer le projet, ajouter, changer ou retirer un membre | `studio-revue-brouillon.test.js` | `studio-nouveau-web.test.js` |

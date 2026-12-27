@@ -3,15 +3,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { appeler } from '../../api/client';
-import { clientRequetes } from '../../api/requetes';
+import { rangerReponse } from '../../api/requetes';
 import { Alerte, Bouton, date, Marque, pluriel, Replie, Silhouette, Vide } from '../../atelier/base';
 import { ChampChoix, ChampTexte, ChoixPhrases, lireTexte } from '../../atelier/champs';
 import { nomRetenu, retenirNom } from '../../metier/analyste';
 
 /** `brouillon` : le brouillon relu ; `projet` : la version qu'on prépare. */
 export type EtatJuge = 'brouillon' | 'projet';
-const cle = (etat: EtatJuge) => ['mise-a-jour', etat];
-export const useMiseAJour = (etat: EtatJuge, enabled = true) => useQuery({ queryKey: cle(etat), queryFn: () => appeler<any>('GET', `/api/mise-a-jour?etat=${etat}`), enabled });
+export const cleMiseAJour = (etat: EtatJuge) => ['mise-a-jour', etat];
+export const useMiseAJour = (etat: EtatJuge, enabled = true) => useQuery({ queryKey: cleMiseAJour(etat), queryFn: () => appeler<any>('GET', `/api/mise-a-jour?etat=${etat}`), refetchOnMount: 'always', enabled });
 
 export const decisionsAPrendre = (n: number) => `${pluriel(n, 'décision')} à prendre`;
 /** « 4 décisions à prendre, 2 changements automatiques, aucune perte ». */
@@ -41,7 +41,7 @@ function Question({ q, m, etat, par, fermee }: { q: any; m: any; etat: EtatJuge;
     setOccupe(true);
     try {
       retenirNom(par);
-      clientRequetes.setQueryData(cle(etat), await appeler('POST', '/api/mise-a-jour/decider', { etat, question: q.id, choix: c.choix, ...(c.saisie ? { valeur: v } : {}), confirmePerte, par }));
+      await rangerReponse(cleMiseAJour(etat), await appeler('POST', '/api/mise-a-jour/decider', { etat, question: q.id, choix: c.choix, ...(c.saisie ? { valeur: v } : {}), confirmePerte, par }));
       setOuverte(false);
       setPerte(false);
     } catch (e) { setPerte(false); setRefus((e as Error).message); } finally { setOccupe(false); }
