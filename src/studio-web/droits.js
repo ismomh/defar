@@ -39,6 +39,8 @@ export const ROUTES = [
   // « Créer un écran » : les choix appliqués en mémoire, rien d'écrit.
   ['POST', /^\/api\/ecrans\/preparer$/, 'lire'],
   ['POST', /^\/api\/fonctionnalites\/preparer$/, 'lire'],
+  // Un tableau ou un formulaire lu en mémoire, puis l'objet qu'il donnerait : rien d'écrit.
+  ['POST', /^\/api\/objets\/(lire|preparer)$/, 'lire'],
   ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
   ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],
@@ -51,6 +53,7 @@ export const ROUTES = [
   ['POST', /^\/api\/brouillon\/(ouvrir|revenir|revue|abandonner)$/, 'modifier'],
   ['POST', /^\/api\/bon\/(fabriquer|reserves|signer)$/, 'modifier'],
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
+  ['GET', /^\/api\/dossier$/, 'lire'],
   ['GET', /^\/api\/mise-a-jour$/, 'lire'],
   ['POST', /^\/api\/mise-a-jour\/decider$/, 'modifier'],
   ['POST', /^\/api\/mise-a-jour\/repetition$/, 'publier', { version: { repetition: PHRASES_DE_LIVRAISON.repetition } }],

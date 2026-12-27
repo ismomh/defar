@@ -10,7 +10,7 @@ export interface Groupe { titre: string | null; entrees: Entree[]; plus?: Entree
 export const ONGLETS: Record<string, { vue: string; libelle: string; href: string; aussi?: string[]; web?: boolean }[]> = {
   scenarios: [{ vue: 'scenarios', libelle: 'Scénarios', href: '#/modele/scenarios' }, { vue: 'essai', libelle: 'Jeu d\'essai', href: '#/modele/essai' }],
   changements: [{ vue: 'propositions', libelle: 'Propositions', href: '#/propositions', aussi: ['revue', 'nouvelle'] }, { vue: 'brouillon', libelle: 'Brouillon', href: '#/brouillon', aussi: ['relecture', 'publier'] }, { vue: 'versions', libelle: 'Versions publiées', href: '#/versions', web: true }],
-  livraison: [{ vue: 'bon', libelle: 'Bon de livraison', href: '#/bon' }, { vue: 'livrees', libelle: 'Mise en service', href: '#/livrees', aussi: ['effet'] }],
+  livraison: [{ vue: 'bon', libelle: 'Bon de livraison', href: '#/bon' }, { vue: 'livrees', libelle: 'Mise en service', href: '#/livrees', aussi: ['effet'] }, { vue: 'dossier', libelle: 'Dossier à imprimer', href: '#/dossier' }],
 };
 /** Entrée du menu qui porte une vue. */
 export const entreeDe = (vue: string): string => Object.entries(ONGLETS).find(([, l]) => l.some((o) => o.vue === vue || o.aussi?.includes(vue)))?.[0] ?? vue;

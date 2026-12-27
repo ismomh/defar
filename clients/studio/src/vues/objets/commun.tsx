@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { appeler } from '../../api/client';
 import type { Element, Fiche } from '../../api/types';
+import type { Action } from '../../atelier/base';
 import { creerMagasin } from '../../magasin';
 
 export interface AttributSchema { nom: string; label: string; type: string; obligatoire?: boolean; affichage?: boolean }
@@ -23,3 +24,9 @@ export const fermerFenetre = () => fenetre.poser(null);
 export const elementObjet = (f: Fiche | { module: string; nom: string }): Element => ({ sorte: 'entite', module: f.module, nom: f.nom });
 /** Noms déjà pris par les attributs et relations d'un objet. */
 export const nomsPris = (f?: Fiche) => [...Object.keys(f?.definition?.attributes ?? {}), ...Object.keys(f?.definition?.relations ?? {})];
+
+/** Les deux autres façons de créer un objet : partir d'un tableau, ou d'un formulaire PDF. */
+export const creerDepuis = (module: string): Action[] => [
+  { libelle: 'Créer un objet depuis un tableau', icone: 'liste', href: `#/modele/objets/${encodeURIComponent(module)}?depuis=tableau` },
+  { libelle: 'Créer un objet depuis un formulaire PDF', icone: 'documents', href: `#/modele/objets/${encodeURIComponent(module)}?depuis=formulaire` },
+];

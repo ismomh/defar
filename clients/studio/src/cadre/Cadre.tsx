@@ -1,7 +1,7 @@
 // Cadre de la page : barre du haut (projet, version et main, recherche, essai, compte), menu, avis, contenu, panneau de
 // détail. Sur un téléphone, le menu s'ouvre par-dessus la page et le panneau prend tout l'écran.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuSection, MenuTrigger, Header, Modal, ModalOverlay, Popover, Separator } from 'react-aria-components';
+import { Button, Dialog, DialogTrigger, Link, Menu, MenuItem, MenuSection, MenuTrigger, Header, Modal, ModalOverlay, Popover, Separator } from 'react-aria-components';
 import { Bouton, Bulle, heure, jour, pluriel, BoutonIcone } from '../atelier/base';
 import { Icone } from '../atelier/Icone';
 import { Confirmation, EtatSaisie } from '../atelier/saisie';
@@ -58,24 +58,33 @@ function MenuLateral({ apres }: { apres?: () => void }) {
   const groupes = menu({ projet, index, propositions, conversation: conv?.conversation, assistant: !w || Boolean(w.assistant), remontees });
   const actif = entreeDe(r.vue);
   const [plus, setPlus] = useState(false);
-  const entree = (e: Entree) => (
-    <li key={e.cle}><a href={e.href} aria-current={actif === e.cle ? 'page' : undefined} onClick={apres}>
-      <Icone nom={e.icone} /><span>{e.libelle}</span>{e.compteur ? <span className={`compteur${e.alerte ? ' est-alerte' : ''}`}>{e.compteur}<span className="sr"> {e.quoi}</span></span> : null}
-    </a></li>
-  );
+  // Replié, le menu est une colonne d'icônes : le libellé reste lu par les lecteurs d'écran et se montre au survol.
+  const rail = useMagasin(menuReplie) && !apres;
+  const entree = (e: Entree) => {
+    const lien = (
+      <Link className="menu-lien" href={e.href} aria-current={actif === e.cle ? 'page' : undefined} onPress={apres}>
+        <Icone nom={e.icone} /><span className="menu-libelle">{e.libelle}</span>{e.compteur ? <span className={`compteur${e.alerte ? ' est-alerte' : ''}`}>{e.compteur}<span className="sr"> {e.quoi}</span></span> : null}
+      </Link>
+    );
+    return <li key={e.cle}>{rail ? <Bulle cote texte={e.libelle}>{lien}</Bulle> : lien}</li>;
+  };
+  const autres = <Button className="menu-lien menu-plus" aria-expanded={plus} onPress={() => setPlus(!plus)}><Icone nom={plus ? 'haut' : 'bas'} /><span className="menu-libelle">{plus ? 'Moins' : 'Plus'}</span></Button>;
+  const bascule = <Button className="menu-lien menu-replier" aria-keyshortcuts="Control+\\" onPress={basculerMenu}><Icone nom="volet" /><span className="menu-libelle">{rail ? 'Déplier le menu' : 'Replier le menu'}</span></Button>;
   return (
-    <nav className="menu" aria-label="Studio">
-      {groupes.map((g) => {
-        const deplie = plus || g.plus?.some((e) => e.cle === actif);
-        return (
-          <section key={g.titre ?? 'tete'}>{g.titre && <h2>{g.titre}</h2>}
-            <ul>{g.entrees.map(entree)}{deplie && g.plus?.map(entree)}
-              {g.plus && g.plus.length > 0 && !g.plus.some((e) => e.cle === actif) && <li><button type="button" className="menu-plus" aria-expanded={plus} onClick={() => setPlus(!plus)}><Icone nom={plus ? 'haut' : 'bas'} /><span>{plus ? 'Moins' : 'Plus'}</span></button></li>}
-            </ul></section>
-        );
-      })}
-      {!apres && <button type="button" className="menu-bas menu-replier" aria-keyshortcuts="Control+\\" onClick={basculerMenu}>Replier le menu</button>}
-    </nav>
+    <>
+      <nav className="menu" aria-label="Studio">
+        {groupes.map((g) => {
+          const deplie = plus || g.plus?.some((e) => e.cle === actif);
+          return (
+            <section key={g.titre ?? 'tete'}>{g.titre && <h2>{g.titre}</h2>}
+              <ul>{g.entrees.map(entree)}{deplie && g.plus?.map(entree)}
+                {g.plus && g.plus.length > 0 && !g.plus.some((e) => e.cle === actif) && <li>{rail ? <Bulle cote texte={plus ? 'Moins' : 'Plus'}>{autres}</Bulle> : autres}</li>}
+              </ul></section>
+          );
+        })}
+      </nav>
+      {!apres && <div className="menu-pied">{rail ? <Bulle cote texte="Déplier le menu (Ctrl+\)">{bascule}</Bulle> : bascule}</div>}
+    </>
   );
 }
 
@@ -217,7 +226,6 @@ export function Cadre({ children }: { children: ReactNode }) {
       <header className="barre">
         <div className="barre-tiroir"><DialogTrigger isOpen={tiroir} onOpenChange={setTiroir}><BoutonIcone nom="Menu" icone="menu" />
           <ModalOverlay className="voile est-tiroir" isDismissable><Modal className="tiroir"><Dialog aria-label="Menu"><MenuLateral apres={() => setTiroir(false)} /></Dialog></Modal></ModalOverlay></DialogTrigger></div>
-        {replie && <Bulle texte="Déplier le menu (Ctrl+\)"><Button className="bouton-icone barre-deplier" aria-label="Déplier le menu" onPress={basculerMenu}><Icone nom="menu" /></Button></Bulle>}
         {w && <Bulle texte="Mes projets"><Button className="bouton-icone barre-large" aria-label="Mes projets" onPress={() => location.assign('/')}><Icone nom="application" /></Button></Bulle>}
         <MenuProjet />
         {w ? <Contexte w={w} /> : projet?.brouillon && <a className="barre-contexte" href="#/brouillon">Brouillon, {pluriel(projet.brouillon.etapes ?? 0, 'étape')}</a>}

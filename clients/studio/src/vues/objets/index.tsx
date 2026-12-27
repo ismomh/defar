@@ -10,7 +10,8 @@ import { adresseDePage, aller, useRoute } from '../../cadre/route';
 import { Fiche, ListeEtFiche, Partie, SelonFiche, type GroupeListe } from '../../gabarits';
 import { useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { useVueSchema } from '../../schema';
-import { fenetre } from './commun';
+import { creerDepuis, fenetre } from './commun';
+import DepuisExistant, { type Source } from './DepuisExistant';
 import { FicheObjet } from './Fiche';
 import { CreerListe, Fenetres } from './Formulaires';
 import { actionsDeLaListe, Valeurs } from './Panneaux';
@@ -85,6 +86,8 @@ export default function Objets() {
   useEffect(() => { if (versSchema) aller(versSchema, { remplacer: true }); }, [versSchema]);
   if (!index || versSchema) return <div className="page"><Silhouette annonce="Lecture des objets…" /></div>;
   if (!module) return <div className="page"><Vide titre="Ce projet n'a pas encore de module"><p>Un module regroupe les objets, les écrans et les droits d'un même sujet. Créez le premier sur la page <a href="#/modele/application">Application</a>.</p></Vide></div>;
+  const depuis = r.requete.get('depuis');
+  if (deModule && (depuis === 'tableau' || depuis === 'formulaire')) return <DepuisExistant key={`${module}:${depuis}`} module={module} source={depuis as Source} />;
   const schema = vue === 'schema' && deModule;
   if (schema) return <><SchemaDesObjets key={module} module={module} panneau={r.panneau} choix={segmente('schema')} /><Fenetres schema /></>;
   const groupes: GroupeListe[] = index.modules.map((m) => ({ cle: m.nom, titre: m.label, lien: `#/modele/objets/${m.nom}`, lignes: (m.entites ?? []).map((o) => ({ element: { sorte: 'entite', module: m.nom, nom: o.nom }, titre: o.label })) }));
@@ -93,7 +96,7 @@ export default function Objets() {
   for (const [m, l] of catalogue) groupes.push({ cle: `catalogue:${m}`, titre: `Catalogue : ${l[0].moduleLabel ?? m}`, lignes: l.map((o) => ({ element: { sorte: 'entite', module: m, nom: o.nom }, titre: o.label, detail: 'En lecture' })) });
   return (
     <>
-      <ListeEtFiche titre="Objets gérés" groupes={groupes} actif={e} tete={<div className="liste-choix-vue">{segmente('liste')}</div>} ajouter={{ libelle: 'Créer un objet', faire: () => fenetre.poser({ sorte: 'objet', module }) }}
+      <ListeEtFiche titre="Objets gérés" groupes={groupes} actif={e} tete={<div className="liste-choix-vue">{segmente('liste')}</div>} ajouter={{ libelle: 'Créer un objet', faire: () => fenetre.poser({ sorte: 'objet', module }), autres: creerDepuis(module) }}
         vide={<Vide titre="Aucun objet"><p>Un objet est ce que l'application gère : une demande, un agent, un équipement.</p></Vide>}>
         {!e ? <Vide titre="Choisissez un objet"><p>Sa fiche s'ouvre ici : ses attributs, ses relations, ses règles et qui y a droit.</p></Vide>
           : e.sorte === 'module' ? <FicheModule key={module} element={e} /> : e.sorte === 'enumeration' ? <FicheListe key={e.nom} element={e} /> : <FicheObjet key={`${e.module}:${e.nom}`} element={e} />}
