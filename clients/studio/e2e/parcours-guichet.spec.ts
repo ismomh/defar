@@ -9,7 +9,7 @@ for (const largeur of [1360, 390]) test(`parcours 5 : un objet et ses écrans ($
   await page.addInitScript(() => localStorage.setItem('defar-vue:objets', 'liste'));
   let clics = 0;
   const clic = async (l: any) => { await l.click(); clics += 1; };
-  await studio.ouvrir(page, '#/modele/regles');
+  await studio.ouvrir(page, '#/');
   if (largeur < 720) await clic(page.getByRole('button', { name: /menu/i }).first());
   await clic(page.getByRole('link', { name: 'Objets gérés', exact: true }));
   await clic(page.locator('.liste').getByRole('button', { name: /^Santé/ }));

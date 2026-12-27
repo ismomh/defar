@@ -217,10 +217,52 @@ function schemaDesAutomatismes(espace, module) {
   return { noeuds: [...noeuds.values()], liens: [...new Map(liens.map((l) => [l.id, l])).values()] };
 }
 
+/**
+ * Carte du projet : ses modules, avec ce qu'ils contiennent, et ceux du catalogue qu'il emploie (`voisin: true`). Un lien
+ * va d'un module à celui dont il dépend ; `usages` dit par où il s'en sert (relations, messages écoutés). Une dépendance
+ * déclarée sans aucun de ces usages garde son lien, `usages` vide : elle peut servir à un droit, une règle ou un cycle.
+ */
+function schemaDesModules(espace) {
+  const lire = lecteurAvecCatalogue(espace);
+  const L = libelles(lire);
+  const app = espace.fichiers.get('app.json') ?? {};
+  const locaux = (app.modules?.local ?? []).filter((m) => lire(`modules/${m}/module.json`));
+  const compte = (o) => Object.keys(o ?? {}).length;
+  const noeuds = locaux.map((module) => {
+    const prefixe = `modules/${module}/features/`;
+    const siens = [...espace.fichiers.keys()].filter((f) => f.startsWith(prefixe));
+    const doc = lire(`modules/${module}/module.json`);
+    return {
+      id: module, module, label: L.module(module), ...(doc.description ? { description: doc.description } : {}),
+      objets: compte(lire(`modules/${module}/domain.json`)?.entities),
+      fonctionnalites: siens.filter((f) => f.endsWith('/feature.json')).length, ecrans: siens.filter((f) => f.split('/')[4] === 'screens').length,
+    };
+  });
+  for (const c of app.modules?.catalog ?? []) noeuds.push({ id: c.name, module: c.name, label: L.module(c.name), voisin: true, ...(c.version ? { version: c.version } : {}) });
+  const connus = new Set(noeuds.map((n) => n.id));
+  const liens = locaux.flatMap((module) => {
+    const usages = new Map((lire(`modules/${module}/module.json`).dependsOn ?? []).map((d) => [d?.module, { relations: [], messages: [] }]));
+    const noter = (cible, sorte, texte) => {
+      if (!cible || cible === module || !connus.has(cible)) return;
+      if (!usages.has(cible)) usages.set(cible, { relations: [], messages: [] });
+      const l = usages.get(cible)[sorte];
+      if (!l.includes(texte)) l.push(texte);
+    };
+    for (const r of relationsDe(lire(`modules/${module}/domain.json`), module)) noter(r.cible?.module, 'relations', `${L.entite(module, r.entite)} : ${r.def.label ?? libelleParDefaut(r.nom)}`);
+    for (const { nom, doc } of fichiersDe(espace, module)) {
+      if (nom !== 'subscriptions') continue;
+      for (const s of doc.subscriptions ?? []) { const e = resoudre(s.event, module); if (e) noter(e.module, 'messages', lire(`modules/${e.module}/events.json`)?.events?.[e.nom]?.label ?? e.nom); }
+    }
+    return [...usages].filter(([cible]) => connus.has(cible)).map(([cible, u]) => ({ id: `${module}>${cible}`, source: module, cible, usages: u }));
+  });
+  return { noeuds, liens };
+}
+
 const VUES = { objets: schemaDesObjets, ecrans: schemaDesEcrans, automatismes: schemaDesAutomatismes };
 /** Schéma d'une vue : { empreinte, noeuds, liens, … }. Jette SchemaInconnu pour une vue ou un module qui n'existe pas. */
 export function schemaDuModele(espace, { vue, module }) {
-  if (!Object.hasOwn(VUES, vue ?? '')) throw new SchemaInconnu(`vue de schéma inconnue : ${vue ?? 'aucune'} (${Object.keys(VUES).join(', ')})`);
+  if (vue === 'modules') { const schema = schemaDesModules(espace); return { vue, empreinte: empreinteDocument(schema), ...schema }; }
+  if (!Object.hasOwn(VUES, vue ?? '')) throw new SchemaInconnu(`vue de schéma inconnue : ${vue ?? 'aucune'} (${[...Object.keys(VUES), 'modules'].join(', ')})`);
   if (!module || !lecteurEspace(espace)(`modules/${module}/module.json`)) throw new SchemaInconnu(`module inconnu : ${module ?? 'aucun'}`);
   const schema = VUES[vue](espace, module);
   return { vue, module, empreinte: empreinteDocument(schema), ...schema };

@@ -88,8 +88,12 @@ const empreinteDe = (element: Element): string | null => (element.sorte === 'bes
   ? clientRequetes.getQueryData<any>(['besoin'])?.empreinteElement
   : ficheConnue(element)?.empreinteElement) ?? null;
 
-/** Une saisie faite depuis une liste ou un schéma garde elle aussi une fiche, lue d'abord si la page ne la montre pas. */
-const lireLaFiche = async (element: Element) => { if (element.sorte !== 'besoin' && !ficheConnue(element)) await clientRequetes.fetchQuery(requeteFiche(element)).catch(() => {}); };
+/**
+ * Une saisie faite depuis une liste, un schéma ou une fenêtre garde elle aussi une fiche, lue d'abord si la page ne la
+ * montre pas : absente, ou lue avant une écriture, elle ferait croire que l'élément a changé ailleurs.
+ */
+const aLire = (element: Element) => { const q = clientRequetes.getQueryCache().find({ queryKey: CLES.fiche(element) }); return !q?.state.data || (q.state.isInvalidated && !q.isActive()); };
+const lireLaFiche = async (element: Element) => { if (element.sorte !== 'besoin' && aLire(element)) await clientRequetes.fetchQuery(requeteFiche(element)).catch(() => {}); };
 
 const memeLieu = (a: Anomalie, e: Element) => Boolean(a.element) && a.element!.module === e.module && (a.element!.nom === e.nom || a.element!.entite === e.nom);
 

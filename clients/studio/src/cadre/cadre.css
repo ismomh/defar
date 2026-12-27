@@ -3,6 +3,11 @@
 .evitement { position: fixed; z-index: 90; top: 8px; left: 8px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-md); transform: translateY(-200%); }
 .evitement:focus { transform: none; }
 .barre { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-bottom: 1px solid var(--hairline); background: var(--bg); min-width: 0; }
+@media (min-width: 901px) {
+  .cadre.est-replie { --size-sidebar: 0px; }
+  .cadre.est-replie > .cadre-menu { display: none; }
+  .cadre.est-replie > .cadre-contenu { grid-column: 2; }
+}
 .barre-tiroir { display: none; }
 .barre-projet { display: inline-flex; align-items: center; gap: 6px; min-height: var(--size-control); padding: 0 var(--space-2); border-radius: var(--radius-md); min-width: 0; }
 .barre-projet strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -68,6 +73,7 @@
 .palette-champ { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); border-bottom: 1px solid var(--hairline); color: var(--ink-secondary); }
 .palette-champ input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; outline: none; color: var(--ink); font-size: 16px; }
 .palette-champ input::placeholder { color: var(--ink-secondary); opacity: 1; }
+.palette-sorte { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--surface-control); color: var(--ink); font: var(--type-label); white-space: nowrap; }
 .palette-liste { overflow: auto; padding: var(--space-2); flex: 1; }
 .palette-groupe { font: var(--type-label); color: var(--ink-secondary); padding: 8px 10px 4px; }
 .palette-ligne { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: var(--radius-md); cursor: pointer; }
@@ -78,7 +84,7 @@
 
 @media (max-width: 900px) {
   .cadre { grid-template-columns: minmax(0, 1fr); }
-  .cadre-menu { display: none; }
+  .cadre-menu, .barre-deplier, .menu-replier { display: none; }
   .barre-tiroir { display: contents; }
   .voile.est-tiroir { place-items: stretch start; padding: 0; }
   .tiroir { width: min(300px, 84vw); height: 100dvh; background: var(--surface-sidebar); overflow: auto; }

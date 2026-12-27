@@ -3,14 +3,13 @@ import * as bancWeb from '../../../tests/studio-web/banc.js';
 import * as comptes from '../../../src/studio-web/comptes.js';
 import { expect, test, verifier } from './outils';
 
-/** Du choix au retour : pages refaites dans le nouveau, les autres dans l'ancien, et la sortie en un clic, sur place. */
+/** Du choix au retour : tout le studio dans le nouveau, et la sortie en un clic, sur place. */
 async function parcourir(page: Page, choisir: () => Promise<void>) {
   const dans = (dossier: string, ancre: string) => page.waitForURL((u) => u.pathname.endsWith('/nouveau/') === (dossier === 'nouveau') && u.hash === ancre);
   await choisir();
-  await dans('nouveau', '#/modele/objets');
-  await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Livraison' }).click();
-  await dans('ancien', '#/bon');
-  await page.getByRole('link', { name: 'Cycles de vie' }).click();
+  // On garde la page où l'on était.
+  await dans('nouveau', '#/bon');
+  await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Cycles de vie' }).click();
   await dans('nouveau', '#/modele/cycles');
   // Une adresse gardée ou reçue s'ouvre au bon endroit.
   await page.goto(page.url().replace('nouveau/', '').replace('#/modele/cycles', '#/modele/objets/reservations/Salle'));
@@ -25,6 +24,7 @@ async function parcourir(page: Page, choisir: () => Promise<void>) {
 
 test('dans le studio local', async ({ page, studio }) => {
   await studio.ouvrir(page, '#/bon');
+  await page.goto(page.url().replace('nouveau/', ''));
   await parcourir(page, () => page.getByRole('button', { name: 'Essayer le nouveau studio' }).click());
   await page.getByRole('button', { name: 'Essayer le nouveau studio' }).click();
   await expect(page.getByRole('button', { name: 'Revenir à l\'ancien studio' })).toBeVisible();

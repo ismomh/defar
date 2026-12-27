@@ -7,7 +7,7 @@ for (const largeur of [1360, 390]) test(`parcours 3 : expliquer un droit (${larg
   await page.setViewportSize({ width: largeur, height: 860 });
   let clics = 0;
   const clic = async (l: any) => { await l.click(); clics += 1; };
-  await studio.ouvrir(page, '#/modele/objets');
+  await studio.ouvrir(page, '#/');
   if (largeur < 720) await clic(page.getByRole('button', { name: /menu/i }).first());
   await clic(page.getByRole('link', { name: 'Droits', exact: true }));
   await clic(page.getByRole('link', { name: 'Expliquer un droit' }));

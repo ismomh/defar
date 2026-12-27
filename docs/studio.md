@@ -898,6 +898,21 @@ Fait au lot S8, changer sans rien perdre des gardes :
 ![L'assistant](captures/refonte-studio/s8-assistant.png)
 ![Une revue sur téléphone, en sombre](captures/refonte-studio/s8-revue-telephone-sombre.png)
 
+Fait au lot S9, l'accueil et la livraison ; toutes les pages sont refaites :
+
+- **Accueil.** Une seule prochaine étape, avec sa raison et son bouton : ce qui manque à un projet neuf, une anomalie, un scénario rouge, une proposition, un brouillon, puis le bon. Un lecteur lit l'état, sans bouton d'écriture. La carte du projet montre les modules et ce qui les relie, en liste sur téléphone. Les changements récents nomment leur auteur, agents compris.
+- **Bon de livraison.** Le verdict et les réserves en tête, puis les vérifications une à une ; on signe, ou on exporte. Un changement périme le bon, qui ne se signe plus.
+- **Mise en service.** Une frise dit où en est la version ; les décisions sur les données se prennent ligne à ligne. Dans le Studio Web, la fabrication, le bon et le téléchargement sont sur la même page.
+- **Membres.** Chacun et son droit, modifiable par un responsable.
+- **Cadre.** Le menu se replie (Ctrl+\), la recherche se restreint à une sorte (« Voir les 14 »). Ce qui s'écrivait quand une autre personne reprend la main est gardé en tête de page, même si le champ n'avait pas été quitté.
+
+[La table de parité](design/refonte-studio/parite.md) est entièrement verte, et [les cinq parcours](design/refonte-studio/mesures-depart.md) sont remesurés.
+
+![L'accueil](captures/refonte-studio/s9-accueil.png)
+![Le bon de livraison](captures/refonte-studio/s9-bon.png)
+![La mise en service](captures/refonte-studio/s9-mise-en-service.png)
+![L'accueil sur téléphone, en sombre](captures/refonte-studio/s9-accueil-telephone-sombre.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

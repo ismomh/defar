@@ -2,9 +2,13 @@
 // passer une demande à son agent. Joué par le job « Client du studio », qui construit le client. Personnes fictives.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { creerComptes } from '../src/studio-web/comptes.js';
+import { creerFabrique } from '../src/studio-web/fabrique.js';
 import { ouvrirBanc } from './studio-web/banc.js';
 
 const CLIENT = new URL('../clients/studio/', import.meta.url);
@@ -129,4 +133,120 @@ test('le nouveau studio et mon agent : le connecter, lui passer une demande, rel
     await ligne.getByRole('link').click();
     await page.getByText('Il reste 1 choix à faire').waitFor();
   } finally { await navigateur.close(); await banc.fermer(); }
+});
+
+test('le nouveau studio, de l\'accueil à la mise en service : membres, fabrication, téléchargement, à deux', { skip: raison }, async () => {
+  const racine = mkdtempSync(join(tmpdir(), 'defar-test-fabrique-'));
+  mkdirSync(join(racine, 'consignes'));
+  const consigne = (nom, posee) => { const f = join(racine, 'consignes', nom); if (posee) writeFileSync(f, ''); else rmSync(f, { force: true }); };
+  const banc = await ouvrirBanc({ comptes: true, fabrique: racine });
+  const navigateur = await chromium.launch();
+  const erreurs = [];
+  let fabrique;
+  try {
+    for (const n of ['awa', 'moussa']) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom: NOMS[n] });
+    const id = await banc.installer('gestion-salles', { awa: 'responsable' }, 'Salles');
+    const adresse = `${banc.config.adresse}/p/${id}/nouveau/`;
+    const entrer = async (nom) => {
+      const page = await (await navigateur.newContext({ viewport: { width: 1360, height: 900 }, colorScheme: nom === 'moussa' ? 'dark' : 'light' })).newPage();
+      page.setDefaultTimeout(15000);
+      page.on('pageerror', (e) => erreurs.push(e.message));
+      await page.goto(`${banc.config.adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe(nom)).secret}`);
+      for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
+      await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
+      return page;
+    };
+    const capture = async (page, nom) => { if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: join(process.env.DEFAR_CAPTURES, `${nom}.png`) }); };
+    const tient = async (page, quoi) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${quoi} ne dépasse pas`);
+    const a = await entrer('awa');
+
+    // Membres : seule responsable, Awa ne peut ni se retirer ni changer son droit ; elle renomme et ajoute Moussa.
+    await a.goto(`${adresse}#/membres`);
+    await a.getByText('Awa Exemple est seul responsable').waitFor();
+    assert.equal(await a.getByRole('button', { name: 'Retirer Awa Exemple' }).getAttribute('aria-disabled'), 'true');
+    await a.getByRole('textbox', { name: 'Nom', exact: true }).fill('Salles du siège');
+    await a.getByRole('button', { name: 'Renommer' }).click();
+    await a.getByText('Le projet s\'appelle maintenant « Salles du siège ».').waitFor();
+    await a.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await a.getByText('Choisissez une personne.').waitFor();
+    await a.getByRole('button', { name: /Personne$/ }).click();
+    await a.getByRole('option', { name: /Moussa Exemple/ }).click();
+    await a.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await a.getByText('Moussa Exemple fait partie du projet, avec le droit Lecteur.').waitFor();
+    await capture(a, 's9-membres');
+    const m = await entrer('moussa');
+    await m.goto(`${adresse}#/membres`);
+    await m.getByRole('table', { name: 'Membres du projet' }).waitFor();
+    assert.equal(await m.getByRole('button', { name: /^Retirer/ }).count(), 0, 'un lecteur lit les membres');
+
+    // Accueil d'un lecteur : l'état du projet, sans geste d'écriture ; la version publiée y figure.
+    await m.goto(`${adresse}#/`);
+    await m.getByRole('region', { name: 'Où en est le projet' }).waitFor();
+    await m.getByRole('region', { name: 'Changements récents' }).getByText('Version publiée : Version de départ').waitFor();
+    assert.equal(await m.getByRole('link', { name: 'Aller au bon de livraison' }).count(), 0);
+
+    // La fabrique ne tourne pas : la page le dit, et le bouton attend.
+    const lancer = a.getByRole('button', { name: 'Fabriquer la version', exact: true });
+    await a.goto(`${adresse}#/livrees`);
+    await a.getByText('La fabrique du studio ne répond pas', { exact: true }).waitFor();
+    assert.equal(await lancer.getAttribute('aria-disabled'), 'true');
+    fabrique = creerFabrique({ racine, travailleur: fileURLToPath(new URL('./studio-web/travailleur-d-essai.js', import.meta.url)), grappe: false, pas: 50 });
+    await a.waitForTimeout(300);
+    await a.reload();
+    await a.getByText('Prête à être fabriquée.').waitFor();
+
+    // Un échec nomme son scénario, et ne donne aucun fichier.
+    const fichiers = (p) => p.getByRole('link', { name: 'Télécharger', exact: true });
+    consigne('scenario', true);
+    await lancer.click();
+    await a.getByText('La version n\'est pas prête : 1 scénario a échoué').waitFor();
+    await a.getByText('Une réservation soumise est validée par le chef de service').waitFor();
+    assert.equal(await fichiers(a).count(), 0);
+    consigne('scenario', false);
+
+    // La suivante se suit à deux ; un lecteur la télécharge, sans pouvoir l'arrêter ni la déclarer en service.
+    consigne('lent', true);
+    await a.getByRole('button', { name: 'Fabriquer de nouveau' }).click();
+    await a.getByRole('button', { name: 'Arrêter la fabrication' }).waitFor();
+    await m.goto(`${adresse}#/livrees`);
+    await m.getByText(/^Fabrication de la version/).waitFor();
+    assert.equal(await m.getByRole('button', { name: 'Arrêter la fabrication' }).count(), 0);
+    await capture(a, 's9-fabrication');
+    consigne('lent', false);
+    await Promise.all([a, m].map((p) => fichiers(p).first().waitFor()));
+    const [fichier] = await Promise.all([m.waitForEvent('download'), fichiers(m).first().click()]);
+    assert.match(fichier.suggestedFilename(), /\.zip$/);
+    assert.equal(await m.getByRole('button', { name: /La version est installée/ }).count(), 0);
+    await capture(m, 's9-version-prete');
+    await m.setViewportSize({ width: 390, height: 844 });
+    await tient(m, 'une version prête à 390 px');
+
+    // Déclarer en service se confirme ; la version ne change plus.
+    const installee = a.getByRole('button', { name: 'La version est installée…' });
+    await installee.click();
+    await a.getByRole('alertdialog').waitFor();
+    await a.keyboard.press('Escape');
+    await installee.click();
+    await a.getByRole('button', { name: 'Oui, elle est en service' }).click();
+    await a.getByText(/^Déclarée en service le/).waitFor();
+    await m.getByText(/^Déclarée en service le/).waitFor();
+    for (const ancre of ['#/membres', '#/', '#/bon']) {
+      await m.goto(adresse + ancre);
+      await m.getByRole('heading', { level: 1 }).waitFor();
+      await m.waitForTimeout(300);
+      await tient(m, `${ancre} à 390 px`);
+    }
+
+    // Retirer Moussa se confirme et lui ferme le projet.
+    await a.goto(`${adresse}#/membres`);
+    await a.getByRole('button', { name: 'Retirer Moussa Exemple' }).click();
+    await a.getByRole('alertdialog', { name: /Retirer Moussa Exemple/ }).getByRole('button', { name: 'Retirer du projet' }).click();
+    await a.getByText('Moussa Exemple ne fait plus partie du projet.').waitFor();
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await navigateur.close();
+    await fabrique?.fermer();
+    await banc.fermer();
+    rmSync(racine, { recursive: true, force: true });
+  }
 });

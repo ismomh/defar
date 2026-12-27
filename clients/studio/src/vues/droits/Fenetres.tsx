@@ -33,13 +33,13 @@ function CreerRole({ module: depart }: { module: string }) {
   );
 }
 
-function CreerRoleApplicatif({ d }: { d: Fiche }) {
+function CreerRoleApplicatif({ d, depuis }: { d: Fiche; depuis?: { cle: string; label: string } }) {
   const { data: index } = useIndex();
   const disponibles: RoleDisponible[] = d.rolesDisponibles ?? [];
   const nomDe = (label: string) => nomEnTirets(label, (index?.rolesApplicatifs ?? []).map((r) => r.nom));
   if (!disponibles.length) return <p>Un rôle de l'application réunit des rôles de module, et il n'y en a pas encore. Créez-en un d'abord.</p>;
   return (
-    <Formulaire sujet="Nouveau rôle de l'application" element={{ sorte: 'droitsApplication' }} bouton="Créer le rôle" fermer={fermerFenetre} depart={{ label: '', premier: disponibles.length === 1 ? disponibles[0]!.cle : null as string | null }}
+    <Formulaire sujet="Nouveau rôle de l'application" element={{ sorte: 'droitsApplication' }} bouton="Créer le rôle" fermer={fermerFenetre} depart={{ label: depuis?.label ?? '', premier: depuis?.cle ?? (disponibles.length === 1 ? disponibles[0]!.cle : null as string | null) }}
       controler={(v) => ({ label: obligatoire(v.label.trim()), premier: obligatoire(v.premier) })}
       op={(v) => ({ operations: [{ op: 'ajouterRoleApplication', role: nomDe(v.label), label: v.label.trim(), inclut: [v.premier] }, ...exporterAuBesoin(disponibles.find((r) => r.cle === v.premier)!)] })}
       ouvrir={(v) => ({ sorte: 'roleApplicatif', nom: nomDe(v.label) })}>
@@ -92,7 +92,7 @@ export function Fenetres() {
   if (!o) return null;
   return (
     <Fenetre titre={TITRES[o.sorte]} fermer={fermerFenetre}>
-      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : <CreerRoleApplicatif d={f} />)}</SelonFiche>}
+      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
     </Fenetre>
   );
 }

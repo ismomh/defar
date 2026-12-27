@@ -172,6 +172,13 @@ jobs:
         working-directory: clients/studio
         env:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
+      - name: État de la page à chaque parcours en échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours-en-echec
+          path: clients/studio/test-results
+          if-no-files-found: ignore
       - name: Le nouveau studio dans le Studio Web, à deux et avec un agent
         run: node --test tests/studio-nouveau-web.test.js
         env:

@@ -2,8 +2,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { adresseApi, appeler } from '../../api/client';
-import { useFiche, useIndex } from '../../api/requetes';
-import type { Fiche } from '../../api/types';
+import { clientRequetes, CLES, useFiche, useIndex } from '../../api/requetes';
+import type { Fiche, Index } from '../../api/types';
 import { Bouton, LienBouton, pluriel, Silhouette, Vide } from '../../atelier/base';
 import { ChampChoix, ChampTexte } from '../../atelier/champs';
 import { Fenetre, Formulaire } from '../../atelier/saisie';
@@ -115,5 +115,7 @@ export function Fenetres() {
 }
 /** Création d'un écran : sa fonctionnalité si elle est seule possible, sinon on la choisit. */
 export function creerUnEcran(module?: string, fonctionnalite?: string) {
+  const toutes = clientRequetes.getQueryData<Index>(CLES.index)?.modules.flatMap((m) => (m.fonctionnalites ?? []).map((f) => [m.nom, f.nom] as const)) ?? [];
+  if (!fonctionnalite && toutes.length === 1) [module, fonctionnalite] = toutes[0]!;
   if (module && fonctionnalite) aller(adresseCreation(module, fonctionnalite)); else fenetre.poser({ sorte: 'creer', module });
 }

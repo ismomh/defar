@@ -629,7 +629,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
 
   /**
    * GET /api/modele/schema?vue=objets&module= : blocs et liens d'un schéma du modèle actuel (graphes.js), avec son
-   * empreinte en ETag, comme une fiche.
+   * empreinte en ETag, comme une fiche. `vue=modules` porte sur le projet entier.
    */
   function schemaCourant(req) {
     const q = new URL(req.url, 'http://127.0.0.1').searchParams;

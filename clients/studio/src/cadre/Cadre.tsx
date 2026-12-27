@@ -11,7 +11,7 @@ import { agirSurLaMain, lectureDe, liaison, message, useWeb } from '../api/etat'
 import { useConversation, useIndex, useProjet, usePropositions } from '../api/requetes';
 import { apresLesSaisies, direEchec, statut } from '../api/saisies';
 import type { ProjetWeb } from '../api/types';
-import { useMagasin } from '../magasin';
+import { creerMagasin, useMagasin } from '../magasin';
 import { Avis } from './Avis';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
@@ -24,6 +24,14 @@ import { seDeconnecter } from './seance';
 const FenetreRegle = lazy(() => import('../metier/CreerRegle'));
 
 declare global { interface Window { defarTheme?: { sombre(): boolean; choix(): string; basculer(): void } } }
+
+const CLE_MENU = 'defar-menu-replie';
+/** Menu latéral replié, sur un ordinateur ; le choix est gardé dans ce navigateur. */
+const menuReplie = creerMagasin((() => { try { return localStorage.getItem(CLE_MENU) === '1'; } catch { return false; } })());
+export function basculerMenu() {
+  menuReplie.poser((x) => !x);
+  try { if (menuReplie.lire()) localStorage.setItem(CLE_MENU, '1'); else localStorage.removeItem(CLE_MENU); } catch { /* gardé dans la page */ }
+}
 
 const initiales = (nom: string) => nom.split(/[\s.@-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
 
@@ -67,6 +75,7 @@ function MenuLateral({ apres }: { apres?: () => void }) {
             </ul></section>
         );
       })}
+      {!apres && <button type="button" className="menu-ancien menu-replier" aria-keyshortcuts="Control+\\" onClick={basculerMenu}>Replier le menu</button>}
       <button type="button" className="menu-ancien" onClick={() => void revenirALAncien()}>Revenir à l'ancien studio</button>
     </nav>
   );
@@ -105,6 +114,7 @@ function MenuProjet() {
 /** Ce que l'on regarde (brouillon ou version) et qui le modifie ; la main se prend, se rend et se reprend ici. */
 function Contexte({ w }: { w: ProjetWeb }) {
   const { data: projet } = useProjet();
+  const [ouvert, setOuvert] = useState(false);
   const [confirme, setConfirme] = useState(false);
   const b = projet?.brouillon;
   const v = w.version;
@@ -118,9 +128,9 @@ function Contexte({ w }: { w: ProjetWeb }) {
       : droit === 'lecteur' ? 'Votre droit sur ce projet est Lecteur : vous lisez et vous essayez.'
         : main ? (droit === 'responsable' ? `Dernière saisie à ${heure(main.derniere)}. En tant que responsable, vous pouvez reprendre la main.` : 'Vous lisez et vous essayez. Un avis vous le dira dès que la main se libérera.')
           : `${b ? 'Votre première saisie prend la main.' : 'Votre première saisie ouvre un brouillon et prend la main.'}${w.demande ? ' Cela annule la demande de publication en attente.' : ''}`;
-  const agir = (a: 'prendre' | 'rendre' | 'reprendre') => { setConfirme(false); agirSurLaMain(a).catch(direEchec('Action impossible')); };
+  const agir = (a: 'prendre' | 'rendre' | 'reprendre') => { setOuvert(false); agirSurLaMain(a).catch(direEchec('Action impossible')); };
   return (
-    <DialogTrigger onOpenChange={() => setConfirme(false)}>
+    <DialogTrigger isOpen={ouvert} onOpenChange={(o) => { setOuvert(o); if (o) setConfirme(false); }}>
       <Button className="barre-contexte" aria-label={`${nom}. ${qui}. Voir le détail`}><span className="barre-large">{nom}</span><strong>{qui}</strong>{aMoi && <Icone nom="crayon" taille={14} />}</Button>
       <Popover className="surface-flottante" placement="bottom start"><Dialog className="contexte" aria-label="Version et prise en main">
         {confirme && main ? (
@@ -203,6 +213,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const w = useWeb();
   const { data: projet } = useProjet();
   const etat = useMagasin(liaison);
+  const replie = useMagasin(menuReplie);
   const [tiroir, setTiroir] = useState(false);
   const regle = useMagasin(regleACreer);
   const demande = useMagasin(assistantOuvert);
@@ -213,11 +224,12 @@ export function Cadre({ children }: { children: ReactNode }) {
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (
-    <div className="cadre">
+    <div className={`cadre${replie ? ' est-replie' : ''}`}>
       <a className="evitement" href="#contenu" onClick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus(); }}>Aller au contenu</a>
       <header className="barre">
         <div className="barre-tiroir"><DialogTrigger isOpen={tiroir} onOpenChange={setTiroir}><BoutonIcone nom="Menu" icone="menu" />
           <ModalOverlay className="voile est-tiroir" isDismissable><Modal className="tiroir"><Dialog aria-label="Menu"><MenuLateral apres={() => setTiroir(false)} /></Dialog></Modal></ModalOverlay></DialogTrigger></div>
+        {replie && <Bulle texte="Déplier le menu (Ctrl+\)"><Button className="bouton-icone barre-deplier" aria-label="Déplier le menu" onPress={basculerMenu}><Icone nom="menu" /></Button></Bulle>}
         {w && <Bulle texte="Mes projets"><Button className="bouton-icone barre-large" aria-label="Mes projets" onPress={() => location.assign('/')}><Icone nom="application" /></Button></Bulle>}
         <MenuProjet />
         {w ? <Contexte w={w} /> : projet?.brouillon && <a className="barre-contexte" href="#/brouillon">Brouillon, {pluriel(projet.brouillon.etapes ?? 0, 'étape')}</a>}

@@ -33,6 +33,7 @@ test('un scénario qui casse mène au choix qui en est la cause', async ({ page,
   await portee.getByRole('radio', { name: 'Écarter' }).click();
   await expect(effet.getByText(/^(\d+) réussis sur \1$/)).toBeVisible();
   await expect(page.locator('.decision-barre')).toContainText('3 lignes gardées sur 4');
+  await studio.api(`/api/propositions/${id}/refuser`, {});
 });
 
 for (const largeur of [1360, 390]) test(`parcours 4 : la proposition d'un agent, acceptée en partie (${largeur} px)`, async ({ page, studio }) => {
@@ -40,13 +41,12 @@ for (const largeur of [1360, 390]) test(`parcours 4 : la proposition d'un agent,
   await page.setViewportSize({ width: largeur, height: 860 });
   let clics = 0;
   const clic = async (l: any) => { await l.click(); clics += 1; };
-  await studio.ouvrir(page, '#/modele/objets');
-  if (largeur < 720) await clic(page.getByRole('button', { name: /menu/i }).first());
-  await clic(page.getByRole('link', { name: /^Changements/ }));
-  await clic(page.locator(`main a[href="#/propositions/${id}"]`));
+  await studio.ouvrir(page, '#/');
+  // L'accueil y mène : c'est la prochaine étape.
+  await clic(page.getByRole('region', { name: 'Prochaine étape' }).locator(`a[href="#/propositions/${id}"]`));
   for (const [i, choix] of [[0, 'Garder'], [1, 'Écarter'], [2, 'Garder']] as const) await clic(page.locator(`#ligne-${i}`).getByRole('radio', { name: choix }));
   await clic(page.getByRole('button', { name: 'Ajouter au brouillon' }));
   await expect(page.getByText(/^Acceptée le/)).toBeVisible();
   console.log(`parcours 4, ${largeur} px : ${clics} clics`);
-  expect(clics).toBeLessThanOrEqual(largeur < 720 ? 7 : 6);
+  expect(clics).toBeLessThanOrEqual(6);
 });
