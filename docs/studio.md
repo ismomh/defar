@@ -421,7 +421,7 @@ Fait au lot S9, l'accueil et la livraison ; toutes les pages sont refaites :
 - **Bon de livraison.** Le verdict et les réserves en tête, puis les vérifications une à une ; on signe, ou on exporte. Un changement périme le bon, qui ne se signe plus.
 - **Mise en service.** Une frise dit où en est la version ; les décisions sur les données se prennent ligne à ligne. Dans le Studio Web, la fabrication, le bon et le téléchargement sont sur la même page.
 - **Membres.** Chacun et son droit, modifiable par un responsable.
-- **Cadre.** Le menu se replie (Ctrl+\), la recherche se restreint à une sorte (« Voir les 14 »). Ce qui s'écrivait quand une autre personne reprend la main est gardé en tête de page, même si le champ n'avait pas été quitté.
+- **Cadre.** Le menu se replie (Ctrl+\) en une colonne d'icônes : le nom de chacune se montre au survol, les groupes sont séparés par un trait, et le même bouton, en bas, la déplie, la recherche se restreint à une sorte (« Voir les 14 »). Ce qui s'écrivait quand une autre personne reprend la main est gardé en tête de page, même si le champ n'avait pas été quitté.
 
 Les 197 gestes de l'ancienne page ont leur équivalent ([table de parité](design/refonte-studio/parite.md)), et [les cinq parcours](design/refonte-studio/mesures-depart.md) sont remesurés.
 
@@ -443,6 +443,11 @@ Fait au lot S11 :
 Captures : `node scripts/capturer-studio.mjs` (`captures/studio/`). Celles des lots, dans `captures/refonte-studio/`, sont datées.
 
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
+
+### Partir de l'existant, et le dossier à imprimer (maquette UX-P)
+
+- **Créer un objet depuis un tableau ou un formulaire PDF** (menu à côté de « Créer un objet », `#/modele/objets/<module>?depuis=tableau|formulaire`). On colle des cellules ou on choisit un fichier Excel, CSV ou PDF à champs, lu sans IA (`src/studio/depuis-existant.js`, `POST /api/objets/lire`). La page de vérification montre chaque colonne ou chaque champ avec la sorte devinée et sa raison ; on corrige, on écarte, puis on prépare une proposition ordinaire (`POST /api/objets/preparer`), avec ses écrans si on le veut. Ce qui reste deviné devient une hypothèse « à confirmer » du besoin, un visa aussi. Aucun droit n'est créé ; les valeurs collées ne sont pas gardées, sauf les choix d'une liste. Limites : 1 Mio, 60 colonnes, 1 000 lignes lues. Un PDF sans champ dit les trois façons de continuer.
+- **Dossier de l'application** (« Livraison », `#/dossier`, `GET /api/dossier?etat=projet|brouillon`, `src/studio/dossier.js`). Pour qui valide sans ouvrir le studio : objets, cycles de vie et circuits, qui fait quoi, règles, hypothèses à confirmer, puis la place des signatures. Tout est tiré du modèle, en phrases ; on choisit la version et les parties. L'impression et le PDF sont ceux du navigateur. Le chemin d'un cycle s'arrête aux états qu'un seul état précède : les autres (« Annulée ») sont dits à part. Une condition que le studio ne sait pas dire en phrase s'écrit « sous condition ».
 
 ## Comment le studio s'est construit
 
@@ -892,7 +897,7 @@ Tous les écrans ont été relus sur cinq projets, à 1 440 et 390 px, pour leur
 | « Essayer » du studio local demandait un second clic et montrait une commande | L'application s'ouvre dans un nouvel onglet |
 | Un projet du Studio Web ne se renommait pas | Page **Membres**, « Nom du projet » (responsable seulement) |
 
-**Reste recommandé, non fait :** un schéma des relations entre objets ; créer des objets à partir d'un tableur ; renommer l'application elle-même (il y faut une opération typée) ; « entité » dans les résumés des changements (le texte sert au rejeu des propositions en attente) ; fabriquer et télécharger l'application depuis le Studio Web.
+**Reste recommandé, non fait :** renommer l'application elle-même (il y faut une opération typée) ; « entité » dans les résumés des changements (le texte sert au rejeu des propositions en attente) ; fabriquer et télécharger l'application depuis le Studio Web.
 
 ## Ordre de réalisation proposé
 

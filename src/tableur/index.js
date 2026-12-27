@@ -6,8 +6,8 @@ import { ErreurDeLot, confronterColonnes, LIGNES_MAX } from './commun.js';
 
 export { ErreurDeLot, LIGNES_MAX } from './commun.js';
 export { convertir, FORMATS_DE_DATE, SEPARATEURS_DE_MILLIERS, SEPARATEURS_DECIMAUX } from './conversions.js';
-export { ENCODAGES_CSV, SEPARATEURS_CSV, OCTETS_NON_DEFINIS_1252, decoderCsv } from './csv.js';
-export { feuillesDuClasseur } from './xlsx.js';
+export { ENCODAGES_CSV, SEPARATEURS_CSV, OCTETS_NON_DEFINIS_1252, decoderCsv, enregistrementsCsv } from './csv.js';
+export { feuillesDuClasseur, rangeesDUneFeuille } from './xlsx.js';
 export { DECOMPRESSION_MAX_XLSX } from './zip.js';
 
 /**

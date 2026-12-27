@@ -22,6 +22,8 @@ const TRACES = {
   plus: 'M12 5v14M5 12h14', moins: 'M5 12h14',
   chercher: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
   actions: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  volet: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM9 4.5v15',
+  imprimer: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',
   fermer: 'M6 6l12 12M18 6L6 18',
   retour: 'M10 6l-6 6 6 6M4 12h16',
   ouvrir: 'M13 5h6v6M19 5l-9 9M17 14v5H5V7h5',
