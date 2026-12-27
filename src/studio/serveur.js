@@ -48,10 +48,11 @@ import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilis
 import { sorteDeFichier } from '../references.js';
 import { avecCorrections } from './corrections.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
-import { etatDuBesoin } from './besoin.js';
+import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
+import { etapesDesGestes, fonctionnaliteDesGestes, noterLesGestes } from './gestes-essai.js';
 import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
-import { phrasesDuPassage, transitionsDesScenarios } from './phrases-scenario.js';
+import { phrasesDuPassage, phrasesDuScenario, transitionsDesScenarios } from './phrases-scenario.js';
 import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE, pageNouveau, POLITIQUE_NOUVEAU } from './nouveau.js';
 import { pageAConstruire } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
@@ -330,6 +331,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   // Studio Web : un essai par personne (le plus ancien cède sa place au-delà de la limite), derrière un seul port, qui
   // reste celui de ce processus : l'adresse d'un essai arrêté ne peut pas devenir celle d'un autre projet.
   const essais = new Map(); // personne → serveur, jamais mis à l'écoute
+  const gestesDesEssais = new Map(); // personne → gestes de son dernier essai, gardés quand elle le quitte
   let porte = null; // { serveur, adresse }
   async function ouvrirPorte() {
     const { ecouter } = await import('../execution/serveur.js');
@@ -413,7 +415,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   /** Lance (ou relance, pour suivre le modèle) l'aperçu du moteur de référence sur un port libre. */
   async function lancerEssai() {
     const [{ demarrer }, { creerServeur, ecouter }] = await Promise.all([import('../execution/demarrage.js'), import('../execution/serveur.js')]);
-    const { api, modele } = await demarrer(session.espace.dossier, { catalogue });
+    const { api: sansNotes, modele } = await demarrer(session.espace.dossier, { catalogue });
+    const { api, gestes } = noterLesGestes(sansNotes);
+    const qui = acteurs ? acteurCourant().id : '';
+    gestesDesEssais.delete(qui);
+    if (gestesDesEssais.size >= ESSAIS_MAX) gestesDesEssais.delete(gestesDesEssais.keys().next().value);
+    gestesDesEssais.set(qui, { gestes, modele });
     const parDefaut = new URL('../../clients/web/dist', ICI);
     const statique = existsSync(parDefaut) ? fileURLToPath(parDefaut) : null;
     // La commande vise ce qui est essayé : le brouillon ouvert (sa copie de travail), sinon le projet.
@@ -992,6 +999,51 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return { etat: e.etat, date: e.date, ...(e.resultat.etape ? { etape: e.resultat.etape } : {}), ...(e.resultat.erreur ? { erreur: e.resultat.erreur } : {}), etapes: phrasesDuPassage(espace, element.module, s, e.resultat) };
   }
 
+  /**
+   * GET /api/scenarios/essai : les gestes du dernier essai de la personne, et la fonctionnalité qu'ils montrent. Avec
+   * `module` et `fonctionnalite` : leurs étapes en phrases, puis ce que le moteur constate en les rejouant sur le modèle
+   * actuel, à confirmer un à un. `sans` : rangs des gestes écartés. Rien n'est écrit : le scénario s'ajoute par une saisie.
+   */
+  async function scenarioDeLEssai(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const essaye = gestesDesEssais.get(acteurs ? acteurCourant().id : '');
+    const { gestes, ignores, trop } = essaye?.gestes() ?? { gestes: [], ignores: [], trop: false };
+    const resume = { gestes: gestes.length, ...(gestes.length ? fonctionnaliteDesGestes(gestes, essaye.modele) : {}) };
+    const module = q.get('module');
+    const fonctionnalite = q.get('fonctionnalite');
+    if (!module || !fonctionnalite) return resume;
+    const { espace } = etatCourant();
+    if (!espace.fichiers.get(`modules/${module}/features/${fonctionnalite}/feature.json`)) throw new ErreurHttp(404, `la fonctionnalité « ${module}:${fonctionnalite} » n'existe pas`);
+    const libelle = (e) => essaye.modele.entities[e]?.label?.singular ?? e.split(':').pop();
+    const etapes = etapesDesGestes(gestes, { module, sans: new Set((q.get('sans') ?? '').split(',').filter(Boolean).map(Number)), noms: vocabulaireDuScenario(espace, module).noms, libelle });
+    const phrases = phrasesDuScenario(espace, module, { steps: etapes.map((e) => e.etape) }).etapes;
+    const gardees = etapes.filter((e) => e.garde);
+    let passage = [];
+    let empeche = null;
+    if (gardees.length) {
+      const scenario = { id: `essai-${randomBytes(4).toString('hex')}`, label: 'Essai', steps: gardees.map((e) => e.etape) };
+      try {
+        const { espace: avec } = appliquerOperations(espace, [{ op: 'ajouterScenario', module, fonctionnalite, scenario }]);
+        const r = await jouerLesScenarios(avec, { scenario: `${module}:${scenario.id}`, detail: true });
+        const resultat = r.resultats.get(`${module}:${scenario.id}`);
+        empeche = r.erreurs?.[0] ?? resultat?.erreur ?? null;
+        if (resultat) passage = phrasesDuPassage(avec, module, scenario, resultat);
+      } catch (e) {
+        if (!(e instanceof ErreurEdition)) throw e;
+        empeche = e.message;
+      }
+    }
+    let n = -1;
+    return {
+      ...resume, ignores, trop, ...(empeche ? { empeche } : {}),
+      etapes: etapes.map((e, i) => {
+        const vu = e.garde ? passage[n += 1] : null;
+        const ecart = vu && !vu.ok ? vu.refus ? `Rejoué maintenant, ce geste est refusé : ${[vu.refus.message, ...vu.refus.details].join(' ; ')}` : vu.attentes.filter((a) => a.ok === false).map((a) => `Rejoué maintenant : ${a.obtenu}`)[0] ?? vu.autres?.[0] : null;
+        return { etape: e.etape, garde: e.garde, ...(e.manque !== undefined ? { manque: e.manque } : {}), texte: phrases[i].texte, ...(phrases[i].qui ? { qui: phrases[i].qui } : {}), attentes: phrases[i].attentes.map((a) => a.phrase), ...(ecart ? { ecart } : {}), constats: vu?.constats ?? [] };
+      }),
+    };
+  }
+
   /** Décision de l'analyste sur une hypothèse : une proposition de source « analyste », acceptée aussitôt. */
   async function deciderHypothese(identifiant, action, motif) {
     const h = (session.actualiser().fichiers.get('requirements.json')?.assumptions ?? []).find((x) => x.id === identifiant);
@@ -1490,6 +1542,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       if (!module || !espace.fichiers.has(`modules/${module}/module.json`)) throw new ErreurHttp(404, `module inconnu du projet : ${module ?? '(aucun)'}`);
       return vocabulaireDuScenario(espace, module);
     }
+    if (methode === 'GET' && chemin === '/api/scenarios/essai') return scenarioDeLEssai(req);
     if (methode === 'GET' && chemin === '/api/scenarios/passage') return passageDuScenario(req);
     if (methode === 'POST' && chemin === '/api/scenarios/jouer') {
       const corps = await lireCorps(req);

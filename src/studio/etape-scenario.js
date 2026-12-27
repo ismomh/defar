@@ -280,6 +280,7 @@ const ranger = (e) => Object.fromEntries([...ORDRE.filter((k) => Object.hasOwn(e
 
 /** Étape où les constats cochés deviennent des attentes (section 7.2). */
 export function avecConstats(etape, constats) {
+  if (!constats.length) return etape;
   const s = structuredClone(etape);
   const x = (s.expect ??= {});
   for (const a of constats) {

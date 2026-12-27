@@ -11,6 +11,7 @@ import { LienElement } from '../../metier/Liens';
 import { adresseNouveau, elementScenario, elementTransition, ETATS, etatEnClair, TONS, type EtatScenario, type Scenario } from '../../metier/scenarios';
 import { TOUS, useScenarios } from './commun';
 import { Creation } from './Creation';
+import { DepuisMonEssai } from './DepuisEssai';
 import { FicheScenario } from './Fiche';
 import { AlertesDuJeu, BoutonJouer } from './Jouer';
 
@@ -39,7 +40,7 @@ export default function Scenarios() {
     <>
       <ListeEtFiche resume titre="Scénarios" groupes={groupes} actif={r.element ?? (r.creation ? elementScenario(r.creation) : null)} ajouter={{ libelle: 'Écrire un scénario', faire: nouveau }}
         vide={<Vide titre="Aucun scénario"><p>Un scénario montre un cas concret : qui agit, ce qu'il fait, et ce qu'on en attend.</p></Vide>}>
-        {r.creation ? <Creation key={r.adresse} {...r.creation} transition={transition} />
+        {r.creation ? <Creation key={r.adresse} {...r.creation} transition={transition} essai={r.requete.has('essai')} />
           : r.invalide ? <Vide titre="Cette adresse ne désigne aucun scénario"><p>Choisissez-en un dans la liste.</p></Vide>
             : e ? <FicheScenario key={`${e.module}:${e.nom}`} element={e} />
               : <Bilan key={module ?? ''} module={module} fonctionnalites={fonctionnalites.filter((f) => !module || f.module === module)} nouveau={nouveau} />}
@@ -69,7 +70,7 @@ function Bilan({ module, fonctionnalites, nouveau }: { module: string | null; fo
         {tous.length > 0 && <p className="compte-etats" aria-live="polite">{(Object.keys(ETATS) as EtatScenario[]).map((e) => { const n = tous.filter((s) => s.etat === e).length; return n > 0 && <Marque key={e} ton={TONS[e]}>{n} {e === 'vert' ? (n > 1 ? 'verts' : 'vert') : e === 'rouge' ? (n > 1 ? 'rouges' : 'rouge') : e === 'périmé' ? 'à jouer de nouveau' : n > 1 ? 'non joués' : 'non joué'}</Marque>; })}</p>}
         <p className="aide">Joués avec les données du jeu d'essai. Un passage n'est gardé que tant que le studio reste ouvert : seul le bon de livraison fait preuve.</p>
       </header>
-      <div className="alertes-fiche"><AlertesDuJeu id={TOUS} /></div>
+      <div className="alertes-fiche"><AlertesDuJeu id={TOUS} /><DepuisMonEssai /></div>
       {!tous.length && <Vide titre="Montrez un premier cas" action={<LienBouton variante="principal" href={fonctionnalites[0] ? adresseNouveau(fonctionnalites[0].module, fonctionnalites[0].nom) : '#/modele/regles'}>Écrire un scénario</LienBouton>}><p>Par exemple : Awa demande une salle, sa responsable accepte, et la demande passe à « Validée ».</p></Vide>}
       {rouges.length > 0 && <Partie id="rouges" titre="À regarder" compte={rouges.length}><ul className="lignes">{rouges.map((s) => <li key={`${s.module}:${s.nom}`}><LienElement element={elementScenario(s)}>{s.label}</LienElement> <small>{etatEnClair(s)}</small></li>)}</ul></Partie>}
       {tous.length > 0 && (

@@ -291,6 +291,7 @@
 .attentes.est-non-joue > li:not(:first-child) .marque { visibility: hidden; }
 .obtenu { display: block; color: var(--removed); }
 .echec-etape { display: grid; gap: var(--space-2); }
+.constats-geste { display: grid; gap: var(--space-2); padding-left: 26px; }
 .groupe-etape { display: grid; gap: var(--space-2); }
 .amorces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); }
 .amorces button { display: grid; gap: 2px; text-align: left; padding: var(--space-2) var(--space-3); border: 1px solid var(--field-border); border-radius: var(--radius-lg); }

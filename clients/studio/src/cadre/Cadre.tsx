@@ -173,7 +173,7 @@ export async function essayer() {
     const r = await appeler('POST', '/api/essayer', {});
     if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
     if (onglet) onglet.location.href = r.url;
-    message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet.', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
+    message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
   } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
 }
 
