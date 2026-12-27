@@ -11,7 +11,7 @@ import { viderLaPile } from '../cadre/route';
 
 // ---- Liste et fiche ----------------------------------------------------------------------------------------------
 
-export interface LigneListe { element: Element; titre: string; detail?: string; marque?: ReactNode }
+export interface LigneListe { element: Element; titre: string; detail?: string; marque?: ReactNode; /** Profondeur dans un arbre. */ retrait?: number }
 export interface GroupeListe { cle: string; titre: string; lignes: LigneListe[]; lien?: string }
 
 /**
@@ -40,7 +40,7 @@ export function ListeEtFiche({ titre, groupes, actif, ajouter, vide, children, t
         <nav aria-label={titre} ref={nav}>
           {total === 0 && !f ? vide : vus.map((g) => {
             const o = estOuvert(g);
-            const lignes = <ul>{g.lignes.map((l) => { const a = adresseDe(l.element)!; return <li key={a}><a href={a} aria-current={a === cleActive ? 'page' : undefined}><span>{l.titre}{l.detail && <small>{l.detail}</small>}</span>{l.marque}</a></li>; })}</ul>;
+            const lignes = <ul>{g.lignes.map((l) => { const a = adresseDe(l.element)!; return <li key={a}><a href={a} aria-current={a === cleActive ? 'page' : undefined} style={l.retrait ? { paddingLeft: `${12 + Math.min(l.retrait, 6) * 14}px` } : undefined}><span>{l.titre}{l.detail && <small>{l.detail}</small>}</span>{l.marque}</a></li>; })}</ul>;
             if (groupes.length === 1 && !g.lien) return <div key={g.cle}>{lignes}</div>;
             return (
               <section key={g.cle}>

@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**52 lignes sur 197 refaites.**
+**87 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -97,79 +97,73 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un écran par son adresse, choisir la personne qui le regarde | `studio-modele.test.js` | `ecrans.spec.ts` |
+| Ouvrir un écran par son adresse, choisir la personne qui le regarde | `studio-modele.test.js` | `ecrans-fiche.spec.ts` |
 | Créer un écran depuis un gabarit, préparé sans être écrit | `studio-creation-ecran.test.js` | `ecrans-creation.spec.ts` |
 | Régler le gabarit : colonnes, rangement, indicateurs | `studio-creation-ecran.test.js` | `ecrans-creation.spec.ts` |
-| Modifier un écran : titre, description, en-tête de fiche | `studio-historique-apercu.test.js` | `ecrans.spec.ts` |
-| Supprimer un écran | `edition-liste-fermee.test.js` (opération) | `ecrans.spec.ts` |
+| Modifier un écran : titre, description, en-tête de fiche | `studio-historique-apercu.test.js` | `ecrans-fiche.spec.ts` |
+| Supprimer un écran | `edition-liste-fermee.test.js` (opération) | `ecrans-fiche.spec.ts` |
 | Choisir un bloc dans le plan ou sur le rendu | `studio-plan-ecran.test.js` | `ecrans.spec.ts` |
 | Ajouter un champ, une section, un onglet, un tableau, un bouton | `studio-surfaces-ecrans.test.js` | `ecrans.spec.ts` |
 | Modifier un bloc : libellé, rôles, condition, colonnes, vues, ouverture | `studio-surfaces-ecrans.test.js` | `ecrans.spec.ts` |
 | Déplacer un bloc, à la souris ou au clavier | `studio-clics.test.js` | `ecrans.spec.ts` |
 | Retirer un bloc | `studio-surfaces-ecrans.test.js` | `ecrans.spec.ts` |
-| Voir l'historique d'un enregistrement dans l'aperçu | `studio-historique-apercu.test.js` | `ecrans.spec.ts` |
+| Voir l'historique d'un enregistrement dans l'aperçu | `studio-historique-apercu.test.js` | `ecrans-fiche.spec.ts` |
 | Ouvrir les maquettes à montrer ou à imprimer | `studio-web.test.js` | `ecrans.spec.ts` |
 
 ## S5 : Droits
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir la matrice de l'application, d'un module ; déplier un module | `studio-droits.test.js` |  |
-| Ouvrir un rôle de module, un rôle applicatif par son adresse | `studio-modele.test.js` |  |
-| Ouvrir ou fermer une fonctionnalité à un rôle | `studio-creation-ecran.test.js` |  |
-| Régler l'accès d'un rôle à un objet : opérations, données visibles, champs masqués, modifications lues | `studio-revue-sensible.test.js` |  |
-| Retirer l'accès d'un rôle à un objet | aucun |  |
-| Donner une portée à un rôle | `studio-revue-sensible.test.js` |  |
-| Réserver un rôle à une structure | `studio-surfaces-droits.test.js` |  |
-| Permettre à un rôle de nommer des remplaçants | `remplacements.test.js` (opération) |  |
-| Ajouter un rôle | `edition-liste-fermee.test.js` (opération) |  |
-| Modifier un rôle | `edition-liste-fermee.test.js` (opération) |  |
-| Supprimer un rôle | `edition-liste-fermee.test.js` (opération) |  |
-| Ajouter un rôle applicatif, avec l'export du rôle réuni | `studio-surfaces-droits.test.js` |  |
-| Modifier un rôle applicatif | `studio-surfaces-droits.test.js` |  |
-| Supprimer un rôle applicatif | `studio-saisie.test.js` |  |
-| Expliquer un droit : personne, objet, action, enregistrement | `studio-explication.test.js` |  |
+| Voir la matrice de l'application, d'un module ; déplier un module | `studio-droits.test.js` | `droits.spec.ts` |
+| Ouvrir un rôle de module, un rôle applicatif par son adresse | `studio-modele.test.js` | `droits.spec.ts` |
+| Ouvrir ou fermer une fonctionnalité à un rôle | `studio-creation-ecran.test.js` | `droits.spec.ts` |
+| Régler l'accès d'un rôle à un objet : opérations, données visibles, champs masqués, modifications lues | `studio-revue-sensible.test.js` | `droits.spec.ts` |
+| Retirer l'accès d'un rôle à un objet | aucun | `droits.spec.ts` |
+| Donner une portée à un rôle | `studio-revue-sensible.test.js` | `droits-structures.spec.ts` |
+| Réserver un rôle à une structure | `studio-surfaces-droits.test.js` | `droits-structures.spec.ts` |
+| Permettre à un rôle de nommer des remplaçants | `remplacements.test.js` (opération) | `droits-structures.spec.ts` |
+| Ajouter un rôle | `edition-liste-fermee.test.js` (opération) | `droits.spec.ts` |
+| Modifier un rôle | `edition-liste-fermee.test.js` (opération) | `droits.spec.ts` |
+| Supprimer un rôle | `edition-liste-fermee.test.js` (opération) | `droits.spec.ts` |
+| Ajouter un rôle applicatif, avec l'export du rôle réuni | `studio-surfaces-droits.test.js` | `droits.spec.ts` |
+| Modifier un rôle applicatif | `studio-surfaces-droits.test.js` | `droits.spec.ts` |
+| Supprimer un rôle applicatif | `studio-saisie.test.js` | `droits.spec.ts` |
+| Expliquer un droit : personne, objet, action, enregistrement | `studio-explication.test.js` | `droits-structures.spec.ts` |
 
 ## S5 : Structures
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir l'arbre des structures du jeu d'essai, en tant qu'une personne | `studio-droits.test.js` |  |
+| Voir l'arbre des structures du jeu d'essai, en tant qu'une personne | `studio-droits.test.js` | `droits-structures.spec.ts` |
 
 ## S5 : Paramètres
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un paramètre par son adresse | `studio-surfaces-droits.test.js` |  |
-| Ajouter un paramètre | `edition-parametres.test.js` (opération) |  |
-| Modifier un paramètre | `edition-parametres.test.js` (opération) |  |
-| Supprimer un paramètre | `edition-parametres.test.js` (opération) |  |
-| Permettre à un rôle de modifier un paramètre | `studio-surfaces-droits.test.js` |  |
+| Ouvrir un paramètre par son adresse | `studio-surfaces-droits.test.js` | `droits-structures.spec.ts` |
+| Ajouter un paramètre | `edition-parametres.test.js` (opération) | `droits-structures.spec.ts` |
+| Modifier un paramètre | `edition-parametres.test.js` (opération) | `droits-structures.spec.ts` |
+| Supprimer un paramètre | `edition-parametres.test.js` (opération) | `droits-structures.spec.ts` |
+| Permettre à un rôle de modifier un paramètre | `studio-surfaces-droits.test.js` | `droits-structures.spec.ts` |
 
 ## S5 : Application
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir la page Application | `studio-application.test.js` |  |
-| Ajouter un module | `edition.test.js` (opération) |  |
-| Utiliser un module du catalogue | `edition-capacites.test.js` (opération) |  |
-| Changer la version d'un module du catalogue | `edition-liste-fermee.test.js` (opération) |  |
-| Activer une capacité | `edition-capacites.test.js` (opération) |  |
-| Désactiver une capacité | `edition-capacites.test.js` (opération) |  |
-| Régler la connexion | `edition-operations.test.js` (opération) |  |
-| Régler l'apparence : thème, couleurs | `edition-documents.test.js` (opération) |  |
-| Ajouter un groupe au menu | `studio-creation-ecran.test.js` |  |
-| Modifier un groupe du menu, l'ordre de ses entrées | `edition-essai-menu.test.js` (opération) |  |
-| Supprimer un groupe du menu | `edition-essai-menu.test.js` (opération) |  |
-| Ajouter une entrée au menu | `studio-creation-ecran.test.js` |  |
-| Modifier une entrée du menu | `edition-essai-menu.test.js` (opération) |  |
-| Retirer une entrée du menu | `edition-essai-menu.test.js` (opération) |  |
-
-## S5 : Membres (Studio Web)
-
-| Geste | Avant | Après |
-|---|---|---|
-| Renommer le projet, ajouter, changer ou retirer un membre | `studio-revue-brouillon.test.js` |  |
+| Ouvrir la page Application | `studio-application.test.js` | `application.spec.ts` |
+| Ajouter un module | `edition.test.js` (opération) | `application.spec.ts` |
+| Utiliser un module du catalogue | `edition-capacites.test.js` (opération) | `application.spec.ts` |
+| Changer la version d'un module du catalogue | `edition-liste-fermee.test.js` (opération) | `application.spec.ts` |
+| Activer une capacité | `edition-capacites.test.js` (opération) | `application.spec.ts` |
+| Désactiver une capacité | `edition-capacites.test.js` (opération) | `application.spec.ts` |
+| Régler la connexion | `edition-operations.test.js` (opération) | `application.spec.ts` |
+| Régler l'apparence : thème, couleurs | `edition-documents.test.js` (opération) | `application.spec.ts` |
+| Ajouter un groupe au menu | `studio-creation-ecran.test.js` | `application.spec.ts` |
+| Modifier un groupe du menu, l'ordre de ses entrées | `edition-essai-menu.test.js` (opération) | `application.spec.ts` |
+| Supprimer un groupe du menu | `edition-essai-menu.test.js` (opération) | `application.spec.ts` |
+| Ajouter une entrée au menu | `studio-creation-ecran.test.js` | `regles.spec.ts` |
+| Modifier une entrée du menu | `edition-essai-menu.test.js` (opération) | `regles.spec.ts` |
+| Retirer une entrée du menu | `edition-essai-menu.test.js` (opération) | `regles.spec.ts` |
 
 ## S6 : Automatismes
 
@@ -332,3 +326,9 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 | Décider de l'effet sur les données | `studio-mise-a-jour.test.js` |  |
 | Déposer le compte rendu d'une répétition | `studio-mise-a-jour.test.js` |  |
 | Studio Web : fabriquer une version publiée et la télécharger | `studio-web-fabrication.test.js` |  |
+
+## S9 : Membres (Studio Web)
+
+| Geste | Avant | Après |
+|---|---|---|
+| Renommer le projet, ajouter, changer ou retirer un membre | `studio-revue-brouillon.test.js` |  |

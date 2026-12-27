@@ -10,7 +10,8 @@ import { ChampChoix } from '../../atelier/champs';
 import { Rendu } from '../../metier/Rendu';
 import { LienElement } from '../../metier/Liens';
 import type { Apercu as Donnees, EcranApercu } from './commun';
-import { ChoixPersonne, DetailPersonne } from './Personne';
+import { DetailPersonne } from '../../metier/Personne';
+import { ChoixPersonne } from './Personne';
 
 const GESTES = { un: 'acte', plusieurs: 'actes' };
 

@@ -6,9 +6,12 @@ import { inscrireActions } from '../cadre/Palette';
 import { aller, route } from '../cadre/route';
 import { clientRequetes, CLES } from '../api/requetes';
 import type { Index } from '../api/types';
+import { fenetre as fenetreApplication } from './application/commun';
 import { fenetre as fenetreCycles } from './cycles/commun';
+import { fenetre as fenetreDroits } from './droits/commun';
 import { fenetre as fenetreEcrans } from './ecrans/commun';
 import { fenetre } from './objets/commun';
+import { fenetre as fenetreParametres } from './parametres/commun';
 import { fenetre as fenetreRegles } from './regles/commun';
 import { creerUneRegle } from '../metier/LienCreerRegle';
 
@@ -69,3 +72,22 @@ inscrireActions({
     creerUneRegle({ module, fonctionnalite, element: fonctionnalite ? { sorte: 'fonctionnalite', module, nom: fonctionnalite } : { sorte: 'module', module } });
   },
 });
+
+// ---- Droits et cadre du modèle (lot S5) ---------------------------------------------------------------------------
+inscrireVue('droits', () => import('./droits/index'));
+inscrirePanneau('role', () => import('./droits/Role').then((m) => ({ default: m.PanneauRole })), { paresseux: true });
+inscrirePanneau('acces', () => import('./droits/Acces').then((m) => ({ default: m.PanneauAcces })), { paresseux: true });
+inscrirePanneau('ouverture', () => import('./droits/Acces').then((m) => ({ default: m.PanneauOuverture })), { paresseux: true });
+inscrireVue('parametres', () => import('./parametres/index'));
+inscrirePanneau('parametre', () => import('./parametres/index').then((m) => ({ default: m.PanneauParametre })), { paresseux: true });
+inscrireVue('structures', () => import('./structures/index'));
+inscrirePanneau('structure', () => import('./structures/index').then((m) => ({ default: m.PanneauStructure })), { paresseux: true });
+inscrireVue('application', () => import('./application/index'));
+/** Ouvre la page d'un module, puis sa fenêtre de création ; sans module, la page où en créer un. */
+const dansUnModule = (vue: string, faire: (module: string) => void) => () => { const module = moduleOuvert(); if (!module) { aller('#/modele/application'); return; } if (route.lire().vue !== vue) aller(`#/modele/${vue}`); faire(module); };
+inscrireActions(
+  { libelle: 'Expliquer un droit', mots: 'pourquoi qui peut accès refus permission', icone: 'droits', faire: () => aller('#/modele/droits/@expliquer') },
+  { libelle: 'Créer un rôle', mots: 'droit accès nouveau profil', icone: 'plus', ecrit: true, faire: dansUnModule('droits', (module) => fenetreDroits.poser({ sorte: 'role', module })) },
+  { libelle: 'Ajouter un paramètre', mots: 'seuil délai valeur réglage nouveau', icone: 'plus', ecrit: true, faire: dansUnModule('parametres', (module) => fenetreParametres.poser({ module })) },
+  { libelle: 'Créer un module', mots: 'nouveau application', icone: 'plus', ecrit: true, faire: () => { if (route.lire().vue !== 'application') aller('#/modele/application'); fenetreApplication.poser({ sorte: 'module' }); } },
+);

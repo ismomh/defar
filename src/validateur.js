@@ -53,7 +53,7 @@ export const ATTRIBUTS_LISTE = new Set(['open']);
 const COMPOSANTS_LISTE = new Set(['wf-table', 'wf-list']);
 const OUVERTURES = ['side', 'split', 'center', 'page'];
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
-export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
+export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'when', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
 /** Composants dont bind peut être une liste (une colonne par chemin). */
 const COMPOSANTS_A_COLONNES = new Set(['wf-table', 'wf-list', 'wf-calendar']);
 

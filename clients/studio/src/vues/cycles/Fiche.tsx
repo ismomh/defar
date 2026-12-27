@@ -98,7 +98,7 @@ export function FicheCycle({ element }: { element: Element }) {
               {approbations.map((t) => <li key={t.id}>{quiDe(f, t)}<small> {t.label ?? t.id}</small></li>)}
             </ul>
           </Partie>
-          <Partie id="utilise" titre="Utilisé par" compte={f.utilisePar?.length ?? 0} estVide={!f.utilisePar?.length} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={f.utilisePar ?? []} module={f.module} /></Partie>
+          <Partie id="utilise" titre="Utilisé par" compte={f.utilisePar?.length ?? 0} estVide={!f.utilisePar?.length} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={f.utilisePar ?? []} module={f.module} sujet={{ sorte: 'Cycle de vie', titre: f.label! }} /></Partie>
           <Partie id="reglages" titre="Réglages">
             <Replie titre="Départ et noms" niveau={4} resume={`Départ : ${(f.etats ?? []).find((e: any) => e.code === f.definition?.initial)?.label ?? '—'}`}>
               <div>

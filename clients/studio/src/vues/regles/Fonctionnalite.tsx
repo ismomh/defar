@@ -112,7 +112,7 @@ export function FicheFonctionnalite({ element }: { element: Element }) {
           <Partie id="scenarios" titre="Scénarios" compte={scenarios.length} estVide={!scenarios.length} vide="Aucun ne la vérifie encore.">
             <ul className="lignes">{scenarios.map((s) => <li key={s.nom}><LienElement element={{ sorte: 'scenario', module: f.module, fonctionnalite: f.nom, nom: s.nom }}>{s.label}</LienElement></li>)}</ul>
           </Partie>
-          {autres.length > 0 && <Partie id="utilise" titre="Utilisée par" compte={autres.length}><UtilisePar lignes={autres} module={f.module} /></Partie>}
+          {autres.length > 0 && <Partie id="utilise" titre="Utilisée par" compte={autres.length}><UtilisePar lignes={autres} module={f.module} sujet={{ sorte: 'Fonctionnalité', titre: f.label! }} /></Partie>}
           <Partie id="reglages" titre="Réglages"><p className="aide">Nom technique : <code>{f.nom}</code>. Il ne se change pas.</p></Partie>
         </Fiche>
       );

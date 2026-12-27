@@ -1,0 +1,98 @@
+// Fenêtres de la page « Droits » : créer un rôle, donner un accès, changer un nom technique.
+import { useState } from 'react';
+import { adresseDe } from '../../../../../src/studio/adresses.js';
+import { useFiche, useIndex } from '../../api/requetes';
+import type { Element, Fiche } from '../../api/types';
+import { Bouton } from '../../atelier/base';
+import { ChampChoix, ChampTexte, lireTexte } from '../../atelier/champs';
+import { confirmer, Fenetre, Formulaire } from '../../atelier/saisie';
+import { SelonFiche } from '../../gabarits';
+import { useMagasin } from '../../magasin';
+import { ACCES, elementAcces, elementRole, exporterAuBesoin, type RoleDisponible } from '../../metier/droits';
+import { nomEnTirets } from '../../metier/noms';
+import { fenetre, fermerFenetre } from './commun';
+
+const obligatoire = (v: unknown) => (v ? null : 'Ce champ est obligatoire.');
+
+function CreerRole({ module: depart }: { module: string }) {
+  const { data: index } = useIndex();
+  const modules = index?.modules ?? [];
+  const m = (nom: string) => modules.find((x) => x.nom === nom);
+  const nomDe = (v: { module: string; label: string }) => nomEnTirets(v.label, (m(v.module)?.roles ?? []).map((r) => r.nom));
+  return (
+    <Formulaire sujet="Nouveau rôle" element={{ sorte: 'droits', module: depart }} bouton="Créer le rôle" fermer={fermerFenetre} depart={{ module: depart, label: '', fonctionnalite: null as string | null }}
+      controler={(v) => ({ label: obligatoire(v.label.trim()) })}
+      op={(v) => ({ operations: [{ op: 'ajouterRole', module: v.module, role: nomDe(v), label: v.label.trim() }, ...(v.fonctionnalite ? [{ op: 'accorderFonctionnalite', module: v.module, role: nomDe(v), fonctionnalite: v.fonctionnalite }] : [])] })}
+      ouvrir={(v) => elementRole(v.module, nomDe(v))}>
+      {({ v, poser, erreurs }) => <>
+        <ChampTexte label="Nom" requis valeur={v.label} erreur={erreurs.label} invite="Demandeur" changer={(label) => poser({ label })} />
+        {modules.length > 1 && <ChampChoix label="Module" valeur={v.module} options={modules.map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(module) => poser({ module, fonctionnalite: null })} />}
+        <ChampChoix label="Ouvre d'abord" valeur={v.fonctionnalite} vide="Rien pour l'instant" options={(m(v.module)?.fonctionnalites ?? []).map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(fonctionnalite) => poser({ fonctionnalite })} aide="Les autres fonctionnalités et l'accès aux objets se règlent sur sa fiche." />
+      </>}
+    </Formulaire>
+  );
+}
+
+function CreerRoleApplicatif({ d }: { d: Fiche }) {
+  const { data: index } = useIndex();
+  const disponibles: RoleDisponible[] = d.rolesDisponibles ?? [];
+  const nomDe = (label: string) => nomEnTirets(label, (index?.rolesApplicatifs ?? []).map((r) => r.nom));
+  if (!disponibles.length) return <p>Un rôle de l'application réunit des rôles de module, et il n'y en a pas encore. Créez-en un d'abord.</p>;
+  return (
+    <Formulaire sujet="Nouveau rôle de l'application" element={{ sorte: 'droitsApplication' }} bouton="Créer le rôle" fermer={fermerFenetre} depart={{ label: '', premier: disponibles.length === 1 ? disponibles[0]!.cle : null as string | null }}
+      controler={(v) => ({ label: obligatoire(v.label.trim()), premier: obligatoire(v.premier) })}
+      op={(v) => ({ operations: [{ op: 'ajouterRoleApplication', role: nomDe(v.label), label: v.label.trim(), inclut: [v.premier] }, ...exporterAuBesoin(disponibles.find((r) => r.cle === v.premier)!)] })}
+      ouvrir={(v) => ({ sorte: 'roleApplicatif', nom: nomDe(v.label) })}>
+      {({ v, poser, erreurs }) => <>
+        <ChampTexte label="Nom" requis valeur={v.label} erreur={erreurs.label} invite="Agent" changer={(label) => poser({ label })} />
+        <ChampChoix label="Premier rôle de module réuni" requis valeur={v.premier} erreur={erreurs.premier} options={disponibles.map((r) => ({ valeur: r.cle, libelle: r.label, detail: r.moduleLabel }))} changer={(premier) => poser({ premier })} aide="Les suivants s'ajoutent sur sa fiche." />
+      </>}
+    </Formulaire>
+  );
+}
+
+function DonnerAcces({ f }: { f: Fiche }) {
+  const libres = (f.entitesModule ?? []).filter((e: any) => f.definition?.entities?.[e.nom] === undefined).map((e: any) => ({ valeur: e.nom, libelle: e.label }));
+  if (!libres.length) return <p>Ce rôle a déjà un accès déclaré sur chaque objet du module.</p>;
+  return (
+    <Formulaire sujet="Accès à un objet" element={elementRole(f.module, f.nom)} bouton="Donner l'accès" fermer={fermerFenetre} depart={{ entite: libres[0].valeur as string, acces: 'read' }}
+      op={(v) => ({ op: 'modifierDroits', module: f.module, role: f.nom, entite: v.entite, acces: v.acces })}
+      ouvrir={(v) => elementAcces(f.module!, f.nom!, v.entite)}>
+      {({ v, poser }) => <>
+        <ChampChoix label="Objet" valeur={v.entite} options={libres} changer={(entite) => poser({ entite })} />
+        <ChampChoix label="Accès" valeur={v.acces} options={ACCES} changer={(acces) => poser({ acces })} aide="Les opérations, les fiches visibles et les champs masqués se règlent ensuite." />
+      </>}
+    </Formulaire>
+  );
+}
+
+const MOTIF = { requis: true, motif: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', messageMotif: 'Un nom technique de rôle s\'écrit en minuscules, mots séparés par des tirets, sans accent (ex. chef-de-service).' };
+function Renommer({ role, libelle }: { role: Element; libelle: string }) {
+  const [nom, setNom] = useState(role.nom!);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const voir = () => {
+    const lu = nom.trim() === role.nom ? { erreur: 'Donnez un autre nom.' } : lireTexte(nom, MOTIF);
+    setErreur(lu.erreur ?? null);
+    if (lu.erreur) return;
+    fermerFenetre();
+    void confirmer({ titre: `Renommer « ${libelle} » en ${lu.valeur} ?`, verbe: 'Renommer', danger: false, element: role, op: { op: 'renommer', module: role.module, genre: 'role', ancien: role.nom, nouveau: lu.valeur }, vers: adresseDe({ ...role, nom: lu.valeur })! });
+  };
+  return (
+    <form className="formulaire" noValidate onSubmit={(e) => { e.preventDefault(); voir(); }}>
+      <ChampTexte focus label="Nom technique" requis valeur={nom} erreur={erreur} changer={setNom} aide="Il change partout où il est cité : transitions, écrans, rôles de l'application, jeu d'essai." />
+      <div className="gestes"><Bouton type="submit" variante="principal">Voir ce qui change</Bouton><Bouton variante="nu" onPress={fermerFenetre}>Annuler</Bouton></div>
+    </form>
+  );
+}
+
+const TITRES = { role: 'Créer un rôle', roleApplicatif: 'Créer un rôle de l\'application', acces: 'Donner accès à un objet', renommer: 'Changer le nom technique' };
+export function Fenetres() {
+  const o = useMagasin(fenetre);
+  const requete = useFiche(o?.sorte === 'roleApplicatif' ? { sorte: 'droitsApplication' } : o?.sorte === 'acces' ? o.role : null);
+  if (!o) return null;
+  return (
+    <Fenetre titre={TITRES[o.sorte]} fermer={fermerFenetre}>
+      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : <CreerRoleApplicatif d={f} />)}</SelonFiche>}
+    </Fenetre>
+  );
+}

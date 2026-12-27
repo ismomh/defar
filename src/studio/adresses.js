@@ -59,6 +59,9 @@ export function adresseDe(e) {
     case 'donnees': return `#/modele/essai/${seg(module)}/${seg(nom)}`;
     case 'role': return `#/modele/droits/${seg(module)}/${seg(nom)}`;
     case 'roleApplicatif': return `#/modele/droits/${APPLICATION}/${seg(nom)}`;
+    // Accès d'un rôle de module à un objet, et ce qu'un rôle de l'application ouvre (client React, panneau de détail).
+    case 'acces': return `${adresseDe({ sorte: 'role', module, nom: e.role })}?objet=${seg(nom)}`;
+    case 'ouverture': return `${adresseDe({ sorte: 'roleApplicatif', nom: e.role })}?ouvre=${seg(`${module}:${nom}`)}`;
     case 'parametre': return `#/modele/parametres/${seg(module)}/${seg(nom)}`;
     // Document d'un enregistrement (docs/conception-documents.md, étape 7).
     case 'document': return `#/modele/documents/${seg(module)}/${seg(nom)}`;
@@ -106,9 +109,12 @@ export function elementDeLAdresse(adresse) {
   if (vue === 'ecrans' && p.length === 3) return { sorte: 'ecran', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'droits') {
     if (p.length === 1 && p[0] === EXPLIQUER) return { sorte: 'explication', ...Object.fromEntries(CHOIX_EXPLICATION.filter((k) => q.get(k)).map((k) => [k, q.get(k)])) };
-    if (p.length === 2 && p[0] === APPLICATION) return { sorte: 'roleApplicatif', nom: p[1] };
+    if (p.length === 2 && p[0] === APPLICATION) {
+      const ouvre = /^([^:]+):([^:]+)$/.exec(q.get('ouvre') ?? '');
+      return ouvre ? { sorte: 'ouverture', role: p[1], module: ouvre[1], nom: ouvre[2] } : { sorte: 'roleApplicatif', nom: p[1] };
+    }
     if (p.length === 1 && p[0] !== APPLICATION) return { sorte: 'droits', module: p[0] };
-    if (p.length === 2) return { sorte: 'role', module: p[0], nom: p[1] };
+    if (p.length === 2) return q.get('objet') ? { sorte: 'acces', module: p[0], role: p[1], nom: q.get('objet') } : { sorte: 'role', module: p[0], nom: p[1] };
   }
   if (vue === 'parametres' && p.length === 2) return { sorte: 'parametre', module: p[0], nom: p[1] };
   if (vue === 'documents' && p.length === 2) return { sorte: 'document', module: p[0], nom: p[1] };

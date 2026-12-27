@@ -29,7 +29,7 @@ function FicheListe({ element }: { element: Element }) {
           phrase={<Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire à quoi sert cette liste" op={(description) => op({ description })} />}
           actions={actionsDeLaListe(f, assistant(element, f.label!), `#/modele/objets/${f.module}`)}>
           <Valeurs f={f} />
-          <Partie id="utilise" titre="Utilisée par" compte={f.utilisePar?.length ?? 0} estVide={!f.utilisePar?.length} vide="Aucun attribut ne s'en sert encore."><UtilisePar lignes={f.utilisePar ?? []} module={f.module} /></Partie>
+          <Partie id="utilise" titre="Utilisée par" compte={f.utilisePar?.length ?? 0} estVide={!f.utilisePar?.length} vide="Aucun attribut ne s'en sert encore."><UtilisePar lignes={f.utilisePar ?? []} module={f.module} sujet={{ sorte: 'Liste de valeurs', titre: f.label! }} /></Partie>
         </Fiche>
       );
     }}</SelonFiche>

@@ -8,8 +8,8 @@ async function parcourir(page: Page, choisir: () => Promise<void>) {
   const dans = (dossier: string, ancre: string) => page.waitForURL((u) => u.pathname.endsWith('/nouveau/') === (dossier === 'nouveau') && u.hash === ancre);
   await choisir();
   await dans('nouveau', '#/modele/objets');
-  await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Droits' }).click();
-  await dans('ancien', '#/modele/droits');
+  await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Livraison' }).click();
+  await dans('ancien', '#/bon');
   await page.getByRole('link', { name: 'Cycles de vie' }).click();
   await dans('nouveau', '#/modele/cycles');
   // Une adresse gardée ou reçue s'ouvre au bon endroit.
@@ -24,7 +24,7 @@ async function parcourir(page: Page, choisir: () => Promise<void>) {
 }
 
 test('dans le studio local', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/modele/droits');
+  await studio.ouvrir(page, '#/bon');
   await parcourir(page, () => page.getByRole('button', { name: 'Essayer le nouveau studio' }).click());
   await page.getByRole('button', { name: 'Essayer le nouveau studio' }).click();
   await expect(page.getByRole('button', { name: 'Revenir à l\'ancien studio' })).toBeVisible();
@@ -40,7 +40,7 @@ test('dans le Studio Web, depuis le menu du compte', async ({ page }) => {
     for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
     await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
     await page.waitForURL(`${banc.config.adresse}/`);
-    await page.goto(`${banc.config.adresse}/p/gestion-salles/#/modele/droits`);
+    await page.goto(`${banc.config.adresse}/p/gestion-salles/#/bon`);
     await parcourir(page, async () => {
       await page.getByRole('button', { name: 'Compte de Awa Exemple' }).click();
       await page.getByRole('button', { name: 'Essayer le nouveau studio' }).click();

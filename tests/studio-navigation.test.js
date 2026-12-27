@@ -71,6 +71,16 @@ describe('relecture de l\'étape 5 : fiches et recherche', () => {
     assert.equal(recherche('guichet-epreuve', 'fiche').groupes[0].sorte, 'entite');
   });
 
+  test('un accès et une ouverture (matrices des droits) ont une adresse, aller et retour', () => {
+    for (const [e, adresse] of [
+      [{ sorte: 'acces', module: 'acces', role: 'demandeur-nord', nom: 'DemandeAcces' }, '#/modele/droits/acces/demandeur-nord?objet=DemandeAcces'],
+      [{ sorte: 'ouverture', role: 'agent', module: 'acces', nom: 'demander-acces' }, '#/modele/droits/@application/agent?ouvre=acces%3Ademander-acces'],
+    ]) {
+      assert.equal(adresseDe(e), adresse);
+      assert.deepEqual(elementDeLAdresse(adresse), e);
+    }
+  });
+
   test('R10 : une règle et une fonctionnalité ont une adresse, aller et retour', () => {
     const r = recherche('epreuve-cloisonnement', 'Vue du chef');
     assert.equal(r.resultats[0].sorte, 'regle');

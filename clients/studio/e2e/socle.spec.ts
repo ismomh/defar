@@ -4,9 +4,9 @@ test('servi par le studio : rien ne vient d\'ailleurs, et une page pas encore re
   const politique: string[] = [];
   page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) politique.push(m.text()); });
   const reponse = page.waitForResponse((r) => r.url().includes('/nouveau/?'));
-  await studio.ouvrir(page, '#/modele/structures');
+  await studio.ouvrir(page, '#/bon');
   expect((await reponse).headers()['content-security-policy']).toContain("script-src 'self';");
-  await page.waitForURL((u) => u.pathname === '/' && u.hash === '#/modele/structures');
+  await page.waitForURL((u) => u.pathname === '/' && u.hash === '#/bon');
   expect(politique).toEqual([]);
 });
 test('un fichier hors de la liste fermée n\'est pas servi', async ({ request, page, studio }) => {
