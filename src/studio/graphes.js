@@ -6,9 +6,11 @@ import { rangEcran } from '../execution/workflow.js';
 import { empreinteDocument } from '../empreintes.js';
 import { lecteurEspace, libelles } from '../lieux.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
+import { phraseReaction } from '../phrases-primitives.js';
 import { resoudre } from '../references.js';
 import { libelleParDefaut } from '../resolution.js';
 import { entreesDeMenu } from './fiche-application.js';
+import { fichiersDe, SORTES_DE_REACTION } from './fiche-automatisme.js';
 
 export class SchemaInconnu extends Error {}
 
@@ -152,7 +154,70 @@ function schemaDesEcrans(espace, module) {
   return { noeuds: noeuds.map((n) => (atteints.has(n.id) ? n : { ...n, isole: true })), liens };
 }
 
-const VUES = { objets: schemaDesObjets, ecrans: schemaDesEcrans };
+const FAITS = { created: 'créé', updated: 'modifié', deleted: 'supprimé' };
+
+/**
+ * Chaîne des automatismes d'un module : ce qui déclenche chaque événement (transition, traitement planifié, enregistrement
+ * créé, modifié ou supprimé), et ce qui se fait alors (réaction), avec les événements qu'une réaction signale à son tour :
+ * issue d'un appel, ou transition qu'elle franchit. Un événement d'un autre module que celui-ci écoute, et une réaction
+ * d'un autre module aux événements de celui-ci, sont des voisins (`voisin: true`).
+ */
+function schemaDesAutomatismes(espace, module) {
+  const lire = lecteurAvecCatalogue(espace);
+  const L = libelles(lire);
+  const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []);
+  const noeuds = new Map();
+  const liens = [];
+  const poser = (n) => { if (!noeuds.has(n.id)) noeuds.set(n.id, { ...n, ...(n.module === module ? {} : { voisin: true, moduleLabel: L.module(n.module) }) }); return n.id; };
+  const relier = (source, cible, sorte) => liens.push({ id: `${source}>${cible}:${sorte}`, source, cible, sorte });
+  const evenement = (m, nom) => {
+    const def = lire(`modules/${m}/events.json`)?.events?.[nom];
+    return poser({ id: `evenement:${cleDe(m, nom)}`, sorte: 'evenement', module: m, nom, label: def?.label ?? nom, ...(def?.entity ? { entite: def.entity, entiteLabel: L.entite(m, def.entity) } : {}), ...(def?.external ? { externe: true } : {}), ...(def ? {} : { absent: true }) });
+  };
+  const fichiers = fichiersDe(espace, module);
+  const transitions = fichiers.filter((x) => x.doc.type === 'workflow').flatMap((x) => (x.doc.transitions ?? []).map((t) => ({ t, fonctionnalite: x.fonctionnalite, cycle: x.nom, entite: x.doc.entity, signale: (t.onComplete ?? []).map((a) => a?.emit).filter(Boolean) })));
+  const transition = ({ t, fonctionnalite, cycle }) => poser({ id: `transition:${module}:${fonctionnalite}/${cycle}/${t.id}`, sorte: 'transition', module, fonctionnalite, cycle, nom: t.id, label: t.label ?? t.id });
+
+  for (const [nom, def] of Object.entries(espace.fichiers.get(`modules/${module}/events.json`)?.events ?? {})) {
+    const id = evenement(module, nom);
+    if (!def?.lifecycle || !def.entity) continue;
+    const champs = (def.lifecycle.fields ?? []).map((c) => L.membre(module, def.entity, c));
+    relier(poser({ id: `enregistrement:${module}:${def.entity}/${def.lifecycle.on}/${(def.lifecycle.fields ?? []).join('+')}`, sorte: 'enregistrement', module, nom: def.entity, label: L.entite(module, def.entity), fait: FAITS[def.lifecycle.on] ?? def.lifecycle.on, ...(champs.length ? { champs } : {}) }), id, 'declenche');
+  }
+  for (const x of transitions) for (const e of x.signale) relier(transition(x), evenement(module, e), 'declenche');
+  for (const { fonctionnalite, nom, doc } of fichiers) {
+    if (typeof doc.emit !== 'string') continue;
+    relier(poser({ id: `automatisme:${module}:${fonctionnalite}/${nom}`, sorte: 'automatisme', module, fonctionnalite, nom, label: doc.label ?? nom }), evenement(module, doc.emit), 'declenche');
+  }
+  for (const m of [module, ...locaux.filter((x) => x !== module)]) {
+    for (const { fonctionnalite, nom, doc } of m === module ? fichiers : fichiersDe(espace, m)) {
+      if (nom !== 'subscriptions') continue;
+      for (const s of doc.subscriptions ?? []) {
+        const source = resoudre(s.event, m);
+        if (!source || (m !== module && source.module !== module)) continue;
+        const [cle] = Object.keys(s.reaction ?? {});
+        const phrase = phraseReaction(espace, m, s, 3);
+        const service = cle === 'callService' ? fichiersDe(espace, m).find((x) => x.nom === s.reaction.callService.service) : null;
+        const id = poser({
+          id: `reaction:${m}:${s.id}`, sorte: 'reaction', module: m, fonctionnalite, nom: s.id, label: phrase.charAt(0).toUpperCase() + phrase.slice(1), fait: SORTES_DE_REACTION[cle] ?? cle,
+          ...(service ? { service: { fonctionnalite: service.fonctionnalite, nom: service.nom, label: service.doc.label ?? service.nom } } : {}),
+        });
+        relier(evenement(source.module, source.nom), id, 'reagit');
+        if (m !== module) continue;
+        const { onSuccess, onFailure } = s.reaction?.callService ?? {};
+        if (onSuccess?.emit) relier(id, evenement(m, onSuccess.emit), 'succes');
+        if (onFailure?.emit) relier(id, evenement(m, onFailure.emit), 'echec');
+        // Une transition franchie par le système ne se montre que si elle signale un événement à son tour.
+        const entite = lire(`modules/${source.module}/events.json`)?.events?.[source.nom]?.entity;
+        const x = cle === 'transition' && transitions.find((y) => y.t.id === s.reaction.transition && y.entite === entite && y.signale.length);
+        if (x) relier(id, transition(x), 'avance');
+      }
+    }
+  }
+  return { noeuds: [...noeuds.values()], liens: [...new Map(liens.map((l) => [l.id, l])).values()] };
+}
+
+const VUES = { objets: schemaDesObjets, ecrans: schemaDesEcrans, automatismes: schemaDesAutomatismes };
 /** Schéma d'une vue : { empreinte, noeuds, liens, … }. Jette SchemaInconnu pour une vue ou un module qui n'existe pas. */
 export function schemaDuModele(espace, { vue, module }) {
   if (!Object.hasOwn(VUES, vue ?? '')) throw new SchemaInconnu(`vue de schéma inconnue : ${vue ?? 'aucune'} (${Object.keys(VUES).join(', ')})`);

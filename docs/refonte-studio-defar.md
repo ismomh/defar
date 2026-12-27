@@ -162,9 +162,11 @@ Un état vide dit à quoi sert la page, donne un exemple et un bouton. Une erreu
 | 10 | **Expliquer un droit** | personne, rôle applicatif, rôle de module, droit, condition | lecture seule | 3 |
 | 11 | **Structures** | organigramme du jeu d'essai | lecture seule | 3 |
 | 12 | **Besoin couvert** | exigence, éléments qui la réalisent, scénarios qui la vérifient | relier ou délier | 3 |
-| 13 | **Correspondances** (reprise, gabarit PDF) | colonnes ou champs à gauche, membres à droite | relier, délier, laisser vide | 3, après essai |
+| 13 | **Correspondances** (reprise, gabarit PDF) | colonnes ou champs à gauche, membres à droite | relier, délier, laisser vide | écarté : un tableau (S6) |
 
 Le n° 13 peut être moins clair qu'un tableau : un gabarit d'exemple a 52 champs. Le comparer à un tableau à deux colonnes avant de choisir.
+
+**Choix fait à S6 : un tableau, pas de schéma.** Le bon de sortie d'essai a 22 champs et la reprise d'essai 11 colonnes : chacun n'a qu'une source, qu'une ligne suffit à dire. Le tableau y ajoute ce qu'un trait ne porte pas, la valeur obtenue à l'aperçu ou lue dans le fichier d'essai. Choix raisonné sur ces deux exemples ; aucun schéma n'a été dessiné pour comparer.
 
 ### 5.2 Où ne pas l'employer
 

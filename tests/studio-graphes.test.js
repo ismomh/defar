@@ -45,6 +45,21 @@ test('écrans d\'un module : ce qui mène de l\'un à l\'autre, et ceux qu\'on n
   assert.ok(apres['demande-list'].gestes.some((g) => g.label === 'Nouvelle demande' && !g.vers), 'le bouton reste, à relier');
 });
 
+test('automatismes d\'un module : ce qui déclenche, l\'événement, ce qui en découle, et la suite d\'un appel', () => {
+  const s = schemaDuModele(espaceDe('epreuve-primitives'), { vue: 'automatismes', module: 'fournitures' });
+  const bloc = (sorte, nom) => s.noeuds.find((n) => n.sorte === sorte && n.nom === nom);
+  assert.equal(bloc('evenement', 'DemandeCommandee').entiteLabel, 'Demande de fournitures');
+  const commande = bloc('reaction', 'passer-commande');
+  assert.deepEqual([commande.fait, commande.service.label], ['appel', 'Service de commande du fournisseur']);
+  const lie = (a, b) => s.liens.some((l) => l.source === a.id && l.cible === b.id);
+  assert.ok(lie(bloc('transition', 'commander'), bloc('evenement', 'DemandeCommandee')));
+  assert.ok(lie(bloc('evenement', 'DemandeCommandee'), commande));
+  assert.ok(lie(commande, bloc('evenement', 'CommandeConfirmee')) && lie(commande, bloc('evenement', 'CommandeEchouee')), 'les deux issues de l\'appel');
+  assert.ok(lie(bloc('automatisme', 'rappel'), bloc('evenement', 'RappelHebdomadaire')));
+  const ids = new Set(s.noeuds.map((n) => n.id));
+  assert.ok(s.liens.every((l) => ids.has(l.source) && ids.has(l.cible)));
+});
+
 test('une relation et son inverse sont un seul lien, celui qui contient', () => {
   const s = schemaDuModele(espaceDe('suivi-achats'), { vue: 'objets', module: 'achats' });
   const entre = s.liens.filter((l) => [l.source, l.cible].sort().join() === 'achats:DemandeAchat,achats:LigneDemande');

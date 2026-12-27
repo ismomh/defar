@@ -10,7 +10,7 @@ h3, h4 { font: var(--type-heading); }
 a { color: var(--link); text-underline-offset: 2px; }
 a:not(:hover) { text-decoration: none; }
 /* Dans une phrase, un lien se reconnaît sans sa couleur. */
-:is(p, .aide) > a:not(:only-child, .bouton), p.aide > a, .partie-vide > a { text-decoration: underline; }
+:is(p, .aide) > a:not(:only-child, .bouton), p > span > a:not(.bouton), p.aide > a, .partie-vide > a { text-decoration: underline; }
 small { font: var(--type-caption); color: var(--ink-secondary); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }

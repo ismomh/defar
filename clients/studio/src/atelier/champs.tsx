@@ -120,7 +120,7 @@ export function ChampChoix({ label, labelCache, aide, erreur, requis, lecture, d
     return (
       <ComboBox className={classe} name={nom} autoFocus={focus} selectedKey={choisi ? cle(choisi) : null} onSelectionChange={poser} isInvalid={Boolean(erreur)} defaultItems={items} defaultFilter={(t, f) => sansAccents(t).includes(sansAccents(f))} menuTrigger="focus">
         {nomme}
-        <div className="champ-controle est-choix"><Input /><Button aria-label="Ouvrir la liste"><Icone nom="bas" taille={14} /></Button></div>
+        <div className="champ-controle est-choix"><SaisieDeListe /><Button aria-label="Ouvrir la liste"><Icone nom="bas" taille={14} /></Button></div>
         {autour}
         <Popover className="surface-flottante"><ListBox className="liste-choix" renderEmptyState={() => <p className="aide">Aucun choix ne correspond.</p>}>{lignesDeListe}</ListBox></Popover>
       </ComboBox>

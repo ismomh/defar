@@ -14,10 +14,11 @@ const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'para
 /** Préfixe des rôles applicatifs : « @ » ne peut pas commencer un nom de module (kebabName). */
 export const APPLICATION = '@application';
 
-/** Segments de la vue « Automatismes » : page d'ajout, numéro automatique, réaction à un événement. */
+/** Segments de la vue « Automatismes » : page d'ajout, numéro automatique, réaction à un événement, événement. */
 export const NOUVEAU = '@nouveau';
 const NUMERO = '@numero';
 const REACTION = '@reaction';
+const EVENEMENT = '@evenement';
 
 /** « Expliquer un droit » (#/modele/droits/@expliquer?personne=…) : les choix de la question, dans l'adresse. */
 export const EXPLIQUER = '@expliquer';
@@ -74,6 +75,7 @@ export function adresseDe(e) {
     case 'numero': return `#/modele/automatismes/${seg(module)}/${NUMERO}/${seg(e.entite)}/${seg(nom)}`;
     // Réaction à un événement (« abonnement » pour l'index des utilisations).
     case 'reaction': case 'abonnement': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${REACTION}/${seg(nom)}`;
+    case 'evenement': return `#/modele/automatismes/${seg(module)}/${EVENEMENT}/${seg(nom)}`;
     case 'nouvelAutomatisme': return `#/modele/automatismes/${NOUVEAU}${module ? `?module=${seg(module)}` : ''}`;
     case 'fonctionnalite': return module ? `#/modele/regles/${seg(module)}/${seg(nom)}` : null;
     case 'regle': return module && fonctionnalite ? `#/modele/regles/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
@@ -126,6 +128,7 @@ export function elementDeLAdresse(adresse) {
     if (p[1] === NUMERO) return { sorte: 'numero', module: p[0], entite: p[2], nom: p[3] };
     if (p[2] === REACTION) return { sorte: 'reaction', module: p[0], fonctionnalite: p[1], nom: p[3] };
   }
+  if (vue === 'automatismes' && p.length === 3 && p[1] === EVENEMENT) return { sorte: 'evenement', module: p[0], nom: p[2] };
   if (vue === 'automatismes' && p.length === 3) return { sorte: 'automatisme', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'regles') {
     if (p.length === 2) return { sorte: 'fonctionnalite', module: p[0], nom: p[1] };

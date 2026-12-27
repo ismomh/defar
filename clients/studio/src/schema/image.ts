@@ -39,7 +39,7 @@ export function svgDuSchema(nom: string, noeuds: NoeudSchema[], liens: LienSchem
     const b = boites.get(n.id)!;
     const rond = ['etat', 'fin', 'depart'].includes(n.forme ?? '');
     const bord = n.marque ? COULEURS[n.marque] : '#86868b';
-    const cadre = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${rond ? 19 : 9}" fill="${n.estompe ? '#f7f7f9' : '#ffffff'}" stroke="${bord}" stroke-width="${n.marque ? 2 : 1}"/>${n.forme === 'fin' ? `<rect x="${b.x + 3}" y="${b.y + 3}" width="${b.width - 6}" height="${b.height - 6}" rx="16" fill="none" stroke="${bord}"/>` : ''}`;
+    const cadre = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${rond ? 19 : 9}" fill="${n.estompe ? '#f7f7f9' : n.forme === 'evenement' ? '#f0f0f3' : '#ffffff'}" stroke="${bord}" stroke-width="${n.marque ? 2 : 1}"/>${n.forme === 'fin' ? `<rect x="${b.x + 3}" y="${b.y + 3}" width="${b.width - 6}" height="${b.height - 6}" rx="16" fill="none" stroke="${bord}"/>` : ''}`;
     const cx = rond ? b.x + b.width / 2 : b.x + 12;
     const ancre = rond ? ' text-anchor="middle"' : '';
     const titre = `<text x="${cx}" y="${b.y + 23}"${ancre} font-size="13" font-weight="600" fill="#1d1d1f">${x(couper(n.titre, 26))}</text>`;
