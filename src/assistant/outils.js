@@ -508,7 +508,7 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     try {
       ({ espace: suivant, journal } = appliquerOperations(courant, [operation]));
     } catch (e) {
-      if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice, code: e.code });
+      if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice, code: e.code, nonControlees: operations.length - indice - 1 });
       throw e;
     }
     if (/^(renommer|migrerElements)$/.test(operation.op)) {
@@ -777,9 +777,35 @@ const messageAjv = (e) => {
   return `${ou} : ${e.message}`;
 };
 
+/** Distance d'édition entre deux textes (insertions, suppressions, remplacements). */
+function distance(a, b) {
+  let ligne = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const suivante = [i];
+    for (let j = 1; j <= b.length; j += 1) suivante.push(Math.min(ligne[j] + 1, suivante[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    ligne = suivante;
+  }
+  return ligne[b.length];
+}
+
+/** Noms d'opérations les plus proches d'un nom inconnu (trois au plus, à égalité), ou [] si aucun ne lui ressemble. */
+function operationsProches(op, table = null) {
+  if (typeof op !== 'string' || op.length < 4 || op.length > 80) return [];
+  const cherche = op.toLowerCase();
+  const seuil = Math.min(3, Math.floor(op.length / 4));
+  const notes = schemaOperations(table).oneOf.map((s) => s.properties.op.const).map((nom) => {
+    const n = nom.toLowerCase();
+    // Une opération de type se cherche aussi sans son préfixe : « planifier » pour « job.planifier ».
+    return { nom, ecart: Math.min(distance(cherche, n), n.includes('.') ? distance(cherche, n.slice(n.lastIndexOf('.') + 1)) : Infinity) };
+  }).filter((x) => x.ecart <= seuil);
+  const meilleur = Math.min(...notes.map((x) => x.ecart));
+  return [...new Set(notes.filter((x) => x.ecart === meilleur).map((x) => x.nom))].slice(0, 3);
+}
+
 /**
  * Vérifie la forme d'une demande de proposition (celle de l'outil proposer) avant de l'appliquer :
- * opérations conformes à leur schéma, périmètre bien formé. Lève une ErreurEdition sinon.
+ * opérations conformes à leur schéma, périmètre bien formé. Lève une ErreurEdition sinon : celle de la
+ * première opération fausse, avec toutes les fautes sous `erreurs`.
  */
 export function verifierEntree(entree, table = null) {
   if (!entree || typeof entree !== 'object') throw new ErreurEdition('proposition illisible : un objet { demande, perimetre, operations } est attendu');
@@ -788,14 +814,24 @@ export function verifierEntree(entree, table = null) {
     throw new ErreurEdition('le périmètre doit être une liste d\'éléments { module, … } ou { application: true }');
   }
   if (!Array.isArray(entree.operations) || entree.operations.length === 0) throw new ErreurEdition('la proposition doit contenir au moins une opération');
+  // Toutes les opérations sont contrôlées avant de refuser : chaque faute dite seule coûterait un aller-retour à l'IA.
+  const erreurs = [];
   entree.operations.forEach((operation, indice) => {
-    const valider = validateurDe(operation?.op, table);
-    if (!valider) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { operation, indice, code: 'operation-inconnue' });
-    if (!valider(operation)) {
+    const op = operation?.op;
+    const valider = validateurDe(op, table);
+    if (!valider) {
+      const proches = operationsProches(op, table);
+      const suggestion = proches.length ? ` (vouliez-vous dire ${proches.map((n) => `« ${n} »`).join(' ou ')} ?)` : '';
+      erreurs.push({ indice, op, code: 'operation-inconnue', message: `opération inconnue : « ${op} »${suggestion}` });
+    } else if (!valider(operation)) {
       const messages = [...new Set(valider.errors.filter((e) => e.instancePath !== '/op').map(messageAjv))];
-      throw new ErreurEdition(`opération ${operation.op} mal formée : ${messages.join(' ; ')}`, { operation, indice });
+      erreurs.push({ indice, op, message: `opération ${op} mal formée : ${messages.join(' ; ')}` });
     }
   });
+  if (erreurs.length) {
+    const [{ message, indice, code }] = erreurs;
+    throw new ErreurEdition(message, { operation: entree.operations[indice], indice, code, erreurs });
+  }
 }
 
 /** Abrégé d'une proposition pour une liste : compteurs, sans les lignes. */

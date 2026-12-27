@@ -26,7 +26,7 @@ import { dependanceRompue, nomCree, renommerDansLEtape } from './etapes-scenario
  * simulations, opérations des types, migrations : docs/edition.md).
  */
 export class ErreurEdition extends Error {
-  constructor(message, { operation, indice, code, champ } = {}) {
+  constructor(message, { operation, indice, code, champ, erreurs, nonControlees } = {}) {
     super(message);
     this.name = 'ErreurEdition';
     this.operation = operation;
@@ -34,6 +34,10 @@ export class ErreurEdition extends Error {
     if (code) this.code = code;
     // Précision en cause (une surface de saisie dit le message sous ce champ), quand l'opération la connaît.
     if (champ) this.champ = champ;
+    // Toutes les fautes de forme d'une proposition, [{ indice, op, code, message }] ; la première donne les autres propriétés.
+    if (erreurs) this.erreurs = erreurs;
+    // Opérations qui suivent celle qui a échoué à l'application, et qui n'ont donc pas été contrôlées.
+    if (nonControlees) this.nonControlees = nonControlees;
   }
 }
 

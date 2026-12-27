@@ -52,6 +52,25 @@ export function messagesAvecPointDeCache(messages) {
   return [...messages.slice(0, -1), { ...dernier, content: [...blocs.slice(0, -1), { ...blocs.at(-1), cache_control: { type: 'ephemeral' } }] }];
 }
 
+/** Reprises permises par conversation après une réponse tronquée pendant un appel d'outil. */
+export const REPRISES_MAX = 2;
+
+/**
+ * Reprise après une réponse coupée par la limite de sortie (docs/refonte-studio-defar.md, section 9, lot A) : aucun de
+ * ses appels n'est exécuté, car le dernier peut être incomplet ; chacun reçoit un résultat en erreur, que l'API exige, et
+ * qui dit quoi refaire. Rend { resultats, annonce } : le message suivant, et ce que lit l'analyste.
+ */
+export function reprendreApresTroncature(appels) {
+  const propose = appels.some((a) => a.name === 'proposer');
+  const consigne = propose
+    ? 'Réponse trop longue : elle a été coupée et aucun de ses appels n\'a été exécuté. Refaites la proposition en plusieurs propositions plus petites, un seul appel à proposer par réponse, chacune valide seule. Une proposition ne voit pas les autres propositions en attente : ce qui dépend de l\'une d\'elles ne se propose pas maintenant, annoncez-le à l\'analyste, qui le demandera après l\'avoir acceptée.'
+    : 'Réponse trop longue : elle a été coupée et aucun de ses appels n\'a été exécuté. Refaites l\'appel, plus court et un seul par réponse.';
+  return {
+    resultats: appels.map((a) => ({ type: 'tool_result', tool_use_id: a.id, content: consigne, is_error: true })),
+    annonce: propose ? 'Réponse trop longue, l\'assistant découpe sa proposition' : 'Réponse trop longue, l\'assistant la reprend en plus court',
+  };
+}
+
 export function moteurApi({
   cle = process.env.ANTHROPIC_API_KEY,
   modele = process.env.DEFAR_API_MODELE ?? MODELE_PAR_DEFAUT,
@@ -78,6 +97,7 @@ export function moteurApi({
       const messages = [{ role: 'user', content: messageAnalyste({ demande, suite, brouillon, element, mode: boite.mode, saisies }) }];
       let cout = 0;
       let coutConnu = true;
+      let reprises = 0;
       for (let tour = 1; tour <= toursMax; tour += 1) {
         const r = await fetch(`${base.replace(/\/$/, '')}/v1/messages`, {
           method: 'POST',
@@ -110,8 +130,20 @@ export function moteurApi({
         for (const b of corps.content ?? []) if (b.type === 'text' && b.text?.trim()) evenement({ type: 'texte', texte: b.text.trim() });
         if (corps.stop_reason === 'refusal') throw Object.assign(new Error('le modèle a décliné la demande'), { cout: coutConnu ? cout : null });
         const appels = (corps.content ?? []).filter((b) => b.type === 'tool_use');
-        if (corps.stop_reason !== 'tool_use' || !appels.length) {
+        const echouer = (message) => { throw Object.assign(new Error(message), { cout: coutConnu ? cout : null }); };
+        if (corps.stop_reason === 'max_tokens' && appels.length) {
+          if (reprises >= REPRISES_MAX) echouer(`la réponse de l'assistant est restée trop longue après ${REPRISES_MAX} reprises : demandez moins de changements à la fois`);
+          reprises += 1;
+          const { resultats, annonce } = reprendreApresTroncature(appels);
+          evenement({ type: 'info', titre: 'Reprise', texte: annonce });
+          messages.push({ role: 'user', content: resultats });
+          continue;
+        }
+        // Appels d'une réponse interrompue pour une autre raison (contexte plein…) : jamais exécutés, jamais tus.
+        if (corps.stop_reason !== 'tool_use' && appels.length) echouer(`la réponse de l'assistant a été interrompue (${corps.stop_reason}) : rien de plus n'est proposé`);
+        if (!appels.length) {
           const reponse = (corps.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+          if (!reponse) echouer(corps.stop_reason === 'max_tokens' ? 'la réponse de l\'assistant a été coupée avant son premier mot : demandez moins de changements à la fois' : 'l\'assistant n\'a rien répondu : relancez la demande');
           return { reponse, cout: coutConnu ? cout : null, tours: tour, ...(corps.stop_reason === 'max_tokens' ? { avertissement: 'réponse tronquée (max_tokens)' } : {}) };
         }
         const resultats = [];

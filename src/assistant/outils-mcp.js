@@ -237,7 +237,6 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
 /** Ligne rendue à l'assistant : l'opération par son nom, et les changements sensibles par leur seule étiquette. */
 const abregerLigne = ({ operation, sensibles, ...l }) => ({ ...l, op: operation.op, ...(sensibles?.length ? { sensibles: [...new Set(sensibles.map((x) => x.etiquette))] } : {}) });
 
-/** Exécute un outil ; rend { texte, erreur } (texte JSON compact du résultat, ou message d'erreur). */
 /**
  * Réponse d'accepter quand rien n'est écrit parce que l'état a changé (décision 13) : statut calculé, message, et les
  * lignes rejouées (résumés et signalements, opérations en abrégé) avec les anomalies introduites, scénarios tenus à
@@ -261,6 +260,25 @@ function propositionRejouee(session, id, message, montrees) {
   };
 }
 
+/** Fautes de forme écrites au plus dans un refus. */
+const FAUTES_MAX = 20;
+
+/**
+ * Texte d'un refus pour l'IA : une ligne par faute de forme, ou l'échec d'une opération, avec le nombre de celles qui la
+ * suivent et n'ont pas été contrôlées.
+ */
+function texteDuRefus(e) {
+  if (!(e instanceof ErreurEdition)) return e.message;
+  const ligne = ({ message, indice }) => `${message}${indice !== undefined ? ` (opération ${indice})` : ''}`;
+  if (e.erreurs?.length > 1) {
+    const reste = e.erreurs.length - FAUTES_MAX;
+    return [...e.erreurs.slice(0, FAUTES_MAX).map(ligne), ...(reste > 0 ? [`et ${reste} autre${reste > 1 ? 's' : ''} opération${reste > 1 ? 's' : ''} à corriger`] : [])].join('\n');
+  }
+  const n = e.nonControlees;
+  return `${ligne(e)}${n ? ` ; ${n > 1 ? `les ${n} opérations suivantes n'ont pas été contrôlées` : 'l\'opération suivante n\'a pas été contrôlée'}` : ''}`;
+}
+
+/** Exécute un outil ; rend { texte, erreur } (texte JSON compact du résultat, ou message d'erreur). */
 export async function executerOutil(outils, nom, entree = {}) {
   const outil = outils.find((o) => o.name === nom);
   if (!outil && outils.mode === 'discuter' && OUTILS_QUI_ECRIVENT.includes(nom)) return { texte: refusModeDiscuter(nom), erreur: true, refuse: true };
@@ -271,7 +289,6 @@ export async function executerOutil(outils, nom, entree = {}) {
     // pas besoin.
     return { texte: JSON.stringify(resultat), erreur: false, resultat };
   } catch (e) {
-    const precision = e instanceof ErreurEdition && e.indice !== undefined ? ` (opération ${e.indice})` : '';
-    return { texte: `${e.message}${precision}`, erreur: true };
+    return { texte: texteDuRefus(e), erreur: true };
   }
 }
