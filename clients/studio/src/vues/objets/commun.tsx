@@ -13,13 +13,14 @@ export interface SchemaObjets { empreinte: string; noeuds: ObjetSchema[]; liens:
 
 export const useSchemaObjets = (module: string | null) => useQuery({ queryKey: ['schema', 'objets', module], queryFn: () => appeler<SchemaObjets>('GET', `/api/modele/schema?vue=objets&module=${encodeURIComponent(module!)}`), enabled: Boolean(module) });
 
-/** Fenêtre ouverte par-dessus la page : créer un objet, relier deux objets, renommer. */
+/** Fenêtre ouverte par-dessus la page : créer un objet, relier deux objets, régler plusieurs attributs, renommer. */
 export type FenetreObjets =
   | { sorte: 'objet'; module: string; carte?: string | true }
   | { sorte: 'relation'; source: Element; cible?: string; carte?: string | true }
   // Posés dans le dessin, près du bloc ou du trait nommé par `carte`, ou là où l'on a cliqué (Gestes.tsx).
   | { sorte: 'lie'; source: Element; carte: string | true }
   | { sorte: 'nommer'; element: Element; carte: string | true }
+  | { sorte: 'plusieurs'; element: Element }
   | { sorte: 'renommer'; element: Element; genre: 'entite' | 'membre'; libelle: string };
 export const fenetre = creerMagasin<FenetreObjets | null>(null);
 export const fermerFenetre = () => fenetre.poser(null);

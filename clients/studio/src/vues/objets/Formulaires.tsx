@@ -9,9 +9,13 @@ import { Case, ChampChoix, ChampTexte, ChoixPhrases, lireTexte } from '../../ate
 import { confirmer, Fenetre, Formulaire } from '../../atelier/saisie';
 import { aller, route } from '../../cadre/route';
 import { useMagasin } from '../../magasin';
+import { SelonFiche } from '../../gabarits';
+import { ChoisirPlusieurs } from '../../metier/ChoisirPlusieurs';
 import { useLibelleModule } from '../../metier/Liens';
 import { auPluriel, MESSAGE_MEMBRE, MESSAGE_TYPE, MOTIF_MEMBRE, MOTIF_TYPE, nomDeChamp, nomDObjet, valeursDuTexte } from '../../metier/noms';
 import { CONTRAINTE_VIDE, contrainteDe, definitionDuSens, fautesDeContrainte, NOMBRES, optionsDeMembre, optionsDeType, PhraseDuSens, REGLES, type SaisieContrainte, type Sens } from '../../metier/objets';
+import { attributsVises, reglagesDAttributs, reglerAttributs, type ReglageDAttribut } from '../../metier/plusieurs';
+import { proposer } from '../../metier/proposer';
 import { elementObjet, fenetre, fermerFenetre, nomsPris, useSchemaObjets } from './commun';
 
 const requis = (v: string) => (v.trim() ? null : 'Ce champ est obligatoire.');
@@ -246,13 +250,31 @@ export function Relier({ source, cible }: { source: Element; cible?: string }) {
   return data ? <AjouterRelation f={data} cible={cible} fermer={fermerFenetre} /> : <Silhouette lignes={3} />;
 }
 /** Fenêtre ouverte par la page, une à la fois. */
+/** Un même réglage pour plusieurs attributs : une proposition, une ligne par attribut. */
+function ReglerPlusieurs({ f }: { f: Fiche }) {
+  return (
+    <Formulaire<{ reglage: ReglageDAttribut; noms: string[] }> sujet="Réglage de plusieurs attributs" element={elementObjet(f)} depart={{ reglage: 'obligatoire', noms: [] }} fermer={fermerFenetre} bouton="Préparer la proposition"
+      controler={(v) => ({ noms: reglerAttributs(f, v.reglage, v.noms).operations.length ? null : 'Cochez au moins un attribut.' })}
+      op={() => ({ operations: [] })}
+      envoyer={async (v) => { const p = reglerAttributs(f, v.reglage, v.noms); await proposer(p.demande, p.perimetre, p.operations, { fermer: fermerFenetre }); return true; }}>
+      {({ v, poser, erreurs }) => <>
+        <ChampChoix label="Réglage" valeur={v.reglage} options={reglagesDAttributs(f)} changer={(reglage) => poser({ reglage })} />
+        <ChoisirPlusieurs legende="Attributs et relations" candidats={attributsVises(f, v.reglage)} choisis={v.noms} erreur={erreurs.noms} changer={(noms) => poser({ noms })} />
+        <p className="aide">Rien n'est encore écrit : la proposition se relit ligne à ligne.</p>
+      </>}
+    </Formulaire>
+  );
+}
+
 export function Fenetres({ schema }: { schema: boolean }) {
   const o = useMagasin(fenetre);
   const module = useLibelleModule();
   const { data: index } = useIndex();
+  const vise = useFiche(o?.sorte === 'plusieurs' ? o.element : null);
   // Une carte se montre dans le dessin, pas dans une fenêtre.
   if (!o || o.sorte === 'lie' || o.sorte === 'nommer' || ('carte' in o && o.carte)) return null;
   if (o.sorte === 'objet') return <Fenetre titre={`Nouvel objet${(index?.modules.length ?? 0) > 1 ? ` du module « ${module(o.module)} »` : ''}`} fermer={fermerFenetre}><CreerObjet module={o.module} dansLeSchema={schema} /></Fenetre>;
   if (o.sorte === 'relation') return <Fenetre titre="Relier deux objets" fermer={fermerFenetre}><Relier source={o.source} cible={o.cible} /></Fenetre>;
+  if (o.sorte === 'plusieurs') return <Fenetre titre={`Régler plusieurs attributs${vise.data ? ` de « ${vise.data.label} »` : ''}`} fermer={fermerFenetre}><SelonFiche frais requete={vise}>{(f) => <ReglerPlusieurs f={f} />}</SelonFiche></Fenetre>;
   return <Fenetre titre={`Renommer « ${o.libelle} »`} fermer={fermerFenetre}><Renommer element={o.element} genre={o.genre} libelle={o.libelle} /></Fenetre>;
 }

@@ -3,19 +3,19 @@
 // ce que la proposition contiendra, puis tout part en une proposition à relire. L'assistant n'y prend aucune part.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { appeler } from '../../api/client';
-import { perimer, useIndex } from '../../api/requetes';
-import { ecrireEnFile } from '../../api/saisies';
+import { useIndex } from '../../api/requetes';
 import type { Operation } from '../../api/types';
 import { Alerte, Bouton, LienBouton, Marque, pluriel } from '../../atelier/base';
 import { Case, ChampChoix, ChampTexte, type Option } from '../../atelier/champs';
 import { useLecture } from '../../atelier/saisie';
-import { aller, noterEnCours } from '../../cadre/route';
+import { noterEnCours } from '../../cadre/route';
 import { useWeb } from '../../api/etat';
 import { Decision, Page } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
 import { ChampFichier, type Depot } from '../../metier/Depot';
 import { auPluriel, nomDeChamp, nomDObjet, valeursDuTexte } from '../../metier/noms';
 import { optionsDeType } from '../../metier/objets';
+import { proposer as envoyerProposition } from '../../metier/proposer';
 
 export type Source = 'tableau' | 'formulaire';
 interface Sorte { type?: string; enum?: string; multiline?: boolean; nouvelleListe?: boolean; lien?: string; visa?: boolean }
@@ -180,10 +180,7 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
       });
       if (r.refus) { setRefus(r.refus); setOccupe(false); return; }
       const demande = `Créer « ${objet.trim()} » depuis ${pdf ? 'un formulaire PDF' : 'un tableau'}`;
-      const p = await ecrireEnFile('/api/propositions', { demande, perimetre: [{ module }, { application: true }], operations: r.operations.map((op, i) => ({ ...op, pourquoi: i ? demande : [`${demande}.`, ...r.remarques].join(' ') })) });
-      void perimer();
-      noterEnCours('depuis-existant', null);
-      aller(`#/propositions/${p.id}`);
+      await envoyerProposition(demande, [{ module }, { application: true }], r.operations, { remarques: r.remarques, fermer: () => noterEnCours('depuis-existant', null) });
     } catch (e) { setRefus({ message: phrase((e as Error).message), champ: null }); setOccupe(false); }
   };
 

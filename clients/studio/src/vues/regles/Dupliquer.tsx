@@ -3,14 +3,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { appeler } from '../../api/client';
-import { perimer } from '../../api/requetes';
-import { ecrireEnFile, Refus } from '../../api/saisies';
+import { Refus } from '../../api/saisies';
 import type { Element, Operation } from '../../api/types';
 import { Alerte, Bouton, Silhouette } from '../../atelier/base';
 import { Case, ChampTexte } from '../../atelier/champs';
 import { Formulaire, useLecture } from '../../atelier/saisie';
-import { aller } from '../../cadre/route';
 import { auPluriel, nomDObjet, nomEnTirets } from '../../metier/noms';
+import { proposer as envoyerProposition } from '../../metier/proposer';
 import { fenetre, fermerFenetre } from './commun';
 
 interface Depart { label: string; singulier: string; pluriel: string | null; autres: { nom: string; label: string }[]; empeche?: string; principale?: { nom: string; label: string }; pris: { fonctionnalites: string[]; objets: string[] } }
@@ -27,10 +26,7 @@ function Resume({ element, original, copie, retour }: { element: Element; origin
       const demande = `Dupliquer « ${original} » en « ${copie.label} »`;
       // Le menu et les droits de la copie font partie de la demande : ce sont ceux que l'analyste vient de lire.
       const perimetre = [{ module: element.module }, { application: true }, ...[...new Set(copie.operations.map((op) => op.role ?? /^\/roles\/([^/]+)\//.exec(String(op.chemin))?.[1]).filter(Boolean))].map((role) => ({ module: element.module, role }))];
-      const p = await ecrireEnFile('/api/propositions', { demande, perimetre, operations: copie.operations.map((op, i) => ({ ...op, pourquoi: i ? demande : [`${demande}.`, ...copie.remarques].join(' ') })) });
-      void perimer();
-      fermerFenetre();
-      requestAnimationFrame(() => aller(`#/propositions/${p.id}`));
+      await envoyerProposition(demande, perimetre, copie.operations, { remarques: copie.remarques, fermer: fermerFenetre });
     } catch (e) { setRefus((e as Error).message); setOccupe(false); }
   };
   return (
