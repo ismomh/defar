@@ -182,6 +182,9 @@ jobs:
           name: parcours-en-echec
           path: clients/studio/test-results
           if-no-files-found: ignore
+      - name: Le même état, lisible dans le journal
+        if: failure()
+        run: find clients/studio/test-results -name error-context.md -exec sh -c 'echo "== $1"; head -c 20000 "$1"' _ {} \;
       - name: Le nouveau studio dans le Studio Web, à deux et avec un agent
         run: node --test tests/studio-nouveau-web.test.js
         env:
