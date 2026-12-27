@@ -62,3 +62,32 @@
 .schema .react-flow__attribution { background: none; font-size: 10px; }
 .schema .react-flow__attribution a { color: var(--ink-secondary); }
 @media (max-width: 720px) { .schema { height: 380px; } .schema-legende { left: 8px; right: 8px; bottom: auto; top: 58px; max-width: none; } }
+
+/* Gestes faits dans le dessin (docs/design/maquettes/UX-G). */
+.poignee-plus { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--field-border); color: var(--ink-tertiary); opacity: 0; transition: opacity .12s; pointer-events: none; }
+.poignee-plus::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+.react-flow__node:hover .poignee-plus, .react-flow__node:focus-visible .poignee-plus, .est-choisi .poignee-plus { opacity: 1; pointer-events: auto; }
+.schema .react-flow__handle:hover .poignee-plus { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.schema .react-flow__edgeupdater { fill: var(--bg); stroke: var(--accent); stroke-width: 3; cursor: grab; }
+.barre-bloc { position: absolute; z-index: 20; display: flex; align-items: center; gap: 1px; padding: 3px; background: var(--bg); border: 1px solid var(--control-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-window); white-space: nowrap; }
+.carte-schema { position: absolute; z-index: 21; width: min(330px, calc(100% - 16px)); max-height: calc(100% - 76px); overflow: auto; background: var(--bg); border: 1px solid var(--control-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-window); }
+.carte-schema-contenu { padding: var(--space-4); display: grid; gap: var(--space-3); outline: none; }
+.carte-schema .formulaire { padding: 0; border: 0; background: none; }
+.carte-schema .phrases { gap: 0; }
+.carte-schema .phrases label { padding: 5px var(--space-2); border-color: transparent; }
+.ici { position: fixed; width: 1px; height: 1px; pointer-events: none; }
+.menu-actions-geste kbd { margin-left: auto; }
+.menu-actions-geste span:has(+ kbd) { margin-right: var(--space-4); }
+.sur-place { width: 100%; font: inherit; color: inherit; text-align: inherit; border: 0; border-radius: var(--radius-sm); background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -1px; padding: 0 4px; }
+.plus-ligne { display: flex; align-items: center; gap: 4px; width: 100%; height: 24px; color: var(--accent-ink); font: var(--type-caption); }
+.plus-ligne:hover { text-decoration: underline; }
+.saisie-ligne { display: flex; align-items: center; gap: 4px; height: 24px; margin: 0 -7px; }
+.saisie-ligne input { flex: 1; min-width: 0; height: 22px; padding: 0 5px; border: 0; border-radius: var(--radius-sm); outline: 2px solid var(--accent); outline-offset: -1px; background: var(--bg); color: var(--ink); font: var(--type-caption); }
+.saisie-ligne select { width: 74px; height: 22px; border: 0; background: none; color: var(--ink); font: var(--type-caption); }
+.bandeau-gestes { position: absolute; z-index: 5; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px var(--space-3); padding: 5px 5px 5px 14px; background: var(--bg); border: 1px solid var(--control-border); border-radius: var(--radius-xl); font: var(--type-caption); color: var(--ink-tertiary); white-space: nowrap; }
+.bandeau-gestes b { font-weight: 600; color: var(--ink); }
+@media (max-width: 1100px) { .bandeau-gestes span:nth-child(n + 3) { display: none; } }
+.touches { display: grid; gap: var(--space-2); }
+.touches div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+.touches dt { font: var(--type-body-strong); }
+@media (prefers-reduced-motion: reduce) { .poignee-plus { transition: none; } }

@@ -1,6 +1,6 @@
 # UX-G : gérer objets et états depuis le schéma
 
-Maquette du 27 décembre 2026, demandée par Ismaël (« est-il possible, à partir du schéma, d'ajouter et gérer des objets ou des états ? »). **En attente de sa validation : aucun code avant.** `maquette-UX-G.html` répond aux gestes ; la réglette du haut montre chaque situation.
+Maquette du 27 décembre 2026, demandée par Ismaël (« est-il possible, à partir du schéma, d'ajouter et gérer des objets ou des états ? »). **Validée par Ismaël le 27 décembre 2026, 19 h 28 UTC, suppressions comprises (DA-41), puis réalisée.** `maquette-UX-G.html` répond aux gestes ; la réglette du haut montre chaque situation.
 
 ## Déjà en service
 
@@ -17,9 +17,9 @@ Créer (bouton, double-clic dans le vide), relier (tirer un trait, lâché sur u
 | Rebrancher le bout d'un trait | `modifierTransition` (`from`, `to`) ; `modifierRelation` (`target`) |
 | Insérer un état dans une transition | `ajouterEtat`, `modifierTransition`, `ajouterTransition` |
 | Nouveau cycle depuis le schéma | la fenêtre actuelle |
-| **Supprimer un état, supprimer un cycle** | **deux opérations nouvelles** : arrêt demandé par `docs/refonte-studio-defar.md`, section 11 |
+| **Supprimer un état, supprimer un cycle** | **deux opérations nouvelles** |
 
-Pour ces deux suppressions, la mise à jour d'une application en service sait déjà poser la question des enregistrements (`etat-retire` et `cycle-retire`, `src/mise-a-jour/plan.js`). Restent à concevoir : le code retiré de la liste de valeurs, du jeu d'essai, de `final`, `editableStates` et des transitions, et ce que la confirmation annonce.
+Pour ces deux suppressions, la mise à jour d'une application en service sait déjà poser la question des enregistrements (`etat-retire` et `cycle-retire`, `src/mise-a-jour/plan.js`). `supprimerEtat` et `supprimerCycle` : `docs/edition.md`.
 
 ## À retenir pour le code
 

@@ -23,21 +23,22 @@ function ouvrirObjet(e: Element) {
   const r = route.lire();
   aller(r.schema || !r.element || r.element.sorte === 'module' ? avecPanneau(r.adresse, e) as string : adresseDe(e)!);
 }
-export function CreerObjet({ module, depuis, dansLeSchema }: { module: string; depuis?: Element; dansLeSchema?: boolean }) {
+/** Définition d'un objet neuf : un premier attribut le nomme, le reste s'ajoute ensuite. */
+export function definirObjet(singular: string, plural: string, premier: string) {
+  const champ = nomDeChamp(premier);
+  return { label: { singular, plural }, display: champ, attributes: { [champ]: { type: 'text', label: premier.trim(), required: true } } };
+}
+export function CreerObjet({ module, dansLeSchema }: { module: string; dansLeSchema?: boolean }) {
   const { data: index } = useIndex();
   const pris = index?.modules.find((m) => m.nom === module)?.entites?.map((e) => e.nom) ?? [];
   const nom = (v: { nom: string }) => nomDObjet(v.nom, pris);
   return (
     <Formulaire sujet="Nouvel objet" element={{ sorte: 'module', module }} depart={{ nom: '', pluriel: '', premier: 'Libellé' }} bouton="Créer l'objet" fermer={fermerFenetre}
       controler={(v) => ({ nom: requis(v.nom), premier: requis(v.premier) })}
-      op={(v) => {
-        const champ = nomDeChamp(v.premier);
-        return { op: 'ajouterEntite', module, entite: nom(v), definition: { label: { singular: v.nom.trim(), plural: v.pluriel.trim() || auPluriel(v.nom) }, display: champ, attributes: { [champ]: { type: 'text', label: v.premier.trim(), required: true } } } };
-      }}
+      op={(v) => ({ op: 'ajouterEntite', module, entite: nom(v), definition: definirObjet(v.nom.trim(), v.pluriel.trim() || auPluriel(v.nom), v.premier) })}
       apres={(v) => {
         const e = { sorte: 'entite', module, nom: nom(v) };
-        // Un lien tiré dans le vide : l'objet est créé, il reste à dire ce qui les relie.
-        requestAnimationFrame(() => { if (depuis) fenetre.poser({ sorte: 'relation', source: depuis, cible: `${module}:${e.nom}` }); else if (dansLeSchema) ouvrirObjet(e); else aller(adresseDe(e)!); });
+        requestAnimationFrame(() => { if (dansLeSchema) ouvrirObjet(e); else aller(adresseDe(e)!); });
       }}>
       {({ v, poser, erreurs }) => (
         <>
@@ -88,6 +89,18 @@ export function AjouterAttribut({ f, fermer }: { f: Fiche; fermer: () => void })
 
 // ---- Relation -----------------------------------------------------------------------------------------------------
 
+/** Relation de `f` vers un objet, et son retour quand il en faut un. `module` : celui de l'objet visé. */
+export function operationsDeRelation(f: Fiche, o: { nom: string; label: string; pluriel: string; module: string }, v: { sens: Sens; label: string; requis: boolean }): Operation[] {
+  const label = v.label.trim() || (v.sens === 'un' || v.sens === 'seul' ? o.label : o.pluriel);
+  const relation = nomDeChamp(label, nomsPris(f));
+  const definition: Record<string, unknown> = { ...definitionDuSens(v.sens), target: o.module === f.module ? o.nom : `${o.module}:${o.nom}`, label, ...(v.requis ? { required: true } : {}) };
+  // Les lignes d'un objet cloisonné par structure le suivent par leur relation vers lui, qui doit donc être déclarée.
+  const inverse = v.sens === 'contient' && f.cloisonnement ? nomDeChamp(f.label!) : null;
+  return [
+    { op: 'ajouterRelation', module: f.module, entite: f.nom, relation, definition: { ...definition, ...(inverse ? { inverse } : {}) } },
+    ...(inverse ? [{ op: 'ajouterRelation', module: f.module, entite: o.nom, relation: inverse, definition: { kind: 'manyToOne', target: f.nom, label: f.label, inverse: relation } }] : []),
+  ];
+}
 /** « Relier » deux objets : des phrases, pas des cardinalités. Vers un autre module, ce qui manque part en proposition. */
 export function AjouterRelation({ f, cible, fermer }: { f: Fiche; cible?: string; fermer: () => void }) {
   const { data } = useSchemaObjets(f.module!);
@@ -100,18 +113,7 @@ export function AjouterRelation({ f, cible, fermer }: { f: Fiche; cible?: string
   const manque = (v: V) => { const o = vise(v); return o ? { module: Boolean(o.m.aDeclarer), objet: Boolean(o.aExposer) } : { module: false, objet: false }; };
   const incomplet = (v: V) => { const x = manque(v); return x.module || x.objet; };
   const moi = { label: f.label!, pluriel: f.definition?.label?.plural };
-  const operation = (v: V, fiche: Fiche): Operation[] => {
-    const o = vise(v)!;
-    const label = v.label.trim() || nomPropose(v);
-    const relation = nomDeChamp(label, nomsPris(fiche));
-    const definition: Record<string, unknown> = { ...definitionDuSens(v.sens), target: o.m.module === f.module ? o.nom : o.cle, label, ...(v.requis ? { required: true } : {}) };
-    // Les lignes d'un objet cloisonné par structure le suivent par leur relation vers lui, qui doit donc être déclarée.
-    const inverse = v.sens === 'contient' && f.cloisonnement ? nomDeChamp(f.label!) : null;
-    return [
-      { op: 'ajouterRelation', module: f.module, entite: f.nom, relation, definition: { ...definition, ...(inverse ? { inverse } : {}) } },
-      ...(inverse ? [{ op: 'ajouterRelation', module: f.module, entite: o.nom, relation: inverse, definition: { kind: 'manyToOne', target: f.nom, label: f.label, inverse: relation } }] : []),
-    ];
-  };
+  const operation = (v: V, fiche: Fiche) => { const o = vise(v)!; return operationsDeRelation(fiche, { ...o, module: o.m.module }, v); };
   const proposer = async (v: V) => {
     if (!incomplet(v)) return false;
     const o = vise(v)!;
@@ -239,7 +241,7 @@ function Renommer({ element, genre, libelle }: { element: Element; genre: 'entit
   );
 }
 
-function Relier({ source, cible }: { source: Element; cible?: string }) {
+export function Relier({ source, cible }: { source: Element; cible?: string }) {
   const { data } = useFiche(source);
   return data ? <AjouterRelation f={data} cible={cible} fermer={fermerFenetre} /> : <Silhouette lignes={3} />;
 }
@@ -248,8 +250,9 @@ export function Fenetres({ schema }: { schema: boolean }) {
   const o = useMagasin(fenetre);
   const module = useLibelleModule();
   const { data: index } = useIndex();
-  if (!o) return null;
-  if (o.sorte === 'objet') return <Fenetre titre={`Nouvel objet${(index?.modules.length ?? 0) > 1 ? ` du module « ${module(o.module)} »` : ''}`} fermer={fermerFenetre}><CreerObjet module={o.module} depuis={o.depuis} dansLeSchema={schema} /></Fenetre>;
+  // Une carte se montre dans le dessin, pas dans une fenêtre.
+  if (!o || o.sorte === 'lie' || o.sorte === 'nommer' || ('carte' in o && o.carte)) return null;
+  if (o.sorte === 'objet') return <Fenetre titre={`Nouvel objet${(index?.modules.length ?? 0) > 1 ? ` du module « ${module(o.module)} »` : ''}`} fermer={fermerFenetre}><CreerObjet module={o.module} dansLeSchema={schema} /></Fenetre>;
   if (o.sorte === 'relation') return <Fenetre titre="Relier deux objets" fermer={fermerFenetre}><Relier source={o.source} cible={o.cible} /></Fenetre>;
   return <Fenetre titre={`Renommer « ${o.libelle} »`} fermer={fermerFenetre}><Renommer element={o.element} genre={o.genre} libelle={o.libelle} /></Fenetre>;
 }

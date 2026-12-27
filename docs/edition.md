@@ -115,6 +115,8 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `supprimerEnumeration` | `module`, `enumeration` — refusée tant qu'un attribut (donc un cycle de vie) ou un paramètre s'en sert |
 | `modifierCycle` | `module`, `fonctionnalite`, `changements` (`label`, `description`, `initial`, état connu) |
 | `modifierEtat` | `module`, `fonctionnalite`, `code`, `changements` (`label` : libellé de la valeur de la liste d'état ; `final`, `modifiable` : présence dans `final` et `editableStates`) |
+| `supprimerEtat` | `module`, `fonctionnalite`, `code` — retire l'état de la liste de valeurs, de `final` et de `editableStates` ; retire les transitions qui y arrivent ou ne partent que de lui, les autres cessent d'en partir ; ce qui cite encore l'état devient une anomalie introduite |
+| `supprimerCycle` | `module`, `fonctionnalite` — retire le cycle, ses transitions et ses circuits ; l'attribut d'état et ses valeurs restent |
 | `supprimerTransition` | `module`, `fonctionnalite`, `transition` — les boutons et scénarios qui la citent deviennent des anomalies introduites |
 | `modifierCircuit` | `module`, `fonctionnalite`, `circuit`, `changements` (`label`, `mode`, `quorum`, `onReject`, `onNoApprover`, `delegation` : `true` ou `{ role }`, `allowSelfApproval`, `excludeApprovers` : relations vers les personnes à écarter) |
 | `modifierEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` (libellé attendu de l'étape à cette position), `changements` (`label`, `approver`, `when`, `timeout`, `onTimeout`, `escalateTo`) |
@@ -176,6 +178,7 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `modifierRelation` | `relation-inconnue` |
 | `ajouterContrainte`, `modifierContrainte`, `retirerContrainte` | `contrainte-invalide`, `position-perimee`, `parametres-invalides` (position qui n'est pas un entier positif) |
 | `modifierEnumeration`, `modifierValeurEnumeration`, `supprimerEnumeration` | `enumeration-inconnue`, `valeur-inconnue`, `enumeration-utilisee` (le message nomme chaque attribut et paramètre), `propriete-reservee` |
+| `supprimerEtat`, `supprimerCycle` | `cycle-inconnu`, `etat-inconnu`, `etat-de-depart` (choisir d'abord un autre départ) |
 | `modifierCycle`, `modifierEtat`, `supprimerTransition` | `cycle-inconnu`, `etat-inconnu`, `transition-inconnue`, `propriete-reservee`, `parametres-invalides` |
 | `modifierCircuit`, `supprimerCircuit` | `circuit-inconnu`, `circuit-utilise`, `propriete-reservee` |
 | `modifierEtapeApprobation`, `retirerEtapeApprobation`, `deplacerEtapeApprobation` | `circuit-inconnu`, `position-perimee`, `derniere-etape` (« retirez le circuit de la transition qui le cite (…), puis supprimez le circuit »), `position-invalide` |
@@ -554,7 +557,7 @@ Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément 
 | Application (studio sans l'assistant, décembre 2026) | `ajouterModule`, `ajouterDependance`, `modifierVersionCatalogue`, `activerCapacite`, `desactiverCapacite`, `definirAuthentification`, `ajouterGroupeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` |
 | Jeu d'essai, données d'un objet | `definirHorloge`, `ajouterPersona`, `modifierPersona`, `supprimerPersona` ; `ajouterEnregistrement`, `modifierEnregistrement`, `supprimerEnregistrement` |
 | Fonctionnalité | `modifierFonctionnalite`, `ajouterWorkflow`, `ajouterRegle`, `ajouterEntreeMenu` (avec `ajouterGroupeMenu` pour la ranger), `modifierEntreeMenu`, `supprimerEntreeMenu` |
-| Cycle de vie, transition | `modifierCycle`, `ajouterEtat`, `modifierEtat`, `ajouterTransition`, `modifierTransition`, `supprimerTransition` |
+| Cycle de vie, transition | `modifierCycle`, `ajouterEtat`, `modifierEtat`, `supprimerEtat`, `supprimerCycle`, `ajouterTransition`, `modifierTransition`, `supprimerTransition` |
 | Circuit d'approbation | `ajouterEtapeApprobation` (avec `nouveauCircuit` pour le créer), `modifierCircuit`, `modifierEtapeApprobation`, `deplacerEtapeApprobation`, `retirerEtapeApprobation`, `supprimerCircuit` |
 | Droits d'un module, rôle | `ajouterRole` (matrice du module), `accorderFonctionnalite`, `retirerFonctionnalite`, `accorderParametre`, `retirerParametre`, `definirPortee`, `conditionnerRole`, `modifierDroits`, `retirerDroits`, `modifierRole`, `renommer`, `supprimerRole` |
 | Rôle applicatif | `ajouterRoleApplication`, `modifierRoleApplication`, `supprimerRoleApplication` |

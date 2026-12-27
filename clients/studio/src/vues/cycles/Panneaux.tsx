@@ -16,6 +16,7 @@ import {
 import { adresseNouveau, cleTransition, elementScenario, etatEnClair } from '../../metier/scenarios';
 import { useScenarios } from '../scenarios/commun';
 import { fenetre } from './commun';
+import { actionsDeLEtat } from './Gestes';
 
 const Absent = ({ sorte, element, quoi }: { sorte: string; element: Element; quoi: string }) => <Panneau sorte={sorte} titre={element.nom!} element={element}><p>{quoi} n'existe pas, ou n'existe plus.</p></Panneau>;
 /** Où aller après une suppression : la page, sans son panneau. */
@@ -41,7 +42,7 @@ export function PanneauEtat({ element }: { element: Element }) {
       const entrantes = transitionsDe(f).filter((t) => t.to === code);
       const lignes = (ts: any[]) => <ul className="lignes">{ts.map((t) => <li key={t.id}><LienElement element={elementDuCycle(f, 'transition', t.id)}>{t.label ?? t.id}</LienElement> <small>{trajetDe(f, t)}</small></li>)}</ul>;
       return (
-        <Panneau sorte={`État de ${f.label}`} titre={e.label} element={element} actions={[...assistant(elementCycle(f), `${e.label} (${f.label})`), !fermee && def.initial !== code && { libelle: 'En faire l\'état de départ', icone: 'cycles', faire: () => void confirmer({ titre: `Commencer le cycle à « ${e.label} » ?`, verbe: 'Commencer ici', danger: false, sansUtilise: true, element: elementCycle(f), op: { op: 'modifierCycle', ...base(f), changements: { initial: code } } }) }]}>
+        <Panneau sorte={`État de ${f.label}`} titre={e.label} element={element} actions={[...assistant(elementCycle(f), `${e.label} (${f.label})`), ...(fermee ? [] : actionsDeLEtat(f, code))]}>
           <div>
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />
             {def.initial === code && <Ligne label="Départ"><p>Chaque fiche commence ici.</p></Ligne>}
@@ -50,8 +51,7 @@ export function PanneauEtat({ element }: { element: Element }) {
           </div>
           <Partie id="sorties" titre="On en sort par" compte={sortantes.length} estVide={!sortantes.length} vide="Aucune transition." ajouter={{ libelle: 'Ajouter une transition depuis cet état', faire: () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f), de: code }) }}>{lignes(sortantes)}</Partie>
           <Partie id="entrees" titre="On y arrive par" compte={entrantes.length} estVide={!entrantes.length} vide={def.initial === code ? 'La création de la fiche.' : 'Aucune transition.'}>{lignes(entrantes)}</Partie>
-          <p className="aide">Un état ne se retire pas, et son code ne change pas : les données en service s'en servent.</p>
-          <Replie titre="Autres réglages"><Ligne label="Nom technique"><p><code>{code}</code></p></Ligne></Replie>
+          <Replie titre="Autres réglages"><Ligne label="Nom technique" aide="Il ne change pas : les données en service s'en servent."><p><code>{code}</code></p></Ligne></Replie>
         </Panneau>
       );
     }}</SelonFiche>

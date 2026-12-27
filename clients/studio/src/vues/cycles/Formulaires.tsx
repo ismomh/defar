@@ -109,18 +109,11 @@ function FormulaireCycle({ f, application, dans }: { f: Fiche; application: Fich
 
 // ---- État ---------------------------------------------------------------------------------------------------------
 
-function CreerEtat({ f, element, depuis }: { f: Fiche; element: Element; depuis?: string }) {
-  const code = useRef('');
+function CreerEtat({ f, element }: { f: Fiche; element: Element }) {
   return (
-    <Formulaire sujet="Nouvel état" element={element} depart={{ label: '', final: false, modifiable: false }} bouton="Ajouter l'état" fermer={fermerFenetre} enchainer={depuis ? undefined : 'Ajouter et continuer'}
+    <Formulaire sujet="Nouvel état" element={element} depart={{ label: '', final: false, modifiable: false }} bouton="Ajouter l'état" fermer={fermerFenetre} enchainer="Ajouter et continuer"
       controler={(v) => ({ label: requis(v.label) })}
-      op={(v) => (fiche) => {
-        const valeur = valeursDuTexte(v.label, ((fiche ?? f).etats ?? []).map((e: any) => e.code))[0];
-        code.current = valeur.code;
-        return { op: 'ajouterEtat', ...base(f), ...valeur, final: v.final, modifiable: v.modifiable };
-      }}
-      // Un lien tiré dans le vide : l'état est créé, il reste à dire la transition qui y mène.
-      apres={() => { if (depuis) requestAnimationFrame(() => fenetre.poser({ sorte: 'transition', cycle: element, de: depuis, vers: code.current })); }}>
+      op={(v) => (fiche) => ({ op: 'ajouterEtat', ...base(f), ...valeursDuTexte(v.label, ((fiche ?? f).etats ?? []).map((e: any) => e.code))[0], final: v.final, modifiable: v.modifiable })}>
       {({ v, poser, erreurs }) => (
         <>
           <ChampTexte label="Nom de l'état" requis valeur={v.label} erreur={erreurs.label} invite="Validée" changer={(label) => poser({ label })} />
@@ -134,7 +127,7 @@ function CreerEtat({ f, element, depuis }: { f: Fiche; element: Element; depuis?
 
 // ---- Transition ---------------------------------------------------------------------------------------------------
 
-function CreerTransition({ f, element, de, vers }: { f: Fiche; element: Element; de?: string; vers?: string }) {
+export function CreerTransition({ f, element, de, vers }: { f: Fiche; element: Element; de?: string; vers?: string }) {
   const id = useRef('');
   const connue = Boolean(de && vers);
   return (
@@ -210,18 +203,20 @@ function AjouterEtape({ f, element, circuit }: { f: Fiche; element: Element; cir
   );
 }
 
+type Ordinaire = keyof typeof TITRES;
 const TITRES = { etat: 'Ajouter un état', transition: 'Ajouter une transition', circuit: 'Créer un circuit d\'approbation', etape: 'Ajouter une étape' } as const;
 export function Fenetres() {
   const o = useMagasin(fenetre);
   const requete = useFiche(o && o.sorte !== 'cycle' ? o.cycle : null);
-  if (!o) return null;
+  // Une carte se montre dans le dessin, pas dans une fenêtre.
+  if (!o || ('carte' in o && o.carte)) return null;
   if (o.sorte === 'cycle') return <Fenetre titre="Nouveau cycle de vie" fermer={fermerFenetre}><CreerCycle module={o.module} entite={o.entite} fonctionnalite={o.fonctionnalite} /></Fenetre>;
   return (
-    <Fenetre key={JSON.stringify(o)} titre={o.sorte === 'transition' && o.de && o.vers ? 'Relier deux états' : TITRES[o.sorte]} fermer={fermerFenetre}>
-      <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} depuis={o.depuis} />
+    <Fenetre key={JSON.stringify(o)} titre={TITRES[o.sorte as Ordinaire]} fermer={fermerFenetre}>
+      <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} />
         : o.sorte === 'transition' ? <CreerTransition f={f} element={o.cycle} de={o.de} vers={o.vers} />
           : o.sorte === 'circuit' ? <CreerCircuit f={f} element={o.cycle} transition={o.transition} />
-            : <AjouterEtape f={f} element={o.cycle} circuit={o.circuit} />)}</SelonFiche>
+            : o.sorte === 'etape' ? <AjouterEtape f={f} element={o.cycle} circuit={o.circuit} /> : null)}</SelonFiche>
     </Fenetre>
   );
 }

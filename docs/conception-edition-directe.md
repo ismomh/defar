@@ -347,7 +347,7 @@ Le chantier vient après le 14, qui est fait. Le banc du 14 garde son compteur (
 - l'édition de la mise en page d'un écran dans le studio, la création d'écran par gabarit ;
 - les correctifs rapides, le regroupement des anomalies par cause et les points d'attention écartés (parcours 4) ;
 - le renommage des transitions, écrans, fonctionnalités, événements, énumérations, personas et rôles applicatifs ;
-- retirer ou renommer un code d'énumération, donc aussi supprimer un état de cycle de vie, et ce que cela fait aux données en service (chantier 8) ;
+- retirer ou renommer un code d'énumération, donc aussi supprimer un état de cycle de vie, et ce que cela fait aux données en service (chantier 8) ; **levé pour l'état et le cycle de vie le 27 décembre 2026** (DA-41, `supprimerEtat` et `supprimerCycle`) : la mise à jour demande quoi faire des enregistrements ;
 - les opérations énumérées hors de la liste fermée (section 8) ;
 - les étapes du brouillon stockées en différences, et les maquettes régénérées en entier (`conception-studio-echelle.md`:288) ;
 - la vue propre à un type (`editor`), les saisies sur les scénarios et les jeux de données ;
