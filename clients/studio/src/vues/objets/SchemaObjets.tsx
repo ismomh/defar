@@ -3,14 +3,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Element } from '../../api/types';
 import { useIndex } from '../../api/requetes';
-import { Bouton, Vide } from '../../atelier/base';
+import { Bouton, MenuActions, Vide } from '../../atelier/base';
 import { Case, ChampChoix } from '../../atelier/champs';
 import { useLecture } from '../../atelier/saisie';
 import { aller, ouvrirPanneau } from '../../cadre/route';
 import { PageSchema, SelonFiche } from '../../gabarits';
 import { texteDuSens, sensDe } from '../../metier/objets';
 import { Schema, type LienSchema, type NoeudSchema } from '../../schema';
-import { fenetre, useSchemaObjets, type AttributSchema, type SchemaObjets as Donnees } from './commun';
+import { creerDepuis, fenetre, useSchemaObjets, type AttributSchema, type SchemaObjets as Donnees } from './commun';
 
 const PRINCIPAUX = 4;
 /** Au-delà, le dessin ne se lit plus : les voisins attendent qu'on les demande (section 5.1). */
@@ -69,6 +69,7 @@ export function SchemaDesObjets({ module, panneau, choix }: { module: string; pa
       {(index?.modules.length ?? 0) > 1 && <ChampChoix label="Module" labelCache valeur={module} options={index!.modules.map((m) => ({ valeur: m.nom, libelle: m.label }))} changer={(m) => aller(`#/modele/objets/${m}?vue=schema`)} />}
       {choix}
       {!fermee && <Bouton variante="principal" icone="plus" onPress={() => creer()}>Créer un objet</Bouton>}
+      {!fermee && <MenuActions compact sujet="Objets gérés" actions={creerDepuis(module)} />}
     </>
   );
   return (

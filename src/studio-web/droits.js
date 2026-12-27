@@ -38,6 +38,8 @@ export const ROUTES = [
   // « Créer un écran » : les choix appliqués en mémoire, rien d'écrit.
   ['POST', /^\/api\/ecrans\/preparer$/, 'lire'],
   ['POST', /^\/api\/fonctionnalites\/preparer$/, 'lire'],
+  // Un tableau ou un formulaire lu en mémoire, puis l'objet qu'il donnerait : rien d'écrit.
+  ['POST', /^\/api\/objets\/(lire|preparer)$/, 'lire'],
   ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
   ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],

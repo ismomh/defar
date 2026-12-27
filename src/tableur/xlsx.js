@@ -279,3 +279,18 @@ export function lireXlsx(octets, { sheet, headerRow = 1 } = {}, { lignesMax = LI
   }
   return { date1904: classeur.date1904, entetes, lignes };
 }
+
+/** Rangées non vides d'une feuille (la première qui a des données, sans `sheet`), sans en-tête supposé. */
+export function rangeesDUneFeuille(octets, { sheet = null, lignesMax = LIGNES_MAX } = {}) {
+  const { zip, classeur } = ouvrir(octets);
+  const pleines = classeur.feuilles.map((f) => {
+    const xml = f.chemin ? lireEntree(zip, f.chemin) : null;
+    if (!xml) return { nom: f.nom, rangees: [] };
+    const rangees = [...rangeesDeLaFeuille(xml.toString('utf8'), classeur.chaines)].sort(([a], [b]) => a - b)
+      .map(([, c]) => Array.from(c, (x) => x ?? null)).filter((c) => c.some((x) => x !== null));
+    return { nom: f.nom, rangees };
+  }).filter((f) => f.rangees.length);
+  const feuille = sheet === null ? pleines[0] : pleines.find((f) => f.nom === sheet);
+  if (!feuille) throw new ErreurDeLot('feuille-absente', sheet === null ? 'ce classeur est vide' : `feuille « ${sheet} » absente du classeur, ou vide`);
+  return { date1904: classeur.date1904, feuille: feuille.nom, feuilles: pleines.map((f) => f.nom), rangees: feuille.rangees.slice(0, lignesMax) };
+}

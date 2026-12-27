@@ -36,6 +36,12 @@ inscrireActions({
   },
 });
 
+const depuisLExistant = (source: string) => () => { const module = moduleOuvert(); aller(module ? `#/modele/objets/${module}?depuis=${source}` : '#/modele/application'); };
+inscrireActions(
+  { libelle: 'Créer un objet depuis un tableau', mots: 'excel csv tableur coller importer colonnes', icone: 'liste', ecrit: true, faire: depuisLExistant('tableau') },
+  { libelle: 'Créer un objet depuis un formulaire PDF', mots: 'champs importer document', icone: 'documents', ecrit: true, faire: depuisLExistant('formulaire') },
+);
+
 // ---- Cycles de vie (lot S3) ---------------------------------------------------------------------------------------
 inscrireVue('cycles', () => import('./cycles/index'));
 const panneauxCycle = () => import('./cycles/Panneaux');

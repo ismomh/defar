@@ -47,6 +47,7 @@ import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, index
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
 import { avecCorrections } from './corrections.js';
+import { lireLExistant, preparerObjet } from './depuis-existant.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { etapesDesGestes, fonctionnaliteDesGestes, noterLesGestes } from './gestes-essai.js';
@@ -754,6 +755,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
   }
 
+  /** Objet repris d'un tableau ou d'un formulaire PDF (src/studio/depuis-existant.js) : lu puis préparé, rien n'est écrit. */
+  async function depuisLExistant(faire) {
+    try { return await faire(session.actualiser(), { catalogue, dossierProjet: session.dossier }); } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
   /**
    * « Demander une revue » d'une proposition en attente : une page HTML autonome, en lecture seule (revue.js),
    * enregistrée sous <projet>/.defar/revues/<proposition>-<horodatage>.html ; la proposition est notée « en
@@ -1427,6 +1436,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'POST' && chemin === '/api/fonctionnalites/preparer') {
       const corps = await lireCorps(req);
       return laCopie((espace) => preparerCopie(espace, corps));
+    }
+    if (methode === 'POST' && chemin === '/api/objets/lire') {
+      const corps = await lireCorps(req);
+      return depuisLExistant((espace, o) => lireLExistant(espace, corps, o));
+    }
+    if (methode === 'POST' && chemin === '/api/objets/preparer') {
+      const corps = await lireCorps(req);
+      return depuisLExistant((espace, o) => preparerObjet(espace, corps, o));
     }
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);

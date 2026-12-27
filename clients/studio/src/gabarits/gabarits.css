@@ -469,3 +469,36 @@
 .copie-autres { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .copie-autres legend { padding: 0; margin-bottom: var(--space-2); }
 @media (max-width: 720px) { .copie-repris > div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Objet repris d'un tableau ou d'un formulaire PDF. */
+.existant { display: grid; gap: var(--space-4); justify-items: start; }
+.existant > .champ, .existant-colle, .existant > .alerte { width: 100%; }
+.existant-colle textarea { min-height: 168px; max-height: 44vh; font-family: var(--font-mono); font-size: 12px; white-space: pre; overflow: auto; }
+.existant-decision { display: contents; }
+@media (min-width: 1101px) { .existant-decision .decision-corps { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.verifier { display: grid; gap: var(--space-4); }
+.verifier-objet { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 320px)); gap: var(--space-3) var(--space-4); }
+.verifier-options { display: grid; gap: var(--space-1); justify-items: start; }
+.est-a-verifier th small { display: block; color: var(--ink-secondary); font: var(--type-caption); font-weight: 400; }
+.verifier-titre { overflow-wrap: anywhere; }
+.est-a-verifier thead .est-nom { width: 28%; }
+.est-a-verifier thead .est-sorte { width: 28%; }
+.est-a-verifier thead .est-requis { width: 92px; }
+.est-a-verifier td .champ { max-width: none; }
+.est-a-verifier td .champ + .champ { margin-top: var(--space-2); }
+.est-a-verifier td .champ-controle { width: 100%; }
+.est-a-verifier .est-ecarte th { color: var(--ink-secondary); }
+.bloc-lu { max-width: 380px; margin: var(--space-3) 0 var(--space-4); border: 1px solid var(--field-border); border-radius: var(--radius-lg); background: var(--bg); overflow-wrap: anywhere; }
+.bloc-lu > p { padding: 9px 12px; border-bottom: 1px solid var(--hairline); font: var(--type-body-strong); }
+.bloc-lu ul { padding: 5px 12px 9px; }
+.bloc-lu li { display: flex; justify-content: space-between; gap: var(--space-3); padding: 3px 0; }
+.bloc-lu small { font: var(--type-caption); color: var(--ink-secondary); }
+.bloc-lu li > small { text-align: right; }
+.plan-pdf { margin: 0; }
+/* Une feuille de papier : claire dans les deux thèmes. */
+.plan-pdf-page { position: relative; width: 100%; max-width: 360px; margin-bottom: 6px; border: 1px solid var(--field-border); background: #fff; }
+.plan-pdf-champ { position: absolute; border: 1.5px solid #0071e3; border-radius: 2px; background: #eaf2fd; }
+.plan-pdf-champ b { position: absolute; right: -8px; top: -8px; min-width: 16px; padding: 0 3px; border-radius: 8px; background: #0058b0; color: #fff; font-size: 10px; line-height: 16px; text-align: center; }
+.plan-pdf-champ.est-visa { border-style: dashed; }
+.plan-pdf-champ.est-ecarte { border-color: #86868b; background: #f5f5f7; }
+.plan-pdf-champ.est-ecarte b { background: #6e6e73; }

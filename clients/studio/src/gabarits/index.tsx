@@ -18,7 +18,7 @@ export interface GroupeListe { cle: string; titre: string; lignes: LigneListe[];
  * Colonne de gauche : les éléments, groupés par module. Au-delà de quelques lignes, on filtre en tapant ; un groupe
  * replié s'ouvre s'il contient l'élément ouvert ou un résultat.
  */
-export function ListeEtFiche({ titre, groupes, actif, ajouter, vide, children, tete, resume }: { titre: string; groupes: GroupeListe[]; actif: Element | null; ajouter?: { libelle: string; faire: () => void }; vide: ReactNode; children: ReactNode; tete?: ReactNode; /** Sans choix, la zone de droite porte un bilan : le téléphone le montre avant la liste. */ resume?: boolean }) {
+export function ListeEtFiche({ titre, groupes, actif, ajouter, vide, children, tete, resume }: { titre: string; groupes: GroupeListe[]; actif: Element | null; ajouter?: { libelle: string; faire: () => void; /** Autres façons de créer la même chose. */ autres?: Action[] }; vide: ReactNode; children: ReactNode; tete?: ReactNode; /** Sans choix, la zone de droite porte un bilan : le téléphone le montre avant la liste. */ resume?: boolean }) {
   const [filtre, setFiltre] = useState('');
   const [ouverts, setOuverts] = useState<Record<string, boolean>>({});
   const fermee = useLecture();
@@ -34,7 +34,7 @@ export function ListeEtFiche({ titre, groupes, actif, ajouter, vide, children, t
   return (
     <div className={`liste-fiche${actif ? ' a-une-fiche' : resume ? ' a-un-resume' : ''}`}>
       <section className="liste" aria-labelledby="titre-liste">
-        <div className="liste-tete"><h1 id="titre-liste">{titre}</h1>{ajouter && !fermee && <BoutonIcone nom={ajouter.libelle} icone="plus" onPress={ajouter.faire} />}</div>
+        <div className="liste-tete"><h1 id="titre-liste">{titre}</h1>{ajouter && !fermee && <BoutonIcone nom={ajouter.libelle} icone="plus" onPress={ajouter.faire} />}{ajouter?.autres && !fermee && <MenuActions compact sujet={titre} actions={ajouter.autres} />}</div>
         {tete}
         {total > 8 && <input type="search" className="champ-controle liste-filtre" aria-label={`Filtrer : ${titre}`} placeholder={`Filtrer ${total} éléments`} value={filtre} onChange={(e) => setFiltre(e.target.value)} autoComplete="off" />}
         <nav aria-label={titre} ref={nav}>
