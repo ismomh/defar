@@ -9,7 +9,7 @@ import { echapper, pluriel } from './commun.js';
 import { contenuPerime, dessiner } from './dessin.js';
 import { etat, lectureWeb, racine } from './etat.js';
 import { saisieEnCours } from './flux.js';
-import { basculerNouveau, libelleDuPassage, nouveauServi } from './passage.js';
+import { LIBELLE_DU_PASSAGE, nouveauServi, revenirAuNouveau } from './passage.js';
 
 const GARDEE = 'defar-saisie-gardee';
 const TRACES = {
@@ -81,7 +81,7 @@ function listeProjets() {
 function menuCompte() {
   const { moi } = etat.projetWeb;
   const theme = window.defarTheme;
-  return `<div class="studio-bulle est-liste est-a-droite"><p><strong>${echapper(moi.nom)}</strong></p>${theme ? `<button type="button" data-web="theme">Passer au thème ${theme.sombre() ? 'clair' : 'sombre'}</button>` : ''}${nouveauServi() ? `<button type="button" data-web="nouveau">${libelleDuPassage()}</button>` : ''}${moi.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}<a href="/agents">Agents connectés</a>${moi.motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<button type="button" data-web="sortir">Se déconnecter</button></div>`;
+  return `<div class="studio-bulle est-liste est-a-droite"><p><strong>${echapper(moi.nom)}</strong></p>${theme ? `<button type="button" data-web="theme">Passer au thème ${theme.sombre() ? 'clair' : 'sombre'}</button>` : ''}${nouveauServi() ? `<button type="button" data-web="nouveau">${LIBELLE_DU_PASSAGE}</button>` : ''}${moi.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}<a href="/agents">Agents connectés</a>${moi.motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<button type="button" data-web="sortir">Se déconnecter</button></div>`;
 }
 
 const bouton = (nom, ouvert, contenu, attributs) => `<button type="button" data-web-menu="${nom}" aria-expanded="${ouvert}" ${attributs}>${contenu}</button>`;
@@ -267,7 +267,7 @@ async function geste(nom, cible) {
   if (nom === 'fermer') { fermer(); return; }
   if (nom === 'confirmer') { ouvrir('confirmation', '[data-web="reprendre"]'); return; }
   if (nom === 'theme') { window.defarTheme.basculer(); fermer(); return; }
-  if (nom === 'nouveau') { if (!basculerNouveau()) fermer(); return; }
+  if (nom === 'nouveau') { await revenirAuNouveau(); return; }
   if (nom === 'copier') { await navigator.clipboard.writeText(gardee.valeur); cible.textContent = 'Texte copié'; return; }
   if (nom === 'oublier') { poserGardee(null); avertir(); return; }
   if (nom === 'sortir') {

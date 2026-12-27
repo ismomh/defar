@@ -1,6 +1,6 @@
-// Nouveau client du studio (clients/studio, docs/refonte-studio-defar.md, section 7.1), servi sous « nouveau/ » par le
-// studio local et par le Studio Web, à côté de l'ancien, jusqu'à la bascule. Seuls les fichiers que sa construction a
-// listés (dist/fichiers.json) sont servis ; leur nom porte leur empreinte, un navigateur les garde donc sans les redemander.
+// Client du studio (clients/studio, docs/refonte-studio-defar.md, section 7.1), servi par le studio local et par le Studio
+// Web : sa page à l'adresse du studio ou du projet, ses fichiers sous « nouveau/ ». Seuls ceux que sa construction a listés
+// (dist/fichiers.json) sont servis ; leur nom porte leur empreinte, un navigateur les garde donc sans les redemander.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -14,9 +14,10 @@ const CONSTRUIT = join(CLIENT, 'dist');
 const PARTAGES = ['adresses.js', 'interface.js', 'refonte.js'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
-/** Chemin de la page, sous l'adresse du studio ou d'un projet. */
+/** Chemin des fichiers, sous l'adresse du studio ou d'un projet. */
 export const PAGE_NOUVELLE = `/${DOSSIER_NOUVEAU}`;
-export const nouveauConstruit = (dossier = CONSTRUIT) => existsSync(join(dossier, 'index.html')) && existsSync(join(dossier, 'fichiers.json'));
+/** Construit, donc servi. DEFAR_STUDIO_ANCIEN : les essais de l'ancien client le gardent à sa place, jusqu'à son retrait. */
+export const nouveauConstruit = (dossier = CONSTRUIT) => !process.env.DEFAR_STUDIO_ANCIEN && existsSync(join(dossier, 'index.html')) && existsSync(join(dossier, 'fichiers.json'));
 
 /** Tout vient du studio, aucun script ni feuille d'ailleurs ; les attributs de style restent permis (schémas, listes). */
 export const POLITIQUE_NOUVEAU = [
@@ -27,6 +28,7 @@ export const POLITIQUE_NOUVEAU = [
 /** Page du client ; l'écran de chargement et sa feuille sont ceux de l'ancien. */
 export function pageNouveau(dossier = CONSTRUIT) {
   return readFileSync(join(dossier, 'index.html'), 'utf8')
+    .replaceAll('="./assets/', `="${DOSSIER_NOUVEAU}assets/`)
     .replace('<!--defar-tete-->', '<link rel="stylesheet" href="/chargement.css">\n  <noscript><style>.chargement { display: none; }</style></noscript>')
     .replace('<!--defar-chargement-->', () => ecranDeChargement());
 }

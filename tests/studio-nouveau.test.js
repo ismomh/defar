@@ -35,7 +35,7 @@ test('npm run studio construit le client absent ou périmé, sinon dit la comman
 
 const exige = process.env.DEFAR_NOUVEAU === 'obligatoire';
 describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/studio/dist absent' }, () => {
-  const fichiers = (page) => [...page.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map((m) => m[1]);
+  const fichiers = (page) => [...page.matchAll(/(?:src|href)="nouveau\/(assets\/[^"]+)"/g)].map((m) => m[1]);
   const verifierPage = (r, page) => {
     assert.equal(r.status, 200);
     const politique = r.headers.get('content-security-policy');
@@ -45,16 +45,18 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
     assert.match(page, /class="chargement"/);
   };
 
-  test('le studio local le sert sous /nouveau/, l\'ancien à sa place', async () => {
+  test('le studio local le sert à sa racine, l\'ancien avec « ?ancien »', async () => {
     const dossier = mkdtempSync(join(tmpdir(), 'defar-nouveau-'));
     cpSync(join(RACINE, 'examples/gestion-salles'), dossier, { recursive: true });
     const studio = await demarrerStudio(dossier, { catalogue: join(RACINE, 'examples/catalogue'), port: 0, moteur: 'simule' });
     try {
       const { origin } = new URL(studio.adresse);
-      const r = await fetch(`${origin}/nouveau/`);
+      const r = await fetch(`${origin}/`);
       const page = await r.text();
       verifierPage(r, page);
-      assert.match(await (await fetch(`${origin}/`)).text(), /data-wf-theme="atelier"/);
+      assert.match(await (await fetch(`${origin}/?ancien=1`)).text(), /data-wf-theme="atelier"/);
+      const gardee = await fetch(`${origin}/nouveau/?jeton=x`, { redirect: 'manual' });
+      assert.deepEqual([gardee.status, gardee.headers.get('location')], [302, '/?jeton=x']);
       let poids = 0;
       for (const f of fichiers(page)) {
         const a = await fetch(`${origin}/nouveau/${f}`);
@@ -68,13 +70,15 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
     } finally { await studio.fermer(); rmSync(dossier, { recursive: true, force: true }); }
   });
 
-  test('le Studio Web le sert sous l\'adresse du projet, à ses membres seulement', async () => {
+  test('le Studio Web le sert à l\'adresse du projet, à ses membres seulement', async () => {
     const banc = await ouvrirBanc();
     try {
       banc.admettre('awa', 'moussa');
       const p = await banc.installer('gestion-salles', { awa: 'responsable' }, 'Salles');
       const [awa, moussa] = [await banc.connecter('awa'), await banc.connecter('moussa')];
-      const r = await awa.aller(`/p/${p}/nouveau/`);
+      const r = await awa.aller(`/p/${p}/`);
+      assert.match((await awa.aller(`/p/${p}/?ancien=1`)).texte, /data-wf-theme="atelier"/);
+      assert.equal((await awa.aller(`/p/${p}/nouveau/`)).entetes.get('location'), `/p/${p}/`);
       verifierPage({ status: r.status, headers: r.entetes }, r.texte);
       assert.match(r.texte, /class="chargement-nom">Salles</);
       assert.ok(r.texte.indexOf('/theme.js') > r.texte.indexOf('rel="stylesheet" crossorigin'), 'le thème choisi se pose après les feuilles');

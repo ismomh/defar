@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuSection, MenuTrigger, Header, Modal, ModalOverlay, Popover, Separator } from 'react-aria-components';
 import { Bouton, Bulle, heure, jour, pluriel, BoutonIcone } from '../atelier/base';
-import { CLE_NOUVEAU } from '../../../../src/studio/refonte.js';
+import { ANCIEN } from '../../../../src/studio/refonte.js';
 import { Icone } from '../atelier/Icone';
 import { Confirmation, EtatSaisie } from '../atelier/saisie';
 import { appeler, appelerStudio, CHEMIN, JETON, PROJET_WEB } from '../api/client';
@@ -76,7 +76,7 @@ function MenuLateral({ apres }: { apres?: () => void }) {
         );
       })}
       {!apres && <button type="button" className="menu-ancien menu-replier" aria-keyshortcuts="Control+\\" onClick={basculerMenu}>Replier le menu</button>}
-      <button type="button" className="menu-ancien" onClick={() => void revenirALAncien()}>Revenir à l'ancien studio</button>
+      <button type="button" className="menu-ancien" onClick={() => void revenirALAncien()}>Ouvrir l'ancien studio</button>
     </nav>
   );
 }
@@ -180,12 +180,11 @@ export async function essayer() {
 }
 
 /** Adresse de l'ancien studio, au même endroit. */
-export const adresseAncien = (ancre = location.hash) => `${CHEMIN}${JETON ? `?jeton=${encodeURIComponent(JETON)}` : ''}${ancre || '#/'}`;
+export const adresseAncien = (ancre = location.hash) => `${CHEMIN}?${new URLSearchParams({ ...(JETON ? { jeton: JETON } : {}), [ANCIEN]: '1' })}${ancre || '#/'}`;
 
-/** Quitte le nouveau studio, pour ce navigateur, sans changer de page. */
+/** Ouvre l'ancien studio sur la même page. */
 async function revenirALAncien() {
   await apresLesSaisies();
-  try { localStorage.removeItem(CLE_NOUVEAU); } catch { /* rien n'était gardé */ }
   location.assign(adresseAncien());
 }
 

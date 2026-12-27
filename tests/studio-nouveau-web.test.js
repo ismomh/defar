@@ -24,7 +24,7 @@ test('le nouveau studio, dans deux navigateurs : demander, publier, comparer, ex
   try {
     for (const n of ['awa', 'moussa']) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom: NOMS[n] });
     await banc.installer('gestion-salles', { awa: 'concepteur', moussa: 'responsable' });
-    const adresse = `${banc.config.adresse}/p/gestion-salles/nouveau/`;
+    const adresse = `${banc.config.adresse}/p/gestion-salles/`;
     const [a, m] = await Promise.all(['awa', 'moussa'].map(async (nom) => {
       const page = await (await navigateur.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
       page.setDefaultTimeout(15000);
@@ -109,7 +109,7 @@ test('le nouveau studio et mon agent : le connecter, lui passer une demande, rel
     await page.goto(`${origin}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe('awa')).secret}`);
     for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
     await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
-    const fiche = `${origin}/p/${id}/nouveau/#/modele/objets/reservations/Salle`;
+    const fiche = `${origin}/p/${id}/#/modele/objets/reservations/Salle`;
     const actions = async () => { await page.goto('about:blank'); await page.goto(fiche); await page.getByRole('button', { name: /^Actions/ }).first().click(); };
     await actions();
     assert.equal(await page.getByRole('menuitem', { name: 'Connecter mon agent…' }).getAttribute('href'), '/agents');
@@ -146,7 +146,7 @@ test('le nouveau studio, de l\'accueil à la mise en service : membres, fabricat
   try {
     for (const n of ['awa', 'moussa']) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom: NOMS[n] });
     const id = await banc.installer('gestion-salles', { awa: 'responsable' }, 'Salles');
-    const adresse = `${banc.config.adresse}/p/${id}/nouveau/`;
+    const adresse = `${banc.config.adresse}/p/${id}/`;
     const entrer = async (nom) => {
       const page = await (await navigateur.newContext({ viewport: { width: 1360, height: 900 }, colorScheme: nom === 'moussa' ? 'dark' : 'light' })).newPage();
       page.setDefaultTimeout(15000);

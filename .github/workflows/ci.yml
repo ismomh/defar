@@ -110,6 +110,7 @@ jobs:
         env:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
           DEFAR_NAVIGATEUR: obligatoire
+          DEFAR_STUDIO_ANCIEN: 1
       # Banc du studio à l'échelle sur guichet-epreuve (docs/conception-studio-echelle.md, section 4 : chaque cible
       # bloque à partir de son étape ; un temps, au-delà de son plafond) et signature du DOM des cinq projets de
       # non-régression. Seul dans son étape, pour que les temps ne soient pas faussés par les autres tests ; toutes
@@ -120,6 +121,7 @@ jobs:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
           DEFAR_NAVIGATEUR: obligatoire
           DEFAR_MESURES: ${{ runner.temp }}/studio-echelle/mesures.json
+          DEFAR_STUDIO_ANCIEN: 1
       - name: Mesures du studio à l'échelle
         if: always()
         uses: actions/upload-artifact@v4
@@ -133,6 +135,7 @@ jobs:
         run: node --test tests/studio-cdn.test.js
         env:
           DEFAR_CDN: obligatoire
+          DEFAR_STUDIO_ANCIEN: 1
 
   client-studio:
     # Nouveau client du studio (docs/refonte-studio-defar.md) : types, essais, construction, audit de ses bibliothèques, puis
