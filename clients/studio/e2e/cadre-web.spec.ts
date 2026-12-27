@@ -65,11 +65,24 @@ test('la main : vue, reprise pendant une saisie, rendue ; un lecteur lit', async
     expect(await a.evaluate(() => navigator.clipboard.readText())).toBe('Salle du siège, avec écran.');
     await verifier(a, 'main reprise');
 
-    // Gardée après un rechargement, puis remise dès que la main se libère.
+    // Gardée après un rechargement, puis remise dès que la main se libère, même si elle se libère pendant que la page
+    // relit qui l'a : la réponse, partie avant, porte l'état d'avant.
+    const lectures: Promise<void>[] = [];
+    await a.route('**/studio/projets/gestion-salles', async (r) => {
+      const reponse = await r.fetch();
+      const lue = new Promise<void>((ok) => { setTimeout(ok, 1500); });
+      lectures.push(lue);
+      await lue;
+      await r.fulfill({ response: reponse });
+    });
     await a.reload();
     await expect(extrait).toContainText('Salle du siège, avec écran.');
+    await expect.poll(() => lectures.length).toBeGreaterThan(1);
     await contexte(m).click();
     await m.getByRole('button', { name: 'Rendre la main' }).click();
+    await expect(avis(a, 'La main est libre')).toBeVisible();
+    await Promise.all(lectures);
+    await a.unroute('**/studio/projets/gestion-salles');
     await expect(avis(a, 'La main est libre')).toBeVisible();
     await Promise.all([enregistre(a), a.getByRole('button', { name: 'Prendre la main et remettre ma saisie' }).click()]);
     await expect(champ(a)).toHaveValue('Salle du siège, avec écran.');

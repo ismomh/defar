@@ -26,10 +26,16 @@ export function lectureDe(w: ProjetWeb | null): 'retire' | 'archive' | 'lecteur'
 
 export const adresseProjetWeb = () => `/studio/projets/${PROJET_WEB}`;
 
-/** Relit le contexte du Studio Web (droit, version, main, demande). */
+let evenements = 0;
+/** Un événement vient de donner la main : une lecture partie avant lui en porte l'état d'avant. */
+export const perimerLecture = () => { evenements += 1; };
+
+/** Relit le contexte du Studio Web (droit, version, main, demande), encore une fois s'il a changé pendant la lecture. */
 export async function lireContexte(moi?: Personne): Promise<void> {
   if (!PROJET_WEB) return;
+  const n = evenements;
   const p = await appelerStudio('GET', adresseProjetWeb());
+  if (n !== evenements) return lireContexte(moi);
   web.poser((avant) => ({ ...(avant ?? {}), ...p, moi: moi ?? avant!.moi }));
 }
 
