@@ -13,6 +13,8 @@ import {
   avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, elementDuCycle, joursDe, liste, optionsApprobateurs, optionsConditions, optionsEtats, optionsMembres, optionsRoles, quiDe, siCondition, surEtape, texteApprobateur,
   texteDelai, trajetDe, transitionLue, transitionsDe,
 } from '../../metier/cycles';
+import { adresseNouveau, cleTransition, elementScenario, etatEnClair } from '../../metier/scenarios';
+import { useScenarios } from '../scenarios/commun';
 import { fenetre } from './commun';
 
 const Absent = ({ sorte, element, quoi }: { sorte: string; element: Element; quoi: string }) => <Panneau sorte={sorte} titre={element.nom!} element={element}><p>{quoi} n'existe pas, ou n'existe plus.</p></Panneau>;
@@ -59,6 +61,19 @@ export function PanneauEtat({ element }: { element: Element }) {
 // ---- Transition ---------------------------------------------------------------------------------------------------
 
 const EFFETS: Record<string, string> = { set: 'Remplit un champ', notify: 'Envoie un message', emit: 'Annonce un événement', produce: 'Produit un document', assign: 'Attribue un numéro', call: 'Appelle un service' };
+/** Scénarios qui franchissent la transition ; sans aucun, de quoi écrire le premier, déjà commencé. */
+function Verification({ element }: { element: Element }) {
+  const { data } = useScenarios();
+  if (!data) return null;
+  const cle = cleTransition(element);
+  const scenarios = data.scenarios.filter((s) => s.franchit?.includes(cle));
+  return (
+    <Partie id="scenarios" titre="Scénarios" compte={scenarios.length} estVide={!scenarios.length} vide="Non vérifiée : aucun scénario ne la franchit." outils={!scenarios.length && <a href={adresseNouveau(element.module!, element.fonctionnalite!, { cycle: element.cycle, nom: element.nom })}>Écrire son scénario</a>}>
+      <ul className="lignes">{scenarios.map((s) => <li key={`${s.module}:${s.nom}`}><LienElement element={elementScenario(s)}>{s.label}</LienElement> <small>{etatEnClair(s)}</small></li>)}</ul>
+    </Partie>
+  );
+}
+
 export function PanneauTransition({ element }: { element: Element }) {
   const requete = useFiche(parentDe(element));
   const usages = useFiche(element);
@@ -98,6 +113,7 @@ export function PanneauTransition({ element }: { element: Element }) {
               <Ligne label="Nom technique"><p><code>{id}</code></p></Ligne>
             </div>
           </Replie>
+          {!t.system && <Verification element={element} />}
           {usages.data && <Partie id="utilise" titre="Utilisée par" compte={usages.data.utilisePar?.length ?? 0} estVide={!usages.data.utilisePar?.length} vide="Aucun bouton d'écran ne la montre encore."><UtilisePar lignes={usages.data.utilisePar ?? []} module={f.module} /></Partie>}
         </Panneau>
       );

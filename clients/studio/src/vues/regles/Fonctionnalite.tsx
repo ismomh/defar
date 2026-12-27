@@ -14,6 +14,7 @@ import { creerUneRegle } from '../../metier/LienCreerRegle';
 import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { nomEnTirets } from '../../metier/noms';
 import { elementRegle, USAGES, type Usage } from '../../metier/regles';
+import { adresseNouveau } from '../../metier/scenarios';
 import { fenetre as fenetreCycles } from '../cycles/commun';
 import { adresseCreation } from '../ecrans/commun';
 import { fenetre, fermerFenetre } from './commun';
@@ -89,7 +90,7 @@ export function FicheFonctionnalite({ element }: { element: Element }) {
       const creerEcran = () => aller(adresseCreation(f.module, f.nom!));
       const creerRegle = () => creerUneRegle({ module: f.module, fonctionnalite: f.nom, element: moi });
       const manques = manquesDe(f);
-      const GESTES: Record<string, ReactNode> = { ecran: <a href={adresseCreation(f.module, f.nom!)}>Créer un écran</a>, menu: <button type="button" className="lien-bouton" onClick={() => fenetre.poser({ sorte: 'menu', fonctionnalite: moi })}>L'ajouter au menu</button>, role: <a href={`#/modele/droits/${f.module}`}>Donner l'accès</a>, scenario: <a href="#/modele/scenarios">Écrire un scénario</a> };
+      const GESTES: Record<string, ReactNode> = { ecran: <a href={adresseCreation(f.module, f.nom!)}>Créer un écran</a>, menu: <button type="button" className="lien-bouton" onClick={() => fenetre.poser({ sorte: 'menu', fonctionnalite: moi })}>L'ajouter au menu</button>, role: <a href={`#/modele/droits/${f.module}`}>Donner l'accès</a>, scenario: <a href={adresseNouveau(f.module, f.nom!)}>Écrire un scénario</a> };
       return (
         <Fiche element={element} nom={f.label!} sorte={`Fonctionnalité · ${module(f.module)}`} liste={{ href: '#/modele/regles', libelle: 'Fonctionnalités' }}
           titre={<Propriete seul type="titre" label="Nom de la fonctionnalité" valeur={f.label} requis op={(label) => op({ label })} />}
@@ -109,7 +110,7 @@ export function FicheFonctionnalite({ element }: { element: Element }) {
           <Partie id="droits" titre="Qui y a droit" compte={roles.length} estVide={!roles.length} vide="Personne encore. Les droits se donnent sur la page Droits.">
             <ul className="lignes">{roles.map((r) => <li key={r.nom}><LienElement element={{ sorte: 'role', module: r.module, nom: r.nom }}>{r.label ?? r.nom}</LienElement></li>)}</ul>
           </Partie>
-          <Partie id="scenarios" titre="Scénarios" compte={scenarios.length} estVide={!scenarios.length} vide="Aucun ne la vérifie encore.">
+          <Partie id="scenarios" titre="Scénarios" compte={scenarios.length} estVide={!scenarios.length} vide="Aucun ne la vérifie encore." ajouter={{ libelle: 'Écrire un scénario', faire: () => aller(adresseNouveau(f.module, f.nom!)) }}>
             <ul className="lignes">{scenarios.map((s) => <li key={s.nom}><LienElement element={{ sorte: 'scenario', module: f.module, fonctionnalite: f.nom, nom: s.nom }}>{s.label}</LienElement></li>)}</ul>
           </Partie>
           {autres.length > 0 && <Partie id="utilise" titre="Utilisée par" compte={autres.length}><UtilisePar lignes={autres} module={f.module} sujet={{ sorte: 'Fonctionnalité', titre: f.label! }} /></Partie>}

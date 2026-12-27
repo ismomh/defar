@@ -5,7 +5,7 @@ import { Background, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handl
 import '@xyflow/react/dist/base.css';
 import { BoutonIcone, Marque, MenuActions } from '../atelier/base';
 import { Icone } from '../atelier/Icone';
-import { disposer, fondDuRetour, tailleDe, traceDuRetour, type Positions } from './disposition';
+import { disposer, fondDuRetour, hautDuDetour, tailleDe, traceDuDetour, traceDuRetour, type Positions } from './disposition';
 import { exporterImage } from './image';
 import { MOTS, type LienSchema, type NoeudSchema, type PropsSchema } from './types';
 import './schema.css';
@@ -27,10 +27,10 @@ const Bloc = memo(function Bloc({ data, selected }: NodeProps<Node<DonneesBloc>>
   );
 });
 
-type DonneesLien = { l: LienSchema; rang: number; fond: number | null; ouvrir?: () => void };
+type DonneesLien = { l: LienSchema; rang: number; fond: number | null; haut: number | null; ouvrir?: () => void };
 /** Lien : une courbe, son nom posé dessus. Plusieurs liens entre les mêmes blocs s'écartent les uns des autres. */
 const Trait = memo(function Trait({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, selected, markerEnd }: EdgeProps<Edge<DonneesLien>>) {
-  const { l, rang, fond, ouvrir } = data!;
+  const { l, rang, fond, haut, ouvrir } = data!;
   const ecart = rang * 26;
   let chemin: string;
   let lx: number;
@@ -45,6 +45,10 @@ const Trait = memo(function Trait({ id, source, target, sourceX, sourceY, target
     chemin = traceDuRetour(sourceX, sourceY, targetX, targetY, bas);
     lx = (sourceX + targetX) / 2;
     ly = bas;
+  } else if (haut !== null && targetX > sourceX) {
+    chemin = traceDuDetour(sourceX, sourceY, targetX, targetY, haut);
+    lx = (sourceX + targetX) / 2;
+    ly = haut;
   } else {
     [chemin, lx, ly] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
     ly += ecart;
@@ -52,8 +56,8 @@ const Trait = memo(function Trait({ id, source, target, sourceX, sourceY, target
   const nom = [l.libelle, l.marque && MOTS[l.marque]].filter(Boolean).join(' · ');
   return (
     <>
-      <BaseEdge id={id} path={chemin} markerEnd={markerEnd} interactionWidth={18} className={['trait', l.pointille && 'est-pointille', l.marque && `est-${l.marque}`, (l.accent || selected) && 'est-accent'].filter(Boolean).join(' ')} />
-      {nom && <EdgeLabelRenderer><button type="button" tabIndex={-1} className={`trait-nom nodrag nopan${selected ? ' est-choisi' : ''}${l.marque ? ` est-${l.marque}` : ''}`} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }} onClick={ouvrir} disabled={!ouvrir}>{nom}</button></EdgeLabelRenderer>}
+      <BaseEdge id={id} path={chemin} markerEnd={markerEnd} interactionWidth={18} className={['trait', l.pointille && 'est-pointille', l.marque && `est-${l.marque}`, l.alerte && 'est-alerte', (l.accent || selected) && 'est-accent'].filter(Boolean).join(' ')} />
+      {(nom || l.note) && <EdgeLabelRenderer><button type="button" tabIndex={-1} className={`trait-nom nodrag nopan${selected ? ' est-choisi' : ''}${l.marque ? ` est-${l.marque}` : ''}${l.alerte ? ' est-alerte' : ''}`} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }} onClick={ouvrir} disabled={!ouvrir}>{nom}{l.note && <small>{l.note}</small>}</button></EdgeLabelRenderer>}
     </>
   );
 });
@@ -97,12 +101,14 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
   const traits = useMemo<Edge<DonneesLien>[]>(() => {
     const vusEntre = new Map<string, number>();
     let retours = 0;
+    let detours = 0;
     return liens.map((l) => {
       const fond = sens === 'LR' ? fondDuRetour(l, noeuds, positions) : null;
+      const haut = sens === 'LR' && fond === null ? hautDuDetour(l, noeuds, positions) : null;
       const paire = [l.source, l.cible].sort().join('\n');
       const rang = vusEntre.get(paire) ?? 0;
-      if (fond === null || l.source === l.cible) vusEntre.set(paire, rang + 1); // un retour a son propre chemin, par le bas
-      return { id: l.id, source: l.source, target: l.cible, type: 'trait', selected: Boolean(actif) && (actif === l.id || actif === l.groupe), ariaLabel: [l.phrase, l.marque && MOTS[l.marque]].filter(Boolean).join('. '), markerEnd: l.sansFleche ? undefined : { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { l, rang, fond: fond === null ? null : fond + 24 * retours++, ouvrir: ouvrirLien ? () => gestes.current.ouvrirLien?.(l.id) : undefined } };
+      if ((fond === null && haut === null) || l.source === l.cible) vusEntre.set(paire, rang + 1); // un retour passe par le bas, un détour par le haut
+      return { id: l.id, source: l.source, target: l.cible, type: 'trait', selected: Boolean(actif) && (actif === l.id || actif === l.groupe), ariaLabel: [l.phrase, l.marque && MOTS[l.marque]].filter(Boolean).join('. '), markerEnd: l.sansFleche ? undefined : { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { l, rang, fond: fond === null ? null : fond + 24 * retours++, haut: haut === null ? null : haut - 24 * detours++, ouvrir: ouvrirLien ? () => gestes.current.ouvrirLien?.(l.id) : undefined } };
     });
   }, [liens, noeuds, positions, sens, actif, Boolean(ouvrirLien)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Le dessin entier se montre à l'ouverture, et quand des blocs arrivent ou partent.

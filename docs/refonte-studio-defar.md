@@ -292,6 +292,7 @@ Ils ont coûté cher et ne se voient pas sur une capture :
 | Rendu statique d'un écran | en plus du HTML wf, dans `/api/modele/apercu`, `/api/propositions/<id>/apercu` et `/vues`, `/api/brouillon/apercu` et `/vues` ; l'ancien champ part avec l'ancien client |
 | Vues métier d'un cycle | états et transitions avant et après **en données**, en plus du texte pour `wf-flow` |
 | Auteur d'une proposition dans l'événement `propositions` du flux | pour nommer l'agent sans relire la liste |
+| `GET /api/scenarios` | `franchit` de chaque scénario et `nonVerifiees` (S7) ; `roles` de chaque personne dans `/api/scenarios/vocabulaire` ; `element` de chaque élément cité par `GET /api/besoin` |
 | Adresses | `?vue=schema` et `?panneau=<élément>` dans `src/studio/adresses.js`. Un lecteur qui ne les connaît pas les ignore déjà |
 
 - Calcul dans `src/studio/graphes.js`, fonction pure, testée sans navigateur. Aucune position rendue.

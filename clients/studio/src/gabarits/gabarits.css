@@ -96,7 +96,10 @@
   .liste { border: 0; overflow: visible; padding-inline: var(--space-2); }
   .liste li a, .liste h2 button { min-height: 44px; }
   .liste-fiche.a-une-fiche > .liste { display: none; }
-  .liste-fiche:not(.a-une-fiche) > .fiche-zone { display: none; }
+  .liste-fiche:not(.a-une-fiche, .a-un-resume) > .fiche-zone { display: none; }
+  .liste-fiche.a-un-resume { display: flex; flex-direction: column; }
+  .liste-fiche.a-un-resume > .fiche-zone { order: -1; }
+  .liste-fiche.a-un-resume .fiche { padding-bottom: var(--space-4); }
   .fiche-zone { overflow: visible; }
   .groupes > div { grid-template-columns: minmax(0, 1fr); }
   .liste h2 > a { width: 44px; height: 44px; }
@@ -270,3 +273,78 @@
 .remarque { display: block; color: var(--ink-secondary); }
 @media (max-width: 720px) { .correspondance .tableau { width: 100%; } .correspondance tbody tr { padding: var(--space-3) 0; } .correspondance tbody th { font: var(--type-body-strong); } }
 .champs-cote { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
+
+/* Scénarios : étapes numérotées, ce qu'on attend et ce qui est obtenu. */
+.alertes-fiche:not(:empty) { display: grid; gap: var(--space-2); padding-top: var(--space-4); }
+.compte-etats { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.etapes-scenario { display: grid; gap: var(--space-1); list-style: none; padding: 0; }
+.etape-scenario { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0 var(--space-3); border-bottom: 1px solid var(--hairline-soft); }
+.etape-scenario > div { display: grid; gap: var(--space-2); min-width: 0; justify-items: start; }
+.etape-scenario .ligne-regle { width: 100%; }
+.etape-scenario .ligne-regle > p { flex: 1; min-width: 0; padding-top: 4px; overflow-wrap: anywhere; }
+.etape-rang { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--field-border); color: var(--ink-secondary); }
+.etape-scenario.est-vert .etape-rang { color: var(--added); border-color: var(--added); }
+.etape-scenario.est-rouge .etape-rang { color: var(--removed); border-color: var(--removed); border-width: 2px; }
+.attentes { display: grid; gap: var(--space-1); }
+.attentes li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--space-2); align-items: baseline; }
+.attentes .marque { justify-self: start; }
+.attentes.est-non-joue > li:not(:first-child) .marque { visibility: hidden; }
+.obtenu { display: block; color: var(--removed); }
+.echec-etape { display: grid; gap: var(--space-2); }
+.groupe-etape { display: grid; gap: var(--space-2); }
+.amorces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-2); }
+.amorces button { display: grid; gap: 2px; text-align: left; padding: var(--space-2) var(--space-3); border: 1px solid var(--field-border); border-radius: var(--radius-lg); }
+.amorces button:hover, .amorces button[aria-pressed="true"] { background: var(--surface-control); }
+.amorces strong { font: var(--type-body-strong); }
+.amorces small { color: var(--ink-secondary); }
+
+/* Jeu d'essai : personnes modifiées dans leur tableau, lignes saisies avec leur enregistrement. */
+@media (min-width: 721px) {
+  .personnes-essai .tableau { table-layout: fixed; }
+  .personnes-essai thead th:first-child { width: 30%; }
+  .personnes-essai thead th:nth-child(2) { width: 28%; }
+  .personnes-essai thead th:last-child { width: 48px; }
+}
+.personnes-essai tbody :is(th, td) { vertical-align: top; }
+.lignes-saisies { display: grid; gap: var(--space-3); border: 0; padding: 0; justify-items: start; }
+.lignes-saisies legend { font: var(--type-body-strong); padding-bottom: var(--space-2); }
+.ligne-saisie { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); width: 100%; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
+
+
+.alertes-fiche:empty { display: none; }
+/* Anomalies et besoin : des lignes qui se lisent d'un trait, ce qui manque d'abord. */
+.filtres { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-3); }
+.filtres > a { padding: 8px 0; }
+.anomalies > li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); align-items: start; }
+.anomalies code { overflow-wrap: anywhere; }
+.technique { color: var(--ink-secondary); font: var(--type-caption); margin-top: 4px; }
+.technique summary { cursor: pointer; width: fit-content; }
+.exigence { padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline-soft); }
+.exigence-tete { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: var(--space-2); align-items: start; }
+.exigence-id { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.exigence-tete > :is(.exigence-id, .marque) { margin-top: 7px; }
+.traces { margin-left: 44px; }
+.traces summary { cursor: pointer; width: fit-content; min-height: 24px; color: var(--ink-secondary); font: var(--type-caption); }
+.traces dl { display: grid; gap: var(--space-1) 0; padding: var(--space-2) 0; justify-items: start; }
+.traces dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--space-2); align-items: baseline; width: 100%; }
+.traces dt { color: var(--ink-secondary); }
+.traces li { min-height: 28px; }
+.traces li .bouton-icone { vertical-align: middle; margin-left: 4px; }
+.traces a, .hypothese a { text-decoration: underline; }
+.traces small { color: var(--ink-secondary); }
+:is(.traces, .hypothese) small.est-rouge { color: var(--removed); }
+:is(.traces, .hypothese) small.est-vert { color: var(--added); }
+.relier { display: grid; gap: var(--space-3); }
+.lignes-gestes > li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.hypothese { display: grid; gap: var(--space-2); padding: var(--space-3) 8px; border-bottom: 1px solid var(--hairline-soft); border-radius: var(--radius-md); }
+.hypothese .rejet { display: grid; gap: var(--space-2); max-width: 520px; }
+.touches kbd { font: inherit; padding: 0 6px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
+@media (max-width: 720px) {
+  .anomalies > li { grid-template-columns: 1fr; gap: 4px; justify-items: start; }
+  .touches { display: none; }
+  .exigence-tete { grid-template-columns: 28px minmax(0, 1fr); }
+  .exigence-tete > .marque { grid-column: 2; justify-self: start; margin-top: 0; }
+  .traces { margin-left: 36px; }
+  .traces dl > div { grid-template-columns: 1fr; gap: 0; }
+}
+.fiche-tete + .formulaire { margin-top: var(--space-4); }

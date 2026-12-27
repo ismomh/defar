@@ -33,7 +33,7 @@ function membresDe(lire, module, nom, champs) {
 
 /**
  * Vocabulaire des étapes d'un scénario du module : { personas, objets, avis, raisons, noms }.
- * `objets` : [{ ref (tel qu'il s'écrit dans le scénario), cle, label, champs, membres, transitions, enregistrements }] ;
+ * `personas` : [{ valeur, libelle, roles (rôles du module qu'elle porte) }] ; `objets` : [{ ref (tel qu'il s'écrit dans le scénario), cle, label, champs, membres, transitions, enregistrements }] ;
  * `noms` : tous les noms donnés par le jeu d'essai, pour qu'une étape n'en reprenne pas un.
  */
 export function vocabulaireDuScenario(espace, module) {
@@ -71,8 +71,11 @@ export function vocabulaireDuScenario(espace, module) {
   const regles = [...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json'))
     .flatMap(([, d]) => Object.entries(objet(d?.rules)).filter(([, r]) => ['validation', 'condition'].includes(r?.usage)).map(([n]) => ({ valeur: n, libelle: `la règle « ${x.regle(n)} » n'est pas respectée` })));
   const avis = Object.entries(objet(lire(`modules/${module}/notifications.json`)?.notifications)).map(([n]) => ({ valeur: n, libelle: x.notification(n) }));
+  // Les rôles du module que donne chaque personne : la page propose qui peut faire une action.
+  const applicatifs = objet(lire('app.json')?.roles);
+  const rolesDe = (p) => [...new Set((p?.roles ?? []).flatMap((r) => applicatifs[r]?.includes ?? []).filter((r) => r.startsWith(`${module}:`)).map((r) => r.slice(module.length + 1)))];
   return {
-    personas: Object.keys(objet(lire('trial.json')?.personas)).map((p) => ({ valeur: p, libelle: x.persona(p) })),
+    personas: Object.entries(objet(lire('trial.json')?.personas)).map(([p, d]) => ({ valeur: p, libelle: x.persona(p), roles: rolesDe(d) })),
     objets, noms,
     avis: [...['approval-requested', 'approval-reminder'].map((v) => ({ valeur: v, libelle: x.notification(v) })), ...avis],
     raisons: [...RAISONS_DE_REFUS, ...regles, { valeur: true, libelle: 'quelle que soit la raison' }],

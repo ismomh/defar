@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**129 lignes sur 197 refaites.**
+**154 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -226,46 +226,46 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un scénario par son adresse | `studio-scenarios.test.js` |  |
-| Écrire un scénario, depuis une amorce | `studio-revue-sensible.test.js` |  |
-| Modifier un scénario, le dupliquer, le tenir à l'écart | `edition-scenarios.test.js` (opération) |  |
-| Supprimer un scénario | `edition-scenarios.test.js` (opération) |  |
-| Ajouter une étape | `edition-operations.test.js` (opération) |  |
-| Modifier une étape, garder un constat comme attente | `edition-scenarios.test.js` (opération) |  |
-| Déplacer une étape | `edition-scenarios.test.js` (opération) |  |
-| Retirer une étape | `edition-scenarios.test.js` (opération) |  |
-| Jouer un scénario, tous les scénarios | `studio-scenarios.test.js` |  |
-| Lire le passage : constats, refus, étape en échec | `studio-scenarios.test.js` |  |
+| Ouvrir un scénario par son adresse | `studio-scenarios.test.js` | `scenarios.spec.ts` |
+| Écrire un scénario, depuis une amorce | `studio-revue-sensible.test.js` | `scenarios.spec.ts` |
+| Modifier un scénario, le dupliquer, le tenir à l'écart | `edition-scenarios.test.js` (opération) | `scenarios.spec.ts` |
+| Supprimer un scénario | `edition-scenarios.test.js` (opération) | `scenarios.spec.ts` |
+| Ajouter une étape | `edition-operations.test.js` (opération) | `scenarios.spec.ts` |
+| Modifier une étape, garder un constat comme attente | `edition-scenarios.test.js` (opération) | `scenarios.spec.ts` |
+| Déplacer une étape | `edition-scenarios.test.js` (opération) | `scenarios.spec.ts` |
+| Retirer une étape | `edition-scenarios.test.js` (opération) | `scenarios.spec.ts` |
+| Jouer un scénario, tous les scénarios | `studio-scenarios.test.js` | `scenarios.spec.ts` |
+| Lire le passage : constats, refus, étape en échec | `studio-scenarios.test.js` | `scenarios.spec.ts` |
 
 ## S7 : Jeu d'essai
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir le jeu d'essai, les données d'un objet | `studio-fluidite.test.js` |  |
-| Ajouter une personne | `edition-operations.test.js` (opération) |  |
-| Modifier une personne | `edition-operations.test.js` (opération) |  |
-| Supprimer une personne | `edition-essai-menu.test.js` (opération) |  |
-| Régler la date de l'essai | `studio-application.test.js` |  |
-| Ajouter un enregistrement | `edition-operations.test.js` (opération) |  |
-| Modifier un enregistrement | `edition-essai-menu.test.js` (opération) |  |
-| Supprimer un enregistrement | `edition-essai-menu.test.js` (opération) |  |
+| Ouvrir le jeu d'essai, les données d'un objet | `studio-fluidite.test.js` | `essai.spec.ts` |
+| Ajouter une personne | `edition-operations.test.js` (opération) | `essai.spec.ts` |
+| Modifier une personne | `edition-operations.test.js` (opération) | `essai.spec.ts` |
+| Supprimer une personne | `edition-essai-menu.test.js` (opération) | `essai.spec.ts` |
+| Régler la date de l'essai | `studio-application.test.js` | `essai.spec.ts` |
+| Ajouter un enregistrement | `edition-operations.test.js` (opération) | `essai.spec.ts` |
+| Modifier un enregistrement | `edition-essai-menu.test.js` (opération) | `essai.spec.ts` |
+| Supprimer un enregistrement | `edition-essai-menu.test.js` (opération) | `essai.spec.ts` |
 
 ## S7 : Anomalies
 
 | Geste | Avant | Après |
 |---|---|---|
-| Filtrer les anomalies par gravité, module, fonctionnalité ; ouvrir l'élément en cause | `studio-application.test.js` |  |
+| Filtrer les anomalies par gravité, module, fonctionnalité ; ouvrir l'élément en cause | `studio-application.test.js` | `anomalies.spec.ts` |
 
-## S8 : Besoin
+## S7 : Besoin
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir les exigences et ce qui les réalise | `studio-fluidite.test.js` |  |
-| Ajouter une exigence | `studio-surfaces-ecrans.test.js` |  |
-| Modifier une exigence | `studio-surfaces-ecrans.test.js` |  |
-| Lier une exigence à un élément ou un scénario, la délier | `studio-surfaces-ecrans.test.js` |  |
-| Ajouter une hypothèse | `studio-surfaces-ecrans.test.js` |  |
-| Confirmer ou rejeter une hypothèse | `studio-pages.test.js` |  |
+| Voir les exigences et ce qui les réalise | `studio-fluidite.test.js` | `besoin.spec.ts` |
+| Ajouter une exigence | `studio-surfaces-ecrans.test.js` | `besoin.spec.ts` |
+| Modifier une exigence | `studio-surfaces-ecrans.test.js` | `besoin.spec.ts` |
+| Lier une exigence à un élément ou un scénario, la délier | `studio-surfaces-ecrans.test.js` | `besoin.spec.ts` |
+| Ajouter une hypothèse | `studio-surfaces-ecrans.test.js` | `besoin.spec.ts` |
+| Confirmer ou rejeter une hypothèse | `studio-pages.test.js` | `besoin.spec.ts` |
 
 ## S8 : Assistant
 

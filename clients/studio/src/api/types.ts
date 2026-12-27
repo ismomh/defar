@@ -15,6 +15,8 @@ export interface Element {
 export interface Anomalie {
   gravite: 'erreur' | 'avertissement';
   code?: string;
+  fichier?: string;
+  chemin?: string;
   message: string;
   lieu?: string;
   element?: Element | null;

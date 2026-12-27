@@ -6,7 +6,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
-import { phrasesDuScenario } from '../src/studio/phrases-scenario.js';
+import { etatDuBesoin } from '../src/studio/besoin.js';
+import { phrasesDuScenario, transitionsDesScenarios } from '../src/studio/phrases-scenario.js';
 import { ficheDuScenario } from '../src/studio/fiche-scenario.js';
 import { scenariosDuModele } from '../src/studio/index-modele.js';
 
@@ -53,4 +54,28 @@ test('un courriel attendu se lit comme un avis, avec son destinataire', () => {
   const [courriel] = attentes({ emailed: etape.expect.notified });
   assert.equal(courriel.phrase, avis.phrase.replace('avis envoyé', 'courriel envoyé'));
   assert.equal(courriel.lecture, true, 'le studio le lit et le garde, sans le modifier');
+});
+
+test('les transitions qu\'aucun scénario ne franchit : ni celles du système, ni un refus attendu', () => {
+  const nonVerifiees = (projet, retoucher = () => {}) => {
+    const espace = ouvrirEspace(join(racine, 'examples', projet), { catalogue: CATALOGUE });
+    const t = transitionsDesScenarios(espace);
+    const vues = new Set(lire(espace).flatMap((e) => { const s = structuredClone(e.scenario); retoucher(s); return t.franchies(e.module, s); }));
+    return t.transitions.filter((x) => !vues.has(x.cle)).map((x) => x.nom);
+  };
+  assert.deepEqual(nonVerifiees('gestion-salles'), []);
+  assert.deepEqual(nonVerifiees('epreuve-reprise').sort(), ['refuser', 'soumettre', 'valider']);
+  const attendus = nonVerifiees('gestion-salles', (s) => { for (const e of s.steps) if (e.transition) e.expect = { ...e.expect, refused: true }; });
+  assert.ok(attendus.length > 0, 'un geste refusé ne franchit rien');
+});
+
+test('le besoin désigne l\'élément qui le réalise', () => {
+  const espace = ouvrirEspace(join(racine, 'examples/conges'), { catalogue: CATALOGUE });
+  const e1 = etatDuBesoin(espace).exigences[0];
+  assert.deepEqual(e1.elements.map((x) => x.element.sorte), ['entite', 'fonctionnalite', 'ecran', 'role']);
+  assert.equal(e1.elements[2].element.fonctionnalite, 'saisir-demandes');
+  const elements = etatDuBesoin(espace).exigences.flatMap((e) => e.elements);
+  assert.deepEqual(elements.filter((x) => !x.element).map((x) => x.reference), ['rh-socle:rules.sameStructureAs', 'conges:api.ranger-reference-sirh'], 'sans fiche dans le projet');
+  assert.deepEqual(elements.find((x) => x.reference === 'conges:subscriptions.declarer-absence-sirh').element.sorte, 'reaction');
+  assert.ok(elements.some((x) => x.element.sorte === 'membre' && x.element.entite));
 });

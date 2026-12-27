@@ -10,7 +10,9 @@ import { aller, ouvrirPanneau } from '../../cadre/route';
 import { PageSchema, SelonFiche } from '../../gabarits';
 import { useActionAssistant } from '../../metier/Liens';
 import { ACCORD, DEMANDE, dessinDuCircuit, dessinDuCycle, elementCycle, elementDuCycle, REFUS } from '../../metier/cycles';
+import { cleTransition, NON_VERIFIEE } from '../../metier/scenarios';
 import { Schema } from '../../schema';
+import { useNonVerifiees } from '../scenarios/commun';
 import { fenetre } from './commun';
 
 /** Actions d'un cycle, les mêmes au-dessus du schéma et sur la fiche. */
@@ -29,7 +31,8 @@ export function useActionsDuCycle() {
 export function DessinDuCycle({ f, panneau }: { f: Fiche; panneau: Element | null }) {
   const fermee = useLecture();
   const cycle = elementCycle(f);
-  const { noeuds, liens } = useMemo(() => dessinDuCycle(f), [f]);
+  const jamais = useNonVerifiees();
+  const { noeuds, liens } = useMemo(() => { const d = dessinDuCycle(f); return { noeuds: d.noeuds, liens: d.liens.map((l) => (jamais?.has(cleTransition(elementDuCycle(f, 'transition', l.id.slice(0, l.id.lastIndexOf('|'))))) ? { ...l, note: NON_VERIFIEE, phrase: `${l.phrase}. Aucun scénario ne la franchit` } : l)) }; }, [f, jamais]);
   const actif = panneau?.sorte === 'etat' ? panneau.nom! : panneau?.sorte === 'transition' ? `transition:${panneau.nom}` : null;
   return (
     <Schema nom={f.label!} cle={`cycle:${f.module}/${f.fonctionnalite}/${f.nom}`} noeuds={noeuds} liens={liens} actif={actif}
@@ -37,7 +40,7 @@ export function DessinDuCycle({ f, panneau }: { f: Fiche; panneau: Element | nul
       ouvrirLien={(id) => ouvrirPanneau(elementDuCycle(f, 'transition', id.slice(0, id.lastIndexOf('|'))))}
       relier={fermee ? undefined : (de, vers) => fenetre.poser({ sorte: 'transition', cycle, de, vers })}
       poser={fermee ? undefined : (depuis) => fenetre.poser({ sorte: 'etat', cycle, ...(depuis ? { depuis } : {}) })}
-      legende={<><span>Double trait : état final</span>{liens.some((l) => l.pointille) && <span>Pointillé : fait par le système</span>}</>} />
+      legende={<><span>Double trait : état final</span>{liens.some((l) => l.pointille) && <span>Pointillé : fait par le système</span>}{liens.some((l) => l.note) && <span>Non vérifiée : aucun scénario ne la franchit</span>}</>} />
   );
 }
 

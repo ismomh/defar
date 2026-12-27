@@ -49,6 +49,9 @@
 .schema .react-flow__edge:focus-visible path.trait { stroke: var(--accent); stroke-width: 3; }
 .schema .react-flow__arrowhead polyline { stroke: var(--field-border); fill: var(--field-border); }
 .trait-nom { position: absolute; pointer-events: all; font: var(--type-caption); color: var(--ink-tertiary); background: var(--surface-detail); padding: 1px 6px; border-radius: var(--radius-sm); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trait-nom small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--ink-secondary); }
+.trait-nom.est-alerte, .trait-nom.est-alerte small { color: var(--removed); }
+.schema path.trait.est-alerte { stroke: var(--removed); stroke-width: 2.5; }
 .trait-nom:disabled { cursor: default; }
 .trait-nom:not(:disabled):hover, .trait-nom.est-choisi { color: var(--accent-ink); background: var(--bg); box-shadow: 0 0 0 1px var(--accent-ink); }
 .trait-nom.est-ajoute { color: var(--added); } .trait-nom.est-modifie { color: var(--changed); } .trait-nom.est-retire { color: var(--removed); }

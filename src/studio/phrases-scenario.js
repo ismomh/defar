@@ -352,6 +352,33 @@ export function phrasesDuPassage(espace, module, scenario, resultat) {
   });
 }
 
+/**
+ * Transitions des cycles de vie et scénarios qui les franchissent : { transitions, franchies(module, scénario) }, une
+ * transition se désignant par « module/fonctionnalité/cycle/nom ». Une étape dont on attend le refus ne franchit rien ;
+ * une transition que le système fait seul n'est pas dans `transitions`, car aucune étape ne la demande.
+ */
+export function transitionsDesScenarios(espace) {
+  const adresses = new Map();
+  const transitions = [];
+  for (const [f, d] of espace.fichiers) {
+    const m = /^modules\/([^/]+)\/features\/([^/]+)\/([^/]+)\.json$/.exec(f);
+    if (!m || d?.type !== 'workflow' || typeof d.entity !== 'string') continue;
+    const [, module, fonctionnalite, cycle] = m;
+    const e = resoudre(d.entity, module);
+    for (const t of d.transitions ?? []) {
+      if (!t?.id) continue;
+      const cle = `${module}/${fonctionnalite}/${cycle}/${t.id}`;
+      adresses.set(`${e.module}:${e.nom}|${t.id}`, cle);
+      if (!t.system) transitions.push({ cle, module, fonctionnalite, cycle, cycleLabel: d.label ?? cycle, nom: t.id, label: t.label ?? libelleParDefaut(t.id) });
+    }
+  }
+  const franchies = (module, scenario) => {
+    const entites = entitesDesEtapes(espace, scenario, module);
+    return [...new Set((scenario.steps ?? []).flatMap((etape, i) => (etape?.transition && !etape.expect?.refused && entites[i] ? adresses.get(`${entites[i].module}:${entites[i].nom}|${etape.transition}`) ?? [] : [])))];
+  };
+  return { transitions, franchies };
+}
+
 /** Constats d'une étape verte que rien n'attend encore (section 7.2). */
 function constatsEnClair(x, etape, e, c) {
   const a = etape.expect ?? {};
