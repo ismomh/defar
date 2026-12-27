@@ -228,8 +228,6 @@
 .groupe-menu-tete { display: flex; align-items: start; justify-content: space-between; gap: var(--space-2); }
 .groupe-menu-tete h4 { flex: 1; min-width: 0; }
 @media (min-width: 721px) { .groupe-menu .ligne { grid-template-columns: 72px minmax(0, 1fr); } }
-.pastille-couleur { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--field-border); margin-right: 6px; vertical-align: -1px; }
-.etat-oui { display: inline-flex; align-items: center; gap: 4px; }
 @media (max-width: 1000px) { .explication { grid-template-columns: minmax(0, 1fr); } }
 
 /* Automatismes : deux colonnes d'une partie, suite des essais d'un service, exemples d'un numéro, phrases d'un module. */
@@ -469,3 +467,80 @@
 .copie-autres { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .copie-autres legend { padding: 0; margin-bottom: var(--space-2); }
 @media (max-width: 720px) { .copie-repris > div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Page « Application » (maquette UX-AP) : onglets, départ d'un projet vide, apparence et son aperçu, capacités. */
+.onglets-page { margin-bottom: calc(-1 * var(--space-4)); display: flex; gap: var(--space-4); border-bottom: 1px solid var(--hairline); overflow-x: auto; }
+.onglets-page a { padding: 9px 0; color: var(--ink-secondary); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.onglets-page a:hover { color: var(--ink); text-decoration: none; }
+.onglets-page a[aria-current] { color: var(--ink); font: var(--type-body-strong); border-color: var(--ink); }
+.onglets-page a:focus-visible { outline-offset: -2px; }
+.app-sous { color: var(--ink-secondary); max-width: 68ch; }
+.app-depart { list-style: none; padding: 0; margin: var(--space-3) 0 0; max-width: 760px; }
+.app-depart > li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: start; padding: var(--space-4) 0; border-bottom: 1px solid var(--hairline-soft); }
+.app-depart h3 { font: var(--type-heading); }
+.app-depart p, .app-depart small { color: var(--ink-secondary); }
+.app-depart-rang { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-control); font: var(--type-label); }
+.app-depart > li:first-child .app-depart-rang { background: var(--primary); color: var(--on-primary); }
+.groupe-menu-icone { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--radius-md); background: var(--surface-control); color: var(--ink-tertiary); }
+.groupe-menu-icone[data-hovered] { background: var(--surface-active); }
+.groupe-menu-tete:has(.groupe-menu-icone) { align-items: center; }
+.app-sans-icone { width: 16px; }
+.app-phrases { border: 0; margin: 0; padding: 0; max-width: 640px; }
+.app-apparence { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: var(--space-6); align-items: start; padding-top: var(--space-5); }
+.app-reglage { display: grid; gap: var(--space-3); padding-bottom: var(--space-5); margin-bottom: var(--space-5); border-bottom: 1px solid var(--hairline-soft); }
+.app-reglage:last-child { border: 0; margin: 0; }
+.app-reglage > div:first-child > p { color: var(--ink-secondary); }
+.app-logo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.app-logo > div:last-child { display: grid; gap: 6px; flex: 1; min-width: 180px; }
+.app-logo-boite { width: 112px; height: 64px; padding: 6px; flex: none; display: grid; place-items: center; background: #fff; border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
+.app-logo-boite.est-vide { background: none; border: 1px dashed var(--field-border); }
+.app-logo-boite img { max-width: 100%; max-height: 50px; object-fit: contain; }
+.app-lettre { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: var(--radius-md); font-weight: 700; }
+.app-lettre.est-grande { width: 30px; height: 30px; font-size: 16px; }
+.app-couleurs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 0; margin: 0; padding: 3px; }
+.app-couleurs:disabled .app-teinte { opacity: 0.45; cursor: default; }
+.app-couleurs .champ { width: 116px; font-family: var(--font-mono); }
+.app-teinte { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.15); color: #fff; cursor: pointer; }
+.app-teinte[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-teinte.est-autre { position: relative; overflow: hidden; background: conic-gradient(red, gold, limegreen, deepskyblue, mediumorchid, red); }
+.app-teinte.est-autre:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-teinte.est-autre input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.app-theme { max-width: 340px; }
+/* Hors d'une ligne « libellé, valeur », un champ sans contour ne se devine pas. */
+:is(.app-theme, .app-couleurs) .est-discret { margin-left: 0; }
+:is(.app-theme, .app-couleurs) .est-discret .champ-controle:not(:focus, :focus-within, [aria-invalid="true"], [readonly]) { border-color: var(--field-border); background: var(--bg); }
+.app-theme .est-discret .champ-controle.est-choix > .icone { opacity: 1; }
+.app-apercu { position: sticky; top: var(--space-5); display: grid; gap: var(--space-3); }
+.app-apercu > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.app-dessin { display: grid; grid-template-columns: 148px minmax(0, 1fr); height: 270px; overflow: hidden; background: var(--f); color: var(--t); border: 1px solid var(--hairline); border-radius: var(--radius-xl); box-shadow: inset 0 3px 0 var(--fl); font-size: 12px; line-height: 17px; }
+.app-dessin-menu { background: var(--p); border-right: 1px solid var(--b); min-width: 0; box-shadow: inset 0 3px 0 var(--fl); }
+.app-dessin-menu p { margin: 3px 6px; padding: 6px 10px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-dessin-menu .est-choisie { background: var(--ad); color: var(--a); font-weight: 600; }
+.app-dessin-marque { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 10px; border-bottom: 1px solid var(--b); font-weight: 600; }
+.app-dessin-marque > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-dessin-marque img { max-width: 60px; max-height: 26px; padding: 2px; flex: none; background: #fff; border-radius: 4px; object-fit: contain; }
+.app-dessin-entete { height: 46px; background: var(--p); border-bottom: 1px solid var(--b); box-shadow: inset 0 3px 0 var(--fl); }
+.app-dessin-corps { display: grid; gap: 10px; padding: 12px; }
+.app-dessin-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.app-dessin-tete b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-dessin-bouton { background: var(--a); color: var(--s); border-radius: 5px; padding: 5px 9px; font-weight: 500; white-space: nowrap; }
+.app-dessin-table { background: var(--p); border: 1px solid var(--b); border-radius: 7px; }
+.app-dessin-table > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 9px; border-bottom: 1px solid var(--b); white-space: nowrap; overflow: hidden; }
+.app-dessin-table > div:last-child { border: 0; }
+.app-dessin-table u { color: var(--a); text-decoration: none; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.app-dessin-table span { color: var(--d); }
+.app-capacites { list-style: none; padding: 0; }
+.app-capacites > li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 120px; gap: 4px var(--space-4); align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hairline-soft); }
+.app-capacites strong { font: var(--type-body-strong); }
+.app-capacites p, .app-capacites small { color: var(--ink-secondary); }
+.app-capacites .gestes { justify-self: end; }
+@media (max-width: 1100px) { .app-apparence { grid-template-columns: minmax(0, 1fr); } .app-apercu { position: static; order: -1; max-width: 520px; } }
+@media (max-width: 720px) {
+  .app-depart > li { grid-template-columns: 24px minmax(0, 1fr); }
+  .app-depart > li > .gestes { grid-column: 2; }
+  .app-capacites > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-capacites > li > div { grid-column: 1 / -1; }
+  .app-dessin { grid-template-columns: 116px minmax(0, 1fr); }
+  .app-dessin-marque img { max-width: 34px; }
+  .app-teinte { width: 40px; height: 40px; }
+}

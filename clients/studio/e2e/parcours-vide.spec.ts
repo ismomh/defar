@@ -42,6 +42,7 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   await enregistrer(fenetre('Créer un module'), 'Créer le module');
   await bouton(page, 'Utiliser un module du catalogue…');
   await enregistrer(fenetre('Utiliser un module du catalogue'), 'Utiliser');
+  await clic(page.getByRole('link', { name: 'Connexion et courriels' }));
   await bouton(page.getByRole('region', { name: /^Qui se connecte/ }), /^(Changer|Choisir|Régler|Dire)/);
   await enregistrer(fenetre('Qui se connecte'), 'Enregistrer');
 

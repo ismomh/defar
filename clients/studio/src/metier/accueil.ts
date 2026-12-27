@@ -20,7 +20,7 @@ export function etapesDeDepart(projet: Projet, index: Index): EtapeDepart[] {
     { cle: 'ecran', icone: 'ecrans', titre: 'Créer un écran', manque: 'Aucun écran', detail: 'Une liste ou une fiche, à partir de l\'objet.', href: '#/modele/ecrans', fait: ecrans > 0, compte: pluriel(ecrans, 'écran') },
     { cle: 'droits', icone: 'droits', titre: 'Donner les droits', manque: 'Aucun rôle applicatif', detail: 'Un rôle applicatif réunit ce qu\'une personne peut voir et faire.', href: '#/modele/droits', fait: roles > 0, compte: pluriel(roles, 'rôle applicatif', 'rôles applicatifs') },
     { cle: 'menu', icone: 'menu', titre: 'Composer le menu', manque: 'Aucun menu', detail: 'Sans menu, personne n\'ouvre les écrans.', href: '#/modele/application', fait: sans('menu'), compte: 'le menu a ses entrées' },
-    { cle: 'connexion', icone: 'verrou', titre: 'Dire qui se connecte', manque: 'Connexion non réglée', detail: 'L\'objet qui décrit les utilisateurs de l\'application.', href: '#/modele/application', fait: sans('connexion'), compte: 'la connexion est réglée' },
+    { cle: 'connexion', icone: 'verrou', titre: 'Dire qui se connecte', manque: 'Connexion non réglée', detail: 'L\'objet qui décrit les utilisateurs de l\'application.', href: '#/modele/application?onglet=connexion', fait: sans('connexion'), compte: 'la connexion est réglée' },
     { cle: 'personnes', icone: 'membres', titre: 'Ajouter une personne d\'essai', manque: 'Aucune personne d\'essai', detail: 'Elle ouvre l\'application quand vous l\'essayez.', href: '#/modele/essai', fait: sans('personnes'), compte: 'le jeu d\'essai a ses personnes' },
   ];
 }

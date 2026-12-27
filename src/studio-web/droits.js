@@ -28,6 +28,7 @@ export const ROUTES = [
   ['GET', /^\/api\/automatismes\/(creation|format|essai)$/, 'lire'],
   ['GET', /^\/api\/modele\/(index|element|recherche|structures|schema|apercu|explication)$/, 'lire'],
   ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai|fonctionnalites\/copie)$/, 'lire'],
+  ['GET', /^\/api\/apparence\/(logo|police)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
   ['GET', /^\/api\/bon(\/(page|detail))?$/, 'lire'],
   ['GET', /^\/api\/revues\/[^/]+$/, 'lire'],

@@ -66,7 +66,7 @@ function FormulaireCycle({ f, application, dans }: { f: Fiche; application: Fich
   /** Les états du cycle à créer : le premier est le départ, le premier bouton mène au deuxième. */
   const etatsDe = (v: V): { code: string; label: string }[] => (etats.find((e) => e.nom === v.etat)?.valeurs ?? valeursDuTexte(v.valeurs)).map((x: any) => ({ code: x.code, label: x.label ?? x.code }));
   const nomDe = (v: V) => (v.fonctionnalite === NOUVELLE ? nomEnTirets(v.nomFonctionnalite || f.label!, fonctionnalites.map((x) => x.nom)) : v.fonctionnalite!);
-  if (!actif && !fournisseur) return <Alerte ton="attention" titre="Les cycles de vie ne sont pas activés"><p>Activez-les sur la page <a href="#/modele/application" onClick={fermerFenetre}>Application</a>.</p></Alerte>;
+  if (!actif && !fournisseur) return <Alerte ton="attention" titre="Les cycles de vie ne sont pas activés"><p>Activez-les sur la page <a href="#/modele/application?onglet=capacites" onClick={fermerFenetre}>Application</a>.</p></Alerte>;
   return (
     <Formulaire<V> sujet="Nouveau cycle de vie" element={{ sorte: 'module', module }} bouton="Créer le cycle" fermer={fermerFenetre}
       depart={{ etat: etats[0]?.nom ?? NOUVELLE, valeurs: '', fonctionnalite: dans ?? (libres.length ? null : NOUVELLE), nomFonctionnalite: '', bouton: '', label: '' }}

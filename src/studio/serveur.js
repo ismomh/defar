@@ -41,6 +41,7 @@ import { choixDeCreation, essayerTraitement, exemplesDuFormat } from './fiche-au
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
+import { octetsDeLApparence } from './fiche-application.js';
 import { verificationPartagee } from './verification.js';
 import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
@@ -1089,6 +1090,13 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return { choix, choisi, rendu };
   }
 
+  /** GET /api/apparence/logo et /police : les octets du seul fichier que cite le thème, pour l'aperçu de la page « Application ». */
+  function apparence(quoi) {
+    const r = octetsDeLApparence(session.actualiser(), quoi);
+    if (!r) throw new ErreurHttp(404, quoi === 'logo' ? 'l\'application n\'a pas de logo' : 'l\'application n\'a pas de police propre');
+    return { ressource: r.type, corps: r.octets };
+  }
+
   /**
    * GET /api/documents/apercu?module=&nom=[&scenario=&enregistrement=&persona=][&format=pdf] : les choix de l'aperçu
    * et le rendu (valeurs canoniques des champs), ou le PDF du même rendu à télécharger (format=pdf).
@@ -1414,6 +1422,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/index') return indexCourant(req);
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
+    if (methode === 'GET' && chemin === '/api/apparence/logo') return apparence('logo');
+    if (methode === 'GET' && chemin === '/api/apparence/police') return apparence('police');
     if (methode === 'GET' && chemin === '/api/modele/schema') return schemaCourant(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
@@ -1621,6 +1631,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
           res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${r.fichier}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
           return res.end(r.corps);
         }
+        // Logo ou police : lus par la page, jamais ouverts comme une page.
+        if (r?.ressource && Buffer.isBuffer(r.corps)) return envoyer(res, 200, r.corps, r.ressource, { 'content-disposition': 'attachment', 'content-security-policy': "default-src 'none'; sandbox" });
         // Page de revue exportée : un fichier à télécharger (jamais rendue dans l'origine du studio).
         if (r?.fichier && Buffer.isBuffer(r.corps)) {
           res.writeHead(200, { 'content-type': TYPES['.html'], 'content-disposition': `attachment; filename="${r.fichier}"`, 'content-security-policy': POLITIQUE, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });

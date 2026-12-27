@@ -11,6 +11,7 @@
 !examples/epreuve-primitives/
 !examples/epreuve-cloisonnement/
 !deploiement/studio-web/wf.mjs
+!deploiement/studio-web/themes.json
 !clients/web/
 clients/web/node_modules/
 clients/web/dist/

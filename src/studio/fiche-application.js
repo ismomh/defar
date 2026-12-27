@@ -4,6 +4,7 @@
 // Les scénarios, tenus à l'écart ou non, ne sont jamais lus ici.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { lireThemes } from '../themes.js';
+import { extraireRessource } from '../ressources.js';
 import { join } from 'node:path';
 import { libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
@@ -49,17 +50,34 @@ function objetsDePersonnes(espace) {
     const attributs = Object.entries(objet(d?.attributes));
     const email = attributs.find(([, a]) => a?.type === 'email')?.[0] ?? null;
     return attributs.filter(([a, x]) => (a === d.key || (x?.unique && x?.required)) && ['text', 'email'].includes(x?.type) && email)
-      .map(([a, x]) => ({ entite: `${module}:${nom}`, login: a, email, label: `${L.entite(module, nom)}, par « ${x?.label ?? libelleParDefaut(a)} »` }));
+      .map(([a, x]) => ({ entite: `${module}:${nom}`, login: a, email, label: `${L.entite(module, nom)}, par « ${x?.label ?? libelleParDefaut(a)} »`, objet: L.entite(module, nom), moduleLabel: L.module(module), champ: x?.label ?? libelleParDefaut(a) }));
   }));
 }
 
-/** Thèmes de l'installation (DEFAR_THEMES), à choisir par leur nom ; vide quand le studio n'en connaît pas. */
+/** Thèmes de l'installation (DEFAR_THEMES), à choisir par leur nom, avec leurs couleurs pour l'aperçu ; vide quand le studio n'en connaît pas. */
 function themesDeLInstallation() {
   if (!process.env.DEFAR_THEMES) return { defaut: null, liste: [] };
   try {
     const { themes, defaut } = lireThemes(readFileSync(process.env.DEFAR_THEMES, 'utf8'));
-    return { defaut, liste: Object.entries(themes).map(([nom, t]) => ({ nom, label: t.label ?? nom })) };
+    return { defaut, liste: Object.entries(themes).map(([nom, t]) => ({ ...t, nom, label: t.label ?? nom })) };
   } catch { return { defaut: null, liste: [] }; }
+}
+
+/** Logo ou police que cite le thème du projet : son nom et ce qu'on en lit, jamais ses octets. */
+function ressourceCitee(espace, cle) {
+  const chemin = objet(espace.fichiers.get('app.json')).designSystem?.[cle];
+  if (typeof chemin !== 'string') return null;
+  const r = espace.ressources?.get(chemin);
+  if (!r) return { chemin, nom: chemin.split('/').at(-1), absent: true };
+  const { largeur, hauteur, famille } = extraireRessource(r.octets);
+  return { chemin, nom: chemin.split('/').at(-1), empreinte: r.empreinte, taille: r.taille, ...(largeur ? { largeur, hauteur } : {}), ...(famille ? { famille } : {}) };
+}
+
+/** Octets du logo ou de la police que cite le thème (GET /api/apparence/<logo|police>), ou null. */
+export function octetsDeLApparence(espace, quoi) {
+  const c = ressourceCitee(espace, quoi === 'logo' ? 'logo' : 'font');
+  const r = c && !c.absent ? espace.ressources.get(c.chemin) : null;
+  return r?.type ? { octets: r.octets, type: r.type } : null;
 }
 
 /** Fiche de la page « Application » (app.json). Les capacités, elles, viennent de l'état du projet (GET /api/projet). */
@@ -87,7 +105,9 @@ export function ficheDeLApplication(espace) {
       reglee: Boolean(app.auth.params || app.auth.rolesClaim || u?.claim),
     } : null,
     personnes: objetsDePersonnes(espace),
-    apparence: { theme: app.designSystem?.theme ?? null, couleur: app.designSystem?.primaryColor ?? null, themes: themesDeLInstallation() },
+    apparence: { theme: app.designSystem?.theme ?? null, couleur: app.designSystem?.primaryColor ?? null, logo: ressourceCitee(espace, 'logo'), police: ressourceCitee(espace, 'font'), themes: themesDeLInstallation() },
+    // Ce que dit un courriel : le texte de la notification (« full », par défaut) ou un simple avis (« notice »).
+    courriels: app.email?.content ?? 'full',
   };
 }
 

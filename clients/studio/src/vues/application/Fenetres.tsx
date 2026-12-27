@@ -2,12 +2,13 @@
 // connecte, activer une capacité pour un module.
 import { useProjet } from '../../api/requetes';
 import type { Fiche } from '../../api/types';
-import { ChampChoix, ChampEtiquettes, ChampTexte } from '../../atelier/champs';
+import { Case, ChampChoix, ChampEtiquettes, ChampTexte } from '../../atelier/champs';
 import { Fenetre, Formulaire } from '../../atelier/saisie';
 import { useMagasin } from '../../magasin';
+import { ChampFichier, type Depot } from '../../metier/Depot';
 import { ICONES } from '../../metier/icones';
 import { nomEnTirets } from '../../metier/noms';
-import { APPLICATION, fenetre, fermerFenetre, modulesSans } from './commun';
+import { APPLICATION, deposerRessource, fenetre, fermerFenetre, modulesSans } from './commun';
 
 const obligatoire = (v: unknown) => (v ? null : 'Ce champ est obligatoire.');
 const commun = { element: APPLICATION, fermer: fermerFenetre };
@@ -105,13 +106,25 @@ function PourUnModule({ f, capacite }: { f: Fiche; capacite: string }) {
   );
 }
 
-const TITRES = { module: 'Créer un module', catalogue: 'Utiliser un module du catalogue', groupe: 'Ajouter un groupe au menu', connexion: 'Qui se connecte', entree: 'Ajouter une entrée', capacite: 'Activer pour un module' };
+function ChoisirPolice() {
+  return (
+    <Formulaire {...commun} sujet="Police de l'application" bouton="Utiliser cette police" depart={{ depot: null as Depot | null, licence: false }}
+      controler={(v) => ({ depot: v.depot ? null : 'Choisissez un fichier de police.', licence: v.licence ? null : 'Confirmez la licence pour utiliser cette police.' })} op={(v) => (fiche) => deposerRessource('police', fiche, v.depot!)}>
+      {({ v, poser, erreurs }) => <>
+        <ChampFichier label="Fichier" aide="TTF ou OTF, 2 Mo au plus." erreur={erreurs.depot} sorte="police" accept="font/ttf,font/otf,.ttf,.otf" changer={(depot) => poser({ depot })} />
+        <div className="champ"><Case label="La licence de cette police permet de l'inclure dans l'application et dans les documents." valeur={v.licence} changer={(licence) => poser({ licence })} />{erreurs.licence && <p className="champ-erreur" role="alert">{erreurs.licence}</p>}</div>
+      </>}
+    </Formulaire>
+  );
+}
+
+const TITRES = { module: 'Créer un module', catalogue: 'Utiliser un module du catalogue', groupe: 'Ajouter un groupe au menu', connexion: 'Qui se connecte', police: 'Choisir une police', entree: 'Ajouter une entrée', capacite: 'Activer pour un module' };
 export function Fenetres({ f }: { f: Fiche }) {
   const o = useMagasin(fenetre);
   if (!o) return null;
   return (
     <Fenetre titre={o.sorte === 'entree' ? `${TITRES.entree} à « ${o.groupe} »` : TITRES[o.sorte]} fermer={fermerFenetre}>
-      {o.sorte === 'module' ? <CreerModule f={f} /> : o.sorte === 'catalogue' ? <PrendreAuCatalogue f={f} /> : o.sorte === 'groupe' ? <AjouterGroupe f={f} /> : o.sorte === 'connexion' ? <QuiSeConnecte f={f} /> : o.sorte === 'entree' ? <AjouterEntree f={f} groupe={o.groupe} /> : <PourUnModule key={o.capacite} f={f} capacite={o.capacite} />}
+      {o.sorte === 'module' ? <CreerModule f={f} /> : o.sorte === 'catalogue' ? <PrendreAuCatalogue f={f} /> : o.sorte === 'groupe' ? <AjouterGroupe f={f} /> : o.sorte === 'connexion' ? <QuiSeConnecte f={f} /> : o.sorte === 'police' ? <ChoisirPolice /> : o.sorte === 'entree' ? <AjouterEntree f={f} groupe={o.groupe} /> : <PourUnModule key={o.capacite} f={f} capacite={o.capacite} />}
     </Fenetre>
   );
 }
