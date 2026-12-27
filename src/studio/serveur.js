@@ -46,6 +46,7 @@ import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
+import { avecCorrections } from './corrections.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin } from './besoin.js';
 import { creerPassages } from './passages.js';
@@ -520,7 +521,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   /** GET /api/anomalies?gravite=&module=&fonctionnalite= : anomalies de l'état courant, filtrées. */
   async function anomaliesFiltrees(req) {
     const q = new URL(req.url, 'http://127.0.0.1').searchParams;
-    const { analyse: a } = etatCourant();
+    const { espace, analyse: a } = etatCourant();
     const toutes = (await a).anomalies;
     const gravite = q.get('gravite') || null;
     const module = q.get('module') || null;
@@ -536,7 +537,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       erreurs: toutes.filter((a) => a.gravite === 'erreur').length,
       avertissements: toutes.filter((a) => a.gravite !== 'erreur').length,
       filtres: { gravite, module, fonctionnalite },
-      anomalies: retenues,
+      anomalies: avecCorrections(espace, retenues),
     };
   }
 

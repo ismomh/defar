@@ -315,7 +315,8 @@
 /* Anomalies et besoin : des lignes qui se lisent d'un trait, ce qui manque d'abord. */
 .filtres { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-3); }
 .filtres > a { padding: 8px 0; }
-.anomalies > li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); align-items: start; }
+.anomalies > li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; justify-items: start; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); align-items: start; }
+.anomalies > li > div { width: 100%; }
 .anomalies code { overflow-wrap: anywhere; }
 .technique { color: var(--ink-secondary); font: var(--type-caption); margin-top: 4px; }
 .technique summary { cursor: pointer; width: fit-content; }

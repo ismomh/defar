@@ -437,6 +437,8 @@ Fait au lot S11 :
 
 ![Ce qu'une copie reprendra](captures/refonte-studio/s11-dupliquer.png)
 
+- **Corriger une anomalie d'un clic.** Dans « Anomalies », « Corriger… » paraît quand la réponse est sûre : retirer un champ, une colonne, un bouton, une entrée de menu ou un droit qui mène à un élément supprimé, activer une capacité dont le modèle se sert, ouvrir aux autres modules ce qu'ils utilisent, retirer un réglage sans effet. La fenêtre dit ce qui change, calculé à blanc, avant toute écriture ; c'est ensuite une saisie comme une autre, qui s'annule. Partout ailleurs (une règle qui lit un attribut disparu, un scénario), l'anomalie mène à son élément. Calcul pur dans `src/studio/corrections.js`, joint aux réponses de `GET /api/anomalies` ; tests `tests/studio-corrections.test.js`.
+
 Captures : `node scripts/capturer-studio.mjs` (`captures/studio/`). Celles des lots, dans `captures/refonte-studio/`, sont datées.
 
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.

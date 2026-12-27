@@ -666,7 +666,11 @@ export function verifierScenarios(v, m) {
         if (action === 'validate') {
           const nomEntite = verifierEtapeValidation(v, m, etape.validate, fichier, [...cheminEtape, 'validate']);
           if (etape.on !== undefined) visee = cibler(etape.on, pointeur(...cheminEtape, 'on'));
-          else if (nomEntite) visee = { ...entiteQualifiee(v, qualifier(m, nomEntite)), ref: qualifier(m, nomEntite) };
+          else if (nomEntite) {
+            // L'écran peut porter sur une entité supprimée : c'est lui qui le signale.
+            const trouvee = entiteQualifiee(v, qualifier(m, nomEntite));
+            visee = trouvee ? { ...trouvee, ref: qualifier(m, nomEntite) } : null;
+          }
           verifierValeurs(etape.with, [...cheminEtape, 'with']);
         }
         if (etape.screen !== undefined) {
