@@ -191,15 +191,28 @@ test('navigateur : décider depuis la relecture, confirmer une perte, publier, p
       await page.getByText('Préparée, pas encore en service.').waitFor();
       assert.equal(planPrepare(dossier).plan.pending, 0);
       // L'exploitant rend son compte rendu : un écart d'abord, puis une répétition conforme.
+      const choisir = (rapport) => page.getByLabel('Compte rendu de l\'exploitant').setInputFiles({ name: 'repetition.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rapport)) });
       const deposer = async (rapport) => {
-        await page.getByLabel('Compte rendu de l\'exploitant').setInputFiles({ name: 'repetition.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rapport)) });
+        await choisir(rapport);
         await page.getByRole('button', { name: /^Déposer le/ }).click();
       };
       await deposer(rapportDe(dossier, { problems: ['definition'], succeeded: false }));
       await page.getByText('1 écart à comprendre').waitFor();
       await capture('4-essai-ecart');
+      // Une lecture de la page, partie avant le dépôt et finie après lui, n'efface ni le compte rendu ni sa réponse.
+      let retenue;
+      const lue = new Promise((r) => { retenue = r; });
+      await page.route('**/api/projet', async (x) => { await lue; await x.continue(); });
+      await page.evaluate(() => { location.hash = '#/besoin'; });
+      await page.evaluate(() => { location.hash = '#/livrees'; });
       await deposer(rapportDe(dossier));
       await page.getByText('Tout est conforme').waitFor();
+      const projetLu = page.waitForResponse('**/api/projet');
+      retenue();
+      await projetLu;
+      await page.unroute('**/api/projet');
+      await page.waitForTimeout(500);
+      await page.getByText('Tout est conforme').waitFor({ timeout: 5000 });
       assert.match(await page.locator('[data-version]').textContent(), /Demandes en cours retrouvées\s*12 sur 12/);
       await capture('4-essai-conforme');
       await page.setViewportSize({ width: 390, height: 844 });

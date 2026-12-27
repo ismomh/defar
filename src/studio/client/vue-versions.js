@@ -66,14 +66,19 @@ ${etape(5, 'Mise en service', '<p class="studio-petit">Faite par l\'exploitant, 
 /** Page « Effet sur les données » du projet publié, d'où l'analyste décide sans brouillon ouvert. */
 export const vueEffet = () => page(`${entete('Effet sur les données', 'Ce que devient l\'application en service avec le projet publié')}<p><a href="#/livrees">Revenir à la version</a></p>${effetSurLesDonnees()}`);
 
+// Compte rendu choisi, gardé ici : la page peut se redessiner avant le clic, et son champ de fichier repartir vide.
+let compteRendu = null;
+document.addEventListener('change', (ev) => { if (ev.target.id === 'maj-repetition') compteRendu = ev.target.files[0] ?? null; });
+
 /** Préparer, rouvrir ou déposer un compte rendu ; rend true si l'action en est une. */
 export async function agirSurLaVersion(action) {
   if (action === 'maj-repetition') {
-    const fichier = document.getElementById('maj-repetition')?.files?.[0];
+    const fichier = compteRendu;
     if (!fichier) throw new Error('choisissez d\'abord le compte rendu rendu par l\'exploitant');
     let rapport = null;
     try { rapport = JSON.parse(await fichier.text()); } catch { /* le serveur refuse ce qui n'est pas un compte rendu */ }
     etat.miseAJour = await appeler('POST', '/api/mise-a-jour/repetition', { rapport });
+    compteRendu = null;
     etat.message = etat.miseAJour.repetition.etat === 'ecart'
       ? { variant: 'warning', titre: 'Compte rendu déposé, avec un écart', texte: 'La version ne doit pas être mise en service en l\'état.' }
       : { variant: 'success', titre: 'Compte rendu déposé', texte: 'La mise à jour a été répétée sans écart sur une copie des données.' };
