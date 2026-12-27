@@ -30,8 +30,8 @@ export function BoutonIcone({ nom, icone, petit, ...reste }: { nom: string; icon
   return <Bulle texte={nom}><Button {...reste} aria-label={nom} className={`bouton-icone${petit ? ' est-petit' : ''}`}><Icone nom={icone} taille={petit ? 14 : 18} /></Button></Bulle>;
 }
 
-export function Bulle({ texte, children }: { texte: string; children: ReactNode }) {
-  return <TooltipTrigger delay={500} closeDelay={80}>{children}<Tooltip className="bulle" offset={6}>{texte}</Tooltip></TooltipTrigger>;
+export function Bulle({ texte, cote, children }: { texte: string; /** À droite plutôt qu'au-dessus : une colonne d'icônes. */ cote?: boolean; children: ReactNode }) {
+  return <TooltipTrigger delay={cote ? 150 : 500} closeDelay={80}>{children}<Tooltip className="bulle" offset={6} placement={cote ? 'right' : 'top'}>{texte}</Tooltip></TooltipTrigger>;
 }
 
 /** Lien qui a l'allure d'un bouton : il mène ailleurs, il n'agit pas. */

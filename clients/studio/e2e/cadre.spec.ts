@@ -1,9 +1,11 @@
 // Ce qui entoure chaque page : barre, menu, recherche, flux, saisie qui ne se perd pas, annulation, essai.
 import type { Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
 import { expect, test, verifier } from './outils';
 
 test.use({ projet: 'suivi-achats', aPart: 'cadre' });
 
+const photo = async (page: Page, nom: string) => { const d = process.env.DEFAR_CAPTURES; if (d) { mkdirSync(d, { recursive: true }); await page.screenshot({ path: `${d}/${nom}.png` }); } };
 const FICHE = '#/modele/objets/achats/DemandeAchat';
 const description = (page: Page) => page.getByRole('textbox', { name: /^Description/ }).first();
 const enregistre = (page: Page) => page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.ok());
@@ -42,14 +44,23 @@ test('chercher au clavier, voir toute une sorte, ouvrir', async ({ page, studio 
 test('replier le menu reste choisi ; sur téléphone il s\'ouvre par-dessus', async ({ page, studio }) => {
   await studio.ouvrir(page, FICHE);
   const menu = page.getByRole('navigation', { name: 'Studio' });
-  await menu.getByRole('button', { name: 'Replier le menu' }).click();
-  await expect(menu).toBeHidden();
+  const largeur = () => page.locator('.cadre-menu').evaluate((x) => x.getBoundingClientRect().width);
+  await page.getByRole('button', { name: 'Replier le menu' }).click();
+  expect(await largeur()).toBe(60);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Déplier le menu' })).toBeVisible();
-  await expect(menu).toBeHidden();
+  // Une colonne d'icônes : chacune garde son nom, montré au survol, et mène à sa page.
+  expect(await largeur()).toBe(60);
+  await expect(menu.getByRole('link', { name: 'Objets gérés' })).toHaveAttribute('aria-current', 'page');
+  await page.mouse.click(700, 400);
+  await menu.getByRole('link', { name: 'Écrans', exact: true }).hover();
+  await expect(page.getByRole('tooltip', { name: 'Écrans' })).toBeVisible();
+  await photo(page, 'menu-replie');
   await verifier(page, 'menu replié');
+  await menu.getByRole('link', { name: 'Écrans', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Écrans' })).toBeVisible();
   await page.keyboard.press('Control+\\');
-  await expect(menu).toBeVisible();
+  expect(await largeur()).toBe(216);
   await page.keyboard.press('Control+\\');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Déplier le menu' })).toBeHidden();

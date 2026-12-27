@@ -502,3 +502,57 @@
 .plan-pdf-champ.est-visa { border-style: dashed; }
 .plan-pdf-champ.est-ecarte { border-color: #86868b; background: #f5f5f7; }
 .plan-pdf-champ.est-ecarte b { background: #6e6e73; }
+
+/* Dossier de l'application : les réglages, puis la feuille telle qu'elle sortira. Le papier reste blanc en sombre. */
+.dossier { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.dossier > .page-tete { padding: var(--space-5) var(--space-6) var(--space-4); }
+.dossier-corps { display: grid; grid-template-columns: 264px minmax(0, 1fr); border-top: 1px solid var(--hairline); min-height: 0; }
+.dossier aside { padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-5); align-content: start; overflow: auto; }
+.dossier fieldset { border: 0; padding: 0; margin: 0; display: grid; justify-items: start; }
+.dossier legend { font: var(--type-body-strong); padding: 0; }
+.papier-zone { overflow: auto; background: var(--surface-control); padding: var(--space-5); min-width: 0; }
+.papier { background: #fff; color: #1d1d1f; max-width: 760px; margin: 0 auto; padding: 56px 60px 40px; font-size: 14px; line-height: 1.55; box-shadow: var(--shadow-window); display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; overflow-wrap: break-word; }
+.papier header { border-bottom: 2px solid #1d1d1f; padding-bottom: 16px; }
+.papier :is(header p, small) { color: #55555a; }
+.papier h2 { font-size: 32px; line-height: 1.15; letter-spacing: -.02em; margin: 6px 0; }
+.papier h3 { font-size: 18px; line-height: 1.3; }
+.papier h4 { font-size: 14px; line-height: 1.5; font-weight: 600; }
+.papier-chapeau { font-size: 16px; }
+.papier section > * + *, .papier section > div > * + *, .papier-bloc > div > * + * { margin-top: 8px; }
+.papier section > div + div { margin-top: 20px; }
+.papier :is(ol, ul):not(.papier-etats) { padding-left: 20px; list-style: revert; }
+.papier li + li { margin-top: 3px; }
+.papier .papier-etats { display: flex; flex-wrap: wrap; gap: 8px 34px; list-style: none; padding: 0; }
+.papier .papier-etats li { position: relative; border: 1px solid #86868b; border-radius: 99px; padding: 3px 14px; margin: 0; }
+.papier-etats li + li::before { content: "→" / ""; position: absolute; left: -26px; }
+.papier table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.papier :is(th, td) { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-bottom: 1px solid #d2d2d7; font-weight: 400; }
+.papier thead th, .papier tbody th { font-weight: 600; }
+.papier .est-objet { width: 32%; }
+.papier td p + p { margin-top: 4px; }
+.papier td small { display: block; font-size: 12px; line-height: 1.45; }
+.papier-tableau { overflow-x: auto; }
+.papier-tableau table { min-width: 460px; }
+.papier-schema { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.papier-visas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; break-inside: avoid; }
+.papier-visas p { border-top: 1px solid #1d1d1f; height: 88px; padding-top: 6px; }
+@media (max-width: 900px) {
+  .dossier-corps { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .dossier aside, .papier-zone { overflow: visible; }
+  .dossier > .page-tete { padding: var(--space-4); }
+  .dossier aside { padding: var(--space-3) var(--space-4); }
+  .papier-zone { padding: var(--space-3); }
+  .papier { padding: 28px 20px; }
+}
+/* À l'impression, il ne reste que la feuille, qui coule d'une page à l'autre. */
+@media print {
+  @page { margin: 18mm 16mm; }
+  .cadre:has(.dossier) > :not(.cadre-contenu), .cadre-contenu:has(.dossier) > :not(.dossier), .dossier > .page-tete, .dossier aside { display: none; }
+  .cadre:has(.dossier), .cadre-contenu:has(.dossier), .dossier, .dossier-corps { display: block; height: auto; overflow: visible; border: 0; }
+  .papier-zone { padding: 0; overflow: visible; background: none; }
+  .papier { display: block; max-width: none; padding: 0; box-shadow: none; }
+  .papier > * + * { margin-top: 22px; }
+  .papier :is(h3, h4, thead) { break-after: avoid; }
+  .papier :is(tr, li, .papier-etats, .papier-schema) { break-inside: avoid; }
+  .papier-tableau { overflow: visible; }
+}

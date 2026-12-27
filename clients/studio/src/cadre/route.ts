@@ -5,11 +5,11 @@ import { creerMagasin, useMagasin } from '../magasin';
 import type { Element } from '../api/types';
 
 export const PAGES: Record<string, string> = {
-  accueil: 'Accueil', besoin: 'Besoin', anomalies: 'Anomalies', assistant: 'Assistant', propositions: 'Propositions', revue: 'Proposition', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', versions: 'Versions publiées', publier: 'Publier', membres: 'Membres', bon: 'Bon de livraison', livrees: 'Mise en service', effet: 'Effet sur les données', nouvelle: 'Saisir une proposition',
+  accueil: 'Accueil', besoin: 'Besoin', anomalies: 'Anomalies', assistant: 'Assistant', propositions: 'Propositions', revue: 'Proposition', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', versions: 'Versions publiées', publier: 'Publier', membres: 'Membres', bon: 'Bon de livraison', livrees: 'Mise en service', effet: 'Effet sur les données', dossier: 'Dossier de l\'application', nouvelle: 'Saisir une proposition',
   objets: 'Objets gérés', regles: 'Fonctionnalités', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', parametres: 'Paramètres', application: 'Application', essai: 'Jeu d\'essai', scenarios: 'Scénarios',
 };
 const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai', 'scenarios'];
-const SIMPLES: Record<string, string> = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/livrees': 'livrees', '/livrees/effet': 'effet', '/besoin': 'besoin', '/bon': 'bon', '/publier': 'publier', '/versions': 'versions', '/membres': 'membres', '/anomalies': 'anomalies' };
+const SIMPLES: Record<string, string> = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/livrees': 'livrees', '/livrees/effet': 'effet', '/dossier': 'dossier', '/besoin': 'besoin', '/bon': 'bon', '/publier': 'publier', '/versions': 'versions', '/membres': 'membres', '/anomalies': 'anomalies' };
 
 export interface Route {
   adresse: string;

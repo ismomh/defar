@@ -24,6 +24,7 @@ import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement }
 import { changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
+import { dossierDeLApplication } from './dossier.js';
 import { vueMiseAJour } from './mise-a-jour.js';
 import { deciderAVenir, deposerRepetition, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
 import { ErreurDecision } from '../mise-a-jour/decisions.js';
@@ -843,6 +844,16 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return relectureDuBrouillon(session.dossier, { fiche, projet, copie, catalogue });
   }
 
+  /** GET /api/dossier?etat=projet|brouillon : le dossier à faire valider, lu dans la version publiée ou dans le travail en cours. */
+  async function dossierCourant(req) {
+    const etat = new URL(req.url, 'http://127.0.0.1').searchParams.get('etat') ?? 'projet';
+    if (!['brouillon', 'projet'].includes(etat)) throw new ErreurHttp(400, 'état attendu : « brouillon » ou « projet »');
+    const ouvert = Boolean(session.brouillon());
+    if (etat === 'brouillon' && !ouvert) throw new ErreurHttp(409, 'aucun brouillon ouvert');
+    const espace = etat === 'projet' && ouvert ? ouvrirEspace(session.dossier, { catalogue, tolerant: true }) : session.actualiser();
+    return { etat, brouillon: ouvert, ...dossierDeLApplication(espace, { modele: await modeleResolu(espace, catalogue) }) };
+  }
+
   // ---- Mise à jour d'une application en service (docs/conception-mise-a-jour.md, M12)
 
   /** Modèle à comparer à la version en service : celui du brouillon ouvert, ou du projet publié. */
@@ -1487,6 +1498,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       };
     }
     if (methode === 'GET' && chemin === '/api/brouillon/relecture') return relectureCourante();
+    if (methode === 'GET' && chemin === '/api/dossier') return dossierCourant(req);
     // ---- Mise à jour de l'application en service
     if (methode === 'GET' && chemin === '/api/mise-a-jour') return miseAJourCourante(req);
     if (methode === 'POST' && chemin === '/api/mise-a-jour/decider') return deciderLaMiseAJour(await lireCorps(req));

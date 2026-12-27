@@ -52,6 +52,7 @@ export const ROUTES = [
   ['POST', /^\/api\/brouillon\/(ouvrir|revenir|revue|abandonner)$/, 'modifier'],
   ['POST', /^\/api\/bon\/(fabriquer|reserves|signer)$/, 'modifier'],
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
+  ['GET', /^\/api\/dossier$/, 'lire'],
   ['GET', /^\/api\/mise-a-jour$/, 'lire'],
   ['POST', /^\/api\/mise-a-jour\/decider$/, 'modifier'],
   ['POST', /^\/api\/mise-a-jour\/repetition$/, 'publier', { version: { repetition: PHRASES_DE_LIVRAISON.repetition } }],

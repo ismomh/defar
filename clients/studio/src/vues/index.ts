@@ -148,8 +148,10 @@ inscrireVue('bon', () => import('./livraison/Bon'));
 const miseEnService = () => import('./livraison/MiseEnService');
 inscrireVue('livrees', miseEnService);
 inscrireVue('effet', miseEnService);
+inscrireVue('dossier', () => import('./livraison/Dossier'));
 inscrireVue('membres', () => import('./membres/index'));
 inscrireActions(
   { libelle: 'Lire le bon de livraison', mots: 'vérifier signer réserves fabriquer contrôle', icone: 'livraison', faire: () => aller('#/bon') },
   { libelle: 'Mettre en service', mots: 'livrer version installer télécharger fabriquer données', icone: 'livraison', faire: () => aller('#/livrees') },
+  { libelle: 'Imprimer le dossier de l\'application', mots: 'pdf valider validation papier signature enregistrer', icone: 'documents', faire: () => aller('#/dossier') },
 );

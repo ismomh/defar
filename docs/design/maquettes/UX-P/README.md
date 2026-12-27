@@ -1,6 +1,6 @@
 # Maquette UX-P : partir de l'existant, et le dossier à imprimer
 
-Points 4, 5 et 6 de la section 6.2 de [`refonte-studio-defar.md`](../../../refonte-studio-defar.md). **À valider par Ismaël.** Habillage et jetons du studio lui-même, contenu fictif. `maquette-UX-P.html` s'ouvre dans un navigateur, sans réseau ; un choix en haut montre chaque écran, et les écrans de vérification répondent aux corrections.
+Points 4, 5 et 6 de la section 6.2 de [`refonte-studio-defar.md`](../../../refonte-studio-defar.md). **Validée par Ismaël le 27 décembre 2026**, réalisée le même jour. Habillage et jetons du studio lui-même, contenu fictif. `maquette-UX-P.html` s'ouvre dans un navigateur, sans réseau ; un choix en haut montre chaque écran, et les écrans de vérification répondent aux corrections.
 
 | Écran | Capture |
 |---|---|
@@ -22,3 +22,13 @@ Partis pris :
 - aucun droit n'est créé ;
 - le plan d'un PDF montre ses champs à leur place, pas son texte imprimé : l'afficher demanderait une dépendance de plus ;
 - le dossier s'imprime par le navigateur, qui sait aussi l'enregistrer en PDF.
+
+Écarts de la réalisation :
+
+- le menu des deux autres façons de créer est à côté du bouton « Créer un objet », qui reste direct ;
+- à la vérification, « Revenir » plutôt qu'« Annuler » : la saisie est gardée ;
+- les choix d'une liste reconnue entrent dans le projet, et l'aide le dit ; aucune autre valeur collée n'est gardée ;
+- un visa devient une hypothèse « à confirmer » dans « Besoin » ;
+- le dossier est un onglet de « Livraison ». Il ne propose que la version publiée en dernier et le travail en cours ;
+- au-delà de quatre rôles, « Qui fait quoi » est un tableau par rôle, car les colonnes ne tiendraient pas sur une feuille ;
+- un schéma trop large pour rester lisible sur une feuille laisse la place aux phrases, qui disent les mêmes liens.
