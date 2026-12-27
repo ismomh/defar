@@ -102,6 +102,8 @@ try {
   assert.equal(publie.version.numero, 1);
 
   dire('écran du projet et flux de mise à jour, à travers le mandataire');
+  const nouveau = await page.goto(`${STUDIO}${P}/nouveau/`);
+  assert.equal(nouveau.status(), 200, 'nouveau client du studio');
   await page.goto(`${STUDIO}${P}/`);
   await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
   if (CLOUDFLARE) {

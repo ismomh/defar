@@ -1,0 +1,92 @@
+/* Cadre : barre, menu, contenu, panneau de détail. La page ne défile pas ; chaque zone défile chez elle. */
+.cadre { display: grid; grid-template: var(--size-header) minmax(0, 1fr) / var(--size-sidebar) minmax(0, 1fr); height: 100dvh; }
+.evitement { position: fixed; z-index: 90; top: 8px; left: 8px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-md); transform: translateY(-200%); }
+.evitement:focus { transform: none; }
+.barre { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border-bottom: 1px solid var(--hairline); background: var(--bg); min-width: 0; }
+.barre-tiroir { display: none; }
+.barre-projet { display: inline-flex; align-items: center; gap: 6px; min-height: var(--size-control); padding: 0 var(--space-2); border-radius: var(--radius-md); min-width: 0; }
+.barre-projet strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barre-projet[data-hovered] { background: var(--surface-control); }
+.barre-contexte { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-pill); font: var(--type-caption); color: var(--ink-tertiary); white-space: nowrap; }
+.barre-contexte[data-hovered], a.barre-contexte:hover { background: var(--surface-muted); text-decoration: none; }
+.barre-ressort { flex: 1; }
+.barre-etat { font: var(--type-caption); color: var(--changed); }
+.barre-chercher { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-control); width: 220px; padding: 0 10px; border: 1px solid var(--field-border); border-radius: var(--radius-md); color: var(--ink-secondary); }
+.barre-chercher span { flex: 1; text-align: left; }
+.barre-chercher:hover { background: var(--surface-muted); }
+.barre-compte span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-active); font: var(--type-label); }
+.contexte { padding: var(--space-4); display: grid; gap: var(--space-2); width: 320px; max-width: 100%; outline: none; }
+.contexte h2 { font: var(--type-heading); }
+.contexte h2:not(:first-child) { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
+
+.cadre-menu { background: var(--surface-sidebar); border-right: 1px solid var(--hairline); overflow: auto; }
+.menu { padding: var(--space-3) var(--space-2); display: grid; gap: var(--space-4); }
+.menu h2 { font: var(--type-label); letter-spacing: 0; color: var(--ink-secondary); padding: 0 10px 4px; }
+.menu ul { display: grid; gap: 1px; }
+.menu a, .menu-plus { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 10px; border-radius: var(--radius-md); color: var(--ink); text-align: left; }
+.menu a > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.menu a:hover, .menu-plus:hover { background: var(--surface-control); text-decoration: none; }
+.menu a[aria-current] { background: var(--surface-active); font: var(--type-body-strong); }
+.menu .icone { color: var(--ink-tertiary); }
+.menu-plus { color: var(--ink-secondary); }
+.compteur { min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--radius-pill); display: inline-grid; place-items: center; background: var(--surface-active); font: var(--type-label); }
+.compteur.est-alerte { background: var(--accent); color: var(--on-accent); }
+
+.cadre-contenu { position: relative; overflow: auto; min-width: 0; display: flex; flex-direction: column; }
+.avis:not(:empty) { padding: var(--space-3) var(--space-5) 0; display: grid; gap: var(--space-2); }
+.reconnexion { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
+.reconnexion .champ { flex: 1 1 220px; }
+.reconnexion .aide { flex-basis: 100%; }
+.onglets { display: flex; gap: var(--space-4); padding: 0 var(--space-5); border-bottom: 1px solid var(--hairline); flex: none; overflow-x: auto; }
+.onglets a { padding: 11px 0; color: var(--ink-secondary); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.onglets a:hover { color: var(--ink); text-decoration: none; }
+.onglets a[aria-current] { color: var(--ink); font: var(--type-body-strong); border-color: var(--ink); }
+
+/* Panneau : à côté de la fiche dès 1600 px ; sinon par-dessus la fiche, jamais par-dessus la liste. */
+.panneau { position: fixed; z-index: 30; top: var(--size-header); right: 0; bottom: 0; width: 420px; background: var(--surface-detail); border-left: 1px solid var(--hairline); display: flex; flex-direction: column; box-shadow: var(--shadow-window); animation: panneau-venir 0.16s ease-out; }
+@keyframes panneau-venir { from { transform: translateX(24px); opacity: 0; } }
+.panneau-tete { display: flex; align-items: start; gap: 4px; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline-soft); }
+.panneau-titre { flex: 1; min-width: 0; }
+.panneau-titre h2 { overflow-wrap: anywhere; font: var(--type-heading); font-size: 17px; }
+.panneau-corps { overflow: auto; padding: var(--space-3) var(--space-4) 72px; display: grid; align-content: start; gap: var(--space-4); flex: 1; }
+@media (min-width: 1600px) {
+  .cadre:has(> .panneau) { grid-template-columns: var(--size-sidebar) minmax(0, 1fr) 420px; }
+  .panneau { position: static; box-shadow: none; }
+}
+/* La liste reste entière : le panneau n'est jamais plus large que la fiche. */
+@media (max-width: 1040px) { .panneau { width: min(420px, calc(100vw - 280px)); } }
+
+.fenetre.est-palette { width: min(620px, 100%); }
+.fenetre.est-palette > section { flex: 1; min-width: 0; display: flex; flex-direction: column; outline: none; max-height: 70vh; }
+.palette-champ { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); border-bottom: 1px solid var(--hairline); color: var(--ink-secondary); }
+.palette-champ input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; outline: none; color: var(--ink); font-size: 16px; }
+.palette-champ input::placeholder { color: var(--ink-secondary); opacity: 1; }
+.palette-liste { overflow: auto; padding: var(--space-2); flex: 1; }
+.palette-groupe { font: var(--type-label); color: var(--ink-secondary); padding: 8px 10px 4px; }
+.palette-ligne { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: var(--radius-md); cursor: pointer; }
+.palette-ligne span { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.palette-ligne small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-ligne[aria-selected="true"] { background: var(--surface-control); }
+.palette-pied { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--hairline); font: var(--type-caption); color: var(--ink-secondary); }
+
+@media (max-width: 900px) {
+  .cadre { grid-template-columns: minmax(0, 1fr); }
+  .cadre-menu { display: none; }
+  .barre-tiroir { display: contents; }
+  .voile.est-tiroir { place-items: stretch start; padding: 0; }
+  .tiroir { width: min(300px, 84vw); height: 100dvh; background: var(--surface-sidebar); overflow: auto; }
+  .tiroir > section { outline: none; }
+  .tiroir .menu a, .tiroir .menu-plus { min-height: 44px; }
+}
+@media (max-width: 1180px) { .barre-chercher { width: auto; } .barre-chercher :is(span, kbd) { display: none; } }
+@media (max-width: 720px) {
+  .barre { padding: 0 var(--space-1); gap: 2px; }
+  .barre-large, .barre .bouton.est-simple span { display: none; }
+  .barre-contexte { border-color: transparent; padding: 0 4px; overflow: hidden; min-width: 0; }
+  .barre-contexte strong { overflow: hidden; text-overflow: ellipsis; }
+  .barre-chercher, .barre .bouton { min-width: 40px; min-height: 40px; justify-content: center; border-color: transparent; padding: 0; }
+  .avis:not(:empty) { padding: var(--space-2) var(--space-3) 0; }
+  .onglets { padding: 0 var(--space-4); }
+  .onglets a { padding: 14px 0; }
+  .panneau { top: 0; width: 100%; z-index: 50; border: 0; }
+}

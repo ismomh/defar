@@ -795,6 +795,21 @@ Tous les écrans ont été relus sur cinq projets, à 1 440 et 390 px, pour leur
 
 **Reste recommandé, non fait :** un schéma des relations entre objets ; créer des objets à partir d'un tableur ; renommer l'application elle-même (il y faut une opération typée) ; « entité » dans les résumés des changements (le texte sert au rejeu des propositions en attente) ; fabriquer et télécharger l'application depuis le Studio Web.
 
+## Nouveau studio (refonte, DA-40)
+
+Conception et lots : [`refonte-studio-defar.md`](refonte-studio-defar.md). Le nouveau client (`clients/studio/`, React et TypeScript) est servi à côté de l'ancien jusqu'à la bascule, sous `nouveau/` : `/nouveau/` dans le studio local, `/p/<projet>/nouveau/` dans le Studio Web. Les pages déjà refaites sont listées dans `src/studio/refonte.js` ; une page qui n'y est pas s'ouvre en entier dans l'ancien studio, à la même adresse.
+
+Fait au lot S1, le socle, sans page refaite :
+
+- **Construire.** `npm run studio` le construit quand il manque ou que ses sources ont changé ; si ses bibliothèques ne sont pas installées, il écrit la commande à lancer (`npm --prefix clients/studio ci`) et l'ancien studio sert. L'image du Studio Web le construit elle-même.
+- **Servir.** `src/studio/nouveau.js` ne sert que les fichiers listés par la construction ; tout vient du studio, aucun script d'ailleurs ni en ligne.
+- **Composants.** `src/atelier/` : boutons, menus, tableaux, champs à étiquettes, états vides, et `saisie.tsx` : une propriété se modifie sur place et part à la sortie du champ, une suppression dit d'abord ses conséquences, l'état « Enregistré dans le brouillon · Annuler » est toujours au même endroit. Les couleurs viennent de `docs/design/systeme-atelier/tokens.json` (`npm run jetons`, comparées par un test).
+- **Gabarits.** `src/gabarits/` : liste et fiche, page, décision, schéma. **Cadre** : `src/cadre/` (menu en quatre verbes, recherche `/` ou Ctrl+K, panneau de détail, avis, main du Studio Web).
+- **Schéma.** `src/schema/` : un seul composant pour tous les schémas, disposition calculée (même modèle, même dessin), clavier, image PNG ou SVG ; React Flow n'est chargé qu'à l'ouverture d'un schéma.
+- **Galerie.** En développement seulement : `npm --prefix clients/studio run dev`, puis `/galerie.html`. Elle montre chaque composant et chaque gabarit avec des données fictives, et sert aux contrôles d'accessibilité.
+
+Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

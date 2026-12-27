@@ -11,6 +11,15 @@ COPY clients/web/ ./
 # Les types sont vérifiés par l'intégration continue, avec les tests que cette image n'emporte pas.
 RUN npx vite build
 
+# Client du studio (docs/refonte-studio-defar.md, section 7.1), avec les modules qu'il partage avec le serveur.
+FROM ${DEFAR_IMAGE_NODE} AS studio
+WORKDIR /depot/clients/studio
+COPY clients/studio/package.json clients/studio/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY clients/studio/ ./
+COPY src/studio/adresses.js src/studio/interface.js src/studio/refonte.js /depot/src/studio/
+RUN npx vite build
+
 FROM ${DEFAR_IMAGE_NODE}
 # Git fait les versions des projets (src/studio-web/revisions.js).
 RUN command -v git >/dev/null || (apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*)
@@ -28,6 +37,7 @@ COPY examples/suivi-achats/ examples/suivi-achats/
 COPY examples/epreuve-primitives/ examples/epreuve-primitives/
 COPY examples/epreuve-cloisonnement/ examples/epreuve-cloisonnement/
 COPY --from=client /client/dist/ clients/web/dist/
+COPY --from=studio /depot/clients/studio/dist/ clients/studio/dist/
 # Composants d'écran, à la version du registre (src/wf-registre.json) : le studio n'appelle aucun CDN.
 ADD --chmod=644 --checksum=sha256:5dbc3fdadb8414bcff71a603675d0dd1c9b4b5118a763fd9a63930159d3d8784 https://raw.githubusercontent.com/ismomh/wf/v0.11.1/lib/wf.js wf/lib/wf.js
 ADD --chmod=644 --checksum=sha256:b487f511b1c7119f396810a51f4ff626b8dd6d0860276d665e454bac8f3394cc https://raw.githubusercontent.com/ismomh/wf/v0.11.1/lib/wf.css wf/lib/wf.css

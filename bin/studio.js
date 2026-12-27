@@ -5,6 +5,7 @@
 // propositions, revue ligne par ligne et vues métier, brouillon, besoin et hypothèses.
 // Documentation : docs/studio.md, « Ce qui est fait ».
 import { parseArgs } from 'node:util';
+import { preparerNouveau } from '../src/studio/nouveau.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
 
 const USAGE = `Usage : npm run studio -- <dossier-du-projet> [--catalogue <dossier>] [--port 8765] [--wf <dossier d'un clone de wf>]
@@ -44,11 +45,13 @@ const limites = { dureeMax: nombre(o['duree-max'], 'duree-max'), coutMax: nombre
 for (const k of Object.keys(limites)) if (limites[k] === undefined) delete limites[k];
 
 try {
+  const nouveau = preparerNouveau();
   // wf : --wf, sinon DEFAR_WF, sinon le CDN à la version du registre (src/wf-registre.json).
   const studio = await demarrerStudio(positionals[0], { catalogue: o.catalogue, port: Number(o.port), wf: o.wf ?? process.env.DEFAR_WF ?? null, moteur: o.moteur ?? null, optionsMoteur: o.modele ? { modele: o.modele } : {}, limites });
   const resume = studio.session.resumer();
   console.log(`Studio defar — ${resume.app ?? positionals[0]}`);
   console.log(`Ouvrez : ${studio.adresse}`);
+  if (nouveau) console.log(nouveau);
   console.log('(adresse personnelle : le jeton change à chaque lancement ; le studio n\'écoute que sur cette machine)');
   const dispo = await studio.conversations.disponibilite();
   const { dureeMax, coutMax } = studio.conversations.limites;
