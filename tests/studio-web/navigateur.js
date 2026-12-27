@@ -1,5 +1,5 @@
-// Navigateur des tests du Studio Web : Playwright de la racine, ou celui du client du studio. Un test est sauté sans lui
-// ou sans le client construit (clients/studio/dist), sauf si DEFAR_NAVIGATEUR=obligatoire (intégration continue).
+// Navigateur des tests du Studio Web : Playwright de la racine, ou celui du client du studio. Un test est sauté sans lui,
+// sans son navigateur, ou sans le client construit (clients/studio/dist), sauf si DEFAR_NAVIGATEUR=obligatoire (intégration continue).
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { creerComptes } from '../../src/studio-web/comptes.js';
@@ -12,7 +12,7 @@ function trouver() {
   return null;
 }
 export const chromium = trouver();
-const manque = !chromium ? 'Playwright absent' : !existsSync(new URL('dist/index.html', CLIENT)) && 'clients/studio/dist non construit';
+const manque = !chromium ? 'Playwright absent' : !existsSync(chromium.executablePath()) ? 'navigateur de Playwright non installé' : !existsSync(new URL('dist/index.html', CLIENT)) && 'clients/studio/dist non construit';
 export const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
 if (exige && manque) throw new Error(manque);
 export const sauter = manque;

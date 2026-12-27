@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -119,6 +119,7 @@ const WF_CLONE = process.env.DEFAR_WF ?? join(racine, '..', 'wf');
 const fichierEtiquette = (f) => { try { return execFileSync('git', ['-C', WF_CLONE, 'show', `v${VERSION}:lib/${f}`], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }); } catch { return null; } };
 let playwrightLocal = null;
 try { playwrightLocal = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
+if (playwrightLocal && !existsSync(playwrightLocal.chromium.executablePath())) playwrightLocal = null; // sans son navigateur
 const etiquette = fichierEtiquette('wf.js');
 const raisonLocale = playwrightLocal && etiquette ? false : `Playwright absent ou clone de wf (${WF_CLONE}) sans l'étiquette v${VERSION}`;
 

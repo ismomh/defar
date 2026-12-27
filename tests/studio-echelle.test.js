@@ -27,6 +27,7 @@ import { CIBLES, ETAPE, ETAPE_13, ETAPES, evaluerCibles, tableauCibles } from '.
 const CLIENT = join(RACINE, 'clients/studio/dist/index.html');
 let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
+if (playwright && !existsSync(playwright.chromium.executablePath())) playwright = null; // sans son navigateur
 const avecNavigateur = playwright && existsSync(CLIENT);
 // DEFAR_NAVIGATEUR=obligatoire (intégration continue) : pas d'abandon silencieux, un manque fait échouer.
 const obligatoire = process.env.DEFAR_NAVIGATEUR === 'obligatoire';

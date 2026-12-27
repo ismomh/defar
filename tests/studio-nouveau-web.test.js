@@ -15,7 +15,7 @@ const CLIENT = new URL('../clients/studio/', import.meta.url);
 const NOMS = { awa: 'Awa Exemple', moussa: 'Moussa Exemple' };
 let chromium = null;
 try { ({ chromium } = createRequire(new URL('package.json', CLIENT))('@playwright/test')); } catch { /* client non installé */ }
-const raison = process.env.DEFAR_NOUVEAU !== 'obligatoire' && (!chromium || !existsSync(new URL('dist/index.html', CLIENT))) && 'client non construit, ou Playwright absent';
+const raison = process.env.DEFAR_NOUVEAU !== 'obligatoire' && (!chromium || !existsSync(chromium.executablePath()) || !existsSync(new URL('dist/index.html', CLIENT))) && 'client non construit, ou Playwright absent';
 
 test('le studio, dans deux navigateurs : demander, publier, comparer, exporter, repartir', { skip: raison }, async () => {
   const banc = await ouvrirBanc({ comptes: true });

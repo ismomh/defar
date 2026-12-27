@@ -25,7 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Le lanceur de tests de Node 22 peut tourner sans fin quand la sortie d'un fichier est coupée ; corrigé dans Node 24.
+          node-version: 24
           cache: npm
       - run: npm ci
       # Dépendances de production (@pdfme/pdf-lib, fontkit, Ajv) : aucune faille élevée admise (décision 11 de docs/conception-documents.md).
