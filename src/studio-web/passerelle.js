@@ -664,7 +664,7 @@ export function creerPasserelle(config) {
       const { autrePersonne } = registre.reglages(m[1]);
       const p = registre.projet(m[1]);
       // Archivé, un projet se lit : les gestes qui l'écriraient ne sont offerts à personne.
-      return { corps: { ...p, droit: p.archive ? 'lecteur' : droit, autrePersonne, demande: registre.demande(m[1]), fabrique: Boolean(fabrications), assistant: !p.archive && assistantActif() && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
+      return { corps: { ...p, droit: p.archive ? 'lecteur' : droit, autrePersonne, demande: registre.demande(m[1]), fabrique: Boolean(fabrications), assistant: !p.archive && assistantActif() && registre.assistantPermis(m[1], personne.id), agent: p.archive ? null : agentsWeb.pour(personne.id, m[1]), main: mains.lire(m[1]), version: version ?? null } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer|controler)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));

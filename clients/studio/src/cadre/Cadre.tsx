@@ -15,6 +15,7 @@ import { useMagasin } from '../magasin';
 import { Avis } from './Avis';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
+import { assistantOuvert } from '../metier/assistant';
 import { regleACreer } from '../metier/LienCreerRegle';
 import { PanneauDetail } from './Panneau';
 import { abandonner, PAGES, question, useRoute } from './route';
@@ -196,6 +197,7 @@ function Question() {
   );
 }
 
+const PanneauAssistant = lazy(() => import('../vues/assistant/Panneau'));
 export function Cadre({ children }: { children: ReactNode }) {
   const r = useRoute();
   const w = useWeb();
@@ -203,6 +205,11 @@ export function Cadre({ children }: { children: ReactNode }) {
   const etat = useMagasin(liaison);
   const [tiroir, setTiroir] = useState(false);
   const regle = useMagasin(regleACreer);
+  const demande = useMagasin(assistantOuvert);
+  const avecAssistant = demande && r.vue !== 'assistant';
+  const panneau = JSON.stringify(r.panneau);
+  // Un élément ouvert ensuite prend la place de l'assistant ; ce qu'on lui écrivait est gardé.
+  useEffect(() => { assistantOuvert.poser(false); }, [panneau]);
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (
@@ -222,7 +229,7 @@ export function Cadre({ children }: { children: ReactNode }) {
       </header>
       <aside className="cadre-menu"><MenuLateral /></aside>
       <main id="contenu" className="cadre-contenu" tabIndex={-1}><Avis /><Onglets vue={r.vue} />{children}</main>
-      <PanneauDetail />
+      {avecAssistant ? <Suspense fallback={null}><PanneauAssistant /></Suspense> : <PanneauDetail />}
       <EtatSaisie />
       <Confirmation /><Question /><Palette />
       {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}

@@ -8,7 +8,7 @@ import { LienBouton, Silhouette, Tableau, Vide } from '../../atelier/base';
 import { Propriete, useLecture } from '../../atelier/saisie';
 import { adresseDePage, aller, useRoute } from '../../cadre/route';
 import { Fiche, ListeEtFiche, Partie, SelonFiche, type GroupeListe } from '../../gabarits';
-import { useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { useVueSchema } from '../../schema';
 import { fenetre } from './commun';
 import { FicheObjet } from './Fiche';
@@ -19,7 +19,7 @@ import { SchemaDesObjets } from './SchemaObjets';
 function FicheListe({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/objets">{(f) => {
       const op = (changements: Record<string, unknown>) => ({ op: 'modifierEnumeration', module: f.module, enumeration: f.nom, changements });

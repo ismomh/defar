@@ -3,8 +3,8 @@
 import { inscrireVue } from '../App';
 import { inscrirePanneau } from '../cadre/Panneau';
 import { inscrireActions } from '../cadre/Palette';
-import { aller, route } from '../cadre/route';
-import { clientRequetes, CLES } from '../api/requetes';
+import { aller, parentDe, route } from '../cadre/route';
+import { clientRequetes, CLES, ficheConnue } from '../api/requetes';
 import type { Index } from '../api/types';
 import { fenetre as fenetreApplication } from './application/commun';
 import { adresseNouveau } from './automatismes/commun';
@@ -16,6 +16,7 @@ import { fenetre } from './objets/commun';
 import { fenetre as fenetreParametres } from './parametres/commun';
 import { fenetre as fenetreReprises } from './reprises/commun';
 import { fenetre as fenetreRegles } from './regles/commun';
+import { confierALAssistant } from '../metier/assistant';
 import { adresseNouveau as adresseScenario } from '../metier/scenarios';
 import { creerUneRegle } from '../metier/LienCreerRegle';
 
@@ -120,4 +121,18 @@ inscrireVue('anomalies', () => import('./anomalies/index'));
 inscrireActions(
   { libelle: 'Écrire un scénario', mots: 'cas test vérifier nouveau créer', icone: 'scenarios', ecrit: true, faire: () => { const { element } = route.lire(); const f = element?.sorte === 'fonctionnalite' ? element.nom : element?.fonctionnalite; aller(element?.module && f ? adresseScenario(element.module, f) : '#/modele/scenarios'); } },
   { libelle: 'Jouer tous les scénarios', mots: 'rejouer tester vérifier', icone: 'jouer', faire: () => { aller('#/modele/scenarios'); void import('./scenarios/commun').then((m) => m.jouer(m.TOUS)); } },
+);
+
+// ---- Assistant, propositions, brouillon, versions (lot S8) ---------------------------------------------------------
+inscrireVue('assistant', () => import('./assistant/index'));
+inscrireVue('propositions', () => import('./changements/Propositions'));
+inscrireVue('revue', () => import('./changements/Revue'));
+inscrireVue('nouvelle', () => import('./changements/Nouvelle'));
+inscrireVue('brouillon', () => import('./changements/Brouillon'));
+inscrireVue('relecture', () => import('./changements/Relecture'));
+inscrireVue('publier', () => import('./changements/Publier'));
+inscrireVue('versions', () => import('./changements/Versions'));
+inscrireActions(
+  { libelle: 'Écrire à l\'assistant', mots: 'demander proposer question discuter ia', icone: 'assistant', assistant: true, faire: () => { const e = route.lire().panneau ?? route.lire().element; const label = e && ficheConnue(e)?.label; confierALAssistant(e && label && !parentDe(e) ? { cible: { element: e, libelle: label }, suite: false } : {}); } },
+  { libelle: 'Relire le brouillon', mots: 'publier changements différence', icone: 'changements', faire: () => aller('#/brouillon/revue') },
 );

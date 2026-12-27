@@ -11,7 +11,7 @@ import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { avecActuel } from '../../metier/cycles';
 import { ICONES } from '../../metier/icones';
 import { creerUneRegle } from '../../metier/LienCreerRegle';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { nomEnTirets } from '../../metier/noms';
 import { elementRegle, USAGES, type Usage } from '../../metier/regles';
 import { adresseNouveau } from '../../metier/scenarios';
@@ -76,7 +76,7 @@ export function manquesDe(f: TypeFiche): { cle: string; texte: string }[] {
 export function FicheFonctionnalite({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/regles">{(f) => {
       const op = (changements: Record<string, unknown>) => ({ op: 'modifierFonctionnalite', module: f.module, fonctionnalite: f.nom, changements });
@@ -95,7 +95,7 @@ export function FicheFonctionnalite({ element }: { element: Element }) {
         <Fiche element={element} nom={f.label!} sorte={`Fonctionnalité · ${module(f.module)}`} liste={{ href: '#/modele/regles', libelle: 'Fonctionnalités' }}
           titre={<Propriete seul type="titre" label="Nom de la fonctionnalité" valeur={f.label} requis op={(label) => op({ label })} />}
           phrase={<Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire quel travail elle permet" op={(description) => op({ description })} />}
-          actions={[assistant(element, `Fonctionnalité ${f.label}`), { libelle: 'Créer un écran', icone: 'plus', faire: creerEcran }, { libelle: 'Créer une règle', icone: 'plus', faire: creerRegle }]}>
+          actions={[...assistant(element, `Fonctionnalité ${f.label}`), { libelle: 'Créer un écran', icone: 'plus', faire: creerEcran }, { libelle: 'Créer une règle', icone: 'plus', faire: creerRegle }]}>
           {manques.length > 0 && <div className="manques"><Alerte titre="Ce qui lui manque"><ul>{manques.map((x) => <li key={x.cle}>{x.texte} {GESTES[x.cle]}</li>)}</ul></Alerte></div>}
           <Partie id="ecrans" titre="Écrans" compte={ecrans.length} estVide={!ecrans.length} vide="Aucun écran." ajouter={{ libelle: 'Créer un écran', faire: creerEcran }}>
             <ul className="lignes">{ecrans.map((e) => <li key={e.nom}><LienElement element={{ sorte: 'ecran', module: f.module, fonctionnalite: f.nom, nom: e.nom }}>{e.label}</LienElement></li>)}</ul>

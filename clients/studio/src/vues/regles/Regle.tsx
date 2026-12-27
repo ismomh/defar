@@ -5,7 +5,7 @@ import { Ligne, type Action } from '../../atelier/base';
 import { confirmer, Propriete } from '../../atelier/saisie';
 import { Panneau } from '../../cadre/Panneau';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { comparables, COMPARAISONS, elementRegle, NIVEAUX, parametre, phraseGuidee, saisieDeLaValeur, surParametre, surPhrase, USAGES, type Membre, type Usage } from '../../metier/regles';
 
 const operation = (f: TypeFiche, changements: Record<string, unknown>) => ({ op: 'modifierRegle', module: f.module, regle: f.nom, changements });
@@ -43,13 +43,13 @@ const NomTechnique = ({ f }: { f: TypeFiche }) => <><Ligne label="Comment elle e
 export function FicheRegle({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/regles">{(f) => (
       <Fiche element={element} nom={f.label!} sorte={`Règle · ${module(f.module)}`} liste={{ href: retour(f), libelle: f.fonctionnaliteLabel ?? 'Fonctionnalité' }}
         titre={<Propriete seul type="titre" label="Nom de la règle" valeur={f.label} requis op={(label) => operation(f, { label })} />}
         phrase={<>{!f.definition?.toImplement && <Propriete seul type="zone" label="Description" valeur={f.definition?.description} invite="Dire à quoi sert cette règle" op={(description) => operation(f, { description })} />}<p className="aide">Rangée dans <a href={retour(f)}>{f.fonctionnaliteLabel ?? f.fonctionnalite}</a>.</p></>}
-        actions={[assistant(element, `Règle ${f.label}`), supprimer(f)]}>
+        actions={[...assistant(element, `Règle ${f.label}`), supprimer(f)]}>
         <Partie id="dit" titre="Ce qu'elle dit"><CeQuElleDit f={f} /></Partie>
         <Utilise f={f} />
         <Partie id="reglages" titre="Réglages"><NomTechnique f={f} /></Partie>
@@ -59,10 +59,10 @@ export function FicheRegle({ element }: { element: Element }) {
 }
 export function PanneauRegle({ element }: { element: Element }) {
   const requete = useFiche(element);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete}>{(f) => (
-      <Panneau sorte={`Règle de ${f.fonctionnaliteLabel ?? f.fonctionnalite}`} titre={f.label!} element={element} actions={[assistant(element, `Règle ${f.label}`), supprimer(f)]}>
+      <Panneau sorte={`Règle de ${f.fonctionnaliteLabel ?? f.fonctionnalite}`} titre={f.label!} element={element} actions={[...assistant(element, `Règle ${f.label}`), supprimer(f)]}>
         <div><Propriete label="Nom" valeur={f.label} requis op={(label) => operation(f, { label })} /><CeQuElleDit f={f} /></div>
         <Utilise f={f} />
       </Panneau>

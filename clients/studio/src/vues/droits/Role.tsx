@@ -7,7 +7,7 @@ import { confirmer, Propriete, useLecture } from '../../atelier/saisie';
 import { Panneau } from '../../cadre/Panneau';
 import { ouvrirPanneau } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { caseDAcces, changements, elementAcces, elementRole, exporterAuBesoin, optionsPortee, restreint, type RoleDisponible } from '../../metier/droits';
 import { fenetre } from './commun';
 
@@ -75,10 +75,10 @@ function Autres({ f }: { f: TypeFiche }) {
 }
 
 function useActions() {
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (f: TypeFiche): (Action | null)[] => [
     explication(f),
-    assistant(moi(f), `Rôle ${f.label}`),
+    ...assistant(moi(f), `Rôle ${f.label}`),
     { libelle: 'Changer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', role: moi(f), libelle: f.label! }) },
     { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer le rôle « ${f.label} » ?`, element: moi(f), op: { op: 'supprimerRole', module: f.module, role: f.nom }, vers: adresseDe({ sorte: 'droits', module: f.module })! }) },
   ];
@@ -132,7 +132,7 @@ export function FicheRoleApplicatif({ element }: { element: Element }) {
   const requete = useFiche(element);
   const { data: index } = useIndex();
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/droits">{(f) => {
       const inclus: string[] = f.definition?.includes ?? [];
@@ -143,7 +143,7 @@ export function FicheRoleApplicatif({ element }: { element: Element }) {
       const supprimer = () => void confirmer({ titre: `Supprimer le rôle « ${f.label} » ?`, element, op: { op: 'supprimerRoleApplication', role: f.nom }, vers: '#/modele/droits' });
       return (
         <Fiche element={element} nom={f.label!} sorte="Rôle de l'application" liste={{ href: '#/modele/droits', libelle: 'Droits' }}
-          actions={[{ libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication' })! }, assistant(element, `Rôle ${f.label}`), { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: supprimer }]}
+          actions={[{ libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication' })! }, ...assistant(element, `Rôle ${f.label}`), { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: supprimer }]}
           titre={<Propriete seul type="titre" label="Nom du rôle" valeur={f.label} requis op={(label) => modifier({ label })} />}
           phrase={<Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire qui porte ce rôle" op={(description) => modifier({ description })} />}>
           <Partie id="reunit" titre="Ce qu'il réunit" compte={f.roles?.length ?? 0}>

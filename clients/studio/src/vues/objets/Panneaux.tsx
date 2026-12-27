@@ -9,7 +9,7 @@ import { confirmer, Formulaire, Propriete, useLecture } from '../../atelier/sais
 import { Panneau } from '../../cadre/Panneau';
 import { adresseDePage, route } from '../../cadre/route';
 import { Partie, SelonFiche } from '../../gabarits';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { valeursDuTexte } from '../../metier/noms';
 import { NOMBRES, optionsDeType, PhraseDuSens, sensDe } from '../../metier/objets';
 import { elementObjet, fenetre } from './commun';
@@ -102,7 +102,7 @@ function CorpsRelation({ f, nom, r }: { f: Fiche; nom: string; r: any }) {
 export function PanneauMembre({ element }: { element: Element }) {
   const requete = useFiche(element);
   const [creer, setCreer] = useState(false);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const fermee = useLecture();
   return (
     <SelonFiche requete={requete}>{(f) => {
@@ -114,7 +114,7 @@ export function PanneauMembre({ element }: { element: Element }) {
       if (!vu) return <Panneau sorte={`Attribut de ${f.label}`} titre={nom} element={element}><p>Cet attribut n'existe pas, ou n'existe plus.</p></Panneau>;
       if (!a && !r) return <Panneau sorte={`Objet du catalogue : ${f.label}`} titre={label} element={element}><p>{typeLisible(vu)}{vu.vers && `Lié à « ${vu.vers} »`}</p></Panneau>;
       const actions: (Action | null | false)[] = [
-        assistant(element, `${label} (${f.label})`),
+        ...assistant(element, `${label} (${f.label})`),
         a && a.type !== 'enum' && !a.computed && !a.sequence && !fermee && { libelle: 'Créer une liste pour cet attribut', icone: 'liste', faire: () => setCreer(true) },
         { libelle: 'Renommer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', element, genre: 'membre', libelle: label }) },
         { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer ${a ? 'l\'attribut' : 'la relation'} « ${label} » ?`, element: elementObjet(f), cible: element, vers: adresseDePage(route.lire()), op: a ? { op: 'supprimerAttribut', module: f.module, entite: f.nom, attribut: nom } : { op: 'supprimerRelation', module: f.module, entite: f.nom, relation: nom } }) },
@@ -128,7 +128,7 @@ export function PanneauMembre({ element }: { element: Element }) {
 
 export function PanneauObjet({ element }: { element: Element }) {
   const requete = useFiche(element);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const module = useLibelleModule();
   return (
     <SelonFiche requete={requete}>{(f) => (
@@ -143,8 +143,8 @@ export function PanneauObjet({ element }: { element: Element }) {
 
 // ---- Liste de valeurs ---------------------------------------------------------------------------------------------
 
-export const actionsDeLaListe = (f: Fiche, assistant: Action | null, vers: string): (Action | null)[] => [
-  assistant,
+export const actionsDeLaListe = (f: Fiche, assistant: Action[], vers: string): (Action | null)[] => [
+  ...assistant,
   { libelle: 'Supprimer…', icone: 'corbeille', danger: true, empeche: f.utilisePar?.length ? 'Elle sert encore : changez d\'abord le type des attributs qui l\'utilisent.' : null, faire: () => void confirmer({ titre: `Supprimer la liste « ${f.label} » ?`, element: { sorte: 'enumeration', module: f.module, nom: f.nom }, op: { op: 'supprimerEnumeration', module: f.module, enumeration: f.nom }, vers }) },
 ];
 export function Valeurs({ f }: { f: Fiche }) {
@@ -167,7 +167,7 @@ export function Valeurs({ f }: { f: Fiche }) {
 }
 export function PanneauListe({ element }: { element: Element }) {
   const requete = useFiche(element);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete}>{(f) => (
       <Panneau sorte="Liste de valeurs" titre={f.label!} element={element} actions={actionsDeLaListe(f, assistant(element, f.label!), adresseDePage(route.lire()))}>

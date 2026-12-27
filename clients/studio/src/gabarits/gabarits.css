@@ -348,3 +348,66 @@
   .traces dl > div { grid-template-columns: 1fr; gap: 0; }
 }
 .fiche-tete + .formulaire { margin-top: var(--space-4); }
+
+/* Changer : lignes d'une proposition ou d'un brouillon, choix de chacune, avant et après. */
+.changements-groupe { display: grid; gap: var(--space-3); padding-top: var(--space-4); }
+.changements-groupe > .ligne-regle { align-items: center; }
+.decision-changements { display: flex; flex-direction: column; gap: var(--space-3); }
+.changement { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-lg); scroll-margin: 72px; overflow-wrap: anywhere; min-width: 0; }
+.changement.est-signale { border-color: var(--changed); }
+.changement.est-garder { border-color: var(--added); }
+.changement.est-ecarter { background: var(--surface-muted); }
+.changement.est-ecarter > h3 { color: var(--ink-secondary); }
+.changement h3 { font: var(--type-body-strong); }
+.changement h3 small { font: var(--type-caption); color: var(--ink-secondary); margin-left: 6px; }
+.changement > .etiquettes, .fil .etiquettes, .compositeur .etiquettes { min-height: 0; }
+.changement-choix { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.depuis { color: var(--ink-tertiary); }
+.sensible { display: grid; gap: var(--space-2); }
+.avant-apres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-2); }
+.avant-apres > div { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-muted); min-width: 0; }
+.changement.est-ecarter .avant-apres > div { background: var(--surface-control); }
+.avant-apres dt { font: var(--type-caption); color: var(--ink-secondary); }
+.details-changement { display: grid; gap: var(--space-2); }
+.detail-changement { display: grid; gap: 4px; min-width: 0; }
+.controle { display: grid; gap: var(--space-2); padding-top: var(--space-4); }
+.relecture-demandee { display: grid; gap: var(--space-2); }
+.relecture-demandee blockquote { margin: 0; padding: var(--space-2) var(--space-3); background: var(--surface-muted); border-radius: var(--radius-md); }
+
+/* Effet d'un changement. */
+.effet-tete { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.effet-ecran { display: grid; gap: var(--space-2); padding-block: var(--space-4); border-bottom: 1px solid var(--hairline); }
+.effet-ecran:first-of-type { padding-top: 0; }
+.effet-indirects { padding-top: var(--space-4); display: grid; gap: var(--space-2); }
+.effet-schemas { display: grid; gap: var(--space-4); }
+.effet-schemas .filtres { margin-bottom: 0; }
+.effet-detail, .effet-donnees, .rejeu { display: grid; gap: var(--space-3); align-content: start; }
+.rejeu-rouge { padding-block: var(--space-3); }
+.rejeu-rouge > * + * { margin-top: var(--space-1); }
+
+/* Brouillon et versions. */
+.fil-etapes { display: grid; list-style: none; padding: 0; }
+.fil-etapes > li { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); }
+.fil-etapes > .est-annulee { color: var(--ink-secondary); }
+.versions { min-width: 0; }
+.saisie-json { display: grid; gap: var(--space-3); }
+.saisie-json textarea { font-family: var(--font-mono); }
+
+/* Assistant : la conversation, puis ce qu'on lui écrit ; les mêmes blocs en page et en panneau. */
+.assistant { display: grid; gap: var(--space-5); align-content: start; min-width: 0; }
+.fil { display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+.fil-demande { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-control); }
+.fil-demande > p:first-child, .reponse { white-space: pre-wrap; }
+.reponse { max-width: 72ch; }
+.avancee { display: flex; align-items: center; gap: var(--space-3); }
+.avancee progress { flex: 1; min-width: 0; height: 4px; accent-color: var(--accent); }
+.activite { max-height: 320px; overflow: auto; }
+.activite > li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--space-2); }
+.activite > .est-refus { color: var(--removed); }
+.carte-proposition { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--field-border); border-radius: var(--radius-lg); color: var(--ink); }
+.carte-proposition:hover { background: var(--surface-muted); text-decoration: none; }
+.carte-proposition small { display: block; color: var(--ink-secondary); }
+.carte-geste { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--link); }
+.compositeur { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+/* Dans une ligne, un repli se lit comme une mention, pas comme un bloc de plus. */
+:is(.changement, .detail-changement, .fil-etapes, .decision-changements) .technique { background: none; padding: 0; margin: 0; }

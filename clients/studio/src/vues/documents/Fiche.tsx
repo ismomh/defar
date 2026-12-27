@@ -11,8 +11,9 @@ import { confirmer, Propriete, useLecture } from '../../atelier/saisie';
 import { Panneau } from '../../cadre/Panneau';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { changerColonne, changerListe, changerSource, champsSimples, optionsDeColonne, optionsDeListe, optionsDeSource, oublis, rangeesRemplies, sourceDe, texteValeur } from '../../metier/documents';
+import { nomRetenu, retenirNom } from '../../metier/analyste';
 import { changements } from '../../metier/droits';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { cleApercu, fenetre, parametresApercu, useApercu, type Choix } from './commun';
 
 const vers = (module?: string) => `#/modele/documents/${module}`;
@@ -67,9 +68,6 @@ function ChoixApercu({ a, changer }: { a: any; changer: (c: Choix) => void }) {
 
 // ---- Approbation ----------------------------------------------------------------------------------------------------
 
-const NOM_ANALYSTE = 'defar-studio-analyste';
-const nomRetenu = () => { try { return localStorage.getItem(NOM_ANALYSTE) ?? ''; } catch { return ''; } };
-
 function Approbation({ d, a, choix }: { d: TypeFiche; a: any; choix: Choix }) {
   const [par, setPar] = useState(nomRetenu);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -81,7 +79,7 @@ function Approbation({ d, a, choix }: { d: TypeFiche; a: any; choix: Choix }) {
   const approuver = async () => {
     const nom = par.trim();
     if (!nom) { setErreur('Indiquez votre nom : il est gardé avec l\'approbation.'); return; }
-    try { localStorage.setItem(NOM_ANALYSTE, nom); } catch { /* le nom vaut pour cette fois */ }
+    retenirNom(nom);
     setErreur(null);
     setOccupe(true);
     try {
@@ -178,7 +176,7 @@ const supprimer = (d: TypeFiche, element: Element): Action => ({ libelle: 'Suppr
 export function FicheDocument({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/documents">{(d) => {
       const op = (cle: string) => (v: unknown) => ({ op: 'modifierDocument', module: d.module, document: d.nom, changements: { [cle]: v } });
@@ -186,7 +184,7 @@ export function FicheDocument({ element }: { element: Element }) {
       const g = d.gabarit;
       return (
         <Fiche large element={element} nom={d.label!} sorte={`Document · ${module(d.module)}`} liste={{ href: vers(d.module), libelle: 'Documents' }}
-          actions={[assistant(element, `Document ${d.label}`), g?.nom && { libelle: 'Remplacer le gabarit…', icone: 'documents', faire: () => fenetre.poser({ sorte: 'gabarit', module: d.module!, nom: g.nom, citee: `« ${d.label} »` }) }, supprimer(d, element)]}
+          actions={[...assistant(element, `Document ${d.label}`), g?.nom && { libelle: 'Remplacer le gabarit…', icone: 'documents', faire: () => fenetre.poser({ sorte: 'gabarit', module: d.module!, nom: g.nom, citee: `« ${d.label} »` }) }, supprimer(d, element)]}
           titre={<Propriete seul type="titre" label="Nom du document" valeur={d.label} requis op={op('label')} />}
           phrase={<><Propriete seul type="zone" label="Description" valeur={d.definition?.description} invite="Dire à quoi sert ce document" op={op('description')} />{d.entite && <p>Rempli depuis <LienElement element={{ sorte: 'entite', module: d.entite.module, nom: d.entite.nom }}>{d.entite.label}</LienElement>.</p>}</>}>
           <Contenu key={`${d.module}:${d.nom}`} d={d} />

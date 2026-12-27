@@ -15,7 +15,7 @@ import {
   momentDe, MORCEAUX, optionsMoment, PERIODES, reactionsDe, REPONSES, retirerNumero, suitesDe, supprimerTraitement, TENTATIVES, type Chaine, type Declencheur, type Horaire, type NoeudChaine, type Reponse,
 } from '../../metier/automatismes';
 import { avecActuel } from '../../metier/cycles';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { adresseNouveau, reagirA, useChaine, useEssai, useFormat } from './commun';
 
 const vers = (module?: string) => `#/modele/automatismes/${module}`;
@@ -123,7 +123,7 @@ function FicheAutomatisme({ element }: { element: Element }) {
   const requete = useFiche(element);
   const { data: index } = useIndex();
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/automatismes">{(f) => {
       const usages = f.utilisePar ?? [];
@@ -131,7 +131,7 @@ function FicheAutomatisme({ element }: { element: Element }) {
       const t = f.traitement;
       const s = f.service;
       return (
-        <Fiche element={element} nom={f.label!} sorte={`${f.typeLabel} · ${module(f.module)}`} liste={{ href: vers(f.module), libelle: 'Automatismes' }} actions={[assistant(element, `Automatisme ${f.label}`), (t || s) && ActionsDe({ f, element })]}
+        <Fiche element={element} nom={f.label!} sorte={`${f.typeLabel} · ${module(f.module)}`} liste={{ href: vers(f.module), libelle: 'Automatismes' }} actions={[...assistant(element, `Automatisme ${f.label}`), (t || s) && ActionsDe({ f, element })]}
           titre={<Propriete seul type="titre" label="Nom" valeur={f.label} requis op={modifier(f, 'label')} />}
           phrase={<><p>{f.phrase}</p><Propriete seul type="zone" label="Description" valeur={f.definition?.description ?? f.description} invite="Ajouter une description" op={modifier(f, 'description')} /></>}>
           {t && <>
@@ -216,12 +216,12 @@ const nomDuNumero = (n: TypeFiche) => (label: unknown) => ({ op: 'modifierAttrib
 function FicheNumero({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/automatismes">{(n) => {
       const usages = n.utilisePar ?? [];
       return (
-        <Fiche element={element} nom={n.label!} sorte={`Numéro automatique · ${module(n.module)}`} liste={{ href: vers(n.module), libelle: 'Automatismes' }} actions={[assistant({ sorte: 'module', module: n.module, nom: n.module }, `Numéro ${n.label}`), retirer(n, element)]}
+        <Fiche element={element} nom={n.label!} sorte={`Numéro automatique · ${module(n.module)}`} liste={{ href: vers(n.module), libelle: 'Automatismes' }} actions={[...assistant({ sorte: 'module', module: n.module, nom: n.module }, `Numéro ${n.label}`), retirer(n, element)]}
           titre={<Propriete seul type="titre" label="Nom" valeur={n.label} requis op={nomDuNumero(n)} />} phrase={<p>{n.phrase} Sur l'objet <LienElement element={elementObjet(n)}>{n.entiteLabel}</LienElement>.</p>}>
           <Partie id="format" titre="Modèle"><Format n={n} element={element} /></Partie>
           <Partie id="attribue" titre="Quand il est donné"><Attribue n={n} /><p className="aide">Aucun numéro n'est perdu ni donné deux fois. Les numéros déjà attribués ne changent pas si vous modifiez le modèle.</p></Partie>
@@ -264,12 +264,12 @@ const Quoi = ({ x }: { x: TypeFiche }) => <><p>Quand <LienElement element={evene
 function FicheReaction({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/automatismes">{(x) => {
       const usages = x.utilisePar ?? [];
       return (
-        <Fiche element={element} nom={x.label!} sorte={`Réaction · ${module(x.module)}`} liste={{ href: vers(x.module), libelle: 'Automatismes' }} actions={[assistant({ sorte: 'module', module: x.module, nom: x.module }, `Réaction ${x.label}`), nePlus(x, element)]}
+        <Fiche element={element} nom={x.label!} sorte={`Réaction · ${module(x.module)}`} liste={{ href: vers(x.module), libelle: 'Automatismes' }} actions={[...assistant({ sorte: 'module', module: x.module, nom: x.module }, `Réaction ${x.label}`), nePlus(x, element)]}
           titre={<Propriete seul type="titre" label="En quelques mots, à l'infinitif" valeur={x.label} requis op={nommer(x)} />} phrase={<p>{x.phrase}</p>}>
           <Partie id="quand" titre="Quand"><Quoi x={x} />{x.declencheurs.length ? <Declencheurs x={x} /> : <p className="aide">Rien ne déclenche encore cet événement dans ce module.</p>}</Partie>
           <Partie id="alors" titre="Alors"><CeQuElleFait x={x} /></Partie>

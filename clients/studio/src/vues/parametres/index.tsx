@@ -10,7 +10,7 @@ import { useRoute } from '../../cadre/route';
 import { Fiche, ListeEtFiche, Partie, SelonFiche, type GroupeListe } from '../../gabarits';
 import { useMagasin } from '../../magasin';
 import { changements } from '../../metier/droits';
-import { useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { nomDeChamp } from '../../metier/noms';
 import { fenetre } from './commun';
 
@@ -43,8 +43,8 @@ function QuiModifie({ p }: { p: TypeFiche }) {
 
 const lecture = (p: TypeFiche) => (p.lectures ? `Lu par ${pluriel(p.lectures, 'expression')}` : 'Aucune règle ne le lit encore.');
 function useActions() {
-  const assistant = useActionAssistant();
-  return (p: TypeFiche, element: Element): (Action | null)[] => [assistant(element, `Paramètre ${p.label}`), { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer le paramètre « ${p.label} » ?`, element, op: { op: 'supprimerParametre', module: p.module, parametre: p.nom }, vers: listeDuModule(p.module!) }) }];
+  const assistant = useActionsAide();
+  return (p: TypeFiche, element: Element): (Action | null)[] => [...assistant(element, `Paramètre ${p.label}`), { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer le paramètre « ${p.label} » ?`, element, op: { op: 'supprimerParametre', module: p.module, parametre: p.nom }, vers: listeDuModule(p.module!) }) }];
 }
 
 function FicheParametre({ element }: { element: Element }) {

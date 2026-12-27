@@ -29,11 +29,11 @@ export function Conditions({ conditions = [] }: { conditions?: any[] }) {
   );
 }
 
-function CorpsHistorique({ h, persona, qui }: { h: NonNullable<EcranApercu['historique']>; persona: string; qui: string }) {
+function CorpsHistorique({ h, persona, qui, source }: { h: NonNullable<EcranApercu['historique']>; persona: string; qui: string; source: Record<string, string> }) {
   const [scenario, setScenario] = useState<string | null>(null);
   const { data, error, isPending } = useQuery({
-    queryKey: ['historique', h.entite, persona, scenario],
-    queryFn: () => appeler<any>('GET', `/api/apercu/historique?${new URLSearchParams({ entite: h.entite, persona, ...(scenario ? { scenario } : {}) })}`),
+    queryKey: ['historique', h.entite, persona, scenario, source],
+    queryFn: () => appeler<any>('GET', `/api/apercu/historique?${new URLSearchParams({ ...source, entite: h.entite, persona, ...(scenario ? { scenario } : {}) })}`),
     placeholderData: (avant) => avant,
   });
   if (error) {
@@ -58,13 +58,17 @@ function CorpsHistorique({ h, persona, qui }: { h: NonNullable<EcranApercu['hist
     </>
   );
 }
-/** Historique d'un enregistrement : le jeu d'essai n'en a pas, il s'écrit aux actes ; un scénario est donc joué. */
-function Historique({ h, persona, qui }: { h: NonNullable<EcranApercu['historique']>; persona: string; qui: string }) {
+const MODELE: Record<string, string> = {};
+/**
+ * Historique d'un enregistrement : le jeu d'essai n'en a pas, il s'écrit aux actes ; un scénario est donc joué.
+ * `source` : la proposition relue et ses lignes gardées, à la place du modèle ouvert.
+ */
+export function Historique({ h, persona, qui, source = MODELE }: { h: NonNullable<EcranApercu['historique']>; persona: string; qui: string; source?: Record<string, string> }) {
   const [ouvert, setOuvert] = useState(false);
   return (
     <div onToggle={(e) => setOuvert((e.target as HTMLDetailsElement).open)}>
       <Replie titre="Historique d'un enregistrement" niveau={4} resume="À la fin d'un scénario">
-        {ouvert && <>{h.creation && <p className="aide">Dans l'application, il paraît sur la page d'un enregistrement existant, pas sur la page de création montrée ici.</p>}<CorpsHistorique h={h} persona={persona} qui={qui} /></>}
+        {ouvert && <>{h.creation && <p className="aide">Dans l'application, il paraît sur la page d'un enregistrement existant, pas sur la page de création montrée ici.</p>}<CorpsHistorique h={h} persona={persona} qui={qui} source={source} /></>}
       </Replie>
     </div>
   );
