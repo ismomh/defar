@@ -80,7 +80,7 @@ function listeProjets() {
 function menuCompte() {
   const { moi } = etat.projetWeb;
   const theme = window.defarTheme;
-  return `<div class="studio-bulle est-liste est-a-droite"><p><strong>${echapper(moi.nom)}</strong></p>${theme ? `<button type="button" data-web="theme">Passer au thème ${theme.sombre() ? 'clair' : 'sombre'}</button>` : ''}${moi.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}${moi.motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<button type="button" data-web="sortir">Se déconnecter</button></div>`;
+  return `<div class="studio-bulle est-liste est-a-droite"><p><strong>${echapper(moi.nom)}</strong></p>${theme ? `<button type="button" data-web="theme">Passer au thème ${theme.sombre() ? 'clair' : 'sombre'}</button>` : ''}${moi.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}<a href="/agents">Agents connectés</a>${moi.motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<button type="button" data-web="sortir">Se déconnecter</button></div>`;
 }
 
 const bouton = (nom, ouvert, contenu, attributs) => `<button type="button" data-web-menu="${nom}" aria-expanded="${ouvert}" ${attributs}>${contenu}</button>`;

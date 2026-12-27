@@ -18,6 +18,9 @@ Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json
 
 **Avant tout usage sur un projet réel**, lire les règles d'usage de l'IA : [`usage-ia.md`](usage-ia.md) (fournisseur, données permises, personnes autorisées).
 
+
+> Ce serveur se lance sur un poste. Pour travailler sur un projet du Studio Web en ligne depuis n'importe quel agent, voir [`conception-agents-mcp.md`](conception-agents-mcp.md) (outils : `src/assistant/outils-agent.js`).
+
 ## Outils
 
 | Outil | Rôle |

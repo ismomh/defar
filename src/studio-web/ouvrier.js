@@ -2,6 +2,8 @@
 // jeton que seule la passerelle connaît. Lancé par processus.js ; s'arrête avec la passerelle. Les calculs sur les
 // versions, que le studio local n'a pas, sont demandés par message : ils n'occupent que le processus de leur projet.
 import { avecActeur } from '../acteur.js';
+import { creerOutilsAgent, executerPourAgent, QUI_PROPOSENT } from '../assistant/outils-agent.js';
+import { ouvrirSession } from '../assistant/outils.js';
 import { moteurApi } from '../assistant/moteurs/api.js';
 import { brouillonOuvert, dossierBrouillon, repartirDUneVersion } from '../assistant/brouillon.js';
 import { comparer } from '../comparaison.js';
@@ -26,7 +28,18 @@ const lire = (d) => ouvrirEspace(d, { catalogue, tolerant: true });
 
 const brouillon = () => { if (!brouillonOuvert(dossier)) throw new ErreurEdition('aucun brouillon ouvert'); return dossierBrouillon(dossier); };
 
+/** Session des agents extérieurs, ouverte à leur premier appel : elle lit le brouillon et le registre des propositions. */
+let sessionDesAgents = null;
+
 const COMMANDES = {
+  /** Appel d'un outil par un agent extérieur (mcp.js), au nom de la personne qui l'a connecté. Les droits sont vus par la passerelle. */
+  agent: async ({ outil, entree, ecrire, acteur }) => {
+    sessionDesAgents ??= ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'agent', tolerant: true, ecrivain: 'agent connecté' });
+    await sessionDesAgents.types();
+    const { texte, erreur, resultat } = await avecActeur(acteur, () => executerPourAgent(creerOutilsAgent(sessionDesAgents, { ecrire, catalogue, agent: acteur }), outil, entree));
+    if (QUI_PROPOSENT.includes(outil)) studio.veille.verifier();
+    return { texte, erreur, proposition: !erreur && outil === 'proposer' ? resultat.id : null };
+  },
   /** Changements d'une version à l'autre, en phrases ; sans `avant`, depuis le brouillon ouvert. `importe` : `apres` vient d'une archive, sans le code du projet, qui reste. */
   comparer: ({ avant, apres, importe = false }) => ({ changements: comparer(lire(importe ? dossier : avant ?? brouillon()), lire(apres)).filter((c) => c.fichier !== 'renames.json' && !(importe && estImplementation(c.fichier))).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),
   /** Fin de l'essai d'une personne. */

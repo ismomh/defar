@@ -19,6 +19,7 @@ import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerAdministration } from './administration.js';
+import { creerAgentsWeb } from './agents-web.js';
 import { creerFabrications } from './fabrications.js';
 import { creerMains } from './main.js';
 import { accueilEnDeux, pageAccueil, pageEtat, pageImporter, pageNouveau, pageOuverture, POLITIQUE_IMPORT } from './pages-projets.js';
@@ -512,6 +513,7 @@ export function creerPasserelle(config) {
     return {
       membres: membres.map((m) => ({ ...nommer(m), droit: m.droit, assistant: m.assistant })),
       assistantActif: assistantActif(),
+      agentsAdmis: agentsWeb.admis(),
       ...(gere ? { admissibles: admises.filter((p) => !membres.some((m) => m.id === p.id)).map(nommer).sort(parNom), auteurs: await publications.auteurs(projet).catch(() => []) } : {}),
     };
   }
@@ -582,6 +584,7 @@ export function creerPasserelle(config) {
   function retirerAcces(id, par, remplacants) {
     const siens = registre.ecarter(id, par, remplacants);
     comptes?.retirer(id);
+    agentsWeb.retirerTout(id);
     fermerSessions(id);
     mains.rendreTout(id);
     controlerFlux();
@@ -754,6 +757,8 @@ export function creerPasserelle(config) {
   const suiteSure = (v) => {
     try {
       const u = new URL(v ?? '/', config.adresse);
+      // Connexion d'un agent : la page de consentement garde la demande de l'agent, qu'elle contrôle elle-même.
+      if (u.origin === config.adresse && (u.pathname === '/oauth/autoriser' || u.pathname === '/agents')) return `${u.pathname}${u.pathname === '/agents' ? '' : u.search}`;
       return u.origin === config.adresse && /^\/p\/[a-z0-9-]{1,60}\/$/.test(u.pathname) ? `${u.pathname}${ancreSure(u.hash)}` : '/';
     } catch { return '/'; }
   };
@@ -951,6 +956,7 @@ export function creerPasserelle(config) {
   const studio = createServer(garder(async (req, res, url) => {
     const chemin = url.pathname;
     if ((req.method === 'GET' || req.method === 'HEAD') && servirFichier(res, chemin)) return undefined;
+    if (await agentsWeb.servirPublic(req, res, url)) return undefined;
     const cookies = lireCookies(req.headers.cookie);
     if (comptes && (req.method === 'GET' || req.method === 'POST') && (chemin === '/connexion' || chemin === '/invitation')) return servirCompte(req, res, url, cookies.get(nomDuCookie(COOKIE, config.adresse)));
     if (connexion && req.method === 'GET' && ['/connexion', '/connexion/organisation', '/connexion/retour'].includes(chemin)) return servirConnexion(req, res, url, cookies);
@@ -959,7 +965,8 @@ export function creerPasserelle(config) {
     const session = sessions.lire(secret);
     const personne = session ? registre.personne(session.personne) : null;
     if (!personne) {
-      if (req.method === 'GET' && (chemin === '/' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || chemin.startsWith('/importer/') || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      if (req.method === 'GET' && chemin === '/oauth/autoriser') return renvoyer(res, `/connexion?suite=${encodeURIComponent(`${chemin}${url.search}`)}`);
+      if (req.method === 'GET' && (chemin === '/' || chemin === '/agents' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || chemin.startsWith('/importer/') || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
     req.connecte = { personne, motDePasse: aUnMotDePasse(personne) };
@@ -967,6 +974,8 @@ export function creerPasserelle(config) {
       return servirAccueil(res, personne);
     }
     if (/^\/administration(\/|$)/.test(chemin) && (req.method === 'GET' || req.method === 'POST')) return administration.servir(req, res, url, personne);
+    if (chemin === '/oauth/autoriser' && (req.method === 'GET' || req.method === 'POST')) return agentsWeb.servirAutorisation(req, res, url, personne);
+    if (chemin === '/agents' && (req.method === 'GET' || req.method === 'POST')) return agentsWeb.servirPage(req, res, url, personne);
     if (chemin === '/nouveau' && (req.method === 'GET' || req.method === 'POST')) return servirNouveau(req, res, personne);
     const vers = /^\/importer\/([a-z0-9-]{1,60})$/.exec(chemin)?.[1];
     if (vers && req.method === 'GET') return servirImport(res, vers, personne);
@@ -1027,10 +1036,25 @@ export function creerPasserelle(config) {
   }, config.adresseEssai));
 
   const administration = creerAdministration({
-    registre, comptes, relais, ia: config.ia, html, renvoyer, lireFormulaire, aUnMotDePasse, inviter, admettre, retirerAcces, archiver, taille: (id) => tailleDuDossier(registre.dossierDuProjet(id)),
+    registre, comptes, relais, ia: config.ia, agents: { admis: () => agentsWeb.admis(), lister: () => agentsWeb.lister(), retirer: (id, par) => agentsWeb.retirer(id, par) }, html, renvoyer, lireFormulaire, aUnMotDePasse, inviter, admettre, retirerAcces, archiver, taille: (id) => tailleDuDossier(registre.dossierDuProjet(id)),
     // L'assistant apparaît ou disparaît aussitôt dans les pages ouvertes.
     prevenirTous: () => { for (const p of new Set([...flux].map((f) => f.projet))) pousser(p, 'contexte', {}); },
   });
+
+  /** Appel d'un outil par un agent extérieur, dans le processus du projet. Proposer se fait à son tour, sans prendre la main : le brouillon ne change pas. */
+  async function executerPourUnAgent(projet, personne, ecrit, donnees) {
+    const lancer = async () => processus.demander((await processus.ouvrir(projet)).projet, 'agent', donnees);
+    if (!ecrit) return lancer();
+    return enFile(projet, async () => {
+      if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), 'modifier')) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
+      registre.exigerOuvert(projet);
+      const { tailleProjet } = registre.limites();
+      if (tailleDuDossier(registre.dossierDuProjet(projet)) > tailleProjet * MO) throw new Refus(413, `ce projet a atteint sa taille maximale (${tailleProjet} Mo)`, 'projet-trop-grand');
+      await revisions.terminer(projet);
+      return lancer();
+    });
+  }
+  const agentsWeb = creerAgentsWeb({ config, registre, html, json, renvoyer, lireOctets, lireFormulaire, aUnMotDePasse, executer: executerPourUnAgent });
 
   const ecouter = (serveur, port) => new Promise((ok, ko) => { serveur.once('error', ko); serveur.listen(port, config.hote, () => ok(serveur.address().port)); });
   const arreter = (serveur) => new Promise((ok) => { serveur.close(ok); serveur.closeAllConnections(); });

@@ -2,7 +2,7 @@
 
 Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieurs projets, dans un navigateur. Raisons et suite : [`conception-studio-web.md`](conception-studio-web.md) (DA-25). Le studio local (`npm run studio`) ne change pas.
 
-**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import, la fabrication d'une application à télécharger (DA-38), l'assistant partagé (éteint sans clé).
+**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import, la fabrication d'une application à télécharger (DA-38), l'assistant partagé (éteint sans clé), les agents extérieurs par MCP (DA-39).
 **Pas encore :** accueil et écrans des membres, des versions et de l'import (maquette UX-E) ; d'ici là, ils passent par l'API ci-dessous. **Contenu fictif seulement** tant que le studio n'est pas chez l'organisation.
 
 ## Lancer
@@ -193,6 +193,26 @@ La page « Membres » (`src/studio/client/membres.js`) montre à chacun qui voit
 ## Versions et Git
 
 Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`), que le serveur seul écrit. L'auteur d'une révision est `<nom> <<id>@studio.invalid>` : le courriel n'y figure pas. Les dossiers cachés (`.defar`) n'y entrent pas. Une modification faite hors du studio reçoit sa propre version, « Modifications faites hors du studio », avant la publication suivante. Git 2.28 ou plus récent est nécessaire.
+
+## Agents extérieurs
+
+Conception : [`conception-agents-mcp.md`](conception-agents-mcp.md) (DA-39). Une personne travaille sur ses projets depuis Claude, ChatGPT ou un autre agent : il lit et propose, elle accepte dans le studio.
+
+1. Menu du compte, **Agents connectés** : copier l'adresse, `<adresse du studio>/mcp`.
+2. La donner à l'agent. Claude : réglages, « Connecteurs », connecteur personnalisé. Claude Code : `claude mcp add --transport http defar <adresse>/mcp`, puis `/mcp`. ChatGPT : mode développeur, nouvelle application avec OAuth.
+3. L'agent ramène au studio : se connecter, cocher les projets, choisir « Lire et proposer » ou « Lire seulement ».
+
+- **Qui peut :** le responsable d'un projet, et les membres qu'il autorise (« Membres », colonne « Assistant et agents »).
+- **Agent sans page de connexion :** créer une clé sur la même page ; l'agent l'envoie dans `Authorization: Bearer <clé>`.
+- **Retirer :** la personne sur sa page, ou l'administrateur dans « Assistant et agents », où il peut aussi couper tous les agents. L'effet est immédiat. Perdre le droit sur un projet le ferme aussi à l'agent.
+- **Trace :** le journal garde les connexions, les propositions et, une fois par jour et par projet, les lectures.
+- **Serveur :** rien à régler. Le studio doit pouvoir sortir en https, pour lire la fiche d'un agent. Un pare-feu ou une protection contre les robots placés devant le studio doivent laisser passer `/mcp`, `/oauth/` et `/.well-known/`, que l'agent appelle sans navigateur.
+
+| Route | Qui |
+|---|---|
+| `POST /mcp` | un agent connecté, par son jeton ou sa clé |
+| `GET /.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server` ; `POST /oauth/enregistrer`, `/oauth/jeton`, `/oauth/revoquer` | un agent, sans session |
+| `GET`, `POST /oauth/autoriser` ; `GET`, `POST /agents` | toute personne admise |
 
 ## Assistant partagé
 

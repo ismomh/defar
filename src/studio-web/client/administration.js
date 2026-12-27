@@ -1,14 +1,14 @@
-// Page « Administration du studio » : ce que le HTML seul ne fait pas. Copier le lien, annuler par Échap, envoyer
+// Pages « Administration du studio » et « Agents connectés » : ce que le HTML seul ne fait pas. Copier un lien, annuler par Échap, envoyer
 // aussitôt une case cochée, et n'offrir « Enregistrer » qu'après un changement.
 (() => {
-  const bouton = document.querySelector('[data-copier]');
-  if (bouton) {
-    const champ = document.getElementById('lien');
+  for (const bouton of document.querySelectorAll('[data-copier]')) {
+    const champ = bouton.parentElement.querySelector('input');
+    const dit = bouton.closest('section').querySelector('[data-copie]');
     bouton.hidden = false;
     champ.addEventListener('focus', () => champ.select());
     bouton.addEventListener('click', async () => {
       champ.select();
-      try { await navigator.clipboard.writeText(champ.value); bouton.textContent = 'Copié'; } catch { document.querySelector('[data-copie]').textContent = 'La copie est refusée par ce navigateur : le lien est sélectionné, copiez-le avec le clavier.'; }
+      try { await navigator.clipboard.writeText(champ.value); bouton.textContent = 'Copié'; } catch { dit.classList.remove('vh'); dit.textContent = 'La copie est refusée par ce navigateur : le texte est sélectionné, copiez-le avec le clavier.'; }
     });
   }
   const annuler = document.querySelector('[data-annuler]');
