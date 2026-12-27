@@ -1,0 +1,328 @@
+# Parité du studio : avant et après la refonte
+
+Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne pas la modifier à la main.
+
+Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
+
+**0 lignes sur 196 refaites.**
+
+## S1 : Partout
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir le cadre : barre du haut, menu, compteurs, état du brouillon | `studio-droits.test.js` |  |
+| Voir la page à jour sans la recharger (flux), sans perdre une saisie, le défilement ni le focus | `studio-pages.test.js` |  |
+| Chercher un élément, restreindre à une sorte, ouvrir au clavier | `studio-droits.test.js` |  |
+| Replier et déplier le menu, l'ouvrir sur téléphone | `studio-pages.test.js` |  |
+| Ouvrir un panneau de saisie, le fermer sans rien écrire | `studio-clics.test.js` |  |
+| Enregistrer un formulaire ou un champ, voir l'erreur près du champ | `studio-surfaces-droits.test.js` |  |
+| Confirmer un retrait avec « Utilisé par » et le bilan calculé à blanc | `studio-application.test.js` |  |
+| Reprendre une saisie quand l'élément a changé ailleurs | `studio-surfaces.test.js` |  |
+| Annuler et refaire la dernière saisie | `studio-clics.test.js` |  |
+| Proposer un changement à l'assistant depuis un élément | `studio-modele.test.js` |  |
+| Essayer l'application en tant qu'une personne | `studio-web-administration.test.js` |  |
+| Garder un clic fait pendant une action, ou demander de cliquer de nouveau | `studio-clics.test.js` |  |
+| Studio Web : voir qui a la main, lire seul un projet dont un autre a la main, archivé ou retiré | `studio-web-main.test.js` |  |
+| Studio Web : se reconnecter sans perdre la page, voir une panne et réessayer | `studio-web.test.js` |  |
+| Studio Web : se déconnecter, revenir aux projets | `studio-web.test.js` |  |
+| Naviguer à distance : la réponse se voit avant celle du serveur, sauf sur les pages de décision | `studio-fluidite.test.js` |  |
+| Scénarios tenus à l'écart : montrés à l'analyste, jamais à l'assistant ni à une page exportée | `studio-scenarios.test.js` |  |
+
+## S2 : Objets gérés
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un objet, son module, un champ par son adresse | `studio-modele.test.js` |  |
+| Ajouter un objet | `edition-cloisonnement.test.js` (opération) |  |
+| Modifier un objet : noms, description, clé, libellé affiché, suivi | `studio-saisie.test.js` |  |
+| Supprimer un objet | `studio-saisie.test.js` |  |
+| Ajouter un champ | `studio-modele.test.js` |  |
+| Modifier un champ | `studio-revue-brouillon.test.js` |  |
+| Ajouter une relation | `edition.test.js` (opération) |  |
+| Modifier une relation | `edition-liste-fermee.test.js` (opération) |  |
+| Supprimer un champ ou une relation | `studio-saisie.test.js` |  |
+| Ajouter un contrôle | `studio-saisie.test.js` |  |
+| Modifier un contrôle | `edition-liste-fermee.test.js` (opération) |  |
+| Retirer un contrôle | `edition-liste-fermee.test.js` (opération) |  |
+| Renommer un élément, avec toutes ses références | `studio-revue-brouillon.test.js` |  |
+
+## S2 : Listes de valeurs
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir une liste de valeurs par son adresse | `studio-surfaces.test.js` |  |
+| Créer une liste de valeurs, depuis un champ ou seule | `studio-saisie.test.js` |  |
+| Modifier une liste | `edition-liste-fermee.test.js` (opération) |  |
+| Ajouter une valeur | `edition.test.js` (opération) |  |
+| Modifier une valeur : libellé, couleur, ordre, retrait | `edition-liste-fermee.test.js` (opération) |  |
+| Supprimer une liste | `edition-liste-fermee.test.js` (opération) |  |
+
+## S3 : Cycles de vie
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un cycle, une transition par son adresse | `studio-modele.test.js` |  |
+| Créer un cycle de vie depuis une fonctionnalité | `edition-operations.test.js` (opération) |  |
+| Modifier un cycle : libellé, état initial, états où la fiche se modifie | `edition-liste-fermee.test.js` (opération) |  |
+| Ajouter un état | `studio-surfaces-droits.test.js` |  |
+| Modifier un état | `edition-liste-fermee.test.js` (opération) |  |
+| Ajouter une transition | `edition-liste-fermee.test.js` (opération) |  |
+| Modifier une transition : états, rôles, condition, champs exigés, effets, plusieurs dossiers | `studio-historique-apercu.test.js` |  |
+| Supprimer une transition | `edition-liste-fermee.test.js` (opération) |  |
+| Modifier un circuit d'approbation : libellé, mode, refus, remplacement, personnes écartées | `edition-liste-fermee.test.js` (opération) |  |
+| Supprimer un circuit | `edition-liste-fermee.test.js` (opération) |  |
+| Ajouter une étape d'approbation, premier circuit compris | `studio-surfaces-droits.test.js` |  |
+| Modifier une étape : approbateur, délai, relance | `edition-liste-fermee.test.js` (opération) |  |
+| Déplacer une étape | `edition-liste-fermee.test.js` (opération) |  |
+| Retirer une étape | `edition-liste-fermee.test.js` (opération) |  |
+
+## S4 : Fonctionnalités et règles
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir une fonctionnalité, une règle par son adresse | `studio-navigation.test.js` |  |
+| Ajouter une fonctionnalité | `studio-surfaces-ecrans.test.js` |  |
+| Modifier une fonctionnalité | `studio-surfaces-droits.test.js` |  |
+| Créer une règle, seule ou près d'un champ de condition, par phrase guidée | `studio-surfaces-ecrans.test.js` |  |
+| Modifier une règle | `studio-revue-sensible.test.js` |  |
+| Supprimer une règle | `studio-surfaces-ecrans.test.js` |  |
+
+## S4 : Écrans
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un écran par son adresse, choisir la personne qui le regarde | `studio-modele.test.js` |  |
+| Créer un écran depuis un gabarit, préparé sans être écrit | `studio-creation-ecran.test.js` |  |
+| Régler le gabarit : colonnes, rangement, indicateurs | `studio-creation-ecran.test.js` |  |
+| Modifier un écran : titre, description, en-tête de fiche | `studio-historique-apercu.test.js` |  |
+| Supprimer un écran | `edition-liste-fermee.test.js` (opération) |  |
+| Choisir un bloc dans le plan ou sur le rendu | `studio-plan-ecran.test.js` |  |
+| Ajouter un champ, une section, un onglet, un tableau, un bouton | `studio-surfaces-ecrans.test.js` |  |
+| Modifier un bloc : libellé, rôles, condition, colonnes, vues, ouverture | `studio-surfaces-ecrans.test.js` |  |
+| Déplacer un bloc, à la souris ou au clavier | `studio-clics.test.js` |  |
+| Retirer un bloc | `studio-surfaces-ecrans.test.js` |  |
+| Voir l'historique d'un enregistrement dans l'aperçu | `studio-historique-apercu.test.js` |  |
+| Ouvrir les maquettes à montrer ou à imprimer | `studio-web.test.js` |  |
+
+## S5 : Droits
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir la matrice de l'application, d'un module ; déplier un module | `studio-droits.test.js` |  |
+| Ouvrir un rôle de module, un rôle applicatif par son adresse | `studio-modele.test.js` |  |
+| Ouvrir ou fermer une fonctionnalité à un rôle | `studio-creation-ecran.test.js` |  |
+| Régler l'accès d'un rôle à un objet : opérations, données visibles, champs masqués, modifications lues | `studio-revue-sensible.test.js` |  |
+| Retirer l'accès d'un rôle à un objet | aucun |  |
+| Donner une portée à un rôle | `studio-revue-sensible.test.js` |  |
+| Réserver un rôle à une structure | `studio-surfaces-droits.test.js` |  |
+| Permettre à un rôle de nommer des remplaçants | `remplacements.test.js` (opération) |  |
+| Ajouter un rôle | `edition-liste-fermee.test.js` (opération) |  |
+| Modifier un rôle | `edition-liste-fermee.test.js` (opération) |  |
+| Supprimer un rôle | `edition-liste-fermee.test.js` (opération) |  |
+| Ajouter un rôle applicatif, avec l'export du rôle réuni | `studio-surfaces-droits.test.js` |  |
+| Modifier un rôle applicatif | `studio-surfaces-droits.test.js` |  |
+| Supprimer un rôle applicatif | `studio-saisie.test.js` |  |
+| Expliquer un droit : personne, objet, action, enregistrement | `studio-explication.test.js` |  |
+
+## S5 : Structures
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir l'arbre des structures du jeu d'essai, en tant qu'une personne | `studio-droits.test.js` |  |
+
+## S5 : Paramètres
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un paramètre par son adresse | `studio-surfaces-droits.test.js` |  |
+| Ajouter un paramètre | `edition-parametres.test.js` (opération) |  |
+| Modifier un paramètre | `edition-parametres.test.js` (opération) |  |
+| Supprimer un paramètre | `edition-parametres.test.js` (opération) |  |
+| Permettre à un rôle de modifier un paramètre | `studio-surfaces-droits.test.js` |  |
+
+## S5 : Application
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir la page Application | `studio-application.test.js` |  |
+| Ajouter un module | `edition.test.js` (opération) |  |
+| Utiliser un module du catalogue | `edition-capacites.test.js` (opération) |  |
+| Changer la version d'un module du catalogue | `edition-liste-fermee.test.js` (opération) |  |
+| Activer une capacité | `edition-capacites.test.js` (opération) |  |
+| Désactiver une capacité | `edition-capacites.test.js` (opération) |  |
+| Régler la connexion | `edition-operations.test.js` (opération) |  |
+| Régler l'apparence : thème, couleurs | `edition-documents.test.js` (opération) |  |
+| Ajouter un groupe au menu | `studio-creation-ecran.test.js` |  |
+| Modifier un groupe du menu, l'ordre de ses entrées | `edition-essai-menu.test.js` (opération) |  |
+| Supprimer un groupe du menu | `edition-essai-menu.test.js` (opération) |  |
+| Ajouter une entrée au menu | `studio-creation-ecran.test.js` |  |
+| Modifier une entrée du menu | `edition-essai-menu.test.js` (opération) |  |
+| Retirer une entrée du menu | `edition-essai-menu.test.js` (opération) |  |
+
+## S5 : Membres (Studio Web)
+
+| Geste | Avant | Après |
+|---|---|---|
+| Renommer le projet, ajouter, changer ou retirer un membre | `studio-revue-brouillon.test.js` |  |
+
+## S6 : Automatismes
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un automatisme par son adresse | `studio-automatismes.test.js` |  |
+| Ajouter un automatisme depuis une page guidée | `studio-automatismes.test.js` |  |
+| Planifier un traitement | `edition-capacites.test.js` (opération) |  |
+| Modifier une planification | `primitives-outillage.test.js` (opération) |  |
+| Modifier un service externe | `edition-automatismes.test.js` (opération) |  |
+| Supprimer un automatisme | `edition-automatismes.test.js` (opération) |  |
+| Ajouter un événement | `edition-capacites.test.js` (opération) |  |
+| Supprimer un événement | `edition-automatismes.test.js` (opération) |  |
+| Ajouter une réaction | `primitives-outillage.test.js` (opération) |  |
+| Modifier une réaction | `edition-automatismes.test.js` (opération) |  |
+| Supprimer une réaction | `edition-automatismes.test.js` (opération) |  |
+| Ajouter une notification, y insérer un champ | `edition-operations.test.js` (opération) |  |
+| Modifier une notification | `edition-automatismes.test.js` (opération) |  |
+| Supprimer une notification | `edition-automatismes.test.js` (opération) |  |
+| Définir un numéro automatique, voir un exemple | `edition-numerotation.test.js` (opération) |  |
+| Retirer un numéro automatique | `edition-numerotation.test.js` (opération) |  |
+| Attribuer le numéro à une transition, ou ne plus le faire | `edition-numerotation.test.js` (opération) |  |
+| Essayer un automatisme sans rien envoyer | `studio-automatismes.test.js` |  |
+
+## S6 : Documents
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un document par son adresse | `studio-documents.test.js` |  |
+| Ajouter un document en déposant son gabarit | `edition-documents.test.js` (opération) |  |
+| Remplacer un gabarit | `studio-documents.test.js` |  |
+| Modifier un document | `studio-documents.test.js` |  |
+| Supprimer un document | `edition-documents.test.js` (opération) |  |
+| Lier un champ du gabarit à sa source | `studio-documents.test.js` |  |
+| Délier un champ, le laisser vide | `studio-documents.test.js` |  |
+| Répéter des lignes, lier leurs colonnes, ne plus les répéter | `edition-documents.test.js` (opération) |  |
+| Produire le document à une transition, ou ne plus le faire | `edition-documents.test.js` (opération) |  |
+| Dire quels rôles obtiennent le document | `studio-documents.test.js` |  |
+| Voir l'aperçu pour un scénario et une personne | `studio-documents.test.js` |  |
+| Approuver le rendu | `studio-documents.test.js` |  |
+
+## S6 : Reprises
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir une reprise par son adresse | `studio-reprises.test.js` |  |
+| Ajouter une reprise | `edition-reprises.test.js` (opération) |  |
+| Modifier une reprise | `studio-reprises.test.js` |  |
+| Supprimer une reprise | `edition-reprises.test.js` (opération) |  |
+| Déposer un fichier d'essai et le contrôler à blanc | `studio-reprises.test.js` |  |
+| Lier une colonne, la délier | `studio-reprises.test.js` |  |
+| Traduire les valeurs d'une colonne | `edition-reprises.test.js` (opération) |  |
+| Fixer une valeur, la retirer | `edition-reprises.test.js` (opération) |  |
+| Admettre un état, le retirer | `studio-reprises.test.js` |  |
+| Ouvrir les circuits à la reprise, ou non | `edition-reprises.test.js` (opération) |  |
+| Exempter d'un contrôle avec un motif, lever l'exemption | `edition-reprises.test.js` (opération) |  |
+| Dire quels rôles reprennent des données | `edition-reprises.test.js` (opération) |  |
+
+## S7 : Scénarios
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir un scénario par son adresse | `studio-scenarios.test.js` |  |
+| Écrire un scénario, depuis une amorce | `studio-revue-sensible.test.js` |  |
+| Modifier un scénario, le dupliquer, le tenir à l'écart | `edition-scenarios.test.js` (opération) |  |
+| Supprimer un scénario | `edition-scenarios.test.js` (opération) |  |
+| Ajouter une étape | `edition-operations.test.js` (opération) |  |
+| Modifier une étape, garder un constat comme attente | `edition-scenarios.test.js` (opération) |  |
+| Déplacer une étape | `edition-scenarios.test.js` (opération) |  |
+| Retirer une étape | `edition-scenarios.test.js` (opération) |  |
+| Jouer un scénario, tous les scénarios | `studio-scenarios.test.js` |  |
+| Lire le passage : constats, refus, étape en échec | `studio-scenarios.test.js` |  |
+
+## S7 : Jeu d'essai
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir le jeu d'essai, les données d'un objet | `studio-fluidite.test.js` |  |
+| Ajouter une personne | `edition-operations.test.js` (opération) |  |
+| Modifier une personne | `edition-operations.test.js` (opération) |  |
+| Supprimer une personne | `edition-essai-menu.test.js` (opération) |  |
+| Régler la date de l'essai | `studio-application.test.js` |  |
+| Ajouter un enregistrement | `edition-operations.test.js` (opération) |  |
+| Modifier un enregistrement | `edition-essai-menu.test.js` (opération) |  |
+| Supprimer un enregistrement | `edition-essai-menu.test.js` (opération) |  |
+
+## S7 : Anomalies
+
+| Geste | Avant | Après |
+|---|---|---|
+| Filtrer les anomalies par gravité, module, fonctionnalité ; ouvrir l'élément en cause | `studio-application.test.js` |  |
+
+## S8 : Besoin
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir les exigences et ce qui les réalise | `studio-fluidite.test.js` |  |
+| Ajouter une exigence | `studio-surfaces-ecrans.test.js` |  |
+| Modifier une exigence | `studio-surfaces-ecrans.test.js` |  |
+| Lier une exigence à un élément ou un scénario, la délier | `studio-surfaces-ecrans.test.js` |  |
+| Ajouter une hypothèse | `studio-surfaces-ecrans.test.js` |  |
+| Confirmer ou rejeter une hypothèse | `studio-pages.test.js` |  |
+
+## S8 : Assistant
+
+| Geste | Avant | Après |
+|---|---|---|
+| Discuter ou proposer, joindre un élément, arrêter | `studio-pages.test.js` |  |
+
+## S8 : Propositions
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir les propositions et leur état | `studio-echelle.test.js` |  |
+| Relire une proposition, l'aperçu des écrans, les signalements | `studio-revue.test.js` |  |
+| Garder ou écarter chaque ligne, tout garder | `studio-pages.test.js` |  |
+| Accepter les lignes gardées, dans le brouillon ou le projet | `studio-pages.test.js` |  |
+| Voir l'effet des choix sur les scénarios et la cause d'un échec | `studio-revue-sensible.test.js` |  |
+| Refuser une proposition, la renvoyer à l'assistant avec un motif | `studio-revue.test.js` |  |
+| Recalculer une proposition périmée | `studio-revue.test.js` |  |
+| Demander une relecture et télécharger la page | `studio-revue.test.js` |  |
+| Saisir une proposition en JSON (développement, hors du menu) | `studio-pages.test.js` |  |
+
+## S8 : Brouillon
+
+| Geste | Avant | Après |
+|---|---|---|
+| Ouvrir, abandonner un brouillon | `studio-web.test.js` |  |
+| Revenir à une étape | `studio-pages.test.js` |  |
+| Relire tout le brouillon, l'aperçu de ses écrans | `studio-revue-brouillon.test.js` |  |
+| Demander la relecture d'un brouillon | `studio-revue-brouillon.test.js` |  |
+| Publier le brouillon dans le projet | `studio-clics.test.js` |  |
+
+## S8 : Versions publiées (Studio Web)
+
+| Geste | Avant | Après |
+|---|---|---|
+| Publier une version avec sa phrase, demander sa publication | `studio-web-publication.test.js` |  |
+| Voir les versions, repartir de l'une d'elles | `studio-web-publication.test.js` |  |
+
+## S9 : Vue d'ensemble
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir l'état du projet et par où commencer | `studio-application.test.js` |  |
+
+## S9 : Bon de livraison
+
+| Geste | Avant | Après |
+|---|---|---|
+| Fabriquer et lire le bon, une section à la fois | `studio-bon.test.js` |  |
+| Voir le détail, l'exporter, l'imprimer | `studio-bon.test.js` |  |
+| Lire les réserves et signer | `studio-bon.test.js` |  |
+
+## S9 : Mise en service
+
+| Geste | Avant | Après |
+|---|---|---|
+| Voir les versions livrées et préparer la suivante | `studio-mise-a-jour.test.js` |  |
+| Décider de l'effet sur les données | `studio-mise-a-jour.test.js` |  |
+| Déposer le compte rendu d'une répétition | `studio-mise-a-jour.test.js` |  |
+| Studio Web : fabriquer une version publiée et la télécharger | `studio-web-fabrication.test.js` |  |
