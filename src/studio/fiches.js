@@ -266,6 +266,8 @@ function calculerFiche(espace, element, { index, modele = null }) {
         menu: (contenu?.menu ?? []).map((e) => ({ ...e, groupes: entreesDeMenu(espace).find((x) => x.cle === `${module}:${e.id}`)?.groupes ?? [] })),
         entreesDuModule: entreesDeMenu(espace).filter((x) => x.module === module).map((x) => x.cle.split(':')[1]),
         groupesDuMenu: (lire('app.json')?.menu ?? []).filter((g) => g.items).map((g) => g.group),
+        // Ses scénarios ordinaires : un scénario tenu à l'écart n'y paraît pas (la fiche est lue aussi par l'assistant).
+        scenarios: (lire(`modules/${module}/features/${nom}/scenarios.json`)?.scenarios ?? []).filter((x) => typeof x?.id === 'string' && !x.holdout).map((x) => ({ nom: x.id, label: x.label ?? x.id })),
         utilisePar: utilisePar(),
       };
     }
@@ -319,7 +321,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
     case 'ecran': {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
       const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
-      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants: _c, proprietes, ...reste } = e;
+      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, rendu: _r, composants: _c, proprietes, ...reste } = e;
       const composants = composantsDeLEcran(espace, module, contenu);
       // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
       // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du

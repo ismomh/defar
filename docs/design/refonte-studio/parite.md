@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**34 lignes sur 197 refaites.**
+**52 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -86,29 +86,29 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir une fonctionnalité, une règle par son adresse | `studio-navigation.test.js` |  |
-| Ajouter une fonctionnalité | `studio-surfaces-ecrans.test.js` |  |
-| Modifier une fonctionnalité | `studio-surfaces-droits.test.js` |  |
-| Créer une règle, seule ou près d'un champ de condition, par phrase guidée | `studio-surfaces-ecrans.test.js` |  |
-| Modifier une règle | `studio-revue-sensible.test.js` |  |
-| Supprimer une règle | `studio-surfaces-ecrans.test.js` |  |
+| Ouvrir une fonctionnalité, une règle par son adresse | `studio-navigation.test.js` | `regles.spec.ts` |
+| Ajouter une fonctionnalité | `studio-surfaces-ecrans.test.js` | `regles.spec.ts` |
+| Modifier une fonctionnalité | `studio-surfaces-droits.test.js` | `regles.spec.ts` |
+| Créer une règle, seule ou près d'un champ de condition, par phrase guidée | `studio-surfaces-ecrans.test.js` | `regles.spec.ts` |
+| Modifier une règle | `studio-revue-sensible.test.js` | `regles.spec.ts` |
+| Supprimer une règle | `studio-surfaces-ecrans.test.js` | `regles.spec.ts` |
 
 ## S4 : Écrans
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un écran par son adresse, choisir la personne qui le regarde | `studio-modele.test.js` |  |
-| Créer un écran depuis un gabarit, préparé sans être écrit | `studio-creation-ecran.test.js` |  |
-| Régler le gabarit : colonnes, rangement, indicateurs | `studio-creation-ecran.test.js` |  |
-| Modifier un écran : titre, description, en-tête de fiche | `studio-historique-apercu.test.js` |  |
-| Supprimer un écran | `edition-liste-fermee.test.js` (opération) |  |
-| Choisir un bloc dans le plan ou sur le rendu | `studio-plan-ecran.test.js` |  |
-| Ajouter un champ, une section, un onglet, un tableau, un bouton | `studio-surfaces-ecrans.test.js` |  |
-| Modifier un bloc : libellé, rôles, condition, colonnes, vues, ouverture | `studio-surfaces-ecrans.test.js` |  |
-| Déplacer un bloc, à la souris ou au clavier | `studio-clics.test.js` |  |
-| Retirer un bloc | `studio-surfaces-ecrans.test.js` |  |
-| Voir l'historique d'un enregistrement dans l'aperçu | `studio-historique-apercu.test.js` |  |
-| Ouvrir les maquettes à montrer ou à imprimer | `studio-web.test.js` |  |
+| Ouvrir un écran par son adresse, choisir la personne qui le regarde | `studio-modele.test.js` | `ecrans.spec.ts` |
+| Créer un écran depuis un gabarit, préparé sans être écrit | `studio-creation-ecran.test.js` | `ecrans-creation.spec.ts` |
+| Régler le gabarit : colonnes, rangement, indicateurs | `studio-creation-ecran.test.js` | `ecrans-creation.spec.ts` |
+| Modifier un écran : titre, description, en-tête de fiche | `studio-historique-apercu.test.js` | `ecrans.spec.ts` |
+| Supprimer un écran | `edition-liste-fermee.test.js` (opération) | `ecrans.spec.ts` |
+| Choisir un bloc dans le plan ou sur le rendu | `studio-plan-ecran.test.js` | `ecrans.spec.ts` |
+| Ajouter un champ, une section, un onglet, un tableau, un bouton | `studio-surfaces-ecrans.test.js` | `ecrans.spec.ts` |
+| Modifier un bloc : libellé, rôles, condition, colonnes, vues, ouverture | `studio-surfaces-ecrans.test.js` | `ecrans.spec.ts` |
+| Déplacer un bloc, à la souris ou au clavier | `studio-clics.test.js` | `ecrans.spec.ts` |
+| Retirer un bloc | `studio-surfaces-ecrans.test.js` | `ecrans.spec.ts` |
+| Voir l'historique d'un enregistrement dans l'aperçu | `studio-historique-apercu.test.js` | `ecrans.spec.ts` |
+| Ouvrir les maquettes à montrer ou à imprimer | `studio-web.test.js` | `ecrans.spec.ts` |
 
 ## S5 : Droits
 

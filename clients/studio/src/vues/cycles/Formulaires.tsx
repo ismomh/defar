@@ -21,7 +21,7 @@ const montrer = (e: Element) => requestAnimationFrame(() => ouvrirPanneau(e));
 
 const NOUVELLE = '@nouvelle';
 /** Un cycle suit l'état d'un objet : une de ses listes de valeurs, ou de nouveaux états écrits ici. */
-export function CreerCycle({ module: depart, entite }: { module: string; entite?: string }) {
+export function CreerCycle({ module: depart, entite, fonctionnalite }: { module: string; entite?: string; fonctionnalite?: string }) {
   const { data: index } = useIndex();
   const [module, setModule] = useState(depart);
   const [objet, setObjet] = useState<string | null>(entite ?? null);
@@ -37,12 +37,12 @@ export function CreerCycle({ module: depart, entite }: { module: string; entite?
         {index.modules.length > 1 && <ChampChoix label="Module" valeur={module} options={index.modules.map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(x) => { setModule(x); setObjet(null); }} />}
         <ChampChoix label="Objet qui suit ce cycle" valeur={objet} options={objets.map((o) => ({ valeur: o.nom, libelle: o.label }))} changer={setObjet} focus={!objet} />
       </div>
-      {objet && <SelonFiche requete={requete}>{(f) => <FormulaireCycle key={`${module}:${objet}`} f={f} application={application.data!} />}</SelonFiche>}
+      {objet && <SelonFiche requete={requete}>{(f) => <FormulaireCycle key={`${module}:${objet}`} f={f} application={application.data!} dans={module === depart ? fonctionnalite : undefined} />}</SelonFiche>}
     </>
   );
 }
 
-function FormulaireCycle({ f, application }: { f: Fiche; application: Fiche }) {
+function FormulaireCycle({ f, application, dans }: { f: Fiche; application: Fiche; dans?: string }) {
   const { data: index } = useIndex();
   const { data: projet } = useProjet();
   const module = f.module as string;
@@ -67,7 +67,7 @@ function FormulaireCycle({ f, application }: { f: Fiche; application: Fiche }) {
   if (!actif && !fournisseur) return <Alerte ton="attention" titre="Les cycles de vie ne sont pas activés"><p>Activez-les sur la page <a href="#/modele/application" onClick={fermerFenetre}>Application</a>.</p></Alerte>;
   return (
     <Formulaire<V> sujet="Nouveau cycle de vie" element={{ sorte: 'module', module }} bouton="Créer le cycle" fermer={fermerFenetre}
-      depart={{ etat: etats[0]?.nom ?? NOUVELLE, valeurs: '', fonctionnalite: libres.length ? null : NOUVELLE, nomFonctionnalite: '', bouton: '', label: '' }}
+      depart={{ etat: etats[0]?.nom ?? NOUVELLE, valeurs: '', fonctionnalite: dans ?? (libres.length ? null : NOUVELLE), nomFonctionnalite: '', bouton: '', label: '' }}
       controler={(v) => ({ valeurs: v.etat === NOUVELLE && valeursDuTexte(v.valeurs).length < 2 ? 'Écrivez au moins deux états, un par ligne.' : null, fonctionnalite: v.fonctionnalite ? null : 'Choisissez la fonctionnalité qui le porte.', bouton: requis(v.bouton) })}
       op={(v) => {
         const fonctionnalite = nomDe(v);
@@ -213,7 +213,7 @@ export function Fenetres() {
   const o = useMagasin(fenetre);
   const requete = useFiche(o && o.sorte !== 'cycle' ? o.cycle : null);
   if (!o) return null;
-  if (o.sorte === 'cycle') return <Fenetre titre="Nouveau cycle de vie" fermer={fermerFenetre}><CreerCycle module={o.module} entite={o.entite} /></Fenetre>;
+  if (o.sorte === 'cycle') return <Fenetre titre="Nouveau cycle de vie" fermer={fermerFenetre}><CreerCycle module={o.module} entite={o.entite} fonctionnalite={o.fonctionnalite} /></Fenetre>;
   return (
     <Fenetre key={JSON.stringify(o)} titre={o.sorte === 'transition' && o.de && o.vers ? 'Relier deux états' : TITRES[o.sorte]} fermer={fermerFenetre}>
       <SelonFiche requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} depuis={o.depuis} />

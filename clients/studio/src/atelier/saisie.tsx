@@ -184,6 +184,8 @@ export interface AConfirmer {
   faire?: () => Promise<unknown> | unknown;
   /** Où aller une fois le geste fait. */
   vers?: string;
+  /** Ce que fait la page une fois le geste fait. */
+  apres?: () => void;
   danger?: boolean;
 }
 interface Ouverte extends AConfirmer { bilan: Reponse | null; refus: string | null; figee: { operation: Operation; suite: Operation[] | null } | null; prete: boolean }
@@ -213,6 +215,7 @@ export function Confirmation() {
       if (o.figee) await saisir(o.element!, o.figee.suite ? { operations: [o.figee.operation, ...o.figee.suite] } : o.figee.operation);
       else await o.faire?.();
       fermer();
+      o.apres?.();
       if (o.vers) aller(o.vers);
     } catch (e) { ouverte.poser({ ...o, refus: (e as Error).message }); } finally { setOccupe(false); }
   };

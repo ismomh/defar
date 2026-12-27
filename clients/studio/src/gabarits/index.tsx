@@ -77,9 +77,9 @@ export function SelonFiche<T>({ requete, children, retour }: { requete: { data?:
 
 const Sommaire = createContext<((id: string, titre: string) => () => void) | null>(null);
 
-interface PropsFiche { element: Element; sorte: string; titre: ReactNode; phrase?: ReactNode; etat?: ReactNode; principale?: ReactNode; actions?: (Action | null | false | undefined)[]; nom: string; children: ReactNode; liste?: { href: string; libelle: string } }
+interface PropsFiche { element: Element; sorte: string; titre: ReactNode; phrase?: ReactNode; etat?: ReactNode; principale?: ReactNode; actions?: (Action | null | false | undefined)[]; nom: string; children: ReactNode; liste?: { href: string; libelle: string }; /** Toute la largeur : un écran et son plan côte à côte. */ large?: boolean }
 /** Fiche d'un élément : en-tête, puis ses parties dans l'ordre fixé (section 4.2), avec un sommaire collé. */
-export function Fiche({ element, sorte, titre, phrase, etat, principale, actions, nom, children, liste }: PropsFiche) {
+export function Fiche({ element, sorte, titre, phrase, etat, principale, actions, nom, children, liste, large }: PropsFiche) {
   const [parties, setParties] = useState<{ id: string; titre: string }[]>([]);
   const [vue, setVue] = useState<string | null>(null);
   const zone = useRef<HTMLElement>(null);
@@ -101,7 +101,7 @@ export function Fiche({ element, sorte, titre, phrase, etat, principale, actions
   }, [parties]);
   return (
     <ContexteElement.Provider value={element}>
-      <article className="fiche" ref={zone} aria-labelledby="titre-fiche">
+      <article className={`fiche${large ? ' est-large' : ''}`} ref={zone} aria-labelledby="titre-fiche">
         <header className="fiche-tete">
           {liste && <a className="fiche-retour" href={liste.href}><Icone nom="retour" taille={14} />{liste.libelle}</a>}
           <div className="fiche-titre"><div><p className="aide">{sorte}{etat && <> {etat}</>}</p><h2 id="titre-fiche" tabIndex={-1} data-titre-fiche={nom}>{titre}</h2></div><div className="gestes">{principale}{actions && <MenuActions sujet={nom} actions={actions} />}</div></div>

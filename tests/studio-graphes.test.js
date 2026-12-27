@@ -26,6 +26,25 @@ test('objets d\'un module : ses objets avec leurs attributs, ses voisins sans, u
   assert.equal(new Set(s.liens.map((l) => l.id)).size, s.liens.length);
 });
 
+test('écrans d\'un module : ce qui mène de l\'un à l\'autre, et ceux qu\'on n\'atteint pas', () => {
+  const espace = copie(espaceDe('suivi-achats'));
+  const s = schemaDuModele(espace, { vue: 'ecrans', module: 'achats' });
+  const parNom = (x) => Object.fromEntries(x.noeuds.map((n) => [n.nom, n]));
+  assert.deepEqual(parNom(s)['demande-list'].menu, ['Achats']);
+  assert.ok(parNom(s)['demande-detail'].suivi, '« Mes tâches » ouvre le formulaire de la demande');
+  const ouvrir = s.liens.find((l) => l.source === 'achats:demande-list' && l.cible === 'achats:demande-assistant');
+  assert.deepEqual([ouvrir.label, ouvrir.type], ['Nouvelle demande', 'button']);
+  assert.deepEqual(s.noeuds.filter((n) => n.isole), []);
+  const ids = new Set(s.noeuds.map((n) => n.id));
+  assert.ok(s.liens.every((l) => ids.has(l.source) && ids.has(l.cible)));
+  // Le bouton retiré, plus rien ne mène à l'assistant de saisie.
+  const liste = espace.fichiers.get('modules/achats/features/demander-achat/screens/demande-list.json');
+  espace.fichiers.set('modules/achats/features/demander-achat/screens/demande-list.json', JSON.parse(JSON.stringify(liste).replace(',"screen":"demande-assistant"', '')));
+  const apres = parNom(schemaDuModele(espace, { vue: 'ecrans', module: 'achats' }));
+  assert.equal(apres['demande-assistant'].isole, true);
+  assert.ok(apres['demande-list'].gestes.some((g) => g.label === 'Nouvelle demande' && !g.vers), 'le bouton reste, à relier');
+});
+
 test('une relation et son inverse sont un seul lien, celui qui contient', () => {
   const s = schemaDuModele(espaceDe('suivi-achats'), { vue: 'objets', module: 'achats' });
   const entre = s.liens.filter((l) => [l.source, l.cible].sort().join() === 'achats:DemandeAchat,achats:LigneDemande');

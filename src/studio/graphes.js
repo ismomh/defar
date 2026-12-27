@@ -2,11 +2,13 @@
 // calculés à partir de l'espace, sans position ni couleur (la disposition appartient à la page). Calcul pur : même modèle,
 // même schéma.
 import { TYPES } from '../comparaison.js';
+import { rangEcran } from '../execution/workflow.js';
 import { empreinteDocument } from '../empreintes.js';
 import { lecteurEspace, libelles } from '../lieux.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
 import { resoudre } from '../references.js';
 import { libelleParDefaut } from '../resolution.js';
+import { entreesDeMenu } from './fiche-application.js';
 
 export class SchemaInconnu extends Error {}
 
@@ -86,10 +88,75 @@ function schemaDesObjets(espace, module) {
   return { noeuds, liens, modules };
 }
 
+/** Composants dont un clic mène à un écran (`screen`) : un bouton qui crée ou qui ouvre, une ligne, un élément de calendrier. */
+const GESTES = { table: 'Ouvrir une ligne', list: 'Ouvrir une ligne', calendar: 'Ouvrir un élément' };
+function ouvrants(contenu, base = '/content') {
+  if (!Array.isArray(contenu)) return [];
+  return contenu.flatMap((n, i) => {
+    if (!n || typeof n !== 'object' || Array.isArray(n)) return [];
+    const [cle] = Object.keys(n);
+    const type = cle.replace(/^wf-/, '');
+    const corps = n[cle];
+    if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return [];
+    const pointeur = `${base}/${i}`;
+    const bouton = type === 'button' && corps.transition === undefined && [undefined, 'create'].includes(corps.operation);
+    // Une synthèse et les lignes d'une autre liste n'ouvrent rien d'elles-mêmes : seulement quand un écran est écrit.
+    const ouvre = corps.screen !== undefined || bouton || (type in GESTES && corps.measure === undefined);
+    const label = (type === 'button' && typeof corps.content === 'string' && corps.content) || GESTES[type] || corps.label || 'Ouvrir';
+    return [
+      ...(ouvre ? [{ pointeur, type, label, ...(typeof corps.screen === 'string' ? { vers: corps.screen } : {}) }] : []),
+      ...ouvrants(corps.content, `${pointeur}/${type}/content`),
+      ...Object.entries(corps.slots && typeof corps.slots === 'object' ? corps.slots : {}).flatMap(([s, v]) => ouvrants(v, `${pointeur}/${type}/slots/${s}`)),
+    ];
+  });
+}
+
+/**
+ * Parcours des écrans d'un module : ses écrans, et ce qui mène de l'un à l'autre. `menu` : les groupes du menu qui
+ * l'ouvrent ; `suivi` : il montre les fiches d'un objet soumis à une approbation ou à des messages, donc « Mes tâches » et
+ * les notifications l'ouvrent ; `isole` : ni l'un ni l'autre, et aucun écran atteint n'y mène. `gestes` : les composants
+ * qui peuvent ouvrir un écran, y compris ceux qui n'en ouvrent pas encore.
+ */
+function schemaDesEcrans(espace, module) {
+  const L = libelles(lecteurEspace(espace));
+  const prefixe = `modules/${module}/features/`;
+  const menus = new Map(entreesDeMenu(espace).filter((e) => e.module === module).map((e) => [e.cle, e.groupes]));
+  const ouvertsParMenu = new Map();
+  const suivis = new Set();
+  const documents = [];
+  for (const [fichier, doc] of espace.fichiers) {
+    if (!fichier.startsWith(prefixe) || !doc) continue;
+    const [, , , fonctionnalite, dossier, nom] = fichier.split('/');
+    if (dossier === 'feature.json') for (const e of doc.menu ?? []) ouvertsParMenu.set(e.screen, [...(ouvertsParMenu.get(e.screen) ?? []), ...(menus.get(`${module}:${e.id}`) ?? [])]);
+    else if (dossier === 'screens') documents.push({ fonctionnalite, nom: nom.slice(0, -5), doc });
+    else if (doc.type === 'workflow' && (Object.keys(doc.approvals ?? {}).length || JSON.stringify(doc.transitions ?? []).includes('"notify"'))) suivis.add(doc.entity);
+  }
+  // L'écran d'un enregistrement ouvert de l'extérieur : le mieux placé de son objet (rangEcran, src/execution/workflow.js).
+  const suivi = new Set([...suivis].map((e) => documents.filter((d) => d.doc.entity === e).sort((a, b) => rangEcran(a.doc) - rangEcran(b.doc))[0]?.nom).filter(Boolean));
+  const parId = new Map(documents.map((d) => [d.doc.id ?? d.nom, d.nom]));
+  const liens = [];
+  const noeuds = documents.map(({ fonctionnalite, nom, doc }) => {
+    const gestes = ouvrants(doc.content);
+    for (const g of gestes) {
+      const cible = parId.get(g.vers);
+      if (cible && cible !== nom) liens.push({ id: `${cleDe(module, nom)}#${g.pointeur}`, source: cleDe(module, nom), cible: cleDe(module, cible), label: g.label, type: g.type, pointeur: g.pointeur });
+    }
+    return {
+      id: cleDe(module, nom), module, fonctionnalite, nom, label: doc.title ?? nom, fonctionnaliteLabel: L.fonctionnalite(module, fonctionnalite), modele: doc.template ?? null, entite: typeof doc.entity === 'string' ? doc.entity : null,
+      menu: [...new Set(ouvertsParMenu.get(doc.id ?? nom) ?? [])], ...(suivi.has(nom) ? { suivi: true } : {}),
+      gestes,
+    };
+  });
+  const atteints = new Set(noeuds.filter((n) => n.menu.length || n.suivi).map((n) => n.id));
+  for (let avant = -1; avant !== atteints.size;) { avant = atteints.size; for (const l of liens) if (atteints.has(l.source)) atteints.add(l.cible); }
+  return { noeuds: noeuds.map((n) => (atteints.has(n.id) ? n : { ...n, isole: true })), liens };
+}
+
+const VUES = { objets: schemaDesObjets, ecrans: schemaDesEcrans };
 /** Schéma d'une vue : { empreinte, noeuds, liens, … }. Jette SchemaInconnu pour une vue ou un module qui n'existe pas. */
 export function schemaDuModele(espace, { vue, module }) {
-  if (vue !== 'objets') throw new SchemaInconnu(`vue de schéma inconnue : ${vue ?? 'aucune'} (objets)`);
+  if (!Object.hasOwn(VUES, vue ?? '')) throw new SchemaInconnu(`vue de schéma inconnue : ${vue ?? 'aucune'} (${Object.keys(VUES).join(', ')})`);
   if (!module || !lecteurEspace(espace)(`modules/${module}/module.json`)) throw new SchemaInconnu(`module inconnu : ${module ?? 'aucun'}`);
-  const schema = schemaDesObjets(espace, module);
+  const schema = VUES[vue](espace, module);
   return { vue, module, empreinte: empreinteDocument(schema), ...schema };
 }

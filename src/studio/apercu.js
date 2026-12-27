@@ -23,10 +23,12 @@ import { creerFormat } from '../maquettes/format.js';
 import { pagesDuPersona } from '../maquettes/pages.js';
 import { arobaseDeLien, reecrireLiens, serialiser } from '../maquettes/html.js';
 import { avecReperes, sansReperes } from '../maquettes/reperes.js';
+import { rendreAvecReperes } from './wf-statique.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteDossier, empreinteImplementations } from '../empreintes.js';
 import { verificationPartagee } from './verification.js';
 import { personneDuJeuDEssai, structuresDesPersonas } from './structures.js';
+import { rendusEcrans } from './vues-ecrans.js';
 import { ajouterConditions, composantsReserves, lecteurEtiquettes } from './etiquettes.js';
 import { ecransTouchesParCause, montreUnChangement, neMontrePas, phraseDuGroupe } from './touches.js';
 import { lecteurEspace } from '../lieux.js';
@@ -137,7 +139,8 @@ export async function apercuUtilisateur(avant, apres, options = {}) {
  * Aperçu d'un écran du modèle tel qu'il est (groupe « Modèle » du studio), pour un persona du jeu d'essai :
  * même rendu que « Ce que verra l'utilisateur ». `ecran` : { module, fonctionnalite, ecran } (fichier
  * modules/<module>/features/<fonctionnalite>/screens/<ecran>.json).
- * @returns {Promise<{ personas, persona, ecrans, horloge, avertissements } | { indisponible }>}
+ * Quand la personne n'a rien à voir, `sansDonnees` porte l'écran tel qu'il est écrit : { rendu, conditions }.
+ * @returns {Promise<{ personas, persona, ecrans, horloge, avertissements, sansDonnees? } | { indisponible, sansDonnees? }>}
  */
 export async function apercuEcran(espace, { module, fonctionnalite, ecran }, options = {}) {
   let trouve = true;
@@ -148,7 +151,11 @@ export async function apercuEcran(espace, { module, fonctionnalite, ecran }, opt
     trouve = Boolean(s) && (s.feature === `${module}:${fonctionnalite}` || s.feature === fonctionnalite);
     return trouve ? [{ ref, direct: true, nature: 'modele' }] : [];
   }, { ...options, quoi: 'le modèle' });
-  return trouve ? r : { indisponible: `l'écran « ${ecran} » n'existe pas dans le modèle résolu` };
+  const lu = trouve ? r : { indisponible: `l'écran « ${ecran} » n'existe pas dans le modèle résolu` };
+  if (lu.ecrans?.length) return lu;
+  const fichier = `modules/${module}/features/${fonctionnalite}/screens/${ecran}.json`;
+  const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
+  return e ? { ...lu, sansDonnees: { rendu: e.rendu, conditions: e.conditions } } : lu;
 }
 
 /**
@@ -309,6 +316,8 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = fa
     // Maître-détail sans aucune ligne pour ce persona : la fiche (et ce qui y change) n'est pas montrée.
     sansEnregistrement: modele.screens[ref].template === 'masterDetail' && !/--/.test(fichier),
     html: reperes ? html : sansReperes(html),
+    // Le même, en HTML simple, pour la fenêtre isolée du nouveau client (clients/studio, section 6.1 de la refonte).
+    ...(reperes ? { rendu: rendreAvecReperes(contenu) } : {}),
     conditions: [...ajouterConditions([], page.legende ?? []), ...masquesParRole],
     masques: { roles: reserves.length, condition: page.masques?.condition ?? 0 },
     // Arbre des nœuds wf (option `noeuds`) : pour un rendu statique, sans wf.js (page de revue exportée).

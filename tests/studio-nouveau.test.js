@@ -2,9 +2,9 @@
 // service par le studio local et par le Studio Web, le poids de son premier chargement.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { nouveauConstruit, preparerNouveau } from '../src/studio/nouveau.js';
@@ -86,7 +86,15 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
   });
 });
 
-test('la liste des fichiers de l\'image comprend tout ce que le client partage', () => {
+test('l\'image construit le client avec tout ce qu\'il partage', () => {
+  // Le client importe des modules du studio, qui en importent d'autres : l'image prend tout src/, à la même place.
   const docker = readFileSync(join(RACINE, 'deploiement/studio-web/Dockerfile'), 'utf8');
-  for (const f of ['adresses.js', 'interface.js', 'refonte.js']) assert.match(docker, new RegExp(`src/studio/${f.replace('.', '\\.')}`));
+  assert.match(docker, /^WORKDIR \/depot\/clients\/studio$/m);
+  assert.match(docker, /^COPY src\/ \/depot\/src\/$/m);
+  const source = join(RACINE, 'clients/studio/src');
+  const dehors = readdirSync(source, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.'))
+    .flatMap((f) => [...readFileSync(join(source, f), 'utf8').matchAll(/from '(\.[^']+)'/g)].map((m) => relative(RACINE, join(source, dirname(f), m[1])).replaceAll('\\', '/')))
+    .filter((f) => !f.startsWith('clients/studio/'));
+  assert.ok(dehors.length > 3);
+  for (const f of dehors) assert.match(f, /^src\//, `${f} n'est pas dans l'image`);
 });

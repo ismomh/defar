@@ -8,7 +8,13 @@
 // décodées) puis échappées ; les entrées de liste de wf (« A|B », « Libellé@lien », « * » de tête) sont
 // découpées, leurs liens retirés. Aucun lien, aucun attribut d'événement, aucun style venu du modèle. Un
 // composant inconnu devient un cadre gris nommé « composant non rendu ».
+//
+// Dans le studio (rendreAvecReperes), chaque composant du modèle garde son repère (`data-noeud`, reperes.js), et les
+// onglets et les étapes cachés sont là aussi, `hidden` : la page dit quel bloc est sous la souris et ouvre le bon onglet.
 import { arobaseDeLien, decouperListe, echapper } from '../maquettes/html.js';
+import { REPERE } from '../maquettes/reperes.js';
+
+export { CSS_WF_STATIQUE } from './wf-statique-css.js';
 
 const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
@@ -57,6 +63,19 @@ const variante = (v) => (VARIANTES.has(v) ? v : 'neutral');
 /** Initiales d'un nom (avatar). */
 const initiales = (nom) => String(nom ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join('');
 
+/** Vrai pendant rendreAvecReperes : le rendu est synchrone, un seul à la fois. */
+let reperes = false;
+/** Rendu statique où chaque composant du modèle porte son pointeur, tous les onglets présents (studio). */
+export function rendreAvecReperes(noeud) {
+  reperes = true;
+  try { return rendreStatique(noeud); } finally { reperes = false; }
+}
+function reperer(html, repere) {
+  if (!html) return html;
+  const marque = `${REPERE}="${echapper(repere)}"`;
+  return /^<[a-z]/.test(html) ? html.replace(/^<[a-z]+/, (b) => `${b} ${marque}`) : `<div ${marque}>${html}</div>`;
+}
+
 /**
  * Rend un nœud (ou une liste de nœuds) wf en HTML statique.
  * @param {*} noeud chaîne HTML, objet { composant: corps }, ou liste
@@ -75,7 +94,8 @@ export function rendreStatique(noeud) {
   if (typeof corps === 'string' || Array.isArray(corps)) corps = { content: corps };
   corps ??= {};
   const rendu = COMPOSANTS[nom];
-  return rendu ? rendu(corps) : inconnu(nom, corps);
+  const html = rendu ? rendu(corps) : inconnu(nom, corps);
+  return reperes && corps[REPERE] ? reperer(html, corps[REPERE]) : html;
 }
 
 const contenu = (c) => rendreStatique(c.content);
@@ -160,16 +180,19 @@ const COMPOSANTS = {
   },
   stepper: (c) => etapes(liste(c.steps).map((e) => e.texte), Number(c.current) || 1),
   tabs: (c) => {
+    // Onglets sans volet (les vues d'une liste) : leur nom seul, le premier choisi.
+    if (c.items !== undefined) return `<div class="w-onglets"><div class="w-onglets-tete">${liste(c.items).map((o) => `<span class="w-onglet${o.marque ? ' est-actif' : ''}"${o.marque ? ' aria-current="true"' : ''}>${echapper(o.texte)}</span>`).join('')}</div></div>`;
     const onglets = (Array.isArray(c.content) ? c.content : [c.content]).filter((n) => n && typeof n === 'object' && !Array.isArray(n) && n.tab).map((n) => n.tab);
     const actif = onglets.find((o) => o.active) ?? onglets[0];
-    return `<div class="w-onglets"><div class="w-onglets-tete">${onglets.map((o) => `<span class="w-onglet${o === actif ? ' est-actif' : ''}"${o === actif ? ' aria-current="true"' : ''}>${attr(o.label)}</span>`).join('')}</div>${actif ? `<div class="w-pile">${rendreStatique(actif.content)}</div>` : ''}</div>`;
+    const tete = onglets.map((o, i) => `<span class="w-onglet${o === actif ? ' est-actif' : ''}"${o === actif ? ' aria-current="true"' : ''}${reperes ? ` data-onglet="${i}"` : ''}>${attr(o.label)}</span>`).join('');
+    return `<div class="w-onglets"><div class="w-onglets-tete">${tete}</div>${volets(onglets, actif, (o) => rendreStatique(o.content))}</div>`;
   },
   tab: (c) => `<div class="w-pile">${contenu(c)}</div>`,
   wizard: (c) => {
     const pas = (Array.isArray(c.content) ? c.content : [c.content]).filter((n) => n && typeof n === 'object' && !Array.isArray(n) && n.step).map((n) => n.step);
     const courant = Math.min(pas.length, Math.max(1, Number(c.current) || 1));
     const p = pas[courant - 1];
-    return `<section class="w-carte">${c.label ? `<div class="w-carte-tete"><p class="w-carte-titre">${attr(c.label)}</p></div>` : ''}${etapes(pas.map((x) => x.label ?? ''), courant)}${p ? `<div class="w-pile">${p.description ? `<p class="w-sous-titre">${attr(p.description)}</p>` : ''}${rendreStatique(p.content)}</div>` : ''}${actions(c)}</section>`;
+    return `<section class="w-carte">${c.label ? `<div class="w-carte-tete"><p class="w-carte-titre">${attr(c.label)}</p></div>` : ''}${etapes(pas.map((x) => x.label ?? ''), courant, reperes)}${volets(pas, p, (x) => `${x.description ? `<p class="w-sous-titre">${attr(x.description)}</p>` : ''}${rendreStatique(x.content)}`)}${actions(c)}</section>`;
   },
   step: (c) => `<div class="w-pile">${c.label ? `<p class="w-carte-titre">${attr(c.label)}</p>` : ''}${contenu(c)}</div>`,
   accordion: (c) => `<details class="w-accordeon"${c.open ? ' open' : ''}><summary>${attr(c.title)}</summary><div class="w-pile">${contenu(c)}</div></details>`,
@@ -199,92 +222,17 @@ const COMPOSANTS = {
   },
 };
 
-function etapes(libelles, courant) {
-  return `<ol class="w-etapes">${libelles.map((l, i) => `<li class="${i + 1 < courant ? 'est-faite' : i + 1 === courant ? 'est-courante' : ''}"${i + 1 === courant ? ' aria-current="step"' : ''}><span class="w-numero" aria-hidden="true">${i + 1}</span>${echapper(l)}</li>`).join('')}</ol>`;
+/** Volets d'onglets ou d'étapes : le seul ouvert, ou tous quand la page sait les ouvrir. */
+function volets(tous, ouvert, rendre) {
+  return (reperes ? tous : tous.filter((x) => x === ouvert)).map((x) => {
+    const html = `<div class="w-pile"${reperes ? ' data-volet' : ''}${x === ouvert ? '' : ' hidden'}>${rendre(x)}</div>`;
+    return reperes && x[REPERE] ? reperer(html, x[REPERE]) : html;
+  }).join('');
+}
+
+function etapes(libelles, courant, ouvrables = false) {
+  return `<ol class="w-etapes">${libelles.map((l, i) => `<li class="${i + 1 < courant ? 'est-faite' : i + 1 === courant ? 'est-courante' : ''}"${i + 1 === courant ? ' aria-current="step"' : ''}${ouvrables ? ` data-onglet="${i}"` : ''}><span class="w-numero" aria-hidden="true">${i + 1}</span>${echapper(l)}</li>`).join('')}</ol>`;
 }
 
 /** Composants rendus (les autres deviennent un cadre « composant non rendu », ou leur seul contenu). */
 export const COMPOSANTS_RENDUS = Object.keys(COMPOSANTS);
-
-/** Feuille de style du rendu statique : jetons --atelier-* seulement. */
-export const CSS_WF_STATIQUE = `
-.w-ecran { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding: var(--atelier-space-4); background: var(--atelier-bg); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); overflow-x: auto; }
-.w-pile { display: flex; flex-direction: column; gap: var(--atelier-space-3); min-width: 0; }
-.w-rangee { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--atelier-space-3); }
-.w-rangee > * { flex: 1 1 var(--atelier-size-sidebar); min-width: 0; }
-.w-rangee > .w-bouton, .w-rangee > .w-pastille, .w-rangee > .w-texte { flex: 0 1 auto; }
-.w-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--atelier-size-sidebar), 1fr)); gap: var(--atelier-space-3); }
-.w-titre { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--atelier-space-2); }
-.w-titre-texte, .w-carte-titre { margin: 0; font: var(--atelier-heading); color: var(--atelier-ink); }
-.w-carte-titre { font: var(--atelier-body-strong); font-weight: 600; }
-.w-sous-titre { margin: 0; font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
-.w-actions { display: flex; flex-wrap: wrap; gap: var(--atelier-space-2); align-items: center; }
-.w-carte { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding: var(--atelier-space-3) var(--atelier-space-4); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
-.w-carte-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--atelier-space-2); }
-.w-champ { display: flex; flex-direction: column; gap: var(--atelier-space-1); min-width: 0; }
-.w-libelle { font: var(--atelier-label); color: var(--atelier-ink-tertiary); }
-.w-requis { color: var(--atelier-removed); }
-.w-controle { display: flex; justify-content: space-between; gap: var(--atelier-space-2); min-height: var(--atelier-size-control); box-sizing: border-box; padding: var(--atelier-space-1) var(--atelier-space-3); align-items: center; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink); overflow-wrap: anywhere; }
-.w-controle.w-zone { align-items: flex-start; min-height: var(--atelier-space-7); white-space: pre-wrap; }
-.w-controle.est-lecture { background: var(--atelier-surface-muted); }
-.w-indication, .w-aide, .w-legende .w-aide { color: var(--atelier-ink-secondary); font: var(--atelier-caption); }
-.w-signe { color: var(--atelier-ink-secondary); }
-.w-options { display: flex; flex-direction: column; gap: var(--atelier-space-1); }
-.w-options.est-en-ligne { flex-direction: row; flex-wrap: wrap; gap: var(--atelier-space-3); }
-.w-option { display: inline-flex; align-items: center; gap: var(--atelier-space-2); }
-.w-rond, .w-case, .w-interrupteur { display: inline-block; flex: none; width: var(--atelier-space-4); height: var(--atelier-space-4); box-sizing: border-box; border: 1px solid var(--atelier-control-border); background: var(--atelier-bg); }
-.w-rond { border-radius: var(--atelier-radius-pill); }
-.w-case { border-radius: var(--atelier-radius-sm); }
-.w-interrupteur { width: var(--atelier-space-6); border-radius: var(--atelier-radius-pill); }
-.w-rond.est-coche { border: var(--atelier-space-1) solid var(--atelier-accent); }
-.w-case.est-coche, .w-interrupteur.est-coche { background: var(--atelier-accent); border-color: var(--atelier-accent); }
-.w-bouton { display: inline-flex; align-items: center; gap: var(--atelier-space-1); min-height: var(--atelier-size-control); box-sizing: border-box; padding: var(--atelier-space-1) var(--atelier-space-3); border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); font: var(--atelier-body-strong); color: var(--atelier-ink); background: var(--atelier-bg); white-space: nowrap; }
-.w-bouton.est-principal { background: var(--atelier-accent); border-color: var(--atelier-accent); color: var(--atelier-on-accent); }
-.w-bouton.est-danger { color: var(--atelier-removed); }
-.w-bouton.est-discret { border-color: transparent; }
-.w-etiquette { display: block; margin-bottom: var(--atelier-space-1); font: var(--atelier-label); color: var(--atelier-ink-secondary); }
-.w-conditionne { display: flex; flex-direction: column; padding-left: var(--atelier-space-2); border-left: 2px dashed var(--atelier-control-border); }
-.w-pastille { display: inline-block; padding: 0 var(--atelier-space-2); border-radius: var(--atelier-radius-pill); font: var(--atelier-label); background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); }
-.w-pastille.est-success { background: var(--atelier-added-soft); color: var(--atelier-added); }
-.w-pastille.est-warning { background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }
-.w-pastille.est-error { background: var(--atelier-surface-control); color: var(--atelier-removed); }
-.w-pastille.est-info { background: var(--atelier-accent-soft); color: var(--atelier-accent-ink); }
-.w-alerte { padding: var(--atelier-space-2) var(--atelier-space-3); border-radius: var(--atelier-radius-lg); background: var(--atelier-surface-muted); color: var(--atelier-ink); }
-.w-alerte.est-success { background: var(--atelier-added-soft); }
-.w-alerte.est-warning { background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }
-.w-alerte.est-info { background: var(--atelier-accent-soft); }
-.w-cadre { display: flex; flex-direction: column; gap: var(--atelier-space-1); align-items: center; justify-content: center; min-height: var(--atelier-space-7); padding: var(--atelier-space-3); border: 1px dashed var(--atelier-control-border); border-radius: var(--atelier-radius-lg); color: var(--atelier-ink-secondary); text-align: center; }
-.w-avatar { display: inline-flex; align-items: center; justify-content: center; width: var(--atelier-size-control); height: var(--atelier-size-control); border-radius: var(--atelier-radius-pill); background: var(--atelier-surface-control); font: var(--atelier-label); }
-.w-indicateur { display: flex; flex-direction: column; gap: var(--atelier-space-1); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); }
-.w-valeur { font: var(--atelier-figure); letter-spacing: var(--atelier-figure-tracking); }
-.w-table { overflow-x: auto; }
-.w-table table { width: 100%; border-collapse: collapse; font: var(--atelier-body); }
-.w-table th { text-align: left; font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); padding: var(--atelier-space-1) var(--atelier-space-2); border-bottom: 1px solid var(--atelier-hairline); }
-.w-table td { padding: var(--atelier-space-2); border-bottom: 1px solid var(--atelier-hairline-soft); vertical-align: top; }
-.w-table tr.est-choisie td { background: var(--atelier-accent-soft); }
-.w-table .w-vide { color: var(--atelier-ink-secondary); text-align: center; }
-.w-legende { margin: 0 0 var(--atelier-space-1); font: var(--atelier-body-strong); }
-.w-liste { list-style: none; margin: 0; padding: 0; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); }
-.w-liste li { display: flex; flex-wrap: wrap; gap: var(--atelier-space-1) var(--atelier-space-3); padding: var(--atelier-space-2) var(--atelier-space-3); border-bottom: 1px solid var(--atelier-hairline-soft); }
-.w-liste li:last-child { border-bottom: 0; }
-.w-liste li.est-choisie { background: var(--atelier-accent-soft); }
-.w-liste-titre { font: var(--atelier-body-strong); flex: 1 1 auto; }
-.w-chronologie, .w-etapes { margin: 0; padding: 0; list-style: none; display: flex; gap: var(--atelier-space-2); }
-.w-chronologie { flex-direction: column; border-left: 1px solid var(--atelier-hairline); padding-left: var(--atelier-space-3); }
-.w-chronologie li.est-courante strong { color: var(--atelier-accent-ink); }
-.w-etapes { flex-wrap: wrap; }
-.w-etapes li { display: inline-flex; align-items: center; gap: var(--atelier-space-1); color: var(--atelier-ink-secondary); }
-.w-etapes li.est-courante { color: var(--atelier-ink); font: var(--atelier-body-strong); }
-.w-numero { display: inline-flex; align-items: center; justify-content: center; width: var(--atelier-space-5); height: var(--atelier-space-5); border-radius: var(--atelier-radius-pill); border: 1px solid var(--atelier-control-border); font: var(--atelier-label); }
-.w-etapes li.est-faite .w-numero { background: var(--atelier-added-soft); border-color: var(--atelier-added); color: var(--atelier-added); }
-.w-etapes li.est-courante .w-numero { background: var(--atelier-accent); border-color: var(--atelier-accent); color: var(--atelier-on-accent); }
-.w-onglets { display: flex; flex-direction: column; gap: var(--atelier-space-3); }
-.w-onglets-tete { display: flex; flex-wrap: wrap; gap: var(--atelier-space-1); border-bottom: 1px solid var(--atelier-hairline); }
-.w-onglet { padding: var(--atelier-space-1) var(--atelier-space-3); color: var(--atelier-ink-secondary); }
-.w-onglet.est-actif { color: var(--atelier-ink); font: var(--atelier-body-strong); border-bottom: 2px solid var(--atelier-accent); }
-.w-accordeon { border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); padding: var(--atelier-space-2) var(--atelier-space-3); }
-.w-accordeon summary { font: var(--atelier-body-strong); cursor: pointer; }
-.w-accordeon[open] summary { margin-bottom: var(--atelier-space-2); }
-.w-masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-progress { width: 100%; accent-color: var(--atelier-accent); }
-`;
