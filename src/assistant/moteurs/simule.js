@@ -4,7 +4,7 @@
 // Un script est une liste d'étapes, ou une fonction (demande, contexte) → étapes :
 //   { outil: 'proposer', entree: { … } }    appel d'un outil de l'assistant
 //   { texte: '…' }                          texte intermédiaire du modèle
-//   { questions: [{ question, exemple }] }  questions à l'analyste (outil questions_poser)
+//   { questions: [{ question, exemple, choix }] }  questions à l'analyste (outil questions_poser)
 //   { cout: 0.01 }                          coût simulé (cumulé, USD)
 //   { attente: 50 }                         pause (ms), pour éprouver l'arrêt et les limites
 //   { reponse: '…' }                        réponse finale (dernière étape) ; ou une fonction (résultats) → texte
@@ -56,7 +56,7 @@ export function scriptParDefaut(demande, { mode = 'proposer' } = {}) {
         };
       },
     },
-    { questions: [{ question: 'Donnez un exemple d\'observation que vous noteriez, et qui doit pouvoir la lire.', exemple: '« Projecteur en panne », lu par les gestionnaires' }] },
+    { questions: [{ question: 'Donnez un exemple d\'observation que vous noteriez, et qui doit pouvoir la lire.', exemple: '« Projecteur en panne », lu par les gestionnaires', choix: [{ libelle: 'Une panne, lue par les gestionnaires' }, { libelle: 'Une consigne, lue par tous' }] }] },
     { reponse: 'Moteur simulé : une proposition ajoute l\'attribut « observations » (la seconde ligne, sur sa visibilité, est une hypothèse à confirmer).' },
   ];
 }

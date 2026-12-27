@@ -254,7 +254,7 @@ Après la bascule (S11), dans cet ordre. Chaque point est utile seul, et celui q
 | 4 | **Partir d'un formulaire existant** (PDF à champs : fait, 27 décembre 2026, menu à côté de « Créer un objet » ; Word et scan : par l'assistant) | décrire une application depuis le document qu'on utilise déjà | un PDF à champs se lit sans IA, l'inventaire des champs existe. Un Word, un ODT ou un scan passe par l'assistant, dans les limites de `docs/usage-ia.md`. Tout ce qui est deviné est une hypothèse |
 | 5 | **Coller un tableau** (Excel ou CSV) (fait, 27 décembre 2026, même menu) | créer des objets et leurs attributs d'un geste | types devinés, montrés comme hypothèses, puis une proposition |
 | 6 | **Dossier de l'application** (fait, 27 décembre 2026 : « Dossier à imprimer », dans « Livraison ») | faire valider par une direction qui n'ouvrira pas le studio | document à imprimer, calculé depuis le modèle : objets, circuits, droits et règles en phrases, avec les schémas. Daté, avec la version |
-| 7 | **Questions cliquables de l'assistant** | répondre d'un clic | des choix, et deux variantes d'écran côte à côte quand la question porte dessus |
+| 7 | **Questions cliquables de l'assistant** (fait, 27 décembre 2026 : dans la conversation) | répondre d'un clic | des choix, et deux variantes d'écran côte à côte quand la question porte dessus. Une variante est une proposition que le choix cite. Le choix se complète dans le message ; rien ne part avant « Envoyer » |
 | 8 | **Modifier à plusieurs** | appliquer un réglage à plusieurs attributs ou rôles | une proposition |
 | 9 | **Annoter un schéma** | guider le relecteur | dans la revue, jamais dans le modèle |
 

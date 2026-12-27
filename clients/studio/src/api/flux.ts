@@ -1,6 +1,7 @@
 // Flux poussé (GET /api/flux, Server-Sent Events) : la page échange son jeton contre un ticket à usage unique, puis relit
 // ce que chaque événement périme. Si le flux tombe, elle se reconnecte (attente croissante, un ticket à chaque fois) et,
 // en attendant, relit lentement tout ce qui est à l'écran.
+import { ajouterQuestions } from '../../../../src/assistant/questions.js';
 import { creerMagasin } from '../magasin';
 import { adresseApi, appeler, ErreurApi } from './client';
 import { liaison, lireContexte, message, perimerLecture, web } from './etat';
@@ -43,7 +44,7 @@ function surConversation(d: any) {
     rang = { id: d.id, n: d.rang };
     if (manque) { void relire(); return; }
     suite = { ...c, evenements: [...(c.evenements ?? []), d.evenement].slice(-400), cout: d.cout ?? c.cout };
-  } else if (d.type === 'questions') suite = { ...c, questions: [...(c.questions ?? []), ...d.questions] };
+  } else if (d.type === 'questions') suite = { ...c, questions: ajouterQuestions(c.questions ?? [], d.questions) };
   else if (d.type === 'propositions') { suite = { ...c, propositions: d.propositions }; void clientRequetes.invalidateQueries({ queryKey: CLES.propositions }); }
   clientRequetes.setQueryData(CLES.conversation, (avant: any) => ({ ...avant, conversation: suite }));
 }
