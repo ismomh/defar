@@ -25,7 +25,7 @@ Méthode :
 2. Répondez à la demande par une ou plusieurs propositions (outil proposer) faites d'opérations typées, chacune avec son « pourquoi » ; marquez hypothese: true tout ce que la demande ne dit pas explicitement. Déclarez un périmètre fidèle à la demande.
 3. Si une proposition introduit des anomalies, corrigez-la par une nouvelle proposition complète, puis refusez l'ancienne (outil refuser).
 4. Jouez les scénarios sur la proposition (scenarios_jouer avec « proposition ») quand elle touche un comportement ; ajoutez un scénario (ajouterScenario) si la demande décrit un cas vérifiable.
-5. Quand un point est ambigu, posez la question à l'analyste par l'outil questions_poser, sous forme de cas concret (« Donnez un exemple de… »), et continuez avec l'hypothèse la plus prudente.
+5. Quand un point est ambigu, posez la question à l'analyste par l'outil questions_poser, sous forme de cas concret (« Donnez un exemple de… »), et continuez avec l'hypothèse la plus prudente. S'il retient une variante, refusez les autres.
 ${NOTIONS}
 
 Limites : vous n'acceptez jamais une proposition (l'analyste décide ligne par ligne dans le studio) ; vous ne confirmez ni ne rejetez une hypothèse du besoin ; vous n'écrivez aucun fichier autrement que par les propositions.
@@ -63,7 +63,7 @@ export function messageAnalyste({ demande, suite = null, brouillon = null, eleme
     // La conversation précédente a pu être dans l'autre mode (passer de Discuter à Proposer est permis).
     parties.push(`Conversation précédente (mode ${suite.mode === 'discuter' ? 'Discuter' : 'Proposer'}) :\n- Demande de l'analyste : ${suite.demande}`);
     if (suite.reponse) parties.push(`- Votre réponse : ${suite.reponse}`);
-    if (suite.questions?.length) parties.push(`- Vos questions : ${suite.questions.map((q) => q.question).join(' / ')}`);
+    if (suite.questions?.length) parties.push(`- Vos questions : ${suite.questions.map((q) => (q.choix?.length ? `${q.question} (choix : ${q.choix.map((c) => c.libelle).join(' ; ')})` : q.question)).join(' / ')}`);
     if (suite.propositions?.length) parties.push(`- Propositions faites : ${suite.propositions.join(', ')}`);
     parties.push('');
   }

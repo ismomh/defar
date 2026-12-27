@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { verifierMode } from '../assistant/outils-mcp.js';
+import { ajouterQuestions, questionsLues } from '../assistant/questions.js';
 import { texteDesSaisies } from '../assistant/saisies.js';
 
 export const FORMAT_CONVERSATION = 'defar-conversation/1';
@@ -121,7 +122,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
         rang += 1;
         fiche.evenements.push(trace);
         if (fiche.evenements.length > EVENEMENTS_MAX) fiche.evenements.splice(0, fiche.evenements.length - EVENEMENTS_MAX);
-        if (e.type === 'questions') fiche.questions.push(...(e.questions ?? []));
+        if (e.type === 'questions') fiche.questions = ajouterQuestions(fiche.questions, e.questions);
         if (e.type === 'cout' && typeof e.cout === 'number') {
           fiche.cout = e.cout;
           if (bornes.coutMax && e.cout > bornes.coutMax) arreterPour(`coût maximal atteint (${e.cout.toFixed(2)} USD sur ${bornes.coutMax})`);
@@ -129,7 +130,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
         if (e.type === 'resultat' && e.outil === 'proposer') fiche.propositions = nouvelles();
         ecrire(fiche);
         pousser('progression', { id, rang, evenement: trace, cout: fiche.cout, statut: fiche.statut });
-        if (e.type === 'questions' && e.questions?.length) pousser('questions', { id, questions: e.questions });
+        if (e.type === 'questions' && e.questions?.length) pousser('questions', { id, questions: questionsLues(e.questions) });
         if (fiche.propositions.join() !== connues) pousser('propositions', { id, propositions: fiche.propositions });
       };
       const minuterie = setTimeout(() => arreterPour(`durée maximale atteinte (${bornes.dureeMax} s)`), bornes.dureeMax * 1000);

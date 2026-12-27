@@ -64,7 +64,7 @@
 .chemin li:not(:last-child)::after { content: "›"; margin-left: var(--space-2); color: var(--ink-secondary); }
 
 .page { padding: var(--space-5) var(--space-6) 96px; width: 100%; max-width: 820px; display: grid; gap: var(--space-5); align-content: start; }
-.page.est-large { max-width: 1160px; }
+.page.est-large, .page:has(.variantes) { max-width: 1160px; }
 .page-tete { display: flex; justify-content: space-between; align-items: start; gap: var(--space-4); flex-wrap: wrap; }
 .page-tete > div:first-child { min-width: 0; flex: 1 1 320px; }
 .page-phrase { color: var(--ink-secondary); max-width: 68ch; margin-top: 4px; }
@@ -420,6 +420,18 @@
 .carte-proposition small { display: block; color: var(--ink-secondary); }
 .carte-geste { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--link); }
 .compositeur { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+/* Questions de l'assistant : les choix, puis les variantes d'écran côte à côte dès que la place le permet. */
+.questions-posees { display: grid; gap: var(--space-5); padding-left: var(--space-5); }
+.questions-posees:has(> li:only-child) { padding-left: 0; list-style: none; }
+.questions-posees .phrases legend { padding: 0; }
+.questions-posees .champ { max-width: 420px; }
+.questions-posees > li { display: grid; gap: var(--space-3); min-width: 0; }
+.questions-posees .phrases label { background: var(--bg); }
+.questions-posees .phrases label:has(:checked) { background: var(--accent-soft); }
+.questions-posees .phrases, .page:has(.variantes) :is(.fil-demande, .compositeur) { max-width: 772px; }
+.page:has(.variantes) .compositeur { width: 100%; }
+.variantes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+.variante { display: grid; align-content: start; gap: var(--space-2); min-width: 0; }
 /* Dans une ligne, un repli se lit comme une mention, pas comme un bloc de plus. */
 :is(.changement, .detail-changement, .fil-etapes, .decision-changements) .technique { background: none; padding: 0; margin: 0; }
 .fil-etapes h3 a { text-decoration: underline; }

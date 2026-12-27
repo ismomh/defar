@@ -9,9 +9,10 @@ import { Alerte, Bouton, date, Marque, pluriel, Replie, Segmente, Silhouette, Vi
 import { ChampTexte } from '../../atelier/champs';
 import { Icone } from '../../atelier/Icone';
 import { useMagasin } from '../../magasin';
-import { compositeur, type Mode } from '../../metier/assistant';
+import { AUTREMENT, compositeur, messageDesReponses, type Mode } from '../../metier/assistant';
 import { chronologie, dollars, morceauxDeReponse, secondes } from '../../metier/revue';
 import { useFermee } from '../changements/commun';
+import { Questions } from './Questions';
 
 const useMoteur = () => useQuery({ queryKey: ['moteur'], queryFn: () => appeler<any>('GET', '/api/moteur') });
 /** Seuls champs de la cible que lit le serveur. */
@@ -39,7 +40,7 @@ function Avancee({ debut, max }: { debut: string; max: number }) {
   return <div className="avancee"><progress value={Math.min(s, max)} max={max} aria-label={`Temps écoulé sur ${max} s`} /><span className="aide">{s} s sur {max} s</span></div>;
 }
 
-function Fil({ c, moteur }: { c: any; moteur: any }) {
+function Fil({ c, moteur, lecture, reponses, repondre }: { c: any; moteur: any; lecture: boolean; reponses: Record<number, string>; repondre: (rang: number, libelle: string) => void }) {
   const etapes = chronologie(c);
   const enCours = c.statut === 'en cours';
   const discuter = c.mode === 'discuter';
@@ -54,7 +55,7 @@ function Fil({ c, moteur }: { c: any; moteur: any }) {
         {etapes.length ? <ol className="lignes activite">{etapes.map((e, i) => <li key={i} className={`est-${e.etat}`}><span className="aide">{secondes(e.t)}</span><div>{e.titre}{e.etat === 'refus' ? ' (refusé)' : e.etat === 'encours' ? '…' : ''}{e.detail && <small className="sous-ligne">{e.detail}</small>}</div></li>)}</ol> : <p className="aide">L'assistant démarre…</p>}
       </Replie>
       {c.reponse && <Reponse texte={c.reponse} />}
-      {c.questions?.length > 0 && <Alerte titre={`L'assistant vous pose ${pluriel(c.questions.length, 'question')}`}><ol className="lignes">{c.questions.map((q: any, i: number) => <li key={i}>{q.question}{q.exemple && <small className="sous-ligne">Par exemple : {q.exemple}</small>}</li>)}</ol>{!enCours && <p>Répondez en choisissant « Suite de la conversation » ci-dessous.</p>}</Alerte>}
+      {c.questions?.length > 0 && <Questions questions={c.questions} enCours={enCours} lecture={lecture} reponses={reponses} repondre={repondre} />}
       {c.propositions?.length > 0 ? c.propositions.map((id: string) => <CarteProposition key={id} id={id} />) : <p className="aide">{discuter ? 'Mode Discuter : aucune proposition, rien n\'a été modifié.' : enCours ? 'Pas encore de proposition.' : 'Aucune proposition préparée.'}</p>}
     </section>
   );
@@ -80,25 +81,26 @@ export function Conversation({ focus }: { focus?: boolean }) {
   const b = projet.brouillon;
   const s = saisieAssistant({ modes: moteur.modes, choisi: comp.mode as any, conversation: c, brouillon: b as any }) as { mode: Mode; aide: string; indication: string; explication: string; vide: string };
   const suite = !comp.cible && Boolean(c) && (comp.suite ?? Boolean(c?.questions?.length));
+  const reponses = comp.reponses && comp.reponses.conversation === c?.id ? comp.reponses.choix : {};
   const poser = (partie: Partial<typeof comp>) => compositeur.poser((x) => ({ ...x, ...partie }));
   const raison = fermee ?? (!moteur.disponible ? 'L\'assistant n\'est pas disponible.' : enCours ? 'Une conversation à la fois : attendez la fin, ou arrêtez-la.' : null);
   const envoyer = async () => {
-    const demande = comp.demande.trim();
+    const demande = messageDesReponses(suite ? c.questions ?? [] : [], reponses, comp.demande);
     if (raison || occupe) return;
-    if (!demande) { setRefus('Écrivez d\'abord votre demande.'); return; }
+    if (!demande) { setRefus(suite && Object.values(reponses).includes(AUTREMENT) ? 'Écrivez d\'abord votre réponse.' : 'Écrivez d\'abord votre demande.'); return; }
     setRefus(null);
     setOccupe(true);
     try {
       const r = await appeler('POST', '/api/conversation', { demande, suite, mode: s.mode, ...(comp.cible ? { element: cibleEnvoyee(comp.cible.element) } : {}) });
       clientRequetes.setQueryData(CLES.conversation, (avant: any) => ({ ...avant, conversation: r.conversation }));
-      compositeur.poser({ demande: '', suite: null, cible: null, mode: null });
+      compositeur.poser({ demande: '', suite: null, cible: null, mode: null, reponses: null });
     } catch (e) { setRefus((e as Error).message); } finally { setOccupe(false); }
   };
   const arreter = async () => { try { const r = await appeler('POST', '/api/conversation/arreter', {}); clientRequetes.setQueryData(CLES.conversation, (avant: any) => ({ ...avant, conversation: r.conversation })); } catch (e) { setRefus((e as Error).message); } };
   return (
     <div className="assistant">
       {!moteur.disponible && <Alerte ton="attention" titre="L'assistant n'est pas disponible"><p>{moteur.raison ?? `${moteur.libelle ?? moteur.nom} ne répond pas.`}</p></Alerte>}
-      {c ? <Fil c={c} moteur={moteur} /> : <Vide titre="Aucune conversation"><p>{s.vide}</p></Vide>}
+      {c ? <Fil c={c} moteur={moteur} lecture={Boolean(fermee)} reponses={suite || !comp.reponses ? reponses : {}} repondre={(rang, libelle) => { poser({ reponses: { conversation: c.id, choix: { ...reponses, [rang]: libelle } }, suite: true, cible: null }); setRefus(null); }} /> : <Vide titre="Aucune conversation"><p>{s.vide}</p></Vide>}
       <div ref={fin} />
       <form className="compositeur" noValidate aria-label="Écrire à l'assistant" onSubmit={(e) => { e.preventDefault(); void envoyer(); }} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void envoyer(); } }}>
         <div className="gestes">

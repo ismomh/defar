@@ -6,6 +6,7 @@ import { lecteurDElements } from './elements.js';
 import { SORTES_FICHE } from '../studio/fiches.js';
 import { tableDesTypes } from '../operations-types.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
+import { questionsLues } from './questions.js';
 import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from './scenarios.js';
 
 /** Consigne générale donnée au client à l'initialisation du serveur MCP. */
@@ -170,7 +171,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
           properties: {
             demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
             perimetre: PERIMETRE,
-            operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: schemaOperations(tableDesTypes(session.espace?.catalogue)), minItems: 1 },
+            operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: sansRedites(schemaOperations(tableDesTypes(session.espace?.catalogue))), minItems: 1 },
           },
           required: ['demande', 'perimetre', 'operations'],
         };
@@ -220,18 +221,39 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
     },
     {
       name: 'questions_poser',
-      description: 'Pose une ou plusieurs questions à l\'analyste quand un point de la demande est ambigu. Demandez un cas concret (« Donnez un exemple de… ») plutôt qu\'une confirmation fermée. Les questions sont montrées à l\'analyste dans le studio ; sa réponse viendra dans une prochaine demande. Ne bloque pas : continuez avec l\'hypothèse la plus prudente, marquée hypothese: true.',
+      description: 'Pose une ou plusieurs questions à l\'analyste quand un point de la demande est ambigu. Demandez un cas concret (« Donnez un exemple de… ») plutôt qu\'une confirmation fermée. Réponses possibles connues : 2 à 4 « choix », retenus d\'un clic. Entre deux écrans : une proposition par variante, citée dans son choix ; le studio les montre côte à côte. La réponse viendra dans une prochaine demande. Ne bloque pas : continuez avec l\'hypothèse la plus prudente, marquée hypothese: true.',
       inputSchema: {
         type: 'object',
-        properties: { questions: { type: 'array', minItems: 1, items: { type: 'object', properties: { question: { type: 'string' }, exemple: { type: 'string', description: 'Exemple de réponse attendue (facultatif)' } }, required: ['question'] } } },
+        properties: { questions: { type: 'array', minItems: 1, items: { type: 'object', properties: { question: { type: 'string' }, exemple: { type: 'string' }, choix: { type: 'array', maxItems: 4, items: { type: 'object', properties: { libelle: { type: 'string' }, proposition: { type: 'string' } }, required: ['libelle'] } } }, required: ['question'] } } },
         required: ['questions'],
       },
-      executer: ({ questions }) => ({ enregistrees: (questions ?? []).length, message: 'Questions transmises à l\'analyste.' }),
+      executer: ({ questions }) => {
+        // Une variante citée doit exister : sinon l'analyste choisirait entre des écrans qu'on ne peut pas lui montrer.
+        for (const { proposition } of questionsLues(questions).flatMap((q) => q.choix ?? [])) if (proposition) session.proposition(proposition);
+        return { enregistrees: (questions ?? []).length, message: 'Questions transmises à l\'analyste.' };
+      },
     },
   ];
   const servis = outils.filter((o) => (decision || o.name !== 'accepter') && (mode !== 'discuter' || !OUTILS_QUI_ECRIVENT.includes(o.name)));
   Object.defineProperty(servis, 'mode', { value: mode });
   return servis;
+}
+
+const enMot = (t) => (typeof t === 'string' ? t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : null);
+/**
+ * Schéma sans les descriptions qui ne font que répéter le nom de leur propriété (« entite » : « Entité ») : elles
+ * n'apprennent rien au modèle d'IA et se paient à chaque conversation.
+ */
+export function sansRedites(schema) {
+  if (Array.isArray(schema)) return schema.map(sansRedites);
+  if (!schema || typeof schema !== 'object') return schema;
+  return Object.fromEntries(Object.entries(schema).map(([cle, v]) => {
+    if (cle !== 'properties') return [cle, sansRedites(v)];
+    return [cle, Object.fromEntries(Object.entries(v).map(([nom, p]) => {
+      const { description, ...reste } = p;
+      return [nom, sansRedites(description !== undefined && [enMot(nom), nom === 'label' ? 'libelle' : null].includes(enMot(description)) ? reste : p)];
+    }))];
+  }));
 }
 
 /** Ligne rendue à l'assistant : l'opération par son nom, et les changements sensibles par leur seule étiquette. */
