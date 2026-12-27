@@ -218,6 +218,9 @@ test('un agent enregistré par lui-même, sur le poste, et version 2026-07-28 du
 
 test('clé personnelle : montrée une fois, changée, retirée ; aucun secret sur le disque', async () => {
   assert.equal((await awa.envoyer('/agents', { geste: 'cle', nom: '', droit: 'lire', projet: P })).status, 400);
+  // Le studio dit à chacun où en est son agent sur ce projet : à connecter, connecté pour proposer, ou non offert (lecteur, ou assistant non permis).
+  const agentDe = async (n, projet) => (await n.appeler('GET', `/studio/projets/${projet}`)).corps.agent;
+  assert.deepEqual([await agentDe(awa, autre), await agentDe(moussa, P), await agentDe(moussa, autre)], ['possible', null, null]);
   const page = await awa.envoyer('/agents', { geste: 'cle', nom: 'Agent maison', droit: 'lire', projet: P });
   const cle = /value="(dfk_[^"]+)"/.exec(page.texte)[1];
   assert.deepEqual((await outil(cle, 'projets_lister')).projets.map((p) => p.droit), ['lire seulement']);
@@ -227,6 +230,7 @@ test('clé personnelle : montrée une fois, changée, retirée ; aucun secret su
   assert.equal((await moussa.envoyer('/agents', { geste: 'retirer', acces: id })).status, 404, 'l\'agent d\'une autre personne');
   await awa.envoyer('/agents', { geste: 'modifier', acces: id, droit: 'proposer', projet: autre });
   assert.deepEqual((await outil(cle, 'projets_lister')).projets.map((p) => [p.projet, p.droit]), [[autre, 'lire et proposer']]);
+  assert.equal(await agentDe(awa, autre), 'connecte');
   await awa.envoyer('/agents', { geste: 'retirer', acces: id });
   assert.equal((await appeler(cle, { method: 'ping' })).status, 401);
 });

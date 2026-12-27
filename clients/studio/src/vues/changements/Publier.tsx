@@ -11,6 +11,7 @@ import { ChampTexte } from '../../atelier/champs';
 import { confirmer } from '../../atelier/saisie';
 import { aller, noterEnCours } from '../../cadre/route';
 import { Decision, Page } from '../../gabarits';
+import { enClair } from '../../metier/revue';
 
 const echecs = (n: number) => `${pluriel(n, 'scénario')} en échec`;
 
@@ -80,7 +81,7 @@ export default function Publier() {
     <Decision titre={titre} etat={w.libelle} phrase="Publier fixe la version de référence du projet, celle que les membres relisent, exportent et comparent. Rien n'est mis en service : l'application utilisée ne change pas."
       changements={<>
         <h2>{w.version ? `Ce qui change depuis la version du ${jour(w.version.date)}` : 'Ce que contient cette première version'}</h2>
-        {lue.changements.length ? <ul className="lignes">{lue.changements.map((c: string, i: number) => <li key={i}>{c}</li>)}</ul> : <p className="aide">{w.version ? 'Aucune différence avec cette version.' : 'Le projet est encore vide. Vous pouvez publier, ou attendre d\'avoir décrit un premier objet.'}</p>}
+        {lue.changements.length ? <ul className="lignes">{lue.changements.map((c: string, i: number) => <li key={i}>{enClair(c)}</li>)}</ul> : <p className="aide">{w.version ? 'Aucune différence avec cette version.' : 'Le projet est encore vide. Vous pouvez publier, ou attendre d\'avoir décrit un premier objet.'}</p>}
         <p><a href="#/brouillon/revue">Relire le brouillon en détail</a></p></>}
       titreEffet="Contrôles et phrase"
       effet={<>

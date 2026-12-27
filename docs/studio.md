@@ -884,6 +884,20 @@ Fait au lot S7, vérifier que l'application fait ce qu'on voulait :
 ![Le jeu d'essai](captures/refonte-studio/s7-essai.png)
 ![Le besoin sur téléphone, en sombre](captures/refonte-studio/s7-besoin-telephone-sombre.png)
 
+Fait au lot S8, changer sans rien perdre des gardes :
+
+- **Revue.** Les changements et les choix à gauche, l'effet à droite, la décision en bas. Rien n'est choisi d'avance ; « Ajouter au brouillon » attend que tout soit tranché ; « Tout garder » ne touche pas ce qui est à regarder de près ; la version acceptée est celle qui est à l'écran, et une proposition périmée ne peut qu'être recalculée. Les lignes qu'un recalcul change perdent leur choix, les autres le gardent.
+- **Effet d'un changement.** « À l'écran » d'abord (la personne choisie, les écrans modifiés, puis ceux touchés indirectement), « Schémas » (le cycle de vie et les objets touchés : ce qui change, avant, après), « Scénarios » (ce qui ne passe plus, et le choix qui en est la cause), « Données » dans la relecture d'un brouillon quand une version est en service, « Détail ». Au-delà de 40 blocs, le détail remplace le schéma.
+- **Assistant.** En page, ou à côté de la page ouverte avec l'élément pour cible (menu « Actions », ou la recherche). Ce qu'on lui écrit est gardé quand on ouvre autre chose. Il est absent quand le studio en ligne ne l'offre pas.
+- **Mon agent** (lot D). « Demander à mon agent » copie une demande avec le projet et l'adresse de l'élément ; sans agent, le lien mène à « Agents connectés ». Sa proposition arrive seule dans « Changements », avec « Proposée par Awa (avec Claude) ». `GET /studio/projets/<id>` dit où en est l'agent de la personne (`agent`).
+- **Brouillon, publication, versions.** Étapes et retours en arrière, saisies annulées une à une, relecture de la différence entière, publication avec sa phrase, versions comparées et reprises.
+- **Mots.** Les résumés calculés disent « objet » et « cycle de vie » à l'écran ; le texte enregistré ne change pas, les propositions s'y comparent au rejeu.
+
+![Une proposition à relire](captures/refonte-studio/s8-revue.png)
+![Le cycle de vie avant et après](captures/refonte-studio/s8-revue-schema.png)
+![L'assistant](captures/refonte-studio/s8-assistant.png)
+![Une revue sur téléphone, en sombre](captures/refonte-studio/s8-revue-telephone-sombre.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

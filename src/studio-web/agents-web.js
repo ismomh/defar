@@ -243,7 +243,7 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
     },
     /** Un agent de cette personne sur ce projet, pour « Demander à mon agent » : « connecte », « possible » (à connecter), ou null. */
     pour(personne, projet) {
-      if (!admis() || !permis(projet, personne)) return null;
+      if (!admis() || !['concepteur', 'responsable'].includes(permis(projet, personne))) return null;
       return agents.lister(personne).some((a) => a.ecrire && a.projets.includes(projet)) ? 'connecte' : 'possible';
     },
     retirerTout: agents.retirerTout.bind(agents),

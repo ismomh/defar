@@ -211,6 +211,8 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
 /* État de la dernière saisie : le même endroit partout */
 .etat-saisie-zone { position: fixed; z-index: 40; left: 50%; bottom: var(--space-4); transform: translateX(-50%); max-width: min(620px, calc(100vw - 24px)); width: max-content; pointer-events: none; }
 .etat-saisie { pointer-events: auto; display: flex; align-items: center; gap: var(--space-2); padding: 5px 6px 5px 14px; min-height: 38px; border-radius: var(--radius-xl); background: var(--bg); border: 1px solid var(--control-border); box-shadow: var(--shadow-window); }
+/* Une page de décision garde sa barre du bas : l'annonce se pose au-dessus. */
+:root:has(.decision) .etat-saisie-zone { bottom: 76px; }
 .etat-saisie p a { margin-left: var(--space-2); }
 .etat-saisie.est-ecrit > .icone { color: var(--added); }
 .etat-saisie.est-refus { border-color: var(--removed); }

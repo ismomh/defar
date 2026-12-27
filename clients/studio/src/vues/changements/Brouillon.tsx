@@ -10,6 +10,7 @@ import { Alerte, Bouton, date, LienBouton, Marque, pluriel, Replie, Silhouette, 
 import { ChampTexte } from '../../atelier/champs';
 import { confirmer, Fenetre } from '../../atelier/saisie';
 import { essayer } from '../../cadre/Cadre';
+import { enClair } from '../../metier/revue';
 import { Page } from '../../gabarits';
 import { BoutonPublier } from './BoutonPublier';
 import { useBrouillon, useFermee } from './commun';
@@ -59,10 +60,10 @@ function Saisies({ b, e, annulee, fermee }: { b: any; e: any; annulee: boolean; 
   const enCours = !annulee && b.saisies?.etape === e.numero;
   return (
     <>
-      {lignes.length ? <ul className="lignes">{lignes.map((l: any) => { const t = l.resumes?.length ? l.resumes.join(' ; ') : `Modification de « ${l.libelle} »`; return <li key={l.numero}>{l.statut === 'annulée' ? <><s>{t}</s> <small>{l.annulee?.par === 'retour' ? 'annulée par un retour en arrière' : 'annulée'}</small></> : t}</li>; })}</ul> : <p className="aide">Aucune saisie.</p>}
+      {lignes.length ? <ul className="lignes">{lignes.map((l: any) => { const t = l.resumes?.length ? enClair(l.resumes.join(' ; ')) : `Modification de « ${l.libelle} »`; return <li key={l.numero}>{l.statut === 'annulée' ? <><s>{t}</s> <small>{l.annulee?.par === 'retour' ? 'annulée par un retour en arrière' : 'annulée'}</small></> : t}</li>; })}</ul> : <p className="aide">Aucune saisie.</p>}
       {enCours && !fermee && (b.saisies.annuler || b.saisies.refaire) && <div className="gestes">
         {b.saisies.annuler && <Bouton petit icone="annuler" onPress={() => void defaire('annuler')}>Annuler la dernière saisie</Bouton>}
-        {b.saisies.refaire && <><Bouton petit onPress={() => void defaire('refaire')}>Refaire</Bouton><span className="aide">{b.saisies.refaire.resume}</span></>}</div>}
+        {b.saisies.refaire && <><Bouton petit onPress={() => void defaire('refaire')}>Refaire</Bouton><span className="aide">{enClair(b.saisies.refaire.resume ?? '')}</span></>}</div>}
       {!annulee && !enCours && e.close && <p className="aide">Étape close : ses saisies ne s'annulent plus une à une ; revenez plutôt à une étape.</p>}
     </>
   );
@@ -84,10 +85,10 @@ function Etapes({ b, fermee }: { b: any; fermee: boolean }) {
         <article className={annulee ? 'est-annulee' : undefined} aria-label={`Étape ${e.numero}`}>
           <div className="ligne-regle"><div><h3>{titre} {annulee ? <Marque>Annulée</Marque> : e.numero === courante && actuel}</h3><p className="aide">Étape {e.numero}{depuis} · {date(e.date)}{!e.saisies && e.source ? ` · ${libelleOrigine(e.source)}` : ''}{annulee ? ` · annulée le ${date(e.annulee?.date)}, retour à l'étape ${e.annulee?.retour}` : ''}</p></div>{!annulee && <Retour n={e.numero} />}</div>
           {e.horsOutillage && !e.reprise && <p>Ces changements ne viennent ni d'une proposition ni d'une saisie : relisez-les avant de publier.</p>}
-          {e.saisies ? <Saisies b={b} e={e} annulee={annulee} fermee={fermee} /> : e.changements?.length ? <Replie titre="Changements" niveau={4} resume={String(e.changements.length)} ouvert={false}><ul className="lignes">{e.changements.map((c: string, i: number) => <li key={i}>{c}</li>)}</ul></Replie> : <p className="aide">Aucun changement du modèle.</p>}
+          {e.saisies ? <Saisies b={b} e={e} annulee={annulee} fermee={fermee} /> : e.changements?.length ? <Replie titre="Changements" niveau={4} resume={String(e.changements.length)} ouvert={false}><ul className="lignes">{e.changements.map((c: string, i: number) => <li key={i}>{enClair(c)}</li>)}</ul></Replie> : <p className="aide">Aucun changement du modèle.</p>}
         </article>) };
     }),
-    ...(b.ouvert.retours ?? []).map((r: any, i: number) => ({ cle: `r${i}`, quand: r.date, contenu: <><p><strong>Retour à l'étape {r.etape}</strong></p><p className="aide">{date(r.date)} · {r.annulees.length ? `${r.annulees.length > 1 ? 'étapes annulées' : 'étape annulée'} : ${r.annulees.join(', ')}` : 'aucune étape annulée'}</p>{r.horsEtapes?.length > 0 && <Replie titre="Modifications hors des étapes, écartées" niveau={4} resume={String(r.horsEtapes.length)}><ul className="lignes">{r.horsEtapes.map((c: string) => <li key={c}>{c}</li>)}</ul></Replie>}</> })),
+    ...(b.ouvert.retours ?? []).map((r: any, i: number) => ({ cle: `r${i}`, quand: r.date, contenu: <><p><strong>Retour à l'étape {r.etape}</strong></p><p className="aide">{date(r.date)} · {r.annulees.length ? `${r.annulees.length > 1 ? 'étapes annulées' : 'étape annulée'} : ${r.annulees.join(', ')}` : 'aucune étape annulée'}</p>{r.horsEtapes?.length > 0 && <Replie titre="Modifications hors des étapes, écartées" niveau={4} resume={String(r.horsEtapes.length)}><ul className="lignes">{r.horsEtapes.map((c: string) => <li key={c}>{enClair(c)}</li>)}</ul></Replie>}</> })),
   ].sort((x, y) => String(y.quand).localeCompare(String(x.quand)));
   return (
     <ol className="fil-etapes">
@@ -128,8 +129,8 @@ export default function Brouillon() {
       actions={[{ libelle: 'Essayer l\'application', icone: 'jouer', faire: () => void essayer() }, { libelle: 'Jouer les scénarios', icone: 'scenarios', href: '#/modele/scenarios' }, !fermee && { libelle: 'Abandonner le brouillon…', icone: 'corbeille', danger: true, faire: () => setAbandon(true) }]}>
       {demande && <Alerte titre={`${demande.par.nom} demande la publication`}><p>« {demande.phrase} »</p></Alerte>}
       {v.erreurs > 0 ? <Alerte ton="erreur" titre={`Le brouillon a ${pluriel(v.erreurs, 'erreur')}`}><p><a href="#/anomalies?gravite=erreur">Voir ce qui est à corriger</a> avant de publier.</p></Alerte> : <p className="aide">Le brouillon est valide{v.avertissements ? `, avec ${pluriel(v.avertissements, 'point')} d'attention` : ''}.</p>}
-      {h && <Alerte ton="attention" titre={`${h.changements ? pluriel(h.changements.length, 'changement fait', 'changements faits') : 'Brouillon modifié'} à la main, hors des étapes (${h.etape ? `depuis l'étape ${h.etape}` : 'depuis son ouverture'})`}><p>Ils ne viennent d'aucune proposition : la relecture les signale, et revenir à une étape les écarterait.</p>{h.changements?.length > 0 && <ul className="lignes">{h.changements.map((c: string) => <li key={c}>{c}</li>)}</ul>}</Alerte>}
-      <section><h2>Ce qui change dans le projet</h2>{n ? <ul className="lignes">{b.changements.map((c: any, i: number) => <li key={i}>{c.resume}</li>)}</ul> : <p className="aide">Aucun changement par rapport au projet.</p>}</section>
+      {h && <Alerte ton="attention" titre={`${h.changements ? pluriel(h.changements.length, 'changement fait', 'changements faits') : 'Brouillon modifié'} à la main, hors des étapes (${h.etape ? `depuis l'étape ${h.etape}` : 'depuis son ouverture'})`}><p>Ils ne viennent d'aucune proposition : la relecture les signale, et revenir à une étape les écarterait.</p>{h.changements?.length > 0 && <ul className="lignes">{h.changements.map((c: string) => <li key={c}>{enClair(c)}</li>)}</ul>}</Alerte>}
+      <section><h2>Ce qui change dans le projet</h2>{n ? <ul className="lignes">{b.changements.map((c: any, i: number) => <li key={i}>{enClair(c.resume)}</li>)}</ul> : <p className="aide">Aucun changement par rapport au projet.</p>}</section>
       <section><h2>Étapes</h2><Etapes b={b} fermee={Boolean(fermee)} /></section>
       <Precedents historique={b.historique} />
       {abandon && <Abandon fermer={() => setAbandon(false)} />}

@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**154 lignes sur 197 refaites.**
+**171 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -271,38 +271,38 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Discuter ou proposer, joindre un élément, arrêter | `studio-pages.test.js` |  |
+| Discuter ou proposer, joindre un élément, arrêter | `studio-pages.test.js` | `assistant.spec.ts` |
 
 ## S8 : Propositions
 
 | Geste | Avant | Après |
 |---|---|---|
-| Voir les propositions et leur état | `studio-echelle.test.js` |  |
-| Relire une proposition, l'aperçu des écrans, les signalements | `studio-revue.test.js` |  |
-| Garder ou écarter chaque ligne, tout garder | `studio-pages.test.js` |  |
-| Accepter les lignes gardées, dans le brouillon ou le projet | `studio-pages.test.js` |  |
-| Voir l'effet des choix sur les scénarios et la cause d'un échec | `studio-revue-sensible.test.js` |  |
-| Refuser une proposition, la renvoyer à l'assistant avec un motif | `studio-revue.test.js` |  |
-| Recalculer une proposition périmée | `studio-revue.test.js` |  |
-| Demander une relecture et télécharger la page | `studio-revue.test.js` |  |
-| Saisir une proposition en JSON (développement, hors du menu) | `studio-pages.test.js` |  |
+| Voir les propositions et leur état | `studio-echelle.test.js` | `revue.spec.ts` |
+| Relire une proposition, l'aperçu des écrans, les signalements | `studio-revue.test.js` | `revue.spec.ts` |
+| Garder ou écarter chaque ligne, tout garder | `studio-pages.test.js` | `revue.spec.ts` |
+| Accepter les lignes gardées, dans le brouillon ou le projet | `studio-pages.test.js` | `revue.spec.ts` |
+| Voir l'effet des choix sur les scénarios et la cause d'un échec | `studio-revue-sensible.test.js` | `revue-sensible.spec.ts` |
+| Refuser une proposition, la renvoyer à l'assistant avec un motif | `studio-revue.test.js` | `revue.spec.ts` |
+| Recalculer une proposition périmée | `studio-revue.test.js` | `revue.spec.ts` |
+| Demander une relecture et télécharger la page | `studio-revue.test.js` | `revue.spec.ts` |
+| Saisir une proposition en JSON (développement, hors du menu) | `studio-pages.test.js` | `revue.spec.ts` |
 
 ## S8 : Brouillon
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir, abandonner un brouillon | `studio-web.test.js` |  |
-| Revenir à une étape | `studio-pages.test.js` |  |
-| Relire tout le brouillon, l'aperçu de ses écrans | `studio-revue-brouillon.test.js` |  |
-| Demander la relecture d'un brouillon | `studio-revue-brouillon.test.js` |  |
-| Publier le brouillon dans le projet | `studio-clics.test.js` |  |
+| Ouvrir, abandonner un brouillon | `studio-web.test.js` | `brouillon.spec.ts` |
+| Revenir à une étape | `studio-pages.test.js` | `brouillon.spec.ts` |
+| Relire tout le brouillon, l'aperçu de ses écrans | `studio-revue-brouillon.test.js` | `brouillon.spec.ts` |
+| Demander la relecture d'un brouillon | `studio-revue-brouillon.test.js` | `brouillon.spec.ts` |
+| Publier le brouillon dans le projet | `studio-clics.test.js` | `brouillon.spec.ts` |
 
 ## S8 : Versions publiées (Studio Web)
 
 | Geste | Avant | Après |
 |---|---|---|
-| Publier une version avec sa phrase, demander sa publication | `studio-web-publication.test.js` |  |
-| Voir les versions, repartir de l'une d'elles | `studio-web-publication.test.js` |  |
+| Publier une version avec sa phrase, demander sa publication | `studio-web-publication.test.js` | `studio-web-publication.test.js` |
+| Voir les versions, repartir de l'une d'elles | `studio-web-publication.test.js` | `studio-web-publication.test.js` |
 
 ## S9 : Vue d'ensemble
 

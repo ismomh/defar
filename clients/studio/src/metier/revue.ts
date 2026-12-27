@@ -72,7 +72,9 @@ export function dessinDesObjetsChange(entites: any[], lecture: Lecture): { noeud
 
 // ---- Lignes ------------------------------------------------------------------------------------------------------
 
-export const sansPoint = (t: string) => t.replace(/\.$/, '');
+/** Résumé calculé par la plateforme, dans les mots du studio ; ce qui est entre guillemets est un nom du projet, gardé tel quel. */
+export const enClair = (t: string): string => t.split(/(«[^»]*»)/).map((m, i) => (i % 2 ? m : m.replace(/\bune entité/g, 'un objet').replace(/\bcette entité/g, 'cet objet').replace(/entité/g, 'objet').replace(/\bworkflow/g, 'cycle de vie'))).join('');
+export const sansPoint = (t: string) => enClair(t).replace(/\.$/, '');
 /** Nom d'une ligne dans une phrase : son changement sensible quand elle n'en a qu'un, sinon son résumé. */
 export const nomDeLigne = (l: any): string => (l.sensibles?.length === 1 ? l.sensibles[0].titre : sansPoint(titreLigne(l)));
 export const sorteDe = (l: any): string => sorteLigne(l);

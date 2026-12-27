@@ -1,0 +1,76 @@
+// Calculs de la revue d'un changement : ce que dessinent les schémas, ce que deviennent les choix, ce que dit une demande.
+import { describe, expect, it } from 'vitest';
+import { apresRecalcul, choisir, chronologie, demandeDeRefaire, demandePourAgent, dessinDesObjetsChange, dessinDuCycleChange, dollars, enClair, groupesDeLaRelecture, morceauxDeReponse, nomDeLigne, secondes } from '../metier/revue';
+import { sujetsDesSchemas } from '../vues/changements/Effet';
+import { resumeDeLEffet } from '../vues/changements/EffetDonnees';
+import { exempleDe } from '../vues/changements/Nouvelle';
+
+describe('schémas avant et après', () => {
+  const w = {
+    fichier: 'a/w.json', label: 'Cycle', nature: 'modification', etatsAjoutes: ['En attente'], etatsRetires: [],
+    schema: [{ code: 'BROUILLON', label: 'Brouillon', depart: true }, { code: 'EN_ATTENTE', label: 'En attente', marque: 'ajout' }, { code: 'ANCIEN', label: 'Ancien', marque: 'suppression' }],
+    transitions: [{ id: 'attendre', label: 'Attendre', de: ['BROUILLON'], vers: 'EN_ATTENTE', deLibelles: ['Brouillon'], versLibelle: 'En attente', marque: 'ajout' }, { id: 'classer', label: 'Classer', de: ['BROUILLON'], vers: 'ANCIEN', deLibelles: ['Brouillon'], versLibelle: 'Ancien', marque: 'suppression' }],
+  };
+  const titres = (l: 'ensemble' | 'avant' | 'apres') => dessinDuCycleChange(w, l).noeuds.map((n) => n.titre).sort();
+  it('un cycle : tout ensemble, puis chaque moment sans ce qui n\'y est pas', () => {
+    expect(titres('ensemble')).toEqual(['Ancien', 'Brouillon', 'En attente']);
+    expect(titres('avant')).toEqual(['Ancien', 'Brouillon']);
+    expect(titres('apres')).toEqual(['Brouillon', 'En attente']);
+    expect(dessinDuCycleChange(w, 'avant').liens).toHaveLength(1);
+    expect(dessinDuCycleChange(w, 'apres').noeuds.every((n) => !n.marque)).toBe(true);
+  });
+  it('un sujet par cycle et par module', () => {
+    const e = (module: string, entite: string) => ({ module, moduleLabel: module.toUpperCase(), entite, label: entite, nature: 'modification', attributs: [], relations: [] });
+    expect(sujetsDesSchemas({ workflows: [w], entites: [e('a', 'X'), e('b', 'Y'), e('a', 'Z')] }).map((s) => s.libelle)).toEqual(['Cycle', 'Objets de A', 'Objets de B']);
+    expect(sujetsDesSchemas({ workflows: [], entites: [e('a', 'X')] }).map((s) => s.libelle)).toEqual(['Objets']);
+    expect(dessinDesObjetsChange([{ ...e('a', 'X'), nature: 'ajout' }], 'avant').noeuds).toEqual([]);
+  });
+});
+
+describe('choix', () => {
+  it('un recalcul retire le choix des seules lignes changées', () => {
+    expect(apresRecalcul({ 0: 'garder', 1: 'ecarter', 2: 'garder' }, [1])).toEqual({ 0: 'garder', 2: 'garder' });
+    expect(choisir({ 0: 'garder' }, [0, 2], 'ecarter')).toEqual({ 0: 'ecarter', 2: 'ecarter' });
+  });
+});
+
+describe('mots', () => {
+  it('un résumé parle d\'objet et de cycle de vie, sans toucher aux noms du projet', () => {
+    expect(enClair('Modification de l\'entité « Une entité » : ajoutée au workflow.')).toBe('Modification de l\'objet « Une entité » : ajoutée au cycle de vie.');
+    expect(nomDeLigne({ sensibles: [{ titre: 'Portée élargie' }] })).toBe('Portée élargie');
+  });
+  it('durées, coûts et réponse', () => {
+    expect([secondes(1240), secondes(61_000)]).toEqual(['1,2 s', '61 s']);
+    expect([dollars(0.1234), dollars(null)]).toEqual(['0,123 USD', null]);
+    expect(morceauxDeReponse('a **b** `c` <i>')).toEqual([{ sorte: 'texte', texte: 'a ' }, { sorte: 'gras', texte: 'b' }, { sorte: 'texte', texte: ' ' }, { sorte: 'code', texte: 'c' }, { sorte: 'texte', texte: ' <i>' }]);
+  });
+  it('la demande de refaire et la demande pour un agent se suffisent à elles-mêmes', () => {
+    expect(demandeDeRefaire({ id: 'p4', demande: 'Ajouter un motif', peremption: { texte: 'le projet a changé.' } })).toMatch(/p4.*« Ajouter un motif ».*le projet a changé\.$/);
+    const d = demandePourAgent({ projet: 'Congés', id: 'conges', libelle: 'l\'objet « Demande »', adresse: 'https://studio.exemple.test/p/conges/#/x' });
+    for (const x of ['Congés', 'conges', 'Demande', 'https://studio.exemple.test/p/conges/#/x']) expect(d).toContain(x);
+  });
+});
+
+it('la relecture range les changements par module, puis par élément', () => {
+  const c = (module: string, nom: string) => ({ groupe: { module, moduleLabel: module.toUpperCase(), element: { sorte: 'entite', module, nom }, elementLabel: nom } });
+  expect(groupesDeLaRelecture([c('a', 'X'), c('b', 'Y'), c('a', 'X'), c('a', 'Z'), {}]).map((m) => [m.label, m.elements.map((e) => [e.label, e.indices])])).toEqual([
+    ['A', [['X', [0, 2]], ['Z', [3]]]], ['B', [['Y', [1]]]], ['Autres changements', [['Autres changements', [4]]]],
+  ]);
+});
+
+it('l\'activité de l\'assistant garde l\'ordre et dit une réponse découpée', () => {
+  const e = chronologie({ statut: 'terminée', evenements: [{ t: 10, type: 'info', titre: 'Réponse trop longue, l\'assistant découpe sa proposition', texte: '' }] });
+  expect(e.map((x) => x.titre)).toEqual(['Réponse trop longue, l\'assistant découpe sa proposition']);
+});
+
+it('l\'exemple de saisie vient du projet ouvert, et se tait sans objet', () => {
+  expect(exempleDe({ modules: [] } as any)).toBeNull();
+  const x = exempleDe({ modules: [{ nom: 'a', entites: [{ nom: 'Pret', label: 'Prêt' }], roles: [], fonctionnalites: [] }] } as any)!;
+  expect(JSON.parse(x.operations).map((o: any) => o.entite)).toEqual(['Pret', 'Pret']);
+});
+
+it('l\'effet sur les données se résume en une phrase', () => {
+  const m = (plus: object) => ({ questions: [], automatiques: [], enAttente: 0, ...plus });
+  expect(resumeDeLEffet(m({}))).toBe('Aucun effet sur les données');
+  expect(resumeDeLEffet(m({ questions: [{ decision: { perte: true } }], automatiques: ['x'] }))).toBe('Tout est décidé, 1 changement automatique, 1 perte de données');
+});

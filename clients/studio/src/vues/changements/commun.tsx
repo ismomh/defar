@@ -9,7 +9,7 @@ import { Bouton, date, Marque, pluriel } from '../../atelier/base';
 import { ChampEtiquettes } from '../../atelier/champs';
 import { Fenetre, phraseDeLecture } from '../../atelier/saisie';
 import { creerMagasin, useMagasin } from '../../magasin';
-import { apresRecalcul, type Decisions } from '../../metier/revue';
+import { apresRecalcul, enClair, type Decisions } from '../../metier/revue';
 import { Une } from '../anomalies/index';
 
 /** Une page de décision montre l'état du moment : elle relit à l'ouverture et n'affiche rien avant la réponse. */
@@ -58,9 +58,9 @@ export function DetailChangements({ changements, pourquoi, premier }: { changeme
   const details = (d?: string[]) => d && d.length > 0 && <ul className="details-changement">{d.map((x) => <li key={x}>{x}</li>)}</ul>;
   return (
     <div className="detail-changement">
-      {premier && un && <p>{un.resume}</p>}
+      {premier && un && <p>{enClair(un.resume)}</p>}
       {details(un?.details)}
-      {autres.length > 0 && <ul className="lignes">{autres.map((c, i) => <li key={i}>{c.resume}{details(c.details)}</li>)}</ul>}
+      {autres.length > 0 && <ul className="lignes">{autres.map((c, i) => <li key={i}>{enClair(c.resume)}{details(c.details)}</li>)}</ul>}
       {!changements.length && <p className="aide">Aucun changement visible : cette ligne ne modifie rien.</p>}
       {pourquoi && <p><strong>Pourquoi.</strong> {pourquoi}</p>}
       {technique.length > 0 && <details className="technique"><summary>Détail technique</summary>{technique.map((t) => <p key={t}><code>{t}</code></p>)}</details>}

@@ -15,7 +15,7 @@ import { essayer } from '../../cadre/Cadre';
 import { aller, useRoute } from '../../cadre/route';
 import { Decision, SelonFiche } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
-import { choisir, demandeDeRefaire, nomDeLigne, phraseEffet, sansPoint, sorteDe, type Choix } from '../../metier/revue';
+import { choisir, demandeDeRefaire, enClair, nomDeLigne, phraseEffet, sansPoint, sorteDe, type Choix } from '../../metier/revue';
 import { Controle, DemanderRelecture, DetailChangements, oublierDecisions, poserDecisions, RelectureDemandee, useDecisions, useFermee, useFraiche, useRetardee } from './commun';
 import { Effet, useApercuChangement, type Source } from './Effet';
 import { Rejeu } from './Rejeu';
@@ -48,7 +48,7 @@ function Liens({ p, l }: { p: any; l: any }) {
 /** Ce qui a changé depuis que l'analyste a lu cette ligne. */
 const DepuisLaLecture = ({ p, l }: { p: any; l: any }) => (
   <>
-    {l.changee && <p className="depuis"><Marque ton="modifie">Changée depuis votre relecture</Marque> {l.changee.effet ? 'Même résumé, mais l\'endroit ou le contenu qu\'elle modifie a changé : relisez-la dans l\'effet.' : `Avant : ${l.changee.avant.join(' ; ') || 'aucun changement'}`}</p>}
+    {l.changee && <p className="depuis"><Marque ton="modifie">Changée depuis votre relecture</Marque> {l.changee.effet ? 'Même résumé, mais l\'endroit ou le contenu qu\'elle modifie a changé : relisez-la dans l\'effet.' : `Avant : ${enClair(l.changee.avant.join(' ; ')) || 'aucun changement'}`}</p>}
     {p.statut === 'en attente' && p.rejeu?.marques?.signalements?.includes(l.indice) && <p className="depuis"><Marque ton="modifie">Signalement changé depuis votre relecture</Marque></p>}
   </>
 );
@@ -95,7 +95,7 @@ function LigneFigee({ p, l }: { p: any; l: any }) {
       <Etiquettes l={l} />
       <h3>{sansPoint(titreLigne(l))} {ecrites && <Marque ton={ecrites.has(l.indice) ? 'ajoute' : 'neutre'}>{ecrites.has(l.indice) ? 'Écrite dans le projet' : 'Non retenue'}</Marque>}</h3>
       {echec && <p className="depuis"><Marque ton="retire">Ne s'applique plus</Marque> {echec.message}</p>}
-      {donne && <p className="depuis"><Marque ton="modifie">Donnerait maintenant</Marque> {donne.effet ? 'le même résumé, mais pas au même endroit ni sur le même contenu' : donne.apres.join(' ; ') || 'aucun changement'}</p>}
+      {donne && <p className="depuis"><Marque ton="modifie">Donnerait maintenant</Marque> {donne.effet ? 'le même résumé, mais pas au même endroit ni sur le même contenu' : enClair(donne.apres.join(' ; ')) || 'aucun changement'}</p>}
       <DepuisLaLecture p={p} l={l} />
       <DetailChangements changements={l.changements} pourquoi={l.pourquoi} />
     </article>

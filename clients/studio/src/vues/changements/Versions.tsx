@@ -11,6 +11,7 @@ import { ChampChoix } from '../../atelier/champs';
 import { confirmer } from '../../atelier/saisie';
 import { aller } from '../../cadre/route';
 import { Page } from '../../gabarits';
+import { enClair } from '../../metier/revue';
 
 export default function Versions() {
   const w = useWeb();
@@ -64,7 +65,7 @@ function UneVersion({ v, liste, w, brouillon, empreinte }: { v: any; liste: any[
       {exportee && <p role="status"><strong>Fichier « {exportee} » préparé.</strong> <span className="aide">Il contient le modèle, ses fichiers joints et les modules utilisés. Ni brouillon, ni conversation.</span></p>}
       <h3>Différences</h3>
       {autre ? <ChampChoix label="Par rapport à" valeur={autre.valeur} options={options} changer={setAvec} /> : <p className="aide">C'est la seule version : rien à comparer pour l'instant.</p>}
-      {autre && <div aria-live="polite">{error ? <p className="est-faute">La comparaison n'a pas abouti : {(error as Error).message}</p> : !changements ? <p className="aide">Comparaison…</p> : changements.length ? <ul className="lignes">{changements.map((c, i) => <li key={i}>{c.resume}</li>)}</ul> : <p className="aide">Aucune différence.</p>}</div>}
+      {autre && <div aria-live="polite">{error ? <p className="est-faute">La comparaison n'a pas abouti : {(error as Error).message}</p> : !changements ? <p className="aide">Comparaison…</p> : changements.length ? <ul className="lignes">{changements.map((c, i) => <li key={i}>{enClair(c.resume)}</li>)}</ul> : <p className="aide">Aucune différence.</p>}</div>}
     </section>
   );
 }
