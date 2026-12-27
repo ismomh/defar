@@ -2188,6 +2188,32 @@ const OPERATIONS = {
       }
     }
   },
+  supprimerEtat(espace, { module, fonctionnalite, code }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const { nom } = etatsDe(espace, module, w);
+    const d = domaine(espace, module);
+    if (!codesEnum(d.enums[nom]).includes(code)) echec(`« ${code} » n'est pas un état du cycle de vie (liste « ${nom} »)`, 'etat-inconnu');
+    if (w.initial === code) echec('chaque fiche commence à cet état : choisissez d\'abord un autre départ (modifierCycle, initial)', 'etat-de-depart');
+    // Une transition qui y arrive, ou qui n'en partait que de lui, n'a plus de sens ; une autre perd ce seul départ.
+    w.transitions = (w.transitions ?? []).flatMap((t) => {
+      const departs = [t.from ?? []].flat();
+      if (t.to === code) return [];
+      if (!departs.includes(code)) return [t];
+      const reste = departs.filter((x) => x !== code);
+      return reste.length ? [{ ...t, from: reste.length === 1 ? reste[0] : reste }] : [];
+    });
+    for (const liste of ['final', 'editableStates']) {
+      if (!w[liste]?.includes(code)) continue;
+      w[liste] = w[liste].filter((c) => c !== code);
+      if (!w[liste].length) delete w[liste];
+    }
+    if (Array.isArray(d.enums[nom])) d.enums[nom] = d.enums[nom].filter((c) => c !== code);
+    else d.enums[nom].values = d.enums[nom].values.filter((v) => v.code !== code);
+  },
+  supprimerCycle(espace, { module, fonctionnalite }) {
+    // L'attribut d'état et ses valeurs restent : les données et les écrans qui les montrent n'en dépendent pas.
+    espace.fichiers.delete(workflowDe(espace, module, fonctionnalite)[0]);
+  },
   supprimerTransition(espace, { module, fonctionnalite, transition }) {
     const [, w] = workflowDe(espace, module, fonctionnalite);
     transitionDe(w, transition, fonctionnalite);

@@ -17,7 +17,7 @@ for (const largeur of [1360, 390]) test(`parcours 2 : un champ obligatoire, mont
   await menu('Objets gérés');
   if (largeur < 720) await clic(page.getByRole('link', { name: /^Réservation/ }).last());
   else await clic(page.locator('.react-flow__node', { has: page.locator('.bloc-titre', { hasText: /^Réservation$/ }) }));
-  await clic(page.getByRole('button', { name: 'Ajouter un attribut', exact: true }).first());
+  await clic(page.locator('#partie-attributs').getByRole('button', { name: 'Ajouter un attribut', exact: true }));
   await page.getByRole('textbox', { name: /Nom de l'attribut/ }).fill(nom);
   await clic(page.locator('label.case', { hasText: /^Obligatoire/ }).first());
   await clic(page.getByRole('button', { name: 'Ajouter', exact: true }));

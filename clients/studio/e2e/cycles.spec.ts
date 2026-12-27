@@ -36,7 +36,7 @@ test('par le schéma : ajouter un état, tirer une transition, régler qui et qu
   // « Quand » se règle dans le panneau, à côté du dessin.
   await choisir(page, panneau, 'Condition', /soum/i);
   await expect.poll(async () => (await studio.api(FICHE)).definition.transitions.find((t: any) => t.id === 'mettre-en-attente')).toMatchObject({ from: 'SOUMISE', to: 'EN_ATTENTE_DE_BUDGET', roles: ['directeur'], when: { rule: 'soumissible' } });
-  // Un lien lâché dans le vide : un état, puis la transition qui y mène.
+  // Un lien lâché dans le vide : un état et la transition qui y mène, d'un seul formulaire.
   await panneau.getByRole('button', { name: 'Fermer le panneau' }).click();
   await page.waitForTimeout(400);
   const c = await bloc('En attente de budget').locator('.react-flow__handle.source').boundingBox();
@@ -45,12 +45,44 @@ test('par le schéma : ajouter un état, tirer une transition, régler qui et qu
   await page.mouse.down();
   await page.mouse.move(toile!.x + toile!.width - 90, toile!.y + 120, { steps: 12 });
   await page.mouse.up();
-  await page.getByRole('dialog').getByRole('textbox', { name: /Nom de l'état/ }).fill('Abandonnée');
-  await page.getByRole('dialog').getByRole('button', { name: 'Ajouter l\'état' }).click();
-  await expect(relier).toContainText('De En attente de budget à Abandonnée');
-  await relier.getByRole('textbox', { name: /Nom du bouton/ }).fill('Abandonner');
-  await relier.getByRole('button', { name: 'Ajouter la transition' }).click();
-  await expect(panneau.getByRole('heading', { name: 'Abandonner' })).toBeVisible();
+  const suivant = page.getByRole('dialog', { name: 'Après « En attente de budget »' });
+  await suivant.getByRole('textbox', { name: /Nom de l'état/ }).fill('Abandonnée');
+  await suivant.getByRole('textbox', { name: /Bouton qui y mène/ }).fill('Abandonner');
+  await suivant.getByRole('button', { name: 'Ajouter et relier' }).click();
+  await expect(panneau.getByRole('heading', { name: 'Abandonnée' })).toBeVisible();
+  await expect(panneau.getByRole('link', { name: 'Abandonner' })).toBeVisible();
+});
+
+test('une liste se referme sur un choix, même quand l\'affichage tarde', async ({ page, studio }) => {
+  await studio.ouvrir(page, CYCLE);
+  await page.getByRole('radio', { name: 'Liste' }).click();
+  await page.getByRole('button', { name: 'Ajouter une transition', exact: true }).click();
+  const d = page.getByRole('dialog');
+  // Un poste lent : le choix met plus d'une demi-seconde à s'afficher.
+  await page.evaluate(() => { for (const t of ['pointerup', 'click']) addEventListener(t, (e) => { if ((e.target as Element).closest('[role="option"]')) { const fin = performance.now() + 700; while (performance.now() < fin); } }, true); });
+  await d.getByRole('combobox', { name: /Ajouter un rôle/ }).click();
+  await page.getByRole('option', { name: 'Directeur' }).click();
+  await expect(d.getByRole('row', { name: 'Directeur' })).toBeVisible();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+});
+
+test('le bouton d\'un formulaire ne bouge pas quand on quitte l\'ajout d\'un rôle', async ({ page, studio }) => {
+  await studio.ouvrir(page, CYCLE);
+  await page.getByRole('radio', { name: 'Liste' }).click();
+  await page.getByRole('button', { name: 'Ajouter une transition', exact: true }).click();
+  const d = page.getByRole('dialog');
+  // La liste ouverte cache le reste aux lecteurs d'écran : on désigne par le document.
+  const [ajout, bouton, nom] = [page.locator('.etiquettes-ajout input'), page.locator('.formulaire button[type="submit"]'), page.locator('.formulaire input').first()];
+  // Selon la police du poste, l'étiquette et le champ tiennent ou non sur une ligne : toutes les largeurs sont essayées.
+  await ajout.click();
+  await page.getByRole('option', { name: 'Directeur' }).click();
+  for (const largeur of [240, 270, 300, 330, 360]) {
+    await d.locator('.etiquettes').evaluate((e, l) => { (e as HTMLElement).style.width = `${l}px`; }, largeur);
+    await ajout.focus();
+    const avant = await bouton.boundingBox();
+    await nom.focus();
+    expect(await bouton.boundingBox(), `${largeur} px`).toEqual(avant);
+  }
 });
 
 test('par la liste : état et transition réglés, supprimés, cycle modifié', async ({ page, studio }) => {

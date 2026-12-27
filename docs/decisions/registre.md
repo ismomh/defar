@@ -486,6 +486,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** table de parité entièrement verte, un test par ligne ; cinq parcours sans clic de plus qu'aujourd'hui ; cibles de la section 7.4.
 
+### DA-41 — Agir depuis les schémas, et supprimer un état ou un cycle de vie
+- **Statut :** **validée par Ismaël le 27 déc. 2026** (« Tout, suppressions comprises »), sur la maquette [UX-G](../design/maquettes/UX-G/README.md) ; réalisée le même jour.
+- **Contexte :** dans les schémas des objets et des cycles, on créait et reliait, mais le reste passait par le panneau, et un état ou un cycle ne se supprimait nulle part.
+- **Options :** (a) les gestes seuls ; (b) les gestes et les deux suppressions ; (c) ne rien changer.
+- **Recommandation et raison :** (b) : la mise à jour d'une application en service sait déjà demander quoi faire des enregistrements d'un état ou d'un cycle retiré (`etat-retire`, `cycle-retire`).
+- **Conséquences :** deux opérations typées de plus, `supprimerEtat` et `supprimerCycle`, avec confirmation dans le studio et signalement à la revue ; l'état de départ ne se supprime pas. Ni le métamodèle, ni les droits, ni les applications ne changent.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/edition-liste-fermee.test.js`, `clients/studio/e2e/gestes.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

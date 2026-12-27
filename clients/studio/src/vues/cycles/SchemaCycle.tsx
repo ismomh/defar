@@ -1,6 +1,6 @@
 // Schéma d'un cycle de vie (docs/refonte-studio-defar.md, sections 5.2 à 5.5) : ses états, ses transitions. Tirer un lien
 // crée une transition, double-cliquer pose un état ; tout se fait aussi par la fiche.
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useFiche } from '../../api/requetes';
 import type { Element, Fiche } from '../../api/types';
 import { Bouton, MenuActions } from '../../atelier/base';
@@ -13,7 +13,8 @@ import { ACCORD, DEMANDE, dessinDuCircuit, dessinDuCycle, elementCycle, elementD
 import { cleTransition, NON_VERIFIEE } from '../../metier/scenarios';
 import { Schema } from '../../schema';
 import { useNonVerifiees } from '../scenarios/commun';
-import { fenetre } from './commun';
+import { fenetre, fermerFenetre } from './commun';
+import { supprimerCycle, useGestesDuCycle } from './Gestes';
 
 /** Actions d'un cycle, les mêmes au-dessus du schéma et sur la fiche. */
 export function useActionsDuCycle() {
@@ -23,8 +24,10 @@ export function useActionsDuCycle() {
     ...(fermee ? [] : [
       { libelle: 'Ajouter une transition', icone: 'cycles' as const, faire: () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f) }) },
       { libelle: 'Créer un circuit d\'approbation', icone: 'coche' as const, faire: () => fenetre.poser({ sorte: 'circuit', cycle: elementCycle(f) }) },
+      { libelle: 'Nouveau cycle de vie…', icone: 'cycles' as const, faire: () => fenetre.poser({ sorte: 'cycle', module: f.module! }) },
     ]),
     ...assistant(elementCycle(f), f.label!),
+    ...(fermee ? [] : [{ libelle: 'Supprimer ce cycle…', icone: 'corbeille' as const, danger: true, faire: () => supprimerCycle(f) }]),
   ];
 }
 
@@ -33,13 +36,15 @@ export function DessinDuCycle({ f, panneau }: { f: Fiche; panneau: Element | nul
   const cycle = elementCycle(f);
   const jamais = useNonVerifiees();
   const { noeuds, liens } = useMemo(() => { const d = dessinDuCycle(f); return { noeuds: d.noeuds, liens: d.liens.map((l) => (jamais?.has(cleTransition(elementDuCycle(f, 'transition', l.id.slice(0, l.id.lastIndexOf('|'))))) ? { ...l, note: NON_VERIFIEE, phrase: `${l.phrase}. Aucun scénario ne la franchit` } : l)) }; }, [f, jamais]);
+  const { gestes, carte } = useGestesDuCycle(f);
+  useEffect(() => fermerFenetre, []);
   const actif = panneau?.sorte === 'etat' ? panneau.nom! : panneau?.sorte === 'transition' ? `transition:${panneau.nom}` : null;
   return (
     <Schema nom={f.label!} cle={`cycle:${f.module}/${f.fonctionnalite}/${f.nom}`} noeuds={noeuds} liens={liens} actif={actif}
       ouvrirNoeud={(code) => ouvrirPanneau(elementDuCycle(f, 'etat', code))}
       ouvrirLien={(id) => ouvrirPanneau(elementDuCycle(f, 'transition', id.slice(0, id.lastIndexOf('|'))))}
-      relier={fermee ? undefined : (de, vers) => fenetre.poser({ sorte: 'transition', cycle, de, vers })}
-      poser={fermee ? undefined : (depuis) => fenetre.poser({ sorte: 'etat', cycle, ...(depuis ? { depuis } : {}) })}
+      relier={fermee ? undefined : (de, vers) => fenetre.poser({ sorte: 'transition', cycle, de, vers, carte: vers })}
+      poser={fermee ? undefined : (depuis) => fenetre.poser({ sorte: 'suivant', cycle, ...(depuis ? { depuis } : {}), carte: true })} gestes={gestes} carte={carte}
       legende={<><span>Double trait : état final</span>{liens.some((l) => l.pointille) && <span>Pointillé : fait par le système</span>}{liens.some((l) => l.note) && <span>Non vérifiée : aucun scénario ne la franchit</span>}</>} />
   );
 }

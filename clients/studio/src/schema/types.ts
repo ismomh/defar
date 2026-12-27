@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { Action } from '../atelier/base';
 
 export type MarqueSchema = 'ajoute' | 'modifie' | 'retire';
 /** Mot qui accompagne toujours la couleur d'une marque. */
@@ -16,6 +17,8 @@ export interface NoeudSchema {
   lignes?: LigneNoeud[];
   /** Toutes ses lignes, montrées quand il est choisi, sans déplacer les autres blocs. */
   toutes?: LigneNoeud[];
+  /** Place gardée sous ses lignes pour en écrire une. */
+  saisie?: boolean;
   /** Voisin d'un autre module : montré pour situer. */
   estompe?: boolean;
   marque?: MarqueSchema;
@@ -46,6 +49,38 @@ export interface LienSchema {
   alerte?: boolean;
 }
 
+/** Un geste sur un bloc, un lien ou le fond : le même au clic droit, dans la barre au-dessus du bloc et au clavier. */
+export interface GesteSchema extends Action {
+  /** Montré dans la barre : son nom court, ou `icone` pour l'icône seule. */
+  barre?: string;
+  /** Fait par le schéma lui-même : écrire le nom ou une ligne dans le bloc. */
+  surPlace?: 'nom' | 'ligne';
+}
+/** Cible d'un geste : un bloc, un lien, ou le fond du schéma. */
+export type CibleGeste = { sorte: 'bloc' | 'lien'; id: string } | null;
+/** Tout ce qu'on peut faire depuis le dessin (docs/design/maquettes/UX-G). Chaque geste existe aussi dans la liste. */
+export interface GestesSchema {
+  de: (cible: CibleGeste) => (GesteSchema | null | false | undefined)[];
+  /** Nom écrit sur place ; ce qu'on lit d'abord dans le champ est le titre du bloc. */
+  renommer: (id: string, nom: string) => Promise<unknown>;
+  /** Clic sur le « + » d'un bloc : ajouter ce qui vient après, déjà relié. */
+  suivant: { libelle: string; faire: (id: string) => void };
+  /** Ligne écrite dans le bloc choisi (un attribut). Rend vrai quand elle est écrite. */
+  ligne?: { libelle: string; types: string[]; ajouter: (id: string, nom: string, type: number) => Promise<boolean> };
+  /** Tirer un bout d'un lien vers un autre bloc. `arrivee` : ce bout seulement. */
+  rebrancher: { bouts: 'deux' | 'arrivee'; faire: (lien: string, bout: 'depart' | 'arrivee', vers: string) => void };
+  /** Gestes rappelés par « ? » : [ce qu'on fait, ce qui se passe]. */
+  rappel: [string, string][];
+}
+/** Petit formulaire posé dans le dessin, près de ce qu'il complète. */
+export interface CarteSchema {
+  titre: string;
+  contenu: ReactNode;
+  fermer: () => void;
+  /** Bloc ou lien près duquel il s'ouvre ; sans lui, là où l'on a cliqué. */
+  pres?: string;
+}
+
 export interface PropsSchema {
   /** Nom du schéma, dit aux lecteurs d'écran et donné au fichier exporté. */
   nom: string;
@@ -62,6 +97,9 @@ export interface PropsSchema {
   relier?: (source: string, cible: string) => void;
   /** Lien lâché dans le vide, ou double-clic dans le vide (`source` null). */
   poser?: (source: string | null) => void;
+  /** Gestes sur les blocs et les liens ; sans eux, on choisit et on lit. */
+  gestes?: GestesSchema;
+  carte?: CarteSchema | null;
   /** Nom du bouton « + » du schéma ; sans lui, la page a déjà le sien. */
   ajouter?: string;
   legende?: ReactNode;

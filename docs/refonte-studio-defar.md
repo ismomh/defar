@@ -203,7 +203,15 @@ Ce sont les quatre formes du métamodèle (`manyToOne`, `manyToMany`, `oneToMany
 
 ### 5.5 Ce que le schéma n'invente pas
 
-Un geste n'existe que si une opération typée le porte. À la lecture du code, **il manque** : supprimer un état ou un cycle de vie, réordonner les transitions. Le schéma ne montre donc pas ces gestes. Supprimer un état retire un code déjà présent dans des données : cela demande sa propre conception (`docs/conception-edition-directe.md`, section 18), hors de cette refonte.
+Un geste n'existe que si une opération typée le porte. **Il manque** : réordonner les transitions. Supprimer un état ou un cycle de vie manquait aussi : Ismaël a retenu les deux opérations le 27 décembre 2026, avec les gestes du schéma (DA-41).
+
+### 5.6 Gestes du schéma (maquette UX-G, DA-41)
+
+Sur les objets et les cycles de vie, le dessin permet d'agir : « + » d'un bloc (état suivant, objet lié), nom et attribut écrits dans le bloc, barre au-dessus de ce qui est choisi, clic droit, touches (`A`, `L`, `F2`, `Suppr`), trait rebranché, état inséré dans une transition, bloc posé où l'on double-clique. Le rappel est sous « Gestes du schéma ».
+
+- Une vue décrit ses gestes par `GestesSchema` et ses petits formulaires par `CarteSchema` (`schema/types.ts`) ; `Canevas.tsx` et `Gestes.tsx` font le reste. Un geste nouveau se déclare une fois : la barre, le clic droit et la touche le reprennent.
+- Chaque geste reste possible depuis la liste. Sur téléphone et en lecture seule, on choisit et on lit.
+- Le panneau s'ouvre 260 ms après le clic : ouvert plus tôt, il décalerait le bloc sous le second clic d'un double-clic.
 
 ## 6. Écran par écran
 

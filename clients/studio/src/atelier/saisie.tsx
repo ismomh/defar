@@ -7,7 +7,7 @@ import { adresseDe } from '../../../../src/studio/adresses.js';
 import { lectureDe, useWeb } from '../api/etat';
 import { useConversation } from '../api/requetes';
 import { defaire, figer, Refus, saisir, saisirABlanc, statut, type AFaire, type Reponse } from '../api/saisies';
-import type { Element, Operation, ProjetWeb } from '../api/types';
+import type { Anomalie, Element, Operation, ProjetWeb } from '../api/types';
 import { aller, noterEnCours } from '../cadre/route';
 import { creerMagasin, useMagasin } from '../magasin';
 import { Bouton, BoutonIcone, Ligne, pluriel } from './base';
@@ -190,6 +190,8 @@ export interface AConfirmer {
   op?: AFaire;
   cible?: Element;
   sansUtilise?: boolean;
+  /** La note dit déjà ce qui change : pas de résumé des opérations. */
+  sansResumes?: boolean;
   /** Geste sans opération (abandonner un brouillon…). */
   faire?: () => Promise<unknown> | unknown;
   /** Où aller une fois le geste fait. */
@@ -213,6 +215,14 @@ export async function confirmer(geste: AConfirmer) {
   ouverte.poser((o) => (o?.figee === figee ? { ...o!, bilan, refus, prete: true } : o));
 }
 
+const LIEUX: Record<string, string> = { scenario: 'scénario', ecran: 'écran', regle: 'règle', document: 'document', entite: 'objet', cycle: 'cycle' };
+/** Où sont les références à corriger : « (2 scénarios, 1 écran) ». */
+function ou(fautes: Anomalie[]): string {
+  const vus = new Map<string, Set<string>>();
+  for (const a of fautes) { const s = a.element?.sorte; if (s && LIEUX[s]) vus.set(s, (vus.get(s) ?? new Set()).add(adresseDe(a.element!) ?? '')); }
+  return vus.size ? ` (${[...vus].map(([s, e]) => pluriel(e.size, LIEUX[s]!)).join(', ')})` : '';
+}
+
 /** Fenêtre de confirmation, posée une fois dans le cadre. */
 export function Confirmation() {
   const o = useMagasin(ouverte);
@@ -230,12 +240,13 @@ export function Confirmation() {
     } catch (e) { ouverte.poser({ ...o, refus: (e as Error).message }); } finally { setOccupe(false); }
   };
   const b = o.bilan;
-  const erreurs = (b?.introduites ?? []).filter((a) => a.gravite === 'erreur').length;
+  const fautes = (b?.introduites ?? []).filter((a) => a.gravite === 'erreur');
+  const erreurs = fautes.length;
   const consequences = [
     b?.utilisePar && !o.sansUtilise && b.utilisePar.texte,
-    erreurs > 0 && `${pluriel(erreurs, 'référence restera', 'références resteront')} à corriger : ${erreurs > 1 ? 'elles deviendront des anomalies' : 'elle deviendra une anomalie'} du brouillon`,
+    erreurs > 0 && `${pluriel(erreurs, 'référence restera', 'références resteront')} à corriger${ou(fautes)} : ${erreurs > 1 ? 'elles deviendront des anomalies' : 'elle deviendra une anomalie'} du brouillon`,
     b?.horsSurfaces && `${b.horsSurfaces.texte}.`,
-    ...(b?.resumes ?? []).slice(0, 4),
+    ...(o.sansResumes ? [] : b?.resumes ?? []).slice(0, 4),
   ].filter(Boolean) as string[];
   return (
     <ModalOverlay isOpen onOpenChange={(v) => { if (!v) fermer(); }} className="voile" isDismissable>
@@ -244,7 +255,7 @@ export function Confirmation() {
         {o.note && <div>{o.note}</div>}
         {o.refus ? <p className="formulaire-refus est-faute" role="alert">{o.refus}</p>
           : !o.prete ? <p className="aide" role="status">Calcul de ce qui serait touché…</p>
-            : consequences.length ? <ul className="consequences">{consequences.map((t) => <li key={t}>{t}</li>)}</ul> : o.figee && <p className="aide">Rien d'autre ne change.</p>}
+            : consequences.length ? <ul className="consequences">{consequences.map((t) => <li key={t}>{t}</li>)}</ul> : o.figee && !o.sansResumes && <p className="aide">Rien d'autre ne change.</p>}
         <div className="gestes est-fin">
           <Bouton autoFocus onPress={fermer}>Annuler</Bouton>
           {!(o.refus && o.figee && !b) && <Bouton variante={o.danger === false ? 'principal' : 'danger'} onPress={() => void valider()} isDisabled={!o.prete} isPending={occupe}>{o.verbe ?? 'Supprimer'}</Bouton>}

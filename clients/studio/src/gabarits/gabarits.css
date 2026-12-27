@@ -643,3 +643,6 @@
   .papier :is(tr, li, .papier-etats, .papier-schema) { break-inside: avoid; }
   .papier-tableau { overflow: visible; }
 }
+
+/* Module sans objet : une seule question, au milieu de la place du schéma. */
+.amorce { display: grid; gap: var(--space-3); max-width: 420px; margin: 12vh auto 0; }

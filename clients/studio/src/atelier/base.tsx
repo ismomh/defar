@@ -39,22 +39,30 @@ export const LienBouton = ({ href, children, variante = 'simple', icone }: { hre
   <Link href={href} className={`bouton est-${variante}`}>{icone && <Icone nom={icone} taille={16} />}<span>{children}</span></Link>
 );
 
-export interface Action { libelle: string; icone?: NomIcone; danger?: boolean; faire?: () => void; href?: string; empeche?: string | null }
+export interface Action { libelle: string; icone?: NomIcone; danger?: boolean; faire?: () => void; href?: string; empeche?: string | null; /** Touche qui fait la même chose, montrée au bout de la ligne. */ touche?: string }
+type Actions = (Action | null | false | undefined)[];
+/** Les lignes d'un menu de gestes, dans un bouton « Actions » ou au clic droit. */
+export function LignesDActions({ sujet, actions, fermer }: { sujet: string; actions: Actions; fermer?: () => void }) {
+  const liste = actions.filter(Boolean) as Action[];
+  return (
+    <Menu className="menu-actions" aria-label={`Actions sur « ${sujet} »`} disabledKeys={liste.filter((a) => a.empeche).map((a) => a.libelle)} onClose={fermer} autoFocus={fermer ? 'first' : undefined}>
+      {liste.map((a) => (
+        <MenuItem key={a.libelle} id={a.libelle} textValue={a.libelle} href={a.href} onAction={a.faire} className={`menu-actions-geste${a.danger ? ' est-danger' : ''}`}>
+          {a.icone && <Icone nom={a.icone} taille={16} />}<span>{a.libelle}{a.empeche && <small>{a.empeche}</small>}</span>{a.touche && <kbd aria-hidden="true">{a.touche}</kbd>}
+        </MenuItem>
+      ))}
+    </Menu>
+  );
+}
 /** Menu « Actions » d'une fiche, d'une ligne ou d'un panneau : le même partout, nommé d'après son sujet. */
-export function MenuActions({ sujet, actions, compact }: { sujet: string; actions: (Action | null | false | undefined)[]; compact?: boolean }) {
+export function MenuActions({ sujet, actions, compact }: { sujet: string; actions: Actions; compact?: boolean }) {
   const liste = actions.filter(Boolean) as Action[];
   if (!liste.length) return null;
   return (
     <MenuTrigger>
       <Button className={compact ? 'bouton-icone' : 'bouton est-simple'} aria-label={`Actions sur « ${sujet} »`}><Icone nom="actions" taille={compact ? 18 : 16} />{!compact && <span>Actions</span>}</Button>
       <Popover className="surface-flottante" placement="bottom end">
-        <Menu className="menu-actions" aria-label={`Actions sur « ${sujet} »`} disabledKeys={liste.filter((a) => a.empeche).map((a) => a.libelle)}>
-          {liste.map((a) => (
-            <MenuItem key={a.libelle} id={a.libelle} textValue={a.libelle} href={a.href} onAction={a.faire} className={`menu-actions-geste${a.danger ? ' est-danger' : ''}`}>
-              {a.icone && <Icone nom={a.icone} taille={16} />}<span>{a.libelle}{a.empeche && <small>{a.empeche}</small>}</span>
-            </MenuItem>
-          ))}
-        </Menu>
+        <LignesDActions sujet={sujet} actions={liste} />
       </Popover>
     </MenuTrigger>
   );

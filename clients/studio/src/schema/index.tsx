@@ -5,7 +5,7 @@ import type { PropsSchema } from './types';
 
 const Canevas = lazy(() => import('./Canevas'));
 export const Schema = (p: PropsSchema) => <Suspense fallback={<div className="schema-attente" style={{ height: p.hauteur }}><Silhouette annonce="Dessin du schéma…" lignes={3} /></div>}><Canevas {...p} /></Suspense>;
-export type { LienSchema, NoeudSchema, PropsSchema } from './types';
+export type { CarteSchema, GestesSchema, LienSchema, NoeudSchema, PropsSchema } from './types';
 
 /** « Schéma | Liste », retenu par personne et par sorte de page dans son navigateur. `surChoix` : la page change aussi d'adresse. */
 export function useVueSchema(cle: string, defaut: 'schema' | 'liste' = 'schema', { demandee = false, surChoix }: { demandee?: boolean; surChoix?: (v: 'schema' | 'liste') => void } = {}) {

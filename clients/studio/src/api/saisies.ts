@@ -3,6 +3,7 @@
 // que la précédente a rendue. L'état de la dernière se lit au même endroit partout (atelier/EtatSaisie.tsx).
 import { adresseDe } from '../../../../src/studio/adresses.js';
 import { creerMagasin } from '../magasin';
+import { enClair } from '../metier/revue';
 import { appeler, ErreurApi } from './client';
 import { lireContexte, message, web } from './etat';
 import { clientRequetes, CLES, ficheConnue, perimer, rangerFiche, relireModules, requeteFiche } from './requetes';
@@ -179,7 +180,7 @@ export function defaire(sens: 'annuler' | 'refaire'): Promise<boolean> {
     if (!geste) { statut.poser({ etat: 'info', texte: sens === 'annuler' ? 'Aucune saisie directe à annuler dans ce brouillon.' : 'Aucune saisie à refaire.' }); return false; }
     try {
       const r: Reponse = await ecrire(`/api/saisies/${sens}`, { numero: geste.numero, brouillon: pile.brouillon });
-      statut.poser({ etat: 'info', texte: `${sens === 'annuler' ? 'Annulé' : 'Refait'} : ${(geste.libelle ?? r.libelle ?? '').replace(/\.$/, '')}.`, annulable: sens === 'refaire' });
+      statut.poser({ etat: 'info', texte: `${sens === 'annuler' ? 'Annulé' : 'Refait'} : ${enClair(String(geste.resume ?? '').split(' ; ')[0]!).replace(/\.$/, '')}.`, annulable: sens === 'refaire' });
       await ranger(r, null);
       return true;
     } catch (e) {
