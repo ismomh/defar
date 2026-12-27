@@ -298,6 +298,26 @@ export async function champsRemplis(octets) {
 }
 
 /**
+ * Ce que l'inventaire ne dit pas et qui sert à lire un formulaire à l'écran : le cadre de chaque page
+ * ([x, y, largeur, hauteur], dans le repère des `rect` de l'inventaire), l'intitulé que l'auteur du PDF a donné à un
+ * champ (son infobulle) et les champs qu'il a rendus obligatoires.
+ */
+export async function planDuFormulaire(octets) {
+  const { L } = await charger();
+  const doc = await L.PDFDocument.load(copie(octets), { ignoreEncryption: true, updateMetadata: false });
+  const cadres = doc.getPages().map((p) => { const r = p.getMediaBox(); return [r.x, r.y, r.width, r.height].map(arrondi); });
+  const intitules = {};
+  const obligatoires = [];
+  for (const champ of doc.getForm().getFields()) {
+    const tu = champ.acroField.dict.lookup(L.PDFName.of('TU'));
+    const texte = tu instanceof L.PDFString || tu instanceof L.PDFHexString ? tu.decodeText().trim() : '';
+    if (texte) intitules[champ.getName()] = texte;
+    if (champ.isRequired()) obligatoires.push(champ.getName());
+  }
+  return { cadres, intitules, obligatoires };
+}
+
+/**
  * Crée un gabarit fictif (tests, projet d'épreuve, vecteurs : scripts/gabarits-d-essai.mjs). description : { titre,
  * pages: [{ lignes: [{ libelle, champ | champs: { name, type, options?, multiline?, maxLength?, largeur?, hauteur?, x? } }] }] } ; champs met
  * plusieurs champs côte à côte sur une ligne (x : place de chacun), pour les lignes répétées ;

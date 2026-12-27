@@ -110,7 +110,7 @@ test('le studio et mon agent : le connecter, lui passer une demande, relire sa p
     for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
     await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
     const fiche = `${origin}/p/${id}/#/modele/objets/reservations/Salle`;
-    const actions = async () => { await page.goto('about:blank'); await page.goto(fiche); await page.getByRole('button', { name: /^Actions/ }).first().click(); };
+    const actions = async () => { await page.goto('about:blank'); await page.goto(fiche); await page.getByRole('button', { name: 'Actions sur « Salle »' }).click(); };
     await actions();
     assert.equal(await page.getByRole('menuitem', { name: 'Connecter mon agent…' }).getAttribute('href'), '/agents');
 

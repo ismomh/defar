@@ -24,6 +24,7 @@ import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement }
 import { changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
+import { dossierDeLApplication } from './dossier.js';
 import { vueMiseAJour } from './mise-a-jour.js';
 import { deciderAVenir, deposerRepetition, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
 import { ErreurDecision } from '../mise-a-jour/decisions.js';
@@ -47,6 +48,7 @@ import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, index
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
 import { avecCorrections } from './corrections.js';
+import { lireLExistant, preparerObjet } from './depuis-existant.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { etapesDesGestes, fonctionnaliteDesGestes, noterLesGestes } from './gestes-essai.js';
@@ -754,6 +756,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
   }
 
+  /** Objet repris d'un tableau ou d'un formulaire PDF (src/studio/depuis-existant.js) : lu puis préparé, rien n'est écrit. */
+  async function depuisLExistant(faire) {
+    try { return await faire(session.actualiser(), { catalogue, dossierProjet: session.dossier }); } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
   /**
    * « Demander une revue » d'une proposition en attente : une page HTML autonome, en lecture seule (revue.js),
    * enregistrée sous <projet>/.defar/revues/<proposition>-<horodatage>.html ; la proposition est notée « en
@@ -832,6 +842,16 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   async function relectureCourante() {
     const { fiche, projet, copie } = espacesDuBrouillon();
     return relectureDuBrouillon(session.dossier, { fiche, projet, copie, catalogue });
+  }
+
+  /** GET /api/dossier?etat=projet|brouillon : le dossier à faire valider, lu dans la version publiée ou dans le travail en cours. */
+  async function dossierCourant(req) {
+    const etat = new URL(req.url, 'http://127.0.0.1').searchParams.get('etat') ?? 'projet';
+    if (!['brouillon', 'projet'].includes(etat)) throw new ErreurHttp(400, 'état attendu : « brouillon » ou « projet »');
+    const ouvert = Boolean(session.brouillon());
+    if (etat === 'brouillon' && !ouvert) throw new ErreurHttp(409, 'aucun brouillon ouvert');
+    const espace = etat === 'projet' && ouvert ? ouvrirEspace(session.dossier, { catalogue, tolerant: true }) : session.actualiser();
+    return { etat, brouillon: ouvert, ...dossierDeLApplication(espace, { modele: await modeleResolu(espace, catalogue) }) };
   }
 
   // ---- Mise à jour d'une application en service (docs/conception-mise-a-jour.md, M12)
@@ -1428,6 +1448,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const corps = await lireCorps(req);
       return laCopie((espace) => preparerCopie(espace, corps));
     }
+    if (methode === 'POST' && chemin === '/api/objets/lire') {
+      const corps = await lireCorps(req);
+      return depuisLExistant((espace, o) => lireLExistant(espace, corps, o));
+    }
+    if (methode === 'POST' && chemin === '/api/objets/preparer') {
+      const corps = await lireCorps(req);
+      return depuisLExistant((espace, o) => preparerObjet(espace, corps, o));
+    }
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
     if (methode === 'GET' && chemin === '/api/reprises/essai') return essaiDeReprise(req);
@@ -1470,6 +1498,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       };
     }
     if (methode === 'GET' && chemin === '/api/brouillon/relecture') return relectureCourante();
+    if (methode === 'GET' && chemin === '/api/dossier') return dossierCourant(req);
     // ---- Mise à jour de l'application en service
     if (methode === 'GET' && chemin === '/api/mise-a-jour') return miseAJourCourante(req);
     if (methode === 'POST' && chemin === '/api/mise-a-jour/decider') return deciderLaMiseAJour(await lireCorps(req));

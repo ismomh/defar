@@ -49,6 +49,8 @@ const octets = (x) => (x instanceof Uint8Array ? Buffer.from(x.buffer, x.byteOff
 
 /** Inventaire d'un gabarit (src/pdf/pdf.js, inventaire), synchrone. */
 export const inventaireGabarit = (gabarit) => appeler('inventaire', new Uint8Array(gabarit));
+/** Cadres des pages, intitulés et champs obligatoires d'un formulaire (src/pdf/pdf.js, planDuFormulaire), synchrone. */
+export const planDUnFormulaire = (gabarit) => appeler('planDuFormulaire', new Uint8Array(gabarit));
 /** Remplissage d'un gabarit (src/pdf/pdf.js, remplir), synchrone ; rend un Buffer. */
 export const remplirGabarit = (spec) => octets(appeler('remplir', spec));
 /** Valeurs canoniques jointes à un PDF (texte de valeurs.json ou null), synchrone. */
