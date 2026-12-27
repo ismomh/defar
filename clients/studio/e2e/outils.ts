@@ -1,4 +1,4 @@
-// Un studio local sur une copie jetable d'un projet d'exemple, un par fichier de parcours.
+// Un studio local sur une copie jetable d'un projet d'exemple, un par programme de test.
 import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 const RACINE = fileURLToPath(new URL('../../../', import.meta.url));
 export interface Studio { dossier: string; ouvrir: (page: Page, adresse?: string) => Promise<void>; api: (chemin: string, corps?: unknown) => Promise<any> }
 
-export const test = base.extend<object, { projet: string; studio: Studio }>({
+export const test = base.extend<object, { projet: string; aPart: string; studio: Studio }>({
   projet: ['gestion-salles', { option: true, scope: 'worker' }],
-  studio: [async ({ projet }, use) => {
+  // Les tests d'un même programme partagent leur projet. Un parcours qui compte sur l'exemple intact se met à part.
+  aPart: ['', { option: true, scope: 'worker' }],
+  studio: [async ({ projet, aPart: _aPart }, use) => {
     const dossier = mkdtempSync(join(tmpdir(), 'defar-e2e-'));
     cpSync(join(RACINE, 'examples', projet), dossier, { recursive: true });
     // Le vrai programme, à part : dans celui de Playwright, les parties à implémenter d'un projet ne se chargent pas.

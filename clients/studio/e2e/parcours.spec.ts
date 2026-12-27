@@ -2,6 +2,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from './outils';
 
+test.use({ aPart: 'parcours' });
+
 const capture = async (page: any, nom: string) => { if (process.env.DEFAR_CAPTURES) { mkdirSync(process.env.DEFAR_CAPTURES, { recursive: true }); await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/${nom}.png` }); } };
 
 for (const largeur of [1360, 390]) test(`parcours 2 : un champ obligatoire, montré sur la fiche (${largeur} px)`, async ({ page, studio }) => {
