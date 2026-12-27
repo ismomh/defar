@@ -53,6 +53,19 @@ test('par le schéma : ajouter un état, tirer une transition, régler qui et qu
   await expect(panneau.getByRole('link', { name: 'Abandonner' })).toBeVisible();
 });
 
+test('une liste se referme sur un choix, même quand l\'affichage tarde', async ({ page, studio }) => {
+  await studio.ouvrir(page, CYCLE);
+  await page.getByRole('radio', { name: 'Liste' }).click();
+  await page.getByRole('button', { name: 'Ajouter une transition', exact: true }).click();
+  const d = page.getByRole('dialog');
+  // Un poste lent : le choix met plus d'une demi-seconde à s'afficher.
+  await page.evaluate(() => { for (const t of ['pointerup', 'click']) addEventListener(t, (e) => { if ((e.target as Element).closest('[role="option"]')) { const fin = performance.now() + 700; while (performance.now() < fin); } }, true); });
+  await d.getByRole('combobox', { name: /Ajouter un rôle/ }).click();
+  await page.getByRole('option', { name: 'Directeur' }).click();
+  await expect(d.getByRole('row', { name: 'Directeur' })).toBeVisible();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+});
+
 test('par la liste : état et transition réglés, supprimés, cycle modifié', async ({ page, studio }) => {
   await studio.ouvrir(page, CYCLE);
   await page.getByRole('radio', { name: 'Liste' }).click();

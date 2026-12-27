@@ -114,7 +114,7 @@ export function ChampChoix({ label, labelCache, aide, erreur, requis, lecture, d
   const choisi = tous.find((o) => memeValeur(o.valeur, valeur ?? null));
   const items = tous.map((o) => ({ ...o, id: cle(o) }));
   const classe = `champ${discret ? ' est-discret' : ''}`;
-  const poser = (k: unknown) => { const o = items.find((x) => x.id === k); if (o && !memeValeur(o.valeur, valeur ?? null)) changer(o.valeur); };
+  const poser = (k: unknown) => { const o = items.find((x) => x.id === k); if (!o) return; choixFait = true; if (!memeValeur(o.valeur, valeur ?? null)) changer(o.valeur); };
   const autour = (
     <>
       {aide && <Text slot="description" className="aide">{aide}</Text>}
@@ -155,6 +155,8 @@ const noterGeste = (ev: Event) => {
 if (typeof window !== 'undefined') for (const t of ['wheel', 'touchmove', 'pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(t, noterGeste, { capture: true, passive: true });
 /** Au-delà, une fermeture ne vient plus de ce geste. */
 const DELAI_GESTE = 500;
+/** Un choix vient d'être fait dans la liste ouverte : elle se referme pour de bon, même si l'affichage tarde plus que le délai. */
+let choixFait = false;
 
 /**
  * Le champ d'une liste ouverte au focus. Un clic la rouvre si un défilement l'a refermée alors que le champ garde le
@@ -170,7 +172,8 @@ function SaisieDeListe({ placeholder }: { placeholder?: string }) {
   useEffect(() => {
     const a = avant.current;
     avant.current = { ouverte, texte };
-    if (!liste || ouverte || !a.ouverte || document.activeElement !== champ.current) return;
+    if (ouverte && !a.ouverte) choixFait = false;
+    if (!liste || ouverte || !a.ouverte || choixFait || document.activeElement !== champ.current) return;
     if (dernierGeste.cible !== champ.current && performance.now() - dernierGeste.quand < DELAI_GESTE) return;
     liste.setInputValue(a.texte);
     liste.open(null, 'manual');
@@ -199,7 +202,7 @@ export function ChampEtiquettes({ label, labelCache, aide, erreur, lecture, disc
         ) : <span className="etiquettes-vide">{vide}</span>}
         {!lecture && restants.length > 0 && (
           <ComboBox aria-label={`${ajouter.replace(/…$/, '')}${texte ? ` : ${texte}` : ''}`} aria-describedby={decrit} className="etiquettes-ajout" items={restants.filter((o) => sansAccents(o.libelle).includes(sansAccents(frappe)))} inputValue={frappe} onInputChange={setFrappe} selectedKey={pris} menuTrigger="focus" allowsEmptyCollection
-            onSelectionChange={(k) => { const o = restants.find((x) => x.id === k); if (!o) return; setPris(o.id); setFrappe(''); changer([...valeurs, o.valeur]); }}>
+            onSelectionChange={(k) => { const o = restants.find((x) => x.id === k); if (!o) return; choixFait = true; setPris(o.id); setFrappe(''); changer([...valeurs, o.valeur]); }}>
             <SaisieDeListe placeholder={ajouter} />
             <Popover className="surface-flottante"><ListBox className="liste-choix" renderEmptyState={() => <p className="aide">Aucun choix ne correspond.</p>}>{lignesDeListe}</ListBox></Popover>
           </ComboBox>
