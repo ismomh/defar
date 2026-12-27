@@ -457,3 +457,13 @@
 .deux-colonnes > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-3); padding: 6px 0; border-bottom: 1px solid var(--hairline-soft); }
 .deux-colonnes dt { color: var(--ink-secondary); }
 @media (max-width: 720px) { .prochaine { grid-template-columns: minmax(0, 1fr); justify-items: start; padding: var(--space-4); } }
+
+/* Copie d'une fonctionnalité : ce qui sera repris, puis ce qui ne le sera pas. */
+.copie { display: grid; gap: var(--space-4); }
+.copie-repris { display: grid; gap: var(--space-2); margin: 0; }
+.copie-repris > div { display: grid; grid-template-columns: 9rem 1fr; gap: var(--space-3); }
+.copie-repris dt { color: var(--ink-secondary); }
+.copie-repris dd { margin: 0; overflow-wrap: anywhere; }
+.copie-autres { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.copie-autres legend { padding: 0; margin-bottom: var(--space-2); }
+@media (max-width: 720px) { .copie-repris > div { grid-template-columns: 1fr; gap: 0; } }

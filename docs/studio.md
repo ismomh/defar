@@ -433,6 +433,9 @@ Les 197 gestes de l'ancienne page ont leur équivalent ([table de parité](desig
 Fait au lot S11 :
 
 - **Besoin couvert.** La page « Besoin » a deux présentations. En schéma, chaque exigence se lit entre ce qui la réalise, à gauche, et ce qui la vérifie, à droite ; l'exigence choisie s'ouvre dessous, avec les gestes de la liste, et un trait tiré d'un bloc à l'autre les relie. Au-delà de quarante blocs, seuls les voisins de l'exigence choisie sont dessinés, avec les autres exigences qu'ils servent (`clients/studio/src/vues/besoin/dessin.ts`).
+- **Dupliquer une fonctionnalité.** Menu « Actions » d'une fonctionnalité. On nomme la copie et ce qu'elle gère ; la fenêtre lit ensuite ce qui sera repris (objet et lignes, états, règles, messages, documents, écrans, droits, menu, jeu d'essai, scénarios) et ce qui ne l'est pas (services, traitements, réactions à un événement partagé, points d'accès, code à écrire), puis tout part en une proposition. Les fonctionnalités qui servent le même objet (« Valider une réservation ») viennent avec. Les membres gardent leur nom. Les scénarios repris sont joués avant d'être proposés : ceux qui échouent sur la copie sont nommés, pas proposés. Calcul pur : `src/duplication.js` ; préparation : `src/studio/copie-fonctionnalite.js`.
+
+![Ce qu'une copie reprendra](captures/refonte-studio/s11-dupliquer.png)
 
 Captures : `node scripts/capturer-studio.mjs` (`captures/studio/`). Celles des lots, dans `captures/refonte-studio/`, sont datées.
 

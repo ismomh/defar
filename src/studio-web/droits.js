@@ -27,7 +27,7 @@ export const ROUTES = [
   ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu|scenarios|effets))?$/, 'lire'],
   ['GET', /^\/api\/automatismes\/(creation|format|essai)$/, 'lire'],
   ['GET', /^\/api\/modele\/(index|element|recherche|structures|schema|apercu|explication)$/, 'lire'],
-  ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai)$/, 'lire'],
+  ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai|fonctionnalites\/copie)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
   ['GET', /^\/api\/bon(\/(page|detail))?$/, 'lire'],
   ['GET', /^\/api\/revues\/[^/]+$/, 'lire'],
@@ -37,6 +37,7 @@ export const ROUTES = [
   ['POST', /^\/api\/scenarios\/jouer$/, 'lire'],
   // « Créer un écran » : les choix appliqués en mémoire, rien d'écrit.
   ['POST', /^\/api\/ecrans\/preparer$/, 'lire'],
+  ['POST', /^\/api\/fonctionnalites\/preparer$/, 'lire'],
   ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
   ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],

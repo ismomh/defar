@@ -46,6 +46,7 @@ import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
+import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin } from './besoin.js';
 import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
@@ -721,6 +722,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return r;
   }
 
+  /** Copie d'une fonctionnalité (src/studio/copie-fonctionnalite.js) : rien n'est écrit, la page en fait une proposition. */
+  async function laCopie(lire) {
+    try { return await lire(session.actualiser()); } catch (e) {
+      if (e instanceof ErreurEdition) throw new ErreurHttp(404, e.message);
+      throw e;
+    }
+  }
+
   /**
    * POST /api/ecrans/preparer (docs/conception-ecrans-scenarios.md, section 4) : ce que donneraient les choix de la page
    * « Créer un écran », sans rien écrire (src/studio/creation-ecran.js), avec l'empreinte de la fonctionnalité qui
@@ -1358,6 +1367,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
+    if (methode === 'GET' && chemin === '/api/fonctionnalites/copie') {
+      const { module, nom } = Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams);
+      return laCopie((espace) => copiePossible(espace, { module, nom }));
+    }
+    if (methode === 'POST' && chemin === '/api/fonctionnalites/preparer') {
+      const corps = await lireCorps(req);
+      return laCopie((espace) => preparerCopie(espace, corps));
+    }
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
     if (methode === 'GET' && chemin === '/api/reprises/essai') return essaiDeReprise(req);
