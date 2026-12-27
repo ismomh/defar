@@ -66,6 +66,25 @@ test('une liste se referme sur un choix, même quand l\'affichage tarde', async 
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });
 
+test('le bouton d\'un formulaire ne bouge pas quand on quitte l\'ajout d\'un rôle', async ({ page, studio }) => {
+  await studio.ouvrir(page, CYCLE);
+  await page.getByRole('radio', { name: 'Liste' }).click();
+  await page.getByRole('button', { name: 'Ajouter une transition', exact: true }).click();
+  const d = page.getByRole('dialog');
+  // La liste ouverte cache le reste aux lecteurs d'écran : on désigne par le document.
+  const [ajout, bouton, nom] = [page.locator('.etiquettes-ajout input'), page.locator('.formulaire button[type="submit"]'), page.locator('.formulaire input').first()];
+  // Selon la police du poste, l'étiquette et le champ tiennent ou non sur une ligne : toutes les largeurs sont essayées.
+  await ajout.click();
+  await page.getByRole('option', { name: 'Directeur' }).click();
+  for (const largeur of [240, 270, 300, 330, 360]) {
+    await d.locator('.etiquettes').evaluate((e, l) => { (e as HTMLElement).style.width = `${l}px`; }, largeur);
+    await ajout.focus();
+    const avant = await bouton.boundingBox();
+    await nom.focus();
+    expect(await bouton.boundingBox(), `${largeur} px`).toEqual(avant);
+  }
+});
+
 test('par la liste : état et transition réglés, supprimés, cycle modifié', async ({ page, studio }) => {
   await studio.ouvrir(page, CYCLE);
   await page.getByRole('radio', { name: 'Liste' }).click();

@@ -152,7 +152,7 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
 .etiquette button:hover { background: var(--surface-active); color: var(--ink); }
 .etiquettes-ajout input { width: 132px; min-height: 24px; border: 1px dashed var(--field-border); border-radius: var(--radius-pill); background: none; padding: 0 10px; font: var(--type-caption); }
 .etiquettes-ajout input::placeholder { color: var(--ink-secondary); opacity: 1; }
-.etiquettes-ajout input:focus { width: 200px; border-style: solid; outline: 2px solid var(--accent); outline-offset: -1px; }
+.etiquettes-ajout input:focus { border-style: solid; outline: 2px solid var(--accent); outline-offset: -1px; }
 
 .interrupteur { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-control); cursor: pointer; }
 .interrupteur[data-disabled] { cursor: default; }
