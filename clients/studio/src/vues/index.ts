@@ -7,11 +7,14 @@ import { aller, route } from '../cadre/route';
 import { clientRequetes, CLES } from '../api/requetes';
 import type { Index } from '../api/types';
 import { fenetre as fenetreApplication } from './application/commun';
+import { adresseNouveau } from './automatismes/commun';
 import { fenetre as fenetreCycles } from './cycles/commun';
+import { fenetre as fenetreDocuments } from './documents/commun';
 import { fenetre as fenetreDroits } from './droits/commun';
 import { fenetre as fenetreEcrans } from './ecrans/commun';
 import { fenetre } from './objets/commun';
 import { fenetre as fenetreParametres } from './parametres/commun';
+import { fenetre as fenetreReprises } from './reprises/commun';
 import { fenetre as fenetreRegles } from './regles/commun';
 import { creerUneRegle } from '../metier/LienCreerRegle';
 
@@ -90,4 +93,20 @@ inscrireActions(
   { libelle: 'Créer un rôle', mots: 'droit accès nouveau profil', icone: 'plus', ecrit: true, faire: dansUnModule('droits', (module) => fenetreDroits.poser({ sorte: 'role', module })) },
   { libelle: 'Ajouter un paramètre', mots: 'seuil délai valeur réglage nouveau', icone: 'plus', ecrit: true, faire: dansUnModule('parametres', (module) => fenetreParametres.poser({ module })) },
   { libelle: 'Créer un module', mots: 'nouveau application', icone: 'plus', ecrit: true, faire: () => { if (route.lire().vue !== 'application') aller('#/modele/application'); fenetreApplication.poser({ sorte: 'module' }); } },
+);
+
+// ---- Automatismes, documents, reprises (lot S6) -------------------------------------------------------------------
+inscrireVue('automatismes', () => import('./automatismes/index'));
+const panneauxAutomatismes = () => import('./automatismes/Fiche');
+inscrirePanneau('automatisme', () => panneauxAutomatismes().then((m) => ({ default: m.PanneauAutomatisme })), { paresseux: true });
+inscrirePanneau('reaction', () => panneauxAutomatismes().then((m) => ({ default: m.PanneauReaction })), { paresseux: true });
+inscrirePanneau('evenement', () => panneauxAutomatismes().then((m) => ({ default: m.PanneauEvenement })), { paresseux: true });
+inscrireActions({ libelle: 'Ajouter un automatisme', mots: 'traitement planifié service externe numéro message relance nouveau', icone: 'plus', ecrit: true, faire: () => { const module = moduleOuvert(); aller(module ? adresseNouveau(module) : '#/modele/application'); } });
+inscrireVue('documents', () => import('./documents/index'));
+inscrirePanneau('document', () => import('./documents/Fiche').then((m) => ({ default: m.PanneauDocument })), { paresseux: true });
+inscrireVue('reprises', () => import('./reprises/index'));
+inscrirePanneau('reprise', () => import('./reprises/Fiche').then((m) => ({ default: m.PanneauReprise })), { paresseux: true });
+inscrireActions(
+  { libelle: 'Ajouter un document', mots: 'pdf gabarit bon attestation reçu nouveau', icone: 'documents', ecrit: true, faire: dansUnModule('documents', (module) => fenetreDocuments.poser({ sorte: 'creer', module })) },
+  { libelle: 'Ajouter une reprise de données', mots: 'import csv excel ancien outil fichier nouvelle', icone: 'reprises', ecrit: true, faire: dansUnModule('reprises', (module) => fenetreReprises.poser({ sorte: 'creer', module })) },
 );

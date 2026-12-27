@@ -81,6 +81,12 @@ describe('relecture de l\'étape 5 : fiches et recherche', () => {
     }
   });
 
+  test('un événement a une adresse, aller et retour', () => {
+    const e = { sorte: 'evenement', module: 'fournitures', nom: 'DemandeCommandee' };
+    assert.equal(adresseDe(e), '#/modele/automatismes/fournitures/@evenement/DemandeCommandee');
+    assert.deepEqual(elementDeLAdresse(adresseDe(e)), e);
+  });
+
   test('R10 : une règle et une fonctionnalité ont une adresse, aller et retour', () => {
     const r = recherche('epreuve-cloisonnement', 'Vue du chef');
     assert.equal(r.resultats[0].sorte, 'regle');

@@ -4,7 +4,7 @@ Page générée depuis `parite.json` par `node scripts/parite-studio.mjs` ; ne p
 
 Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test.js` lit ce client et échoue s'il y manque une opération, une route, un bouton, une page ou une adresse. « Avant » : le test qui nomme aujourd'hui ce geste ; « opération » veut dire que ce test ne passe pas par un navigateur, ce qui n'exclut pas qu'un parcours remplisse le formulaire sans le nommer. « Après » : le test du nouveau client. L'ancien client ne part que lorsque toutes les lignes ont le leur.
 
-**87 lignes sur 197 refaites.**
+**129 lignes sur 197 refaites.**
 
 ## S1 : Partout
 
@@ -169,58 +169,58 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un automatisme par son adresse | `studio-automatismes.test.js` |  |
-| Ajouter un automatisme depuis une page guidée | `studio-automatismes.test.js` |  |
-| Planifier un traitement | `edition-capacites.test.js` (opération) |  |
-| Modifier une planification | `primitives-outillage.test.js` (opération) |  |
-| Modifier un service externe | `edition-automatismes.test.js` (opération) |  |
-| Supprimer un automatisme | `edition-automatismes.test.js` (opération) |  |
-| Ajouter un événement | `edition-capacites.test.js` (opération) |  |
-| Supprimer un événement | `edition-automatismes.test.js` (opération) |  |
-| Ajouter une réaction | `primitives-outillage.test.js` (opération) |  |
-| Modifier une réaction | `edition-automatismes.test.js` (opération) |  |
-| Supprimer une réaction | `edition-automatismes.test.js` (opération) |  |
-| Ajouter une notification, y insérer un champ | `edition-operations.test.js` (opération) |  |
-| Modifier une notification | `edition-automatismes.test.js` (opération) |  |
-| Supprimer une notification | `edition-automatismes.test.js` (opération) |  |
-| Définir un numéro automatique, voir un exemple | `edition-numerotation.test.js` (opération) |  |
-| Retirer un numéro automatique | `edition-numerotation.test.js` (opération) |  |
-| Attribuer le numéro à une transition, ou ne plus le faire | `edition-numerotation.test.js` (opération) |  |
-| Essayer un automatisme sans rien envoyer | `studio-automatismes.test.js` |  |
+| Ouvrir un automatisme par son adresse | `studio-automatismes.test.js` | `automatismes.spec.ts` |
+| Ajouter un automatisme depuis une page guidée | `studio-automatismes.test.js` | `automatismes.spec.ts` |
+| Planifier un traitement | `edition-capacites.test.js` (opération) | `automatismes.spec.ts` |
+| Modifier une planification | `primitives-outillage.test.js` (opération) | `automatismes.spec.ts` |
+| Modifier un service externe | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Supprimer un automatisme | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Ajouter un événement | `edition-capacites.test.js` (opération) | `automatismes.spec.ts` |
+| Supprimer un événement | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Ajouter une réaction | `primitives-outillage.test.js` (opération) | `automatismes.spec.ts` |
+| Modifier une réaction | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Supprimer une réaction | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Ajouter une notification, y insérer un champ | `edition-operations.test.js` (opération) | `automatismes.spec.ts` |
+| Modifier une notification | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Supprimer une notification | `edition-automatismes.test.js` (opération) | `automatismes.spec.ts` |
+| Définir un numéro automatique, voir un exemple | `edition-numerotation.test.js` (opération) | `automatismes.spec.ts` |
+| Retirer un numéro automatique | `edition-numerotation.test.js` (opération) | `automatismes.spec.ts` |
+| Attribuer le numéro à une transition, ou ne plus le faire | `edition-numerotation.test.js` (opération) | `automatismes.spec.ts` |
+| Essayer un automatisme sans rien envoyer | `studio-automatismes.test.js` | `automatismes.spec.ts` |
 
 ## S6 : Documents
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir un document par son adresse | `studio-documents.test.js` |  |
-| Ajouter un document en déposant son gabarit | `edition-documents.test.js` (opération) |  |
-| Remplacer un gabarit | `studio-documents.test.js` |  |
-| Modifier un document | `studio-documents.test.js` |  |
-| Supprimer un document | `edition-documents.test.js` (opération) |  |
-| Lier un champ du gabarit à sa source | `studio-documents.test.js` |  |
-| Délier un champ, le laisser vide | `studio-documents.test.js` |  |
-| Répéter des lignes, lier leurs colonnes, ne plus les répéter | `edition-documents.test.js` (opération) |  |
-| Produire le document à une transition, ou ne plus le faire | `edition-documents.test.js` (opération) |  |
-| Dire quels rôles obtiennent le document | `studio-documents.test.js` |  |
-| Voir l'aperçu pour un scénario et une personne | `studio-documents.test.js` |  |
-| Approuver le rendu | `studio-documents.test.js` |  |
+| Ouvrir un document par son adresse | `studio-documents.test.js` | `documents.spec.ts` |
+| Ajouter un document en déposant son gabarit | `edition-documents.test.js` (opération) | `documents.spec.ts` |
+| Remplacer un gabarit | `studio-documents.test.js` | `documents.spec.ts` |
+| Modifier un document | `studio-documents.test.js` | `documents.spec.ts` |
+| Supprimer un document | `edition-documents.test.js` (opération) | `documents.spec.ts` |
+| Lier un champ du gabarit à sa source | `studio-documents.test.js` | `documents.spec.ts` |
+| Délier un champ, le laisser vide | `studio-documents.test.js` | `documents.spec.ts` |
+| Répéter des lignes, lier leurs colonnes, ne plus les répéter | `edition-documents.test.js` (opération) | `documents.spec.ts` |
+| Produire le document à une transition, ou ne plus le faire | `edition-documents.test.js` (opération) | `documents.spec.ts` |
+| Dire quels rôles obtiennent le document | `studio-documents.test.js` | `documents.spec.ts` |
+| Voir l'aperçu pour un scénario et une personne | `studio-documents.test.js` | `documents.spec.ts` |
+| Approuver le rendu | `studio-documents.test.js` | `documents.spec.ts` |
 
 ## S6 : Reprises
 
 | Geste | Avant | Après |
 |---|---|---|
-| Ouvrir une reprise par son adresse | `studio-reprises.test.js` |  |
-| Ajouter une reprise | `edition-reprises.test.js` (opération) |  |
-| Modifier une reprise | `studio-reprises.test.js` |  |
-| Supprimer une reprise | `edition-reprises.test.js` (opération) |  |
-| Déposer un fichier d'essai et le contrôler à blanc | `studio-reprises.test.js` |  |
-| Lier une colonne, la délier | `studio-reprises.test.js` |  |
-| Traduire les valeurs d'une colonne | `edition-reprises.test.js` (opération) |  |
-| Fixer une valeur, la retirer | `edition-reprises.test.js` (opération) |  |
-| Admettre un état, le retirer | `studio-reprises.test.js` |  |
-| Ouvrir les circuits à la reprise, ou non | `edition-reprises.test.js` (opération) |  |
-| Exempter d'un contrôle avec un motif, lever l'exemption | `edition-reprises.test.js` (opération) |  |
-| Dire quels rôles reprennent des données | `edition-reprises.test.js` (opération) |  |
+| Ouvrir une reprise par son adresse | `studio-reprises.test.js` | `reprises.spec.ts` |
+| Ajouter une reprise | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
+| Modifier une reprise | `studio-reprises.test.js` | `reprises.spec.ts` |
+| Supprimer une reprise | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
+| Déposer un fichier d'essai et le contrôler à blanc | `studio-reprises.test.js` | `reprises.spec.ts` |
+| Lier une colonne, la délier | `studio-reprises.test.js` | `reprises.spec.ts` |
+| Traduire les valeurs d'une colonne | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
+| Fixer une valeur, la retirer | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
+| Admettre un état, le retirer | `studio-reprises.test.js` | `reprises.spec.ts` |
+| Ouvrir les circuits à la reprise, ou non | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
+| Exempter d'un contrôle avec un motif, lever l'exemption | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
+| Dire quels rôles reprennent des données | `edition-reprises.test.js` (opération) | `reprises.spec.ts` |
 
 ## S7 : Scénarios
 

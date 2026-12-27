@@ -12,7 +12,7 @@ export interface NoeudSchema {
   detail?: string;
   /** Sorte dite aux lecteurs d'écran (« Objet », « État »). */
   sorte: string;
-  forme?: 'bloc' | 'etat' | 'depart' | 'fin' | 'note';
+  forme?: 'bloc' | 'etat' | 'depart' | 'fin' | 'note' | 'evenement';
   lignes?: LigneNoeud[];
   /** Toutes ses lignes, montrées quand il est choisi, sans déplacer les autres blocs. */
   toutes?: LigneNoeud[];

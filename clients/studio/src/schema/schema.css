@@ -24,6 +24,7 @@
 .bloc:is(.est-etat, .est-fin, .est-depart) :is(.bloc-titre, .bloc-detail) { justify-content: center; }
 .bloc.est-fin { box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 4px var(--field-border); }
 .bloc.est-depart { background: var(--surface-control); }
+.bloc.est-evenement { background: var(--surface-control); }
 .bloc.est-note { border-style: dashed; }
 .bloc.est-estompe { background: var(--surface-muted); color: var(--ink-secondary); border-color: var(--control-border); }
 .bloc.est-ajoute { border-color: var(--added); border-width: 2px; } .bloc.est-modifie { border-color: var(--changed); border-width: 2px; } .bloc.est-retire { border-color: var(--removed); border-width: 2px; border-style: dashed; }

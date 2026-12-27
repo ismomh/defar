@@ -860,6 +860,17 @@ Fait au lot S5, les droits et le cadre du modèle :
 ![L'arbre des structures](captures/refonte-studio/s5-structures.png)
 ![La page Application](captures/refonte-studio/s5-application.png)
 
+Fait au lot S6, ce qui se fait tout seul, les documents et les reprises :
+
+- **Automatismes.** Un schéma de gauche à droite : ce qui arrive (transition, traitement planifié), l'événement, ce qui se fait alors (message, écriture, appel), et la suite d'un appel réussi ou échoué. Tirer un trait depuis un événement lui ajoute une réaction. La liste range traitements planifiés, services externes, numéros et réactions ; chaque fiche se lit « Quand… alors… ». Un événement a son adresse (`#/modele/automatismes/<module>/@evenement/<nom>`).
+- **Documents.** Un tableau : le champ du gabarit, ce qu'il montre, ce que cela donne à l'aperçu, pour un scénario et une personne choisis. Un champ à lier passe en tête. On dépose un gabarit, on répète des lignes, on produit le document à une transition, on approuve le rendu sur la même page.
+- **Reprises de données.** Un tableau : la colonne du fichier, ses valeurs d'essai, ce qu'elle remplit ; le format et la traduction des valeurs s'ouvrent sous la colonne. Le compte rendu du contrôle à blanc suit le fichier d'essai choisi. Le vrai fichier n'entre jamais dans le studio.
+
+![La chaîne des automatismes](captures/refonte-studio/s6-chaine.png)
+![Un document et son aperçu](captures/refonte-studio/s6-document.png)
+![Une reprise et ses valeurs d'essai](captures/refonte-studio/s6-reprise.png)
+![Un document sur téléphone, en sombre](captures/refonte-studio/s6-document-telephone-sombre.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

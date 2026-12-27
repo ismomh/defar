@@ -22,7 +22,7 @@ const libelleDe = (d, defaut) => (typeof d?.label === 'string' ? d.label : d?.la
 const RESERVES = /\/(feature|rules|scenarios|subscriptions)\.json$/;
 
 /** Fichiers des fonctionnalités d'un module : [{ fonctionnalite, nom, doc }], sous-dossiers exclus. */
-function fichiersDe(espace, module) {
+export function fichiersDe(espace, module) {
   const sortie = [];
   for (const [f, doc] of espace.fichiers) {
     const m = /^modules\/([^/]+)\/features\/([^/]+)\/([^/]+)\.json$/.exec(f);
@@ -99,7 +99,7 @@ export function ficheDuNumero(espace, { module, entite, nom }) {
 
 // ---- Réactions ---------------------------------------------------------------------------------------------------
 
-const SORTES_DE_REACTION = { notify: 'message', transition: 'transition', callApi: 'ecriture', callService: 'appel', create: 'creation', toImplement: 'developper' };
+export const SORTES_DE_REACTION = { notify: 'message', transition: 'transition', callApi: 'ecriture', callService: 'appel', create: 'creation', toImplement: 'developper' };
 
 /** Une réaction dans une fiche : ce qu'elle fait en une phrase, et ce qu'il faut pour l'ouvrir ou la changer. */
 function reactionLue(espace, module, abonnement) {

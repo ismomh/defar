@@ -228,3 +228,45 @@
 .pastille-couleur { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--field-border); margin-right: 6px; vertical-align: -1px; }
 .etat-oui { display: inline-flex; align-items: center; gap: 4px; }
 @media (max-width: 1000px) { .explication { grid-template-columns: minmax(0, 1fr); } }
+
+/* Automatismes : deux colonnes d'une partie, suite des essais d'un service, exemples d'un numéro, phrases d'un module. */
+.cote-a-cote { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4) var(--space-6); align-items: start; }
+.cote-a-cote > div { display: grid; gap: var(--space-2); min-width: 0; }
+.cote-a-cote h4 { font: var(--type-body-strong); }
+.lignes small { color: var(--ink-secondary); }
+.frise { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) 0; }
+.frise li { display: grid; padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.frise small { color: var(--ink-secondary); }
+.numeros li { display: flex; justify-content: space-between; gap: var(--space-3); padding: 6px 0; border-bottom: 1px solid var(--hairline-soft); }
+.numeros span { color: var(--ink-secondary); }
+.format-numero { display: grid; gap: var(--space-2); }
+.technique { overflow: auto; max-height: 360px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-muted); font-size: 12px; }
+.chaine { display: grid; gap: var(--space-4); }
+.chaine > li { display: grid; gap: 2px; padding-bottom: var(--space-3); border-bottom: 1px solid var(--hairline); }
+.chaine .lignes { margin-left: var(--space-4); }
+.chaine .ligne-ajouter { justify-self: start; margin-left: var(--space-4); }
+.chaine-evenement { font: var(--type-body-strong); }
+
+/* Correspondance d'un document ou d'une reprise : un champ par ligne, ce qu'il montre, ce que cela donne. */
+.correspondance .tableau { table-layout: fixed; }
+.correspondance :is(th, td) { vertical-align: middle; overflow-wrap: anywhere; }
+.correspondance thead th.est-large { width: 46%; }
+.correspondance tbody th { min-width: 0; font: var(--type-body); }
+.correspondance tbody th small { color: var(--ink-secondary); }
+.correspondance tbody th .marque { margin-left: var(--space-2); }
+.correspondance td .champ-controle.est-choix { width: calc(100% - var(--space-3)); }
+.correspondance td input { field-sizing: fixed; text-overflow: ellipsis; }
+.correspondance + .sous-partie, .sous-partie + .sous-partie { margin-top: var(--space-6); }
+.choix-apercu { display: grid; align-items: start; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3) var(--space-4); }
+@media (max-width: 720px) { .choix-apercu { grid-template-columns: minmax(0, 1fr); } }
+.valeurs-rangees { margin: 0; padding-left: 1.4em; }
+.approuver { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
+.approuver .champ { flex: 0 1 260px; }
+.lecture-colonne > summary { cursor: pointer; width: fit-content; max-width: 100%; color: var(--ink-secondary); font: var(--type-caption); padding: 2px 9px 4px; }
+.lecture-colonne > summary:hover { color: var(--ink); }
+.lecture-colonne > summary .marque { margin-left: var(--space-2); }
+.lecture-colonne > div { padding: var(--space-1) 0 var(--space-2) 9px; }
+.essai-reprise, .compte-rendu { display: grid; gap: var(--space-3); min-width: 0; }
+.remarque { display: block; color: var(--ink-secondary); }
+@media (max-width: 720px) { .correspondance .tableau { width: 100%; } .correspondance tbody tr { padding: var(--space-3) 0; } .correspondance tbody th { font: var(--type-body-strong); } }
+.champs-cote { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
