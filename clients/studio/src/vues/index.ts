@@ -16,6 +16,7 @@ import { fenetre } from './objets/commun';
 import { fenetre as fenetreParametres } from './parametres/commun';
 import { fenetre as fenetreReprises } from './reprises/commun';
 import { fenetre as fenetreRegles } from './regles/commun';
+import { adresseNouveau as adresseScenario } from '../metier/scenarios';
 import { creerUneRegle } from '../metier/LienCreerRegle';
 
 // ---- Objets gérés (lot S2) ----------------------------------------------------------------------------------------
@@ -109,4 +110,14 @@ inscrirePanneau('reprise', () => import('./reprises/Fiche').then((m) => ({ defau
 inscrireActions(
   { libelle: 'Ajouter un document', mots: 'pdf gabarit bon attestation reçu nouveau', icone: 'documents', ecrit: true, faire: dansUnModule('documents', (module) => fenetreDocuments.poser({ sorte: 'creer', module })) },
   { libelle: 'Ajouter une reprise de données', mots: 'import csv excel ancien outil fichier nouvelle', icone: 'reprises', ecrit: true, faire: dansUnModule('reprises', (module) => fenetreReprises.poser({ sorte: 'creer', module })) },
+);
+
+// ---- Besoin, scénarios, jeu d'essai, anomalies (lot S7) ------------------------------------------------------------
+inscrireVue('besoin', () => import('./besoin/index'));
+inscrireVue('scenarios', () => import('./scenarios/index'));
+inscrireVue('essai', () => import('./essai/index'));
+inscrireVue('anomalies', () => import('./anomalies/index'));
+inscrireActions(
+  { libelle: 'Écrire un scénario', mots: 'cas test vérifier nouveau créer', icone: 'scenarios', ecrit: true, faire: () => { const { element } = route.lire(); const f = element?.sorte === 'fonctionnalite' ? element.nom : element?.fonctionnalite; aller(element?.module && f ? adresseScenario(element.module, f) : '#/modele/scenarios'); } },
+  { libelle: 'Jouer tous les scénarios', mots: 'rejouer tester vérifier', icone: 'jouer', faire: () => { aller('#/modele/scenarios'); void import('./scenarios/commun').then((m) => m.jouer(m.TOUS)); } },
 );

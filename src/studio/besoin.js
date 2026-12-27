@@ -80,6 +80,27 @@ function libelleElement(espace, reference) {
   return reference;
 }
 
+const SORTES_CITEES = { entities: 'entite', enums: 'enumeration', roles: 'role', features: 'fonctionnalite', settings: 'parametre', screens: 'ecran', rules: 'regle', events: 'evenement', subscriptions: 'reaction' };
+/** Élément qui a une fiche derrière une référence du besoin, ou null (référence d'une autre sorte, élément retiré). */
+function elementCite(espace, reference) {
+  const i = reference.indexOf(':');
+  const module = reference.slice(0, i);
+  const [categorie, nom, partie, membre] = reference.slice(i + 1).split('.');
+  const sorte = SORTES_CITEES[categorie];
+  if (i < 0 || !sorte || !nom) return null;
+  if (sorte === 'entite' && (partie === 'attributes' || partie === 'relations') && membre) return { sorte: 'membre', module, entite: nom, nom: membre };
+  if (!['ecran', 'regle', 'reaction'].includes(sorte)) return { sorte, module, nom };
+  for (const [f, doc] of espace.fichiers) {
+    const [, m, fonctionnalite, ecran, fichier] = /^modules\/([^/]+)\/features\/([^/]+)\/(?:screens\/([^/]+)|(rules|subscriptions))\.json$/.exec(f) ?? [];
+    if (m !== module) continue;
+    const trouve = ecran ? sorte === 'ecran' && ecran === nom
+      : fichier === 'rules' ? sorte === 'regle' && Object.hasOwn(doc?.rules ?? {}, nom)
+        : sorte === 'reaction' && doc?.subscriptions?.some((x) => x.id === nom);
+    if (trouve) return { sorte, module, fonctionnalite, nom };
+  }
+  return null;
+}
+
 /** Résultat sans le compte rendu de ses étapes, que la page « Besoin » ne montre pas. */
 const sansDetail = (r) => { const { etapes, ...court } = r ?? { ok: null }; return court; };
 
@@ -99,7 +120,7 @@ export function etatDuBesoin(espace, jeu = null) {
     const couverture = couvertureExigence(e.verifiedBy, (id) => resultat(id)?.ok ?? null);
     const liste = couverture.scenarios.map(decrire);
     const verdict = liste.length && !jeu ? 'non jouée' : couverture.verdict;
-    return { id: e.id, texte: e.text, note: e.note ?? null, elements: (e.realizedBy ?? []).map((r) => ({ reference: r, libelle: libelleElement(espace, r) })), scenarios: liste, verdict };
+    return { id: e.id, texte: e.text, note: e.note ?? null, elements: (e.realizedBy ?? []).map((r) => ({ reference: r, libelle: libelleElement(espace, r), element: elementCite(espace, r) })), scenarios: liste, verdict };
   });
   const hypotheses = (doc?.assumptions ?? []).map((h) => ({
     id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut: STATUTS[h.status] ?? h.status, confirmee: h.status === 'confirmed', rejetee: h.status === 'rejected', motif: h.rejectionReason ?? null,

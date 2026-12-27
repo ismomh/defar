@@ -52,6 +52,8 @@ function enFile<T>(f: () => Promise<T>): Promise<T> {
   file = suite.catch(() => {});
   return suite;
 }
+/** Écriture qui n'est pas une opération (trancher une hypothèse) : à son tour, et la page est à jour avant la suivante. */
+export const ecrireEnFile = (chemin: string, corps: unknown) => enFile(async () => { const r = await ecrire(chemin, corps); await perimer(); return r; });
 /** Tenue quand les saisies déjà parties ont leur réponse. */
 export const apresLesSaisies = () => enFile(async () => {});
 
@@ -109,6 +111,8 @@ function direLeResultat(r: Reponse, element: Element): Statut {
 /** Range ce qu'une écriture a rendu, puis ne relit que ce qu'elle a touché. */
 async function ranger(r: Reponse, element: Element | null) {
   if (element && r.fiche) rangerFiche(element, r.fiche);
+  // La page Besoin n'a pas de fiche : son empreinte avance tout de suite, sans quoi la saisie suivante serait refusée.
+  if (element?.sorte === 'besoin' && r.empreinteElement) clientRequetes.setQueryData<any>(['besoin'], (b: any) => b && { ...b, empreinteElement: r.empreinteElement });
   if (r.projet) clientRequetes.setQueryData(CLES.projet, r.projet);
   const relire = r.touches && !r.touches.global ? relireModules(r.touches.modules ?? []) : clientRequetes.invalidateQueries({ queryKey: CLES.index });
   const sauf: (readonly unknown[])[] = [CLES.index, CLES.conversation, CLES.propositions, ...(r.projet ? [CLES.projet] : []), ...(element && r.fiche ? [CLES.fiche(element)] : [])];

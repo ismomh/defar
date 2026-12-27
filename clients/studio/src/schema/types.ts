@@ -40,6 +40,10 @@ export interface LienSchema {
   sansFleche?: boolean;
   /** Même élément du modèle que d'autres liens (une transition qui part de plusieurs états) : ils se choisissent ensemble. */
   groupe?: string;
+  /** Seconde ligne du nom : ce qu'une lecture particulière ajoute (étapes d'un scénario, transition non vérifiée). */
+  note?: string;
+  /** Un problème à regarder, que `note` dit en mots. */
+  alerte?: boolean;
 }
 
 export interface PropsSchema {

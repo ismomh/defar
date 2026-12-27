@@ -871,6 +871,19 @@ Fait au lot S6, ce qui se fait tout seul, les documents et les reprises :
 ![Une reprise et ses valeurs d'essai](captures/refonte-studio/s6-reprise.png)
 ![Un document sur téléphone, en sombre](captures/refonte-studio/s6-document-telephone-sombre.png)
 
+Fait au lot S7, vérifier que l'application fait ce qu'on voulait :
+
+- **Besoin.** Chaque exigence dit d'un mot où elle en est ; ce qui n'est pas couvert ou échoue vient en tête, ouvert. On la relie à un élément ou à un scénario depuis une fenêtre de recherche. Les hypothèses se tranchent à la suite, au clavier (C, R, flèches).
+- **Scénarios.** Le trajet du dossier est dessiné sur son cycle de vie, avec le numéro de l'étape et, après un passage, l'étape en échec. Les étapes se lisent en phrases, avec l'attendu et le constaté ; un constat devient une attente d'un clic. On écrit, déplace, retire une étape sur place.
+- **Ce qu'aucun scénario ne vérifie.** Une transition jamais franchie porte « non vérifiée » sur le cycle, sur la fiche de sa transition et en tête des scénarios, avec « Écrire son scénario ». Un geste refusé ne compte pas ; une transition du système non plus. `GET /api/scenarios` le calcule (`franchit`, `nonVerifiees`).
+- **Jeu d'essai.** Les personnes et leurs rôles, la date de l'essai, puis les enregistrements par objet, avec leurs lignes et leur usage.
+- **Anomalies.** Par gravité, avec des filtres gardés dans l'adresse ; chacune ouvre l'élément en cause.
+
+![Les exigences et leur état](captures/refonte-studio/s7-besoin.png)
+![Un scénario et le trajet du dossier](captures/refonte-studio/s7-scenario.png)
+![Le jeu d'essai](captures/refonte-studio/s7-essai.png)
+![Le besoin sur téléphone, en sombre](captures/refonte-studio/s7-besoin-telephone-sombre.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

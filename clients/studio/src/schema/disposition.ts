@@ -16,7 +16,7 @@ export function disposer(noeuds: NoeudSchema[], liens: LienSchema[], { sens = 'L
   const relies = new Set(liens.filter((l) => l.source !== l.cible).flatMap((l) => [l.source, l.cible]));
   const connus = new Set(noeuds.map((n) => n.id));
   for (const n of noeuds) if (relies.has(n.id)) g.setNode(n.id, tailleDe(n));
-  for (const l of liens) if (l.source !== l.cible && connus.has(l.source) && connus.has(l.cible)) g.setEdge(l.source, l.cible, l.libelle ? { width: Math.min(160, l.libelle.length * 6.5), height: 18, labelpos: 'c' } : {}, l.id);
+  for (const l of liens) if (l.source !== l.cible && connus.has(l.source) && connus.has(l.cible)) g.setEdge(l.source, l.cible, l.libelle ? { width: Math.max(Math.min(160, l.libelle.length * 6.5), l.note ? Math.min(180, l.note.length * 6 + 36) : 0), height: l.note ? 34 : 18, labelpos: 'c' } : {}, l.id);
   dagre.layout(g);
   const p: Positions = {};
   let bas = 0;
@@ -45,5 +45,16 @@ export function fondDuRetour(l: LienSchema, noeuds: NoeudSchema[], p: Positions)
   const fin = a.x + LARGEUR;
   return Math.max(...noeuds.filter((n) => p[n.id].x < fin && p[n.id].x + tailleDe(n).width > b.x).map((n) => p[n.id].y + tailleDe(n).height)) + 28;
 }
+const ETATS = new Set<NoeudSchema['forme']>(['etat', 'depart', 'fin']);
+/** Hauteur à laquelle passe un lien nommé, ou un lien entre états, qui saute un ou plusieurs blocs : au-dessus d'eux et de leurs liens, dont il cacherait les noms. */
+export function hautDuDetour(l: LienSchema, noeuds: NoeudSchema[], p: Positions): number | null {
+  const [a, b] = [p[l.source], p[l.cible]];
+  const depart = noeuds.find((n) => n.id === l.source);
+  if (!a || !b || !depart || (!l.libelle && !ETATS.has(depart.forme))) return null;
+  const longes = noeuds.filter((n) => n.id !== l.source && p[n.id].x >= a.x + tailleDe(depart).width && p[n.id].x + tailleDe(n).width <= b.x);
+  return longes.length ? Math.min(a.y, b.y, ...longes.map((n) => p[n.id].y)) - 24 : null;
+}
+/** Tracé d'un détour, par le haut. */
+export const traceDuDetour = (sx: number, sy: number, tx: number, ty: number, haut: number) => `M${sx} ${sy}C${sx + 48} ${sy} ${sx + 24} ${haut} ${sx + 72} ${haut}L${tx - 72} ${haut}C${tx - 24} ${haut} ${tx - 48} ${ty} ${tx} ${ty}`;
 /** Tracé d'un retour, de la droite d'un bloc à la gauche d'un autre, par le bas. */
 export const traceDuRetour = (sx: number, sy: number, tx: number, ty: number, fond: number) => `M${sx} ${sy}C${sx + 44} ${sy} ${sx + 44} ${fond} ${sx} ${fond}L${tx} ${fond}C${tx - 44} ${fond} ${tx - 44} ${ty} ${tx} ${ty}`;

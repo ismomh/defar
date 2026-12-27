@@ -1,6 +1,6 @@
 // Image d'un schéma (SVG ou PNG), dessinée depuis ses blocs et leurs positions, sans copier la page : le fichier est
 // lisible partout, en clair, et ses textes restent du texte.
-import { fondDuRetour, tailleDe, traceDuRetour, type Positions } from './disposition';
+import { fondDuRetour, hautDuDetour, tailleDe, traceDuDetour, traceDuRetour, type Positions } from './disposition';
 import { MOTS, type LienSchema, type NoeudSchema } from './types';
 
 const x = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -11,7 +11,9 @@ export function svgDuSchema(nom: string, noeuds: NoeudSchema[], liens: LienSchem
   const boites = new Map(noeuds.map((n) => [n.id, { ...tailleDe(n), ...(positions[n.id] ?? { x: 0, y: 0 }) }]));
   const tous = [...boites.values()];
   const x0 = Math.min(0, ...tous.map((b) => b.x)) - 24;
-  const y0 = Math.min(0, ...tous.map((b) => b.y)) - 24;
+  let detours = 0;
+  const hauts = new Map(liens.map((l) => [l.id, fondDuRetour(l, noeuds, positions) === null ? hautDuDetour(l, noeuds, positions) : null] as const).filter((h): h is [string, number] => h[1] !== null).map(([id, h]) => [id, h - 24 * detours++]));
+  const y0 = Math.min(0, ...tous.map((b) => b.y), ...hauts.values()) - 24;
   const largeur = Math.max(200, ...tous.map((b) => b.x + b.width)) - x0 + 24;
   let bas = Math.max(100, ...tous.map((b) => b.y + b.height));
   let retours = 0;
@@ -19,15 +21,17 @@ export function svgDuSchema(nom: string, noeuds: NoeudSchema[], liens: LienSchem
     const a = boites.get(l.source);
     const b = boites.get(l.cible);
     if (!a || !b) return '';
-    const couleur = l.marque ? COULEURS[l.marque] : l.accent ? '#0058b0' : '#86868b';
-    const texte = [l.libelle, l.marque && MOTS[l.marque]].filter(Boolean).join(' · ');
-    const dessin = (chemin: string, cx: number, cy: number) => `<path d="${chemin}" fill="none" stroke="${couleur}" stroke-width="1.4"${l.pointille ? ' stroke-dasharray="5 4"' : ''} marker-end="url(#f)"/>${texte ? `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="11" fill="#3a3a3c" stroke="#fff" stroke-width="4" paint-order="stroke">${x(couper(texte, 34))}</text>` : ''}`;
+    const couleur = l.marque ? COULEURS[l.marque] : l.alerte ? COULEURS.retire : l.accent ? '#0058b0' : '#86868b';
+    const texte = [l.libelle, l.marque && MOTS[l.marque], l.note].filter(Boolean).join(' · ');
+    const dessin = (chemin: string, cx: number, cy: number) => `<path d="${chemin}" fill="none" stroke="${couleur}" stroke-width="1.4"${l.pointille ? ' stroke-dasharray="5 4"' : ''} marker-end="url(#f)"/>${texte ? `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="11" fill="#3a3a3c" stroke="#fff" stroke-width="4" paint-order="stroke">${x(couper(texte, l.note ? 60 : 34))}</text>` : ''}`;
     const fond = fondDuRetour(l, noeuds, positions);
     if (fond !== null) {
       const y = fond + 24 * retours++;
       bas = Math.max(bas, y);
       return dessin(traceDuRetour(a.x + a.width, a.y + a.height / 2, b.x, b.y + b.height / 2, y), (a.x + a.width + b.x) / 2, y + 4);
     }
+    const haut = hauts.get(l.id);
+    if (haut !== undefined) return dessin(traceDuDetour(a.x + a.width, a.y + a.height / 2, b.x, b.y + b.height / 2, haut), (a.x + a.width + b.x) / 2, haut + 4);
     const versLaDroite = b.x >= a.x + a.width / 2;
     const [ax, ay] = [versLaDroite ? a.x + a.width : a.x, a.y + a.height / 2];
     const [bx, by] = [versLaDroite ? b.x : b.x + b.width, b.y + b.height / 2];

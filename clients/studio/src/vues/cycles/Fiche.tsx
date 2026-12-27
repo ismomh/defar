@@ -8,6 +8,8 @@ import { Propriete, useLecture } from '../../atelier/saisie';
 import { adresseDePage, ouvrirPanneau, useRoute } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { LienElement, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { cleTransition } from '../../metier/scenarios';
+import { useNonVerifiees } from '../scenarios/commun';
 import { base, circuitsDe, elementCycle, elementDuCycle, liste, optionsEtats, quiDe, quiFaitQuoi, trajetDe, transitionLue, transitionsDe } from '../../metier/cycles';
 import { fenetre } from './commun';
 import { Etapes } from './Panneaux';
@@ -18,6 +20,7 @@ const etroit = () => matchMedia('(max-width: 720px)').matches;
 function Transitions({ f, actif }: { f: TypeFiche; actif: string | null }) {
   const fermee = useLecture();
   const ts = transitionsDe(f);
+  const jamais = useNonVerifiees();
   const ajouter = () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f) });
   const avant = (t: any) => { const l = transitionLue(f, t.id); return [...(l?.garde ? [l.garde] : []), ...(l?.exigences?.length ? [`${l.exigences.join(', ')} à remplir`] : [])]; };
   return (
@@ -28,6 +31,7 @@ function Transitions({ f, actif }: { f: TypeFiche; actif: string | null }) {
             { cle: 'nom', titre: 'Bouton', cellule: (t) => t.label ?? t.id },
             { cle: 'trajet', titre: 'De → vers', cellule: (t) => trajetDe(f, t) },
             { cle: 'qui', titre: 'Qui peut le faire', cellule: (t) => quiDe(f, t) },
+            { cle: 'verifiee', titre: 'Vérifiée', large: true, cellule: (t) => (t.system || !jamais ? '' : jamais.has(cleTransition(elementDuCycle(f, 'transition', t.id))) ? <Marque ton="modifie">Non vérifiée</Marque> : 'Oui') },
             { cle: 'avant', titre: 'Avant', large: true, cellule: (t) => avant(t).map((x, i) => <span key={i} className="sous-ligne">{x}</span>) },
           ]} />
       )}

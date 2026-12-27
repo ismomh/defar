@@ -49,7 +49,7 @@ import { sorteDeFichier } from '../references.js';
 import { etatDuBesoin } from './besoin.js';
 import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
-import { phrasesDuPassage } from './phrases-scenario.js';
+import { phrasesDuPassage, transitionsDesScenarios } from './phrases-scenario.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { fichierDuNouveau, nouveauConstruit, PAGE_NOUVELLE, pageNouveau, POLITIQUE_NOUVEAU } from './nouveau.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
@@ -938,14 +938,22 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return suite ? `avant la modification de « ${suite.libelle} »` : 'le modèle a changé';
   }
 
-  /** GET /api/scenarios : les scénarios du modèle et l'état du dernier passage de chacun, sans son compte rendu. */
+  /**
+   * GET /api/scenarios : les scénarios du modèle, l'état du dernier passage de chacun, sans son compte rendu, et les
+   * transitions qu'il franchit (« module/fonctionnalité/cycle/nom ») ; `nonVerifiees` : celles qu'aucun ne franchit.
+   */
   function listeDesScenarios() {
     const { espace, empreinte } = etatCourant();
     const etats = passages.etats(espace);
-    return { empreinte, personnes: Object.keys(espace.fichiers.get('trial.json')?.personas ?? {}).length, scenarios: scenariosDuModele(espace).map(({ sorte, ...s }) => {
+    const { transitions, franchies } = transitionsDesScenarios(espace);
+    const vues = new Set();
+    const scenarios = scenariosDuModele(espace).map(({ sorte, ...s }) => {
       const e = etats.get(`${s.module}:${s.nom}`);
-      return { ...s, etat: e?.etat ?? 'non joué', ...(e?.etat === 'rouge' && e.resultat.etape ? { etape: e.resultat.etape } : {}) };
-    }) };
+      const franchit = franchies(s.module, contenuElement(espace, { sorte, ...s }));
+      for (const t of franchit) vues.add(t);
+      return { ...s, etat: e?.etat ?? 'non joué', ...(e?.etat === 'rouge' && e.resultat.etape ? { etape: e.resultat.etape } : {}), ...(franchit.length ? { franchit } : {}) };
+    });
+    return { empreinte, personnes: Object.keys(espace.fichiers.get('trial.json')?.personas ?? {}).length, scenarios, nonVerifiees: transitions.filter((t) => !vues.has(t.cle)) };
   }
 
   /**
