@@ -135,6 +135,25 @@ try {
   await page.getByRole('button', { name: 'Se reconnecter' }).click();
   await page.getByText('Vous êtes reconnecté.').waitFor();
 
+  dire('agent extérieur, par une clé');
+  await page.goto(`${STUDIO}/agents`);
+  await page.getByText('Mon agent demande une clé').click();
+  await page.getByLabel('Nom de l\'agent').fill('Agent d\'essai');
+  await page.getByRole('checkbox', { name: /Prêt de matériel/ }).check();
+  await page.getByRole('button', { name: 'Créer la clé' }).click();
+  const cle = await page.locator('input[value^="dfk_"]').inputValue();
+  await page.goto(`${STUDIO}/pages.css`);
+  const outil = (nom, donnees) => page.evaluate(async ([jeton, params]) => {
+    const r = await fetch('/mcp', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${jeton}`, 'mcp-protocol-version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }) });
+    return { statut: r.status, corps: await r.json() };
+  }, [cle, { name: nom, arguments: donnees }]);
+  // Le modèle vient du processus du projet ; la documentation, de l'image.
+  for (const [nom, donnees, attendu] of [['projet_resume', { projet: projet.id }, /prets/], ['reference_lire', { projet: projet.id, fichier: 'docs/metamodele.md' }, /module/]]) {
+    const { statut, corps } = await outil(nom, donnees);
+    assert.ok(statut === 200 && corps.result && !corps.result.isError, `${nom} : ${statut} ${JSON.stringify(corps).slice(0, 400)}`);
+    assert.match(corps.result.content[0].text, attendu);
+  }
+
   dire('export');
   const archive = Buffer.from((await reussi('GET', `/studio/projets/${projet.id}/archive`)).octets);
   assert.ok(ouvrirZip(archive).noms.includes(`${projet.id}/modules/prets/module.json`));

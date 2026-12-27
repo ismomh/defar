@@ -206,6 +206,12 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
       if (coupe !== undefined) journaliser(coupe ? 'assistant-coupe' : 'assistant-autorise', { par });
       if (plafondMois !== undefined) journaliser('plafond', { par, montant: plafondMois });
     },
+    /** Agents extérieurs (docs/conception-agents-mcp.md) : admis, sauf si l'administrateur les coupe pour tout le studio. */
+    agents: () => ({ coupe: lire().reglages?.agentsCoupes === true }),
+    definirAgents({ coupe }, par = null) {
+      changer((r) => { r.reglages = { ...r.reglages, agentsCoupes: coupe }; });
+      journaliser(coupe ? 'agents-coupes' : 'agents-admis', { par });
+    },
     /** Actes du journal, les plus récents d'abord ; `avant` : ceux d'avant cette ligne. Rend { actes: [{ ligne, … }], reste }. */
     lireJournal({ avant = Infinity, limite = 100 } = {}) {
       const lignes = existsSync(journalFichier) ? readFileSync(journalFichier, 'utf8').split('\n') : [];

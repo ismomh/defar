@@ -21,12 +21,18 @@ COPY bin/ bin/
 COPY src/ src/
 COPY schemas/ schemas/
 COPY examples/catalogue/ examples/catalogue/
+# Documentation et exemples que lit une IA (outil reference_lire, src/assistant/outils.js).
+COPY docs/ docs/
+COPY examples/gestion-salles/ examples/gestion-salles/
+COPY examples/suivi-achats/ examples/suivi-achats/
+COPY examples/epreuve-primitives/ examples/epreuve-primitives/
+COPY examples/epreuve-cloisonnement/ examples/epreuve-cloisonnement/
 COPY --from=client /client/dist/ clients/web/dist/
 # Composants d'écran, à la version du registre (src/wf-registre.json) : le studio n'appelle aucun CDN.
 ADD --chmod=644 --checksum=sha256:5dbc3fdadb8414bcff71a603675d0dd1c9b4b5118a763fd9a63930159d3d8784 https://raw.githubusercontent.com/ismomh/wf/v0.11.1/lib/wf.js wf/lib/wf.js
 ADD --chmod=644 --checksum=sha256:b487f511b1c7119f396810a51f4ff626b8dd6d0860276d665e454bac8f3394cc https://raw.githubusercontent.com/ismomh/wf/v0.11.1/lib/wf.css wf/lib/wf.css
 # Le dépôt peut avoir été mis à jour sous un umask strict : le studio, qui n'est pas root, doit lire tous ces fichiers.
-RUN chmod -R a+rX bin src schemas examples clients wf && mkdir /donnees /fabrique && chown node:node /donnees /fabrique && chmod 700 /donnees /fabrique
+RUN chmod -R a+rX bin src schemas docs examples clients wf && mkdir /donnees /fabrique && chown node:node /donnees /fabrique && chmod 700 /donnees /fabrique
 ENV NODE_ENV=production DEFAR_STUDIO_DONNEES=/donnees DEFAR_STUDIO_HOTE=0.0.0.0 DEFAR_STUDIO_CATALOGUE=/defar/examples/catalogue DEFAR_WF=/defar/wf
 USER node
 EXPOSE 8780 8781

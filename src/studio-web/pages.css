@@ -230,7 +230,7 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
 .seg a { height: 28px; display: flex; align-items: center; padding: 0 12px; border-radius: 6px; color: var(--ink-tertiary); text-decoration: none; white-space: nowrap; }
 .seg a[aria-current] { background: var(--bg); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .administration form { margin: 0; }
-.administration input:not([type="checkbox"]), .administration select { height: 32px; }
+.administration input:not([type="checkbox"], [type="radio"]), .administration select { height: 32px; }
 .administration [aria-invalid="true"] { border-color: var(--removed); }
 .onglet { display: flex; flex-direction: column; gap: 20px; margin-top: 16px; }
 .note.est-neutre a { color: var(--link); }
@@ -285,7 +285,7 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
   .administration { padding: 24px 16px 48px; }
   .administration .seg { width: 100%; overflow-x: auto; }
   .seg a { flex: 1 0 auto; justify-content: center; height: 44px; padding: 0 6px; }
-  .administration .b, .administration input:not([type="checkbox"]), .administration select { min-height: 44px; }
+  .administration .b, .administration input:not([type="checkbox"], [type="radio"]), .administration select { min-height: 44px; }
   .ligne-ajout .champ, .ligne-ajout .champ + .champ { flex: 1 0 100%; }
   /* Une personne, un projet ou un acte par carte : chaque valeur garde le nom de sa colonne. */
   .tab.adm, .tab.adm tbody, .tab.adm tr, .tab.adm tbody th, .tab.adm td { display: block; }
@@ -296,3 +296,21 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
   .tab.adm td[data-titre]::before { content: attr(data-titre) " : "; color: var(--ink-secondary); }
   .tab.adm td .gestes, .tab.adm-projets td:last-child { padding-top: 8px; justify-content: flex-start; text-align: left; }
 }
+
+/* Agents connectés, et page où l'on en accepte un. */
+.agents { overflow-wrap: anywhere; }
+.agents > .groupe, .agents > details { max-width: 760px; }
+.agents .groupe:has(> .tab) { max-width: none; }
+.agents code { padding: 1px 5px; border-radius: 5px; background: var(--surface-control); font: 400 12px/17px ui-monospace, "SF Mono", Menlo, monospace; }
+.aide-agent { padding: 0 16px; }
+.aide-agent summary, .agents .archives summary { min-height: 40px; line-height: 40px; font-weight: 500; cursor: pointer; }
+.aide-agent ol { margin: 0; padding: 0 0 14px 20px; display: flex; flex-direction: column; gap: 6px; }
+.aide-agent + .aide-agent { margin-top: -4px; }
+.agents .acces { display: flex; flex-direction: column; gap: 20px; }
+.agents .archives .acces { padding-top: 8px; }
+.agents fieldset .det { margin-top: 8px; }
+.agents .choix .det { margin-top: 0; }
+.tab.adm-agents thead th:nth-child(2) { width: 30%; }
+.tab.adm-agents thead th:nth-child(3) { width: 22%; }
+.tab.adm-agents thead th:nth-child(4) { width: 210px; }
+@media (max-width: 760px) { .aide-agent summary, .agents .archives summary { min-height: 44px; line-height: 44px; } }

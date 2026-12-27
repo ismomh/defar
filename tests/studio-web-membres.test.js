@@ -86,11 +86,16 @@ test('dans deux navigateurs : ajouter, changer un droit, régler la publication,
     }));
     const actif = (p) => p.evaluate(() => document.activeElement.dataset.cle);
 
-    // Awa lit : aucun geste. Moussa, seul responsable, ne peut ni se retirer ni changer son droit. Sans assistant, pas de colonne.
+    // Awa lit : aucun geste. Moussa, seul responsable, ne peut ni se retirer ni changer son droit. La colonne suit l'assistant ou les agents.
     assert.equal(await a.locator('main :is(select, input, .studio-membres button)').count(), 0);
     assert.equal(await m.getByLabel('Droit de Moussa Exemple').isDisabled(), true);
     assert.equal(await m.getByRole('button', { name: 'Retirer Moussa Exemple' }).isDisabled(), true);
-    assert.equal(await m.getByRole('columnheader', { name: 'Assistant' }).count(), 0);
+    assert.equal(await m.getByRole('columnheader', { name: 'Assistant et agents' }).count(), 1);
+    banc.registre.definirAgents({ coupe: true });
+    await m.reload();
+    await m.getByRole('rowheader', { name: /Moussa Exemple/ }).waitFor();
+    assert.equal(await m.getByRole('columnheader', { name: 'Assistant et agents' }).count(), 0);
+    banc.registre.definirAgents({ coupe: false });
 
     // Ajouter : sans personne, la page le dit ; ensuite la liste se met à jour chez les deux.
     await m.getByRole('button', { name: 'Ajouter' }).click();

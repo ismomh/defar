@@ -263,7 +263,7 @@ ${autres.length ? `<div class="studio-sous-titre"><h2>${points.length ? 'Autres 
     : `<div class="studio-sous-titre">Lignes de la proposition</div>${p.lignes.map((l) => ligneDecidee(l, p.statut === 'acceptée' && p.decision?.indices ? new Set(p.decision.indices) : null)).join('\n')}`;
   const colonneLignes = `<section class="studio-revue-lignes" aria-label="${echapper(`Proposition ${p.id}`)}">
   <div class="studio-revue-entete">
-    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(libelleOrigine(p.source))} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}${p.revue?.demandes?.length && modifiable ? ' · <wf-badge variant="info">en revue</wf-badge>' : ''}</div>
+    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(libelleOrigine(p.source, p.acteur))} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}${p.revue?.demandes?.length && modifiable ? ' · <wf-badge variant="info">en revue</wf-badge>' : ''}</div>
     <h1>${echapper(p.demande ?? `Proposition ${p.id}`)}</h1>
     ${blocRevue(p)}
     ${modifiable ? controle : ''}

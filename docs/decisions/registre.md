@@ -467,6 +467,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves :** section 5 de la conception.
 
+### DA-39 — Agents extérieurs dans le Studio Web, par MCP
+- **Statut :** **demandée par Ismaël le 27 déc. 2026**, mise en ligne comprise ; choix de détail **par délégation**, réalisée ([conception](../conception-agents-mcp.md), G1 à G9). Élargit DA-10 et DA-12 pour le seul contenu fictif ou public.
+- **Contexte :** l'assistant du studio demande une clé payée par le studio et n'admet qu'Anthropic ; chacun a déjà un agent (Claude, ChatGPT…).
+- **Options :** (a) un connecteur par fournisseur dans le studio ; (b) un serveur MCP à lancer sur chaque poste ; (c) une adresse MCP dans le studio en ligne. Pour l'écriture : l'agent accepte, ou propose seulement.
+- **Recommandation et raison :** (c), un standard commun à tous les agents, sans rien installer ni payer côté studio ; proposer seulement, pour que la relecture par une personne reste la règle.
+- **Conséquences :** le studio devient serveur d'autorisation OAuth pour ces agents ; routes `/mcp`, `/oauth/*`, `/.well-known/oauth-*` et page `/agents` ; aucun changement du modèle, des applications ni du studio local.
+- **Principes :** aucun n'est modifié.
+- **Preuves :** section 7 de la conception.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

@@ -5,7 +5,7 @@ import { LIBELLES_DROITS } from './droits.js';
 import { echapper } from './pages.js';
 import { pageConnectee } from './pages-projets.js';
 
-export const ONGLETS = { personnes: 'Personnes', projets: 'Projets', limites: 'Limites', assistant: 'Assistant', journal: 'Journal' };
+export const ONGLETS = { personnes: 'Personnes', projets: 'Projets', limites: 'Limites', assistant: 'Assistant et agents', journal: 'Journal' };
 const LIMITES = [
   ['projetsOuverts', 'Projets ouverts en même temps', 'Au-delà, l\'ouverture suivante attend qu\'une place se libère.', 'projets'],
   ['essais', 'Essais en même temps', 'Applications essayées au même moment, tous projets confondus.', 'essais'],
@@ -81,7 +81,15 @@ function limites({ limites: valeurs, bornes, vue }) {
   }).join('\n')}<div><button type="submit" class="b est-accent">Enregistrer les limites</button></div>`, ` class="reglages"${faute ? '' : ' data-si-change'}`);
 }
 
-function assistant({ assistant: a, projets: liste, vue }) {
+/** Agents extérieurs : les admettre ou les couper pour tout le studio, voir et retirer ceux de chacun. */
+function agentsExterieurs({ admis, liste }) {
+  return `<section class="groupe" aria-labelledby="agents-titre"><h2 id="agents-titre">Agents extérieurs</h2>
+${formulaire('assistant', `${cache({ geste: 'agents' })}<label class="choix est-nue"><input type="checkbox" name="autorise" value="1"${admis ? ' checked' : ''} data-envoi><span><span class="fort">Admettre Claude, ChatGPT et les autres agents</span><span class="det">Chacun connecte le sien, avec son propre abonnement, dans les projets où un responsable l'autorise. Un agent propose ; une personne accepte.</span></span></label><button type="submit" class="b" data-sans-script>Enregistrer</button>`)}
+${liste.length ? `<table class="tab adm adm-agents"><thead><tr><th scope="col">Agent</th><th scope="col">Personne</th><th scope="col">Dernier usage</th><th scope="col"><span class="vh">Action</span></th></tr></thead><tbody>${liste.map((g) => `<tr><th scope="row"><span class="fort">${echapper(g.nom)}</span><span class="det">${g.sorte === 'cle' ? 'Par une clé' : echapper(`Par ${g.hote}`)}</span></th>${cellule('Personne', echapper(g.qui))}${cellule('Dernier usage', g.vu ? quand(new Date(g.vu).toISOString()) : 'Jamais')}<td><div class="gestes">${formulaire('assistant', `${cache({ geste: 'retirer-agent', agent: g.id })}<button type="submit" class="b" aria-label="${echapper(`Retirer ${g.nom}, de ${g.qui}`)}">Retirer</button>`)}</div></td></tr>`).join('')}</tbody></table>` : '<p class="det">Personne n\'a encore connecté d\'agent.</p>'}</section>`;
+}
+const assistant = (d) => `<section class="groupe" aria-labelledby="assistant-titre"><h2 id="assistant-titre">Assistant du studio</h2>${assistantDuStudio(d)}</section>${agentsExterieurs(d.agents)}`;
+
+function assistantDuStudio({ assistant: a, projets: liste, vue }) {
   if (!a) return '<p class="note est-neutre">L\'assistant n\'est pas installé sur ce studio : il lui faut une clé, que la personne qui tient le serveur pose elle-même. Tout ce qui sert à concevoir, essayer et publier se passe de lui.</p>';
   const part = a.plafond > 0 ? Math.min(100, (a.depense / a.plafond) * 100) : 100;
   const utiles = liste.filter((p) => p.assistant || p.depense);
@@ -124,6 +132,15 @@ export function phraseDeLActe(a, noms) {
     telechargement: () => `A téléchargé l'application ${a.version}`,
     'mise-en-service': () => `A déclaré l'application ${a.version} en service`,
     conversation: () => 'A lancé l\'assistant',
+    'agent-connecte': () => `A connecté l'agent ${a.agent}`,
+    'agent-cle': () => `A créé une clé pour l'agent ${a.agent}`,
+    'agent-modifie': () => `A changé les accès de l'agent ${a.agent}`,
+    'agent-retire': () => (a.par ? `A retiré l'agent ${a.agent}${a.par.id === a.personne ? '' : `, ${deQui(qui)}`}` : `Agent ${a.agent} retiré d'office, ${deQui(qui)} : un jeton a servi deux fois`),
+    'agent-lecture': () => `A lu le projet avec ${a.agent}`,
+    'agent-proposition': () => `A proposé ${a.proposition} avec ${a.agent}`,
+    'agent-retrait': () => `A retiré sa proposition ${a.proposition} avec ${a.agent}`,
+    'agents-admis': () => 'A admis les agents extérieurs dans le studio',
+    'agents-coupes': () => 'A coupé les agents extérieurs du studio',
     limites: () => 'A changé les limites',
     'assistant-autorise': () => 'A autorisé l\'assistant dans le studio',
     'assistant-coupe': () => 'A retiré l\'assistant du studio',

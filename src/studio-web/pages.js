@@ -51,7 +51,8 @@ ${champs.map(champ).join('\n')}
  * avait une session, et revient à la page qu'elle avait ouverte.
  */
 export function pageConnexion({ suite = '/', identifiant = '', erreur = null, attente = 0, organisation = false, expiree = false }) {
-  const projet = suite !== '/';
+  const projet = suite.startsWith('/p/');
+  const agent = suite.startsWith('/oauth/');
   return page(expiree ? 'Votre session a expiré' : 'Se connecter', `${formulaire({
     action: '/connexion', caches: { suite, ...(expiree ? { expiree: '1' } : {}) }, bouton: expiree ? 'Se reconnecter' : 'Se connecter', erreur, attente, vises: erreur ? ['identifiant', 'motDePasse'] : [],
     champs: [
@@ -61,7 +62,7 @@ export function pageConnexion({ suite = '/', identifiant = '', erreur = null, at
   })}
 ${attente ? `<noscript><p><a href="/connexion?suite=${encodeURIComponent(suite)}">Réessayer</a></p></noscript>` : ''}
 ${organisation ? `<a class="bouton" data-organisation href="/connexion/organisation?suite=${encodeURIComponent(suite)}">Continuer avec le compte de l'organisation</a>` : ''}
-${aideDe(OUBLI)}`, expiree && projet ? { texte: 'Votre brouillon est gardé, avec toutes vos saisies enregistrées.', detail: 'Après la connexion, vous reviendrez à la page que vous aviez ouverte.' } : {});
+${aideDe(OUBLI)}`, expiree && projet ? { texte: 'Votre brouillon est gardé, avec toutes vos saisies enregistrées.', detail: 'Après la connexion, vous reviendrez à la page que vous aviez ouverte.' } : agent ? { texte: 'Un agent demande à lire vos projets. Vous choisirez lesquels après la connexion.' } : {});
 }
 
 const champsDuChoix = (libelle, longueur, focus) => [

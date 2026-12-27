@@ -11,7 +11,7 @@ const PERMET = [['Lecteur', 'Lit, essaie, joue les scénarios, exporte.'], ['Con
 const adresse = () => `/studio/projets/${etat.projetWeb.id}`;
 const deQui = (nom) => (/^[aeiouyhâàéèêëîïôûü]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
 
-let lus = null; // GET …/membres : { projet, membres, admissibles, auteurs, assistantActif }, ou { projet, erreur }
+let lus = null; // GET …/membres : { projet, membres, admissibles, auteurs, assistantActif, agentsAdmis }, ou { projet, erreur }
 let message = '';
 let retrait = null; // identifiant de la personne à retirer, en attente de confirmation
 let ajout = { personne: '', droit: 'lecteur', manque: false };
@@ -47,9 +47,9 @@ function ligne(m, { gere, seul }) {
     ? `<select ${geste('droit', `droit-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`Droit ${deQui(m.nom)}`)}"${dernier ? ' disabled aria-describedby="membres-seul"' : ''}>${options(Object.entries(DROITS), m.droit)}</select>`
     : DROITS[m.droit];
   const aide = !gere ? (m.assistant && !lecteur ? 'Peut l\'utiliser' : 'Non autorisé')
-    : `<label class="studio-coche"><input type="checkbox" ${geste('assistant', `aide-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`${m.nom} peut utiliser l'assistant`)}"${m.assistant && !lecteur ? ' checked' : ''}${lecteur ? ' disabled' : ''}><span>${lecteur ? 'Pas pour un lecteur' : 'Peut l\'utiliser'}</span></label>`;
+    : `<label class="studio-coche"><input type="checkbox" ${geste('assistant', `aide-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`${m.nom} peut utiliser l'assistant et connecter des agents`)}"${m.assistant && !lecteur ? ' checked' : ''}${lecteur ? ' disabled' : ''}><span>${lecteur ? 'Pas pour un lecteur' : 'Peut l\'utiliser'}</span></label>`;
   return `<tr><th scope="row"><span class="studio-membre"><span class="studio-avatar" aria-hidden="true">${echapper(initiales(m.nom))}</span><span><strong>${nom}</strong>${m.id === etat.projetWeb.moi.id ? '<span class="studio-petit">vous</span>' : ''}</span></span></th>
-<td data-titre="Droit">${droit}</td>${lus.assistantActif ? `<td data-titre="Assistant">${aide}</td>` : ''}${gere ? `<td><button type="button" class="studio-bouton" ${geste('retirer', `retirer-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`Retirer ${m.nom}`)}"${dernier ? ' disabled aria-describedby="membres-seul"' : ''}>Retirer</button></td>` : ''}</tr>`;
+<td data-titre="Droit">${droit}</td>${lus.assistantActif || lus.agentsAdmis ? `<td data-titre="Assistant et agents">${aide}</td>` : ''}${gere ? `<td><button type="button" class="studio-bouton" ${geste('retirer', `retirer-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`Retirer ${m.nom}`)}"${dernier ? ' disabled aria-describedby="membres-seul"' : ''}>Retirer</button></td>` : ''}</tr>`;
 }
 
 function confirmation(m) {
@@ -82,7 +82,8 @@ export function vueMembres() {
   return page(`<div class="studio-membres">${titre}
 <div role="status">${message ? `<p class="studio-note est-bon">${echapper(message)}</p>` : ''}</div>
 ${etat.projetWeb.archive ? '<p class="studio-petit">Ce projet est archivé : ses membres ne changent plus.</p>' : ''}
-<table><thead><tr><th scope="col">Personne</th><th scope="col">Droit</th>${lus.assistantActif ? '<th scope="col">Assistant</th>' : ''}${gere ? '<th scope="col"><span class="studio-hors-vue">Retirer</span></th>' : ''}</tr></thead><tbody>${lus.membres.map((m) => ligne(m, { gere, seul })).join('')}</tbody></table>
+<table><thead><tr><th scope="col">Personne</th><th scope="col">Droit</th>${lus.assistantActif || lus.agentsAdmis ? '<th scope="col">Assistant et agents</th>' : ''}${gere ? '<th scope="col"><span class="studio-hors-vue">Retirer</span></th>' : ''}</tr></thead><tbody>${lus.membres.map((m) => ligne(m, { gere, seul })).join('')}</tbody></table>
+${lus.agentsAdmis ? '<p class="studio-petit">« Assistant et agents » autorise l\'IA du studio et les agents que la personne connecte elle-même, comme Claude ou ChatGPT. Un responsable peut toujours connecter les siens.</p>' : ''}
 ${gere && seul ? `<p class="studio-petit" id="membres-seul">${echapper(responsables[0].nom)} est seul responsable : donnez ce droit à une autre personne avant de changer le sien ou de l'enlever du projet.</p>` : ''}
 ${vise ? confirmation(vise) : ''}
 ${gere ? `${ajouter()}

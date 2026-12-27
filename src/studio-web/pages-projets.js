@@ -25,7 +25,7 @@ export function pageConnectee({ titre, personne, motDePasse, corps, accueil = fa
   const marque = `${icone(GRILLE, 18)}Studio`;
   return document(titre, `<header class="tete">${accueil ? `<span class="marque">${marque}</span>` : `<a class="marque" href="/" title="Mes projets">${marque}</a>`}
 <details class="compte"><summary aria-label="Compte de ${echapper(personne.nom)}"><span class="avatar" aria-hidden="true">${echapper(initiales(personne.nom))}</span></summary>
-<div class="menu"><p>${echapper(personne.nom)}</p>${personne.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}<button type="button" data-theme hidden></button>${motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<form method="post" action="/deconnexion"><button type="submit">Se déconnecter</button></form></div></details></header>
+<div class="menu"><p>${echapper(personne.nom)}</p>${personne.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}<button type="button" data-theme hidden></button><a href="/agents">Agents connectés</a>${motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<form method="post" action="/deconnexion"><button type="submit">Se déconnecter</button></form></div></details></header>
 ${corps}`, 'studio', scripts);
 }
 

@@ -121,7 +121,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
     entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
     '# Changements',
     ...(assistant ? [entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : '')] : []),
-    // Les propositions viennent de l'assistant : sans lui, l'entrée ne reste que s'il en existe déjà.
+    // Les propositions viennent de l'assistant ou d'un agent extérieur : sans eux, l'entrée ne reste que s'il en existe déjà.
     ...(assistant || propositions.length || actif === 'propositions' ? [entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : '')] : []),
     entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
     // Studio Web : chaque publication y est une version.
@@ -171,9 +171,9 @@ const SIGNALEMENTS = {
   sensible: { classe: '', texte: 'Changement sensible', aide: 'change ce que des personnes voient, peuvent faire ou doivent respecter' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
-const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée', modele: 'Modèle de départ' };
+const ORIGINES = { assistant: 'Proposée par l\'assistant', agent: 'Proposée par un agent', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée', modele: 'Modèle de départ' };
 /** Origine d'une proposition dite à l'analyste (liste, revue, relecture) : jamais l'identifiant technique de la source. */
-const libelleOrigine = (source) => (source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
+const libelleOrigine = (source, acteur = null) => (source === 'agent' && acteur ? `Proposée par ${acteur.nom}` : source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
 /** Origine d'une étape du brouillon : « Saisies directes de l'analyste » pour une étape de saisies (chantier 13). */
 const ORIGINE_SAISIES = 'Saisies directes de l\'analyste';
 const origineEtape = (e) => (e?.saisies ? ORIGINE_SAISIES : libelleOrigine(e?.source));

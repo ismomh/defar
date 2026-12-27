@@ -283,7 +283,7 @@ ${CSS_WF_STATIQUE}
 </header>
 <main class="r-page">
 <section class="r-entete" aria-labelledby="r-demande">
-  <p class="r-petit">${echapper(`Proposition ${p.id} · ${S.libelleOrigine(p.source)} · ${dateLisible(p.date)}`)} · ${pastille(STATUTS[p.statut] ?? 'neutral', p.statut)} ${pastille('info', 'en revue')}</p>
+  <p class="r-petit">${echapper(`Proposition ${p.id} · ${S.libelleOrigine(p.source, p.acteur)} · ${dateLisible(p.date)}`)} · ${pastille(STATUTS[p.statut] ?? 'neutral', p.statut)} ${pastille('info', 'en revue')}</p>
   <h1 id="r-demande">${echapper(p.demande ?? `Proposition ${p.id}`)}</h1>
   ${controle}
   ${corrigees}

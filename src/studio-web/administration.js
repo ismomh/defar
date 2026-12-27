@@ -15,9 +15,12 @@ const FAITS = {
   autorise: () => 'L\'assistant est autorisé.',
   coupe: () => 'L\'assistant a disparu de tous les projets.',
   plafond: () => 'Plafond enregistré. Il vaut dès maintenant.',
+  'agents-admis': () => 'Les agents extérieurs sont admis.',
+  'agents-coupes': () => 'Les agents extérieurs sont coupés. Leurs connexions sont gardées, mais ne donnent plus accès à rien.',
+  'agent-retire': () => 'L\'agent est retiré.',
 };
 
-export function creerAdministration({ registre, comptes, relais, ia, html, renvoyer, lireFormulaire, aUnMotDePasse, inviter, admettre, retirerAcces, archiver, taille, prevenirTous }) {
+export function creerAdministration({ registre, comptes, relais, ia, agents, html, renvoyer, lireFormulaire, aUnMotDePasse, inviter, admettre, retirerAcces, archiver, taille, prevenirTous }) {
   /** Ce que lit un onglet, et rien de plus. */
   function lire(onglet, { avant } = {}) {
     if (onglet === 'personnes') return { personnes: registre.personnes().map((p) => ({ ...p, lien: comptes?.lienValable(p.id) ?? null })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), motsDePasse: Boolean(comptes) };
@@ -26,7 +29,7 @@ export function creerAdministration({ registre, comptes, relais, ia, html, renvo
     if (onglet === 'projets') return { projets: projets.map((p) => ({ ...p, taille: taille(p.id) })) };
     if (onglet === 'journal') return { projets, noms: registre.noms(), journal: registre.lireJournal({ avant }) };
     const depenses = relais?.parProjet() ?? {};
-    return { projets: projets.map((p) => ({ ...p, depense: depenses[p.id] ?? 0 })), assistant: relais ? { coupe: registre.assistant().coupe, plafond: relais.plafond(), maximum: ia.plafondMois, depense: relais.depense() } : null };
+    return { projets: projets.map((p) => ({ ...p, depense: depenses[p.id] ?? 0 })), assistant: relais ? { coupe: registre.assistant().coupe, plafond: relais.plafond(), maximum: ia.plafondMois, depense: relais.depense() } : null, agents: { admis: agents.admis(), liste: agents.lister() } };
   }
 
   /** Confirmation du retrait d'un accès ; les remplaçants possibles excluent la personne et l'administrateur qui agit. */
@@ -94,6 +97,12 @@ export function creerAdministration({ registre, comptes, relais, ia, html, renvo
         registre.definirAssistant({ plafondMois: n }, moi);
         return { fait: 'plafond' };
       },
+      agents(f, moi) {
+        const coupe = f.get('autorise') !== '1';
+        if (coupe === agents.admis()) registre.definirAgents({ coupe }, moi);
+        return { fait: coupe ? 'agents-coupes' : 'agents-admis' };
+      },
+      'retirer-agent'(f, moi) { agents.retirer(f.get('agent'), moi); return { fait: 'agent-retire' }; },
     },
   };
 
@@ -110,7 +119,7 @@ export function creerAdministration({ registre, comptes, relais, ia, html, renvo
       if (req.method === 'POST') {
         const f = await lireFormulaire(req);
         const geste = f.get('geste') ?? 'enregistrer';
-        if (!GESTES[onglet] || !Object.hasOwn(GESTES[onglet], geste) || (onglet === 'assistant' && !relais)) throw new Refus(404, 'introuvable');
+        if (!GESTES[onglet] || !Object.hasOwn(GESTES[onglet], geste) || (['autoriser', 'plafond'].includes(geste) && !relais)) throw new Refus(404, 'introuvable');
         const r = await GESTES[onglet][geste](f, moi);
         // Fait : un renvoi, pour qu'un rechargement ne refasse pas le geste. Un lien, lui, n'est montré que dans cette réponse.
         if (r.fait) return renvoyer(res, `/administration/${onglet}?fait=${r.fait}${r.sur ? `&sur=${encodeURIComponent(r.sur)}` : ''}`, {}, 303);
