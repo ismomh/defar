@@ -38,14 +38,16 @@ COPY examples/epreuve-primitives/ examples/epreuve-primitives/
 COPY examples/epreuve-cloisonnement/ examples/epreuve-cloisonnement/
 COPY --from=client /client/dist/ clients/web/dist/
 COPY --from=studio /depot/clients/studio/dist/ clients/studio/dist/
+# Thèmes d'organisation proposés par la page « Application » ; aucun n'est imposé (docs/conception-themes-organisation.md).
+COPY deploiement/studio-web/themes.json themes.json
 # Composants d'écran, à la version du registre (src/wf-registre.json) : le studio n'appelle aucun CDN.
 COPY deploiement/studio-web/wf.mjs /tmp/wf.mjs
 RUN node /tmp/wf.mjs wf/lib 0.11.1 \
   5dbc3fdadb8414bcff71a603675d0dd1c9b4b5118a763fd9a63930159d3d8784 \
   b487f511b1c7119f396810a51f4ff626b8dd6d0860276d665e454bac8f3394cc
 # Le dépôt peut avoir été mis à jour sous un umask strict : le studio, qui n'est pas root, doit lire tous ces fichiers.
-RUN chmod -R a+rX bin src schemas docs examples clients wf && mkdir /donnees /fabrique && chown node:node /donnees /fabrique && chmod 700 /donnees /fabrique
-ENV NODE_ENV=production DEFAR_STUDIO_DONNEES=/donnees DEFAR_STUDIO_HOTE=0.0.0.0 DEFAR_STUDIO_CATALOGUE=/defar/examples/catalogue DEFAR_WF=/defar/wf
+RUN chmod -R a+rX bin src schemas docs examples clients wf themes.json && mkdir /donnees /fabrique && chown node:node /donnees /fabrique && chmod 700 /donnees /fabrique
+ENV NODE_ENV=production DEFAR_STUDIO_DONNEES=/donnees DEFAR_STUDIO_HOTE=0.0.0.0 DEFAR_STUDIO_CATALOGUE=/defar/examples/catalogue DEFAR_WF=/defar/wf DEFAR_THEMES=/defar/themes.json
 USER node
 EXPOSE 8780 8781
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 CMD ["node", "-e", "fetch('http://127.0.0.1:8780/sante').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPARENCE_PAR_DEFAUT, relireApparence } from './apparence';
 import type { ThemeDOrganisation } from '../api/types';
+// @ts-expect-error module JavaScript du studio, sans types
+import { couleursDeLApercu } from '../../../../src/studio/apercu-apparence.js';
 import { accentDuTheme, ACCENT_PAR_DEFAUT, contraste, COULEURS, couleursDuTheme, DENSITES, ESSAI, GRAPHIQUE, JETONS_D_ORGANISATION, MOUVEMENT, PAPIER, POLICE, RAYONS, variablesCss, type Theme } from './jetons';
 
 const systeme = JSON.parse(readFileSync(join(process.cwd(), '../../docs/design/systeme-applications/tokens.json'), 'utf8'));
@@ -77,6 +79,18 @@ describe("thème d'organisation", () => {
   it('donne un accent lisible en sombre quand il ne fixe sa marque que pour le clair', () => {
     const v = variablesCss('sombre', '#1E6B3A', 'compacte', { name: 'x', light: { accent: '#654331' } });
     expect(contraste(v['--df-accent']!, COULEURS.sombre.panneau)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('aperçu du studio', () => {
+  // La page « Application » du studio refait ce calcul sans Ant Design (src/studio/apercu-apparence.js).
+  const { themes } = JSON.parse(readFileSync(join(process.cwd(), '../../deploiement/themes/themes.json'), 'utf8')) as { themes: Record<string, ThemeDOrganisation> };
+  const CAS: [string, ThemeDOrganisation | null][] = [['sans thème', null], ['thème complet', { ...themes.bceao!, name: 'bceao' }], ['marque en clair seule', { name: 'x', light: { accent: '#654331' } }], ['sans marque', { name: 'x', light: { text: '#000000' } }]];
+  it.each(CAS)('montre les couleurs que l\'application aura : %s', (_nom, theme) => {
+    for (const mode of THEMES) for (const couleur of [null, '#0F766E', '#FFD400', '#FFFFFF', '#000000']) {
+      const v = variablesCss(mode, couleur ?? ACCENT_PAR_DEFAUT, 'compacte', theme);
+      expect(couleursDeLApercu(mode, couleur, theme), `${mode} ${couleur}`).toMatchObject({ fond: v['--df-fond'], panneau: v['--df-panneau'], texte: v['--df-texte'], texteDiscret: v['--df-texte-discret'], bordure: v['--df-bordure'], accent: v['--df-accent'], doux: v['--df-accent-doux'], sur: v['--df-sur-accent'] });
+    }
   });
 });
 

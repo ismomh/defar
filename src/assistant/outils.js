@@ -918,7 +918,7 @@ export function elementDeLaFiche(element) {
   return element?.sorte === 'membre' ? { sorte: 'entite', module: element.module, nom: element.entite } : element;
 }
 
-const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'modifierVersionCatalogue', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierSystemeDeDesign']);
+const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'modifierVersionCatalogue', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierSystemeDeDesign', 'deposerLogo', 'deposerPolice', 'reglerCourriels']);
 const OPERATIONS_REACTION = new Set(['ajouterEvenement', 'modifierEvenement', 'supprimerEvenement', 'ajouterAbonnement', 'modifierAbonnement', 'supprimerAbonnement', 'ajouterNotification', 'modifierNotification', 'supprimerNotification']);
 const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication']);
 /**
@@ -944,6 +944,8 @@ export function operationDansElement(op, element, espace = null) {
   // Page « Application » : ses modules, ses capacités, son menu et sa connexion (tout ce qui s'écrit dans app.json, avec
   // le module créé ou celui qui prend une dépendance). Jeu d'essai : les personas et l'horloge ; les données d'un objet,
   // ses seuls enregistrements.
+  // Un logo ou une police retirés du thème le sont aussi du projet, dans le même geste.
+  if (s === 'application' && op.op === 'retirerRessource') return String(op.chemin).startsWith('assets/');
   if (s === 'application') return OPERATIONS_DE_L_APPLICATION.has(op.op);
   if (s === 'jeuEssai') return OPERATIONS_JEU_D_ESSAI.has(op.op);
   if (s === 'donnees') {

@@ -54,8 +54,8 @@ export function adresseDe(e) {
       const q = new URLSearchParams(CHOIX_EXPLICATION.filter((k) => e[k]).map((k) => [k, e[k]])).toString();
       return `#/modele/droits/${EXPLIQUER}${q ? `?${q}` : ''}`;
     }
-    // Page « Application » (modules, capacités, menu, connexion), jeu d'essai, et données d'essai d'un objet.
-    case 'application': return '#/modele/application';
+    // Page « Application » (onglet : modules, apparence, connexion ou capacites), jeu d'essai, et données d'essai d'un objet.
+    case 'application': return `#/modele/application${e.onglet && e.onglet !== 'modules' ? `?onglet=${seg(e.onglet)}` : ''}`;
     case 'jeuEssai': return '#/modele/essai';
     case 'donnees': return `#/modele/essai/${seg(module)}/${seg(nom)}`;
     case 'role': return `#/modele/droits/${seg(module)}/${seg(nom)}`;

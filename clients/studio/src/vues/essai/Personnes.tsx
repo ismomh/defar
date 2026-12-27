@@ -35,7 +35,7 @@ export function Personnes({ f }: { f: TypeFiche }) {
             ]} /></div>
         )}
         {!roles.length && <p className="aide">Aucun rôle de l'application : <a href="#/modele/droits">créez-en un dans « Droits »</a> pour donner des droits à une personne.</p>}
-        <p className="aide">{f.personnes === null ? <>L'application ne dit pas encore <a href="#/modele/application">qui se connecte</a> : l'identifiant s'écrit à la main en attendant.</>
+        <p className="aide">{f.personnes === null ? <>L'application ne dit pas encore <a href="#/modele/application?onglet=connexion">qui se connecte</a> : l'identifiant s'écrit à la main en attendant.</>
           : <>{f.personnes.length ? 'Il manque quelqu\'un ? ' : 'Aucune personne enregistrée. '}<a href={adresseDe({ sorte: 'donnees', ...f.objetDesPersonnes })!}>Ajoutez son enregistrement</a>, puis choisissez-le ici.</>}</p>
       </Partie>
       {ajout && <Ajouter f={f} roles={roles} annuaire={annuaire()} fermer={() => setAjout(false)} />}
