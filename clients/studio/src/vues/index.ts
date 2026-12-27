@@ -6,6 +6,7 @@ import { inscrireActions } from '../cadre/Palette';
 import { aller, route } from '../cadre/route';
 import { clientRequetes, CLES } from '../api/requetes';
 import type { Index } from '../api/types';
+import { fenetre as fenetreCycles } from './cycles/commun';
 import { fenetre } from './objets/commun';
 
 // ---- Objets gérés (lot S2) ----------------------------------------------------------------------------------------
@@ -22,5 +23,23 @@ inscrireActions({
     if (!module) { aller('#/modele/application'); return; }
     if (r.vue !== 'objets') aller(`#/modele/objets/${module}`);
     fenetre.poser({ sorte: 'objet', module });
+  },
+});
+
+// ---- Cycles de vie (lot S3) ---------------------------------------------------------------------------------------
+inscrireVue('cycles', () => import('./cycles/index'));
+const panneauxCycle = () => import('./cycles/Panneaux');
+inscrirePanneau('etat', () => panneauxCycle().then((m) => ({ default: m.PanneauEtat })), { paresseux: true });
+inscrirePanneau('transition', () => panneauxCycle().then((m) => ({ default: m.PanneauTransition })), { paresseux: true });
+inscrirePanneau('circuit', () => panneauxCycle().then((m) => ({ default: m.PanneauCircuit })), { paresseux: true });
+inscrirePanneau('etape', () => panneauxCycle().then((m) => ({ default: m.PanneauEtape })), { paresseux: true });
+inscrireActions({
+  libelle: 'Créer un cycle de vie', mots: 'workflow état transition nouveau', icone: 'cycles', ecrit: true,
+  faire: () => {
+    const r = route.lire();
+    const module = r.element?.module ?? clientRequetes.getQueryData<Index>(CLES.index)?.modules[0]?.nom;
+    if (!module) { aller('#/modele/application'); return; }
+    if (r.vue !== 'cycles') aller('#/modele/cycles');
+    fenetreCycles.poser({ sorte: 'cycle', module });
   },
 });

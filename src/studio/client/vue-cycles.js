@@ -22,6 +22,8 @@ const aDesCycles = (m) => fonctionnalitesAvec(m, 'cycles').length > 0;
 export function fichesCycles(r) {
   const e = r.element;
   if (e?.sorte === 'cycle') return [{ sorte: 'cycle', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.nom }];
+  // État, circuit ou étape (adresses du nouveau studio) : la fiche de leur cycle.
+  if (['etat', 'circuit', 'etape'].includes(e?.sorte)) return [{ sorte: 'cycle', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.cycle }];
   // Une transition : le cycle qui la porte, et sa propre fiche (son « Utilisé par » : les boutons qui la déclenchent).
   if (e?.sorte === 'transition') return [{ sorte: 'cycle', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.cycle }, { sorte: 'transition', module: e.module, fonctionnalite: e.fonctionnalite, cycle: e.cycle, nom: e.nom }];
   const m = moduleCourant(r, aDesCycles);

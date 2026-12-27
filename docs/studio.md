@@ -820,6 +820,17 @@ Fait au lot S2, les objets gérés (page « Objets gérés », fiches d'un objet
 ![Un objet choisi dans le schéma](captures/refonte-studio/s2-schema-panneau.png)
 ![La fiche d'un objet](captures/refonte-studio/s2-fiche.png)
 
+Fait au lot S3, les cycles de vie et les circuits d'approbation :
+
+- **Schéma d'un cycle.** Ses états et ses transitions ; double trait pour un état final, pointillé pour ce que fait le système. On ajoute un état en double-cliquant le fond, une transition en tirant un trait d'un état à l'autre. Un état qu'on n'atteint jamais ou dont on ne sort pas porte un avertissement.
+- **Fiche d'un cycle.** Transitions, états, circuits (chacun avec son schéma : qui approuve, à quelle condition, sous quel délai, où mène un refus), qui y a droit, utilisé par, réglages. Transition, état, circuit et étape s'ouvrent dans le panneau de droite et ont leur adresse (`?etat=<code>`, `?circuit=<nom>`, `?circuit=<nom>&etape=<rang>`) ; l'ancien studio ouvre alors le cycle.
+- **Créer un cycle.** L'objet, ses états (existants ou nouveaux), un premier bouton et sa fonctionnalité, en une seule saisie ; la capacité ou la dépendance qui manque est ajoutée avec.
+- **Essayer le nouveau studio.** Dans le Studio Web, menu du compte ; dans le studio local, barre du haut. Le choix est gardé dans le navigateur de la personne. Les pages refaites s'ouvrent alors dans le nouveau studio et les autres dans l'ancien, à la même adresse, une saisie en cours étant d'abord enregistrée. « Revenir à l'ancien studio », au bas du menu, annule le choix sans changer de page (`src/studio/client/passage.js`).
+
+![Le schéma d'un cycle](captures/refonte-studio/s3-schema.png)
+![Une transition choisie dans le schéma](captures/refonte-studio/s3-schema-panneau.png)
+![Les circuits d'un cycle](captures/refonte-studio/s3-circuits.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé

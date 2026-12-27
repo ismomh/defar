@@ -11,7 +11,7 @@ import { aUnPanneau } from '../cadre/Panneau';
 import { aller, ouvrirPanneau } from '../cadre/route';
 
 /** Seuls les champs qui désignent l'élément : une ligne de « Utilisé par » en porte d'autres. */
-const designation = ({ sorte, module, nom, fonctionnalite, entite, cycle, vue }: Element): Element => Object.fromEntries(Object.entries({ sorte, module, nom, fonctionnalite, entite, cycle, vue }).filter(([, v]) => v !== undefined)) as Element;
+const designation = ({ sorte, module, nom, fonctionnalite, entite, cycle, circuit, vue }: Element): Element => Object.fromEntries(Object.entries({ sorte, module, nom, fonctionnalite, entite, cycle, circuit, vue }).filter(([, v]) => v !== undefined)) as Element;
 
 export function LienElement({ element, children, origine }: { element: Element; children: ReactNode; origine?: string }) {
   const e = designation(element);

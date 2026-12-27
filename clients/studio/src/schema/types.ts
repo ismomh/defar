@@ -22,6 +22,8 @@ export interface NoeudSchema {
   /** Un problème à regarder, en mots. */
   alerte?: string;
   largeur?: number;
+  /** Place voulue. Quand tous les blocs en ont une, le schéma la suit au lieu de calculer la disposition. */
+  place?: { x: number; y: number };
 }
 export interface LienSchema {
   id: string;
@@ -34,6 +36,8 @@ export interface LienSchema {
   double?: boolean;
   marque?: MarqueSchema;
   accent?: boolean;
+  /** Même élément du modèle que d'autres liens (une transition qui part de plusieurs états) : ils se choisissent ensemble. */
+  groupe?: string;
 }
 
 export interface PropsSchema {

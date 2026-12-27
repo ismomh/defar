@@ -52,9 +52,14 @@
 .groupes > div { display: grid; grid-template-columns: minmax(120px, 176px) minmax(0, 1fr); gap: 2px var(--space-3); }
 .groupes dt { color: var(--ink-secondary); }
 .groupes li { padding-bottom: 3px; }
+.groupes li > a, .lignes li > a { text-decoration: underline; }
 .lien-bouton { color: var(--link); }
 .lien-bouton:hover { text-decoration: underline; }
 .sous-ligne { display: block; }
+.sous-partie { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); }
+.sous-partie h4 { font: var(--type-body-strong); }
+.sous-partie h4 small { font: var(--type-caption); color: var(--ink-secondary); }
+.etapes .ligne-regle > .gestes { flex: none; flex-wrap: nowrap; }
 .chemin { display: flex; flex-wrap: wrap; gap: 4px var(--space-2); }
 .chemin li:not(:last-child)::after { content: "›"; margin-left: var(--space-2); color: var(--ink-secondary); }
 

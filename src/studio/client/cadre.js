@@ -7,6 +7,7 @@ import { apresDessin, barreWeb } from './contexte.js';
 import { VUES_MODELE, etat, racine, sansAssistant } from './etat.js';
 import { REPLI, liaison } from './flux.js';
 import { ficheDe, libelleDansIndex } from './modele.js';
+import { libelleDuPassage, nouveauServi } from './passage.js';
 
 // ---- Cadre : barre du haut, menu latéral -------------------------------------------------------
 
@@ -76,6 +77,7 @@ function barre(r) {
     ${champRecherche('Rechercher dans le modèle (touche /)')}
     ${etatModele()}
     <div class="studio-barre-actions">
+      ${nouveauServi() ? `<wf-button ghost data-action="nouveau-studio">${libelleDuPassage()}</wf-button>` : ''}
       <wf-button secondary icon="play" data-action="essayer">Essayer</wf-button>
       ${boutonDemanderRevue(r)}
     </div>

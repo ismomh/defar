@@ -5,6 +5,7 @@ import { PAGES_REFAITES } from '../../../src/studio/refonte.js';
 import { Silhouette, Vide } from './atelier/base';
 import { useProjet } from './api/requetes';
 import { message } from './api/etat';
+import { apresLesSaisies } from './api/saisies';
 import { adresseAncien, Cadre } from './cadre/Cadre';
 import { useRoute } from './cadre/route';
 
@@ -23,7 +24,8 @@ class Garde extends Component<{ children: ReactNode; cle: string }, { erreur: Er
 }
 
 function Ailleurs() {
-  useEffect(() => { location.replace(adresseAncien()); }, []);
+  // Une saisie qui part encore s'enregistre avant de quitter la page.
+  useEffect(() => { void apresLesSaisies().then(() => location.replace(adresseAncien())); }, []);
   return <div className="page"><Silhouette annonce="Ouverture de la page…" /></div>;
 }
 

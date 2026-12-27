@@ -14,11 +14,12 @@ import { charger, dessiner, naviguer, preparer } from './dessin.js';
 import { ecrirePersonaDansLAdresse, etat, racine, route } from './etat.js';
 import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
+import { passerAuNouveau } from './passage.js';
 import { choisirPremierePersona, filtrerPersonas } from './personne.js';
 import { quitterLaPage } from './publication.js';
 import { fermerRecherche } from './recherche.js';
 import { demarrerSeance } from './seance.js';
-import { filtrerChoix, lireChamp, rechargerFormulaire, saisirChamp } from './saisie.js';
+import { apresLesSaisies, filtrerChoix, lireChamp, rechargerFormulaire, saisirChamp } from './saisie.js';
 import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
@@ -266,6 +267,7 @@ document.addEventListener('input', (ev) => {
   if (lier) chercherALier(lier, ev.target.value);
 });
 window.addEventListener('hashchange', () => {
+  if (passerAuNouveau(apresLesSaisies)) return;
   const garderMessage = etat.garderMessage;
   etat.garderMessage = false;
   quitterLaPage();
@@ -314,4 +316,4 @@ try {
   sessionStorage.removeItem('defar-cible-assistant');
   if (vise?.sorte && route().vue === 'assistant') Object.assign(etat.conv, { element: vise, mode: 'proposer' });
 } catch { /* l'assistant s'ouvre sans cible */ }
-demarrerSeance().then(() => charger()).then(() => { premierAvis(); return ouvrirFlux(); }, (e) => { afficherErreur(e); ouvrirFlux(); });
+if (!passerAuNouveau(apresLesSaisies)) demarrerSeance().then(() => charger()).then(() => { premierAvis(); return ouvrirFlux(); }, (e) => { afficherErreur(e); ouvrirFlux(); });

@@ -1,21 +1,16 @@
 // Disposition automatique d'un schéma par Dagre : même modèle, même dessin. Calcul pur, sans page ; les positions
 // déplacées par une personne restent dans son navigateur, jamais dans le modèle.
 import dagre from '@dagrejs/dagre';
+import { LARGEUR, tailleDe } from './taille';
 import type { LienSchema, NoeudSchema } from './types';
 
-export const LARGEUR = 208;
-const LIGNE = 24;
-/** Taille d'un nœud, calculée de son contenu : la disposition et l'image exportée la partagent. */
-export function tailleDe(n: NoeudSchema): { width: number; height: number } {
-  if (n.forme === 'etat' || n.forme === 'fin' || n.forme === 'depart') return { width: Math.max(120, Math.min(LARGEUR, 48 + n.titre.length * 7.2)), height: n.detail || n.marque ? 56 : 38 };
-  return { width: n.largeur ?? LARGEUR, height: 38 + (n.detail || n.marque ? 19 : 0) + (n.lignes?.length ? n.lignes.length * LIGNE + 9 : 0) };
-}
-
+export { LARGEUR, tailleDe };
 export type Positions = Record<string, { x: number; y: number }>;
 
 export function disposer(noeuds: NoeudSchema[], liens: LienSchema[], { sens = 'LR' }: { sens?: 'LR' | 'TB' } = {}): Positions {
+  if (noeuds.length && noeuds.every((n) => n.place)) return Object.fromEntries(noeuds.map((n) => [n.id, n.place!]));
   const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: sens, nodesep: 32, ranksep: sens === 'LR' ? 96 : 64, edgesep: 20, marginx: 16, marginy: 16 });
+  g.setGraph({ rankdir: sens, nodesep: 32, ranksep: sens === 'TB' ? 64 : liens.some((l) => l.libelle) ? 40 : 96, edgesep: 20, marginx: 16, marginy: 16 });
   g.setDefaultEdgeLabel(() => ({}));
   // Un nœud sans lien n'a pas de rang : ils sont rangés en grille sous les autres.
   const relies = new Set(liens.filter((l) => l.source !== l.cible).flatMap((l) => [l.source, l.cible]));

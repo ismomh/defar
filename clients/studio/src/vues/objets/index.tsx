@@ -25,7 +25,7 @@ function FicheListe({ element }: { element: Element }) {
       const op = (changements: Record<string, unknown>) => ({ op: 'modifierEnumeration', module: f.module, enumeration: f.nom, changements });
       return (
         <Fiche element={element} nom={f.label!} sorte={`Liste de valeurs · ${module(f.module)}`} liste={{ href: `#/modele/objets/${f.module}`, libelle: module(f.module) }}
-          titre={<Propriete seul label="Nom de la liste" valeur={f.label} requis op={(label) => op({ label })} />}
+          titre={<Propriete seul type="titre" label="Nom de la liste" valeur={f.label} requis op={(label) => op({ label })} />}
           phrase={<Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire à quoi sert cette liste" op={(description) => op({ description })} />}
           actions={actionsDeLaListe(f, assistant(element, f.label!), `#/modele/objets/${f.module}`)}>
           <Valeurs f={f} />

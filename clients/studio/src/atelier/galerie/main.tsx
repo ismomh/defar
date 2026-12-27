@@ -66,7 +66,7 @@ function ExempleFiche() {
       {!r.element ? <Vide titre="Choisissez un objet" /> : (
         <SelonFiche requete={requete}>{(f) => (
           <Fiche element={DEMANDE} sorte="Objet" nom={f.label!} etat={<Marque ton="modifie">Modifié dans ce brouillon</Marque>} liste={{ href: '#/modele/objets', libelle: 'Objets gérés' }}
-            titre={<Propriete seul label="Nom de l'objet" valeur={f.label} requis op={(label) => ({ op: 'modifierEntite', changements: { label } })} />}
+            titre={<Propriete seul type="titre" label="Nom de l'objet" valeur={f.label} requis op={(label) => ({ op: 'modifierEntite', changements: { label } })} />}
             phrase={<Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire ce que cet objet représente" op={(description) => ({ op: 'modifierEntite', changements: { description } })} />}
             principale={<Bouton icone="jouer">Voir à l'essai</Bouton>} actions={[{ libelle: 'Demander à l\'assistant', icone: 'assistant' }, { libelle: 'Supprimer', icone: 'corbeille', danger: true, faire: supprimer }]}>
             <Partie id="attributs" titre="Attributs" compte={ATTRIBUTS.length} outils={choix} ajouter={{ libelle: 'Ajouter un attribut', faire: () => setAjoute(true) }}>
