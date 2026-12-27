@@ -1,17 +1,19 @@
 // Liens entre éléments du modèle : ouverts dans le panneau de la page quand ils y ont leur contenu, sinon sur leur page.
 // « Utilisé par » et « Qui y a droit » s'écrivent ici, une fois pour toutes les fiches.
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { adresseDe } from '../../../../src/studio/adresses.js';
 import { CLE_CIBLE_ASSISTANT } from '../../../../src/studio/refonte.js';
 import { useWeb } from '../api/etat';
 import { useIndex } from '../api/requetes';
 import type { Element } from '../api/types';
-import type { Action } from '../atelier/base';
+import { pluriel, type Action } from '../atelier/base';
 import { aUnPanneau } from '../cadre/Panneau';
 import { aller, ouvrirPanneau } from '../cadre/route';
+import { Schema, useVueSchema, type LienSchema, type NoeudSchema } from '../schema';
+import { tailleDe } from '../schema/taille';
 
 /** Seuls les champs qui désignent l'élément : une ligne de « Utilisé par » en porte d'autres. */
-const designation = ({ sorte, module, nom, fonctionnalite, entite, cycle, circuit, vue }: Element): Element => Object.fromEntries(Object.entries({ sorte, module, nom, fonctionnalite, entite, cycle, circuit, vue }).filter(([, v]) => v !== undefined)) as Element;
+const designation = ({ sorte, module, nom, fonctionnalite, entite, cycle, circuit, role, vue }: Element): Element => Object.fromEntries(Object.entries({ sorte, module, nom, fonctionnalite, entite, cycle, circuit, role, vue }).filter(([, v]) => v !== undefined)) as Element;
 
 export function LienElement({ element, children, origine }: { element: Element; children: ReactNode; origine?: string }) {
   const e = designation(element);
@@ -61,11 +63,56 @@ function detail(l: LigneUtilise, module: string | undefined, nomDuModule: (n?: s
   ];
   return parts.filter(Boolean).join(' · ');
 }
-/** Ce qui dépend d'un élément, par sorte, chacun en lien ; une longue liste se déplie. */
-export function UtilisePar({ lignes, module }: { lignes: LigneUtilise[]; module?: string }) {
+const sortesDe = (lignes: LigneUtilise[]) => [...new Set(lignes.map((l) => l.sorte))].sort((a, b) => Object.keys(SORTES).indexOf(a) - Object.keys(SORTES).indexOf(b));
+
+/** Largeur d'un bloc du schéma d'impact, et espace entre deux. */
+const BLOC = { largeur: 280, sujet: 208, ecart: 90, entre: 24 };
+/** Schéma d'impact : l'élément au milieu, ce qui en dépend de part et d'autre, un bloc par sorte. En lecture seule. */
+export function dessinDImpact(lignes: LigneUtilise[], sujet: Sujet, detailDe: (l: LigneUtilise) => string): { noeuds: NoeudSchema[]; liens: LienSchema[]; hauteur: number } {
+  const cotes = [0, 0]; // hauteur déjà prise à droite, puis à gauche
+  const groupes = sortesDe(lignes).map((s) => {
+    const toutes = lignes.flatMap((l, i) => (l.sorte === s ? [{ id: String(i), texte: String(l.label ?? l.nom), detail: detailDe(l).split(' · ')[0] || undefined }] : []));
+    const reste = toutes.length - PLIAGE;
+    const n: NoeudSchema = { id: s, titre: SORTES[s] ?? s, sorte: 'Utilisé par', detail: reste > 0 ? `${toutes.length}, dont ${PLIAGE} montrés` : String(toutes.length), lignes: toutes.slice(0, PLIAGE), ...(reste > 0 ? { toutes } : {}), largeur: BLOC.largeur };
+    const gauche = cotes[1]! < cotes[0]!;
+    n.place = { x: gauche ? -BLOC.largeur - BLOC.ecart : BLOC.sujet + BLOC.ecart, y: cotes[Number(gauche)]! };
+    cotes[Number(gauche)]! += tailleDe(n).height + BLOC.entre;
+    return { n, gauche };
+  });
+  const haut = Math.max(...cotes) - BLOC.entre;
+  for (const { n, gauche } of groupes) n.place!.y += (haut - (cotes[Number(gauche)]! - BLOC.entre)) / 2; // chaque côté centré
+  const centre: NoeudSchema = { id: '@sujet', titre: sujet.titre, detail: sujet.sorte, sorte: sujet.sorte, largeur: BLOC.sujet };
+  centre.place = { x: 0, y: (haut - tailleDe(centre).height) / 2 };
+  return {
+    noeuds: [centre, ...groupes.map((g) => g.n)], hauteur: haut,
+    liens: groupes.map(({ n, gauche }) => ({ id: `vers-${n.id}`, source: gauche ? n.id : '@sujet', cible: gauche ? '@sujet' : n.id, sansFleche: true, phrase: `Dépendent de « ${sujet.titre} » : ${n.titre.toLowerCase()}, ${n.detail}` })),
+  };
+}
+
+export interface Sujet { sorte: string; titre: string }
+/** Ce qui dépend d'un élément, par sorte, chacun en lien ; une longue liste se déplie. Avec `sujet`, un schéma au choix. */
+export function UtilisePar({ sujet, ...p }: { lignes: LigneUtilise[]; module?: string; sujet?: Sujet }) {
+  const { vue, choix } = useVueSchema('impact', 'liste');
+  if (!sujet || p.lignes.length < 2) return <ListeDesUsages {...p} />;
+  return <><div className="choix-impact">{choix}</div>{vue === 'schema' ? <Impact {...p} sujet={sujet} /> : <ListeDesUsages {...p} />}</>;
+}
+
+function Impact({ lignes, module, sujet }: { lignes: LigneUtilise[]; module?: string; sujet: Sujet }) {
+  const nomDuModule = useLibelleModule();
+  const [actif, setActif] = useState<string | null>(null);
+  const { titre, sorte } = sujet;
+  const dessin = useMemo(() => dessinDImpact(lignes, { titre, sorte }, (l) => detail(l, module, nomDuModule)), [lignes, titre, sorte, module]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ouvrir = (i: string) => { const e = designation(lignes[Number(i)]!); const vers = adresseDe(e); if (aUnPanneau(e)) ouvrirPanneau(e); else if (vers) aller(vers); };
+  return (
+    <Schema nom={`Ce qui dépend de ${titre}`} cle={`impact:${sorte}:${module ?? ''}:${titre}`} noeuds={dessin.noeuds} liens={dessin.liens} actif={actif} ouvrirNoeud={setActif} ouvrirLigne={(_n, l) => ouvrir(l)} hauteur={Math.min(680, Math.max(320, dessin.hauteur + 110))}
+      legende={<span>{pluriel(lignes.length, 'élément en dépend', 'éléments en dépendent')}. Une ligne ouvre l'élément.</span>} />
+  );
+}
+
+function ListeDesUsages({ lignes, module }: { lignes: LigneUtilise[]; module?: string }) {
   const nomDuModule = useLibelleModule();
   const [ouverts, setOuverts] = useState<string[]>([]);
-  const groupes = [...new Set(lignes.map((l) => l.sorte))].sort((a, b) => Object.keys(SORTES).indexOf(a) - Object.keys(SORTES).indexOf(b));
+  const groupes = sortesDe(lignes);
   return (
     <dl className="groupes">
       {groupes.map((s) => {

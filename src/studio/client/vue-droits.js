@@ -26,6 +26,9 @@ export function fichesDroits(r) {
   if (e?.sorte === 'explication') return [];
   if (e?.sorte === 'role') return [{ sorte: 'role', module: e.module, nom: e.nom }];
   if (e?.sorte === 'roleApplicatif') return [{ sorte: 'roleApplicatif', nom: e.nom }];
+  // Panneaux du nouveau studio (clients/studio) : ici, la fiche du rôle.
+  if (e?.sorte === 'acces') return [{ sorte: 'role', module: e.module, nom: e.role }];
+  if (e?.sorte === 'ouverture') return [{ sorte: 'roleApplicatif', nom: e.role }];
   if (e?.sorte === 'droits') return [{ sorte: 'droits', module: e.module }];
   if (r.adresseInvalide) return [];
   if (applicatifs().length) return [{ sorte: 'droitsApplication' }];

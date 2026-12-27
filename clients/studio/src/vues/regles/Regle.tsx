@@ -37,7 +37,7 @@ function CeQuElleDit({ f }: { f: TypeFiche }) {
     </>
   );
 }
-const Utilise = ({ f }: { f: TypeFiche }) => <Partie id="utilise" titre="Utilisée par" compte={f.utilisePar?.length ?? 0} estVide={!f.utilisePar?.length} vide={f.usage === 'validation' ? 'Elle s\'applique d\'office à son objet, partout.' : 'Rien encore : choisissez-la dans une condition.'}><UtilisePar lignes={f.utilisePar ?? []} module={f.module} /></Partie>;
+const Utilise = ({ f }: { f: TypeFiche }) => <Partie id="utilise" titre="Utilisée par" compte={f.utilisePar?.length ?? 0} estVide={!f.utilisePar?.length} vide={f.usage === 'validation' ? 'Elle s\'applique d\'office à son objet, partout.' : 'Rien encore : choisissez-la dans une condition.'}><UtilisePar lignes={f.utilisePar ?? []} module={f.module} sujet={{ sorte: 'Règle', titre: f.label ?? f.nom! }} /></Partie>;
 const NomTechnique = ({ f }: { f: TypeFiche }) => <><Ligne label="Comment elle est faite"><p>{NIVEAUX[f.niveau] ?? f.niveau ?? '—'}</p></Ligne><Ligne label="Nom technique"><p><code>{f.nom}</code></p></Ligne></>;
 
 export function FicheRegle({ element }: { element: Element }) {

@@ -187,3 +187,44 @@
   .plan-ligne > button { min-height: 44px; }
 }
 .manques { padding-top: var(--space-4); }
+
+/* Droits, structures et application (lot S5). */
+.matrice-section > th { background: var(--surface-muted); font: var(--type-body-strong); text-align: left; }
+.matrice-section button[aria-expanded] { display: inline-flex; align-items: center; gap: 6px; font: inherit; color: inherit; min-height: 28px; }
+.matrice-section button[aria-expanded] small { font: var(--type-caption); color: var(--ink-secondary); }
+.matrice-section a { margin-left: var(--space-3); font: var(--type-caption); }
+.tableau.est-matrice td .case { justify-content: center; }
+.matrice-case { min-width: 44px; min-height: 28px; padding: 3px 8px; margin: -3px 0 -3px -9px; border-radius: var(--radius-md); color: var(--ink-tertiary); text-align: left; border: 1px solid transparent; }
+.matrice-case.est-oui { color: var(--ink); }
+.matrice-case small { display: block; }
+.matrice-case:hover { border-color: var(--field-border); background: var(--bg); }
+.sous-partie + .sous-partie { margin-top: var(--space-3); }
+.choix-impact { display: flex; justify-content: flex-end; margin-bottom: var(--space-2); }
+.question { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); align-items: start; margin-bottom: var(--space-5); }
+.explication { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-6); align-items: start; }
+.explication aside { display: grid; gap: var(--space-5); }
+.explication aside h2 { font: var(--type-body-strong); }
+.explication-reponse { font: var(--type-title); margin: var(--space-1) 0; }
+.explication-reponse.est-oui strong { color: var(--added); } .explication-reponse.est-non strong { color: var(--removed); }
+.explication-etapes { list-style: none; padding: 0; margin: var(--space-5) 0; display: grid; }
+.explication-etape { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); padding-bottom: var(--space-4); position: relative; }
+.explication-etape:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 0; width: 1px; background: var(--hairline); }
+.explication-etape h3 { font: var(--type-body-strong); }
+.explication-rang { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--field-border); color: var(--ink-secondary); background: var(--bg); }
+.explication-etape.est-oui .explication-rang { color: var(--added); border-color: var(--added); }
+.explication-etape.est-non .explication-rang { color: var(--removed); border-color: var(--removed); }
+.en-attente { opacity: .6; }
+.suite > summary { cursor: pointer; color: var(--accent-ink); font: var(--type-caption); }
+.arbre { list-style: none; padding: 0; }
+.arbre li { display: flex; align-items: baseline; gap: 6px; padding-block: 2px; color: var(--ink-secondary); }
+.arbre li.est-couverte { color: var(--ink); }
+.arbre-vide { flex: none; width: 12px; }
+.liens-suite { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); }
+.groupes-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); align-items: start; }
+.groupe-menu { border: 1px solid var(--hairline); border-radius: var(--radius-xl); padding: var(--space-3) var(--space-4); min-width: 0; }
+.groupe-menu-tete { display: flex; align-items: start; justify-content: space-between; gap: var(--space-2); }
+.groupe-menu-tete h4 { flex: 1; min-width: 0; }
+@media (min-width: 721px) { .groupe-menu .ligne { grid-template-columns: 72px minmax(0, 1fr); } }
+.pastille-couleur { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--field-border); margin-right: 6px; vertical-align: -1px; }
+.etat-oui { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 1000px) { .explication { grid-template-columns: minmax(0, 1fr); } }

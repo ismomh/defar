@@ -20,6 +20,7 @@ const COMPORTEMENTS: [string, string, string, string][] = [
 ];
 
 export const actionsDeLObjet = (f: TypeFiche, assistant: Action | null, vers?: string): (Action | null)[] => [
+  { libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication', objet: `${f.module}:${f.nom}` })! },
   assistant,
   { libelle: 'Renommer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', element: elementObjet(f), genre: 'entite', libelle: f.label! }) },
   { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer l'objet « ${f.label} » ?`, element: elementObjet(f), op: { op: 'supprimerEntite', module: f.module, entite: f.nom }, vers: vers ?? `#/modele/objets/${f.module}` }) },
@@ -172,7 +173,7 @@ export function FicheObjet({ element }: { element: Element }) {
               <Droits f={f} />
             </>
           )}
-          <Partie id="utilise" titre="Utilisé par" compte={dependants.length} estVide={!dependants.length} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={dependants} module={f.module} /></Partie>
+          <Partie id="utilise" titre="Utilisé par" compte={dependants.length} estVide={!dependants.length} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={dependants} module={f.module} sujet={{ sorte: 'Objet', titre: f.label! }} /></Partie>
           {!f.catalogue && <Reglages f={f} />}
         </Fiche>
       );

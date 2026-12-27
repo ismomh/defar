@@ -126,7 +126,7 @@ export function FicheEcran({ element }: { element: Element }) {
           <Contenu f={f} />
           <Parcours f={f} />
           <Droits f={f} />
-          <Partie id="utilise" titre="Utilisé par" compte={conditionnee} estVide={!conditionnee} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={f.utilisePar ?? []} module={f.module} /></Partie>
+          <Partie id="utilise" titre="Utilisé par" compte={conditionnee} estVide={!conditionnee} vide="Rien d'autre dans le modèle ne s'en sert encore."><UtilisePar lignes={f.utilisePar ?? []} module={f.module} sujet={{ sorte: 'Écran', titre: f.label! }} /></Partie>
           <Partie id="reglages" titre="Réglages">
             <EnTeteDeFiche f={f} />
             <Replie titre="Mise en page et nom technique" niveau={4} resume={pluriel(composantsDe(f).length, 'composant')}>

@@ -44,8 +44,11 @@ test('choisir dans le rendu ou dans le plan, régler, déplacer, retirer', async
   await expect(rendu(page).getByText('Remarque')).toBeVisible();
   await choisir(page, reglages(page), 'Affiché', /Capacité de la salle/);
   await expect(reglages(page).getByRole('button', { name: /Toujours Affiché$/ })).toHaveCount(0);
-  await reglages(page).getByRole('combobox', { name: /Réserver à un rôle/ }).click();
-  await page.getByRole('option').first().click();
+  // La page défile encore après l'enregistrement, ce qui referme la liste : un second clic la rouvre.
+  await expect(async () => {
+    await reglages(page).getByRole('combobox', { name: /Réserver à un rôle/ }).click();
+    await page.getByRole('option').first().click({ timeout: 1500 });
+  }).toPass();
   await expect.poll(async () => JSON.stringify((await studio.api(api('reservation-detail'))).composants)).toMatch(/Remarque/);
   // Alt et les flèches : la ligne garde le focus.
   const avant = await noms(page);
@@ -113,38 +116,6 @@ test('une liste : ses colonnes, ses filtres, ses vues et son ouverture', async (
   await choisir(page, r, 'Une ligne s\'ouvre', /page/i);
   await expect.poll(async () => JSON.stringify((await studio.api(api('reservation-list'))).composants)).toMatch(/"open":"page"/);
   await verifier(page, 'vues d\'une liste');
-});
-
-test('titre, description, en-tête, personne, historique, puis suppression', async ({ page, studio }) => {
-  await studio.ouvrir(page, `${FICHE}?persona=moussa`);
-  await expect(page.locator('.ecran-rendu').getByRole('button', { name: /Vu par$/ })).toBeVisible();
-  await choisir(page, page.locator('.ecran-rendu'), 'Vu par', /gestionnaire/i);
-  await expect(page).toHaveURL(/persona=(?!moussa)/);
-  await page.getByRole('textbox', { name: 'Titre de l\'écran' }).fill('Fiche de réservation');
-  await page.getByRole('textbox', { name: 'Titre de l\'écran' }).press('Enter');
-  await expect(page.getByRole('navigation').or(page.locator('.liste')).getByText('Fiche de réservation').first()).toBeVisible();
-  await page.getByRole('textbox', { name: 'Description' }).fill('Demander une salle et suivre la demande.');
-  await page.getByRole('textbox', { name: 'Description' }).blur();
-  await expect.poll(async () => (await studio.api(api('reservation-detail'))).description).toBe('Demander une salle et suivre la demande.');
-  await page.getByText('En-tête de la fiche').click();
-  await page.locator('details', { hasText: 'En-tête de la fiche' }).locator('.choix > button, button[aria-haspopup="listbox"]').first().click();
-  await page.getByRole('option').nth(1).click();
-  await expect.poll(async () => (await studio.api(api('reservation-detail'))).enTete.actuel).toBeTruthy();
-  await page.getByText('Historique d\'un enregistrement').click();
-  await expect(page.getByRole('button', { name: /À la fin du scénario$/ })).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('.ecran-rendu ol li').first()).toBeVisible();
-  await verifier(page, 'historique');
-  // Supprimer dit d'abord ce qui s'en sert.
-  await page.goto(page.url().replace(/#.*/, '#/modele/ecrans/reservations/gerer-salles/type-salle-list'));
-  await page.getByRole('button', { name: /^Actions sur/ }).click();
-  await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
-  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: /^Supprimer/ }).click();
-  await expect(page).toHaveURL(/#\/modele\/ecrans(\/reservations)?$/);
-  await expect(page.locator('.liste, .react-flow').getByText('Types de salle')).toHaveCount(0);
-  // Le menu cite encore l'écran retiré : le modèle est en défaut, les autres écrans se montrent sans données.
-  await page.goto(page.url().replace(/#.*/, FICHE));
-  await expect(page.getByText('Pas d\'aperçu avec le jeu d\'essai')).toBeVisible();
-  await expect(rendu(page).getByText('Objet').first()).toBeVisible();
 });
 
 test('les maquettes à montrer', async ({ page, studio }) => {

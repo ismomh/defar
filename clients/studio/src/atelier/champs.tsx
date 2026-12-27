@@ -1,8 +1,8 @@
 // Champs du studio (docs/refonte-studio-defar.md, sections 4.3 et 4.6) : « lire d'abord, modifier sur place ». Un champ
 // d'une fiche a l'allure d'un texte ; son contour paraît au survol et au focus. Il s'enregistre à sa sortie, sauf s'il
 // appartient à un formulaire, qui s'enregistre par son bouton.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Button, Checkbox, ComboBox, FieldError, Input, Label, ListBox, ListBoxItem, Popover, Select, SelectValue, Switch, Tag, TagGroup, TagList, Text } from 'react-aria-components';
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Button, Checkbox, ComboBox, ComboBoxStateContext, FieldError, Input, Label, ListBox, ListBoxItem, Popover, Select, SelectValue, Switch, Tag, TagGroup, TagList, Text } from 'react-aria-components';
 import { Icone } from './Icone';
 import { sansAccents } from './base';
 
@@ -137,6 +137,12 @@ export function ChampChoix({ label, labelCache, aide, erreur, requis, lecture, d
 }
 
 export interface PropsEtiquettes extends Commun { valeurs: any[]; options: Option[]; changer: (v: any[]) => void; ajouter?: string; vide?: string }
+/** Le champ d'une liste ouverte au focus : un clic la rouvre si un défilement l'a refermée alors que le champ garde le focus. */
+function SaisieDeListe({ placeholder }: { placeholder?: string }) {
+  const liste = useContext(ComboBoxStateContext);
+  return <Input placeholder={placeholder} onClick={() => { if (!liste?.isOpen) liste?.open(null, 'focus'); }} />;
+}
+
 /** Plusieurs choix : on voit ceux qui sont faits, on cherche pour en ajouter. Remplace les listes de cases. */
 export function ChampEtiquettes({ label, labelCache, aide, erreur, lecture, discret, valeurs, options, changer, ajouter = 'Ajouter…', vide = 'Aucun' }: PropsEtiquettes) {
   const [frappe, setFrappe] = useState('');
@@ -159,7 +165,7 @@ export function ChampEtiquettes({ label, labelCache, aide, erreur, lecture, disc
         {!lecture && restants.length > 0 && (
           <ComboBox aria-label={`${ajouter.replace(/…$/, '')}${texte ? ` : ${texte}` : ''}`} aria-describedby={decrit} className="etiquettes-ajout" items={restants.filter((o) => sansAccents(o.libelle).includes(sansAccents(frappe)))} inputValue={frappe} onInputChange={setFrappe} selectedKey={pris} menuTrigger="focus" allowsEmptyCollection
             onSelectionChange={(k) => { const o = restants.find((x) => x.id === k); if (!o) return; setPris(o.id); setFrappe(''); changer([...valeurs, o.valeur]); }}>
-            <Input placeholder={ajouter} />
+            <SaisieDeListe placeholder={ajouter} />
             <Popover className="surface-flottante"><ListBox className="liste-choix" renderEmptyState={() => <p className="aide">Aucun choix ne correspond.</p>}>{lignesDeListe}</ListBox></Popover>
           </ComboBox>
         )}

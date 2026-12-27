@@ -286,7 +286,7 @@ Ils ont coûté cher et ne se voient pas sur une capture :
 
 | Ajout | Contenu |
 |---|---|
-| `GET /api/modele/schema?vue=…&module=…` | `{ empreinte, noeuds, liens }` pour objets, écrans, automatismes, modules, impact |
+| `GET /api/modele/schema?vue=…&module=…` | `{ empreinte, noeuds, liens }` pour objets, écrans, automatismes, modules. Le schéma d'impact n'a pas de route : il se dessine de l'« Utilisé par » que la fiche porte déjà |
 | Rendu statique d'un écran | en plus du HTML wf, dans `/api/modele/apercu`, `/api/propositions/<id>/apercu` et `/vues`, `/api/brouillon/apercu` et `/vues` ; l'ancien champ part avec l'ancien client |
 | Vues métier d'un cycle | états et transitions avant et après **en données**, en plus du texte pour `wf-flow` |
 | Auteur d'une proposition dans l'événement `propositions` du flux | pour nommer l'agent sans relire la liste |

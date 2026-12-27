@@ -36,6 +36,8 @@ export interface LienSchema {
   double?: boolean;
   marque?: MarqueSchema;
   accent?: boolean;
+  /** Un simple rattachement, sans sens de lecture : pas de flèche. */
+  sansFleche?: boolean;
   /** Même élément du modèle que d'autres liens (une transition qui part de plusieurs états) : ils se choisissent ensemble. */
   groupe?: string;
 }

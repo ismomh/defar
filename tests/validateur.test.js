@@ -280,6 +280,13 @@ describe('rôles', () => {
 
 describe('écrans', () => {
   const detail = (p) => ecran(p, 'reserver-salle', 'reservation-detail');
+
+  test('un champ peut porter une condition d\'affichage, comme tout composant', () => {
+    const premier = (p) => detail(p).content[1].tabs.content[1].tab.content[0].field;
+    const r = verifier(reference, (p) => { premier(p).when = 'capaciteMax'; });
+    assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
+    assert.deepEqual(verifier(reference, (p) => { premier(p).when = 'absente'; }).anomalies.map((x) => x.code), ['regle-inconnue']);
+  });
   const validation = (p) => ecran(p, 'valider-reservation', 'reservation-validation');
   const colonnesValidation = (p) => validation(p).content[1].columns.content[0].table.bind;
   const DETAIL = ECRAN('reserver-salle', 'reservation-detail');

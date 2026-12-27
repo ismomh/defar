@@ -29,6 +29,8 @@ export interface Route {
 /** L'élément dont la fiche montre celui-ci, quand il n'a pas la sienne. */
 export function parentDe(e: Element): Element | null {
   if (e.sorte === 'membre') return { sorte: 'entite', module: e.module, nom: e.entite };
+  if (e.sorte === 'acces') return { sorte: 'role', module: e.module, nom: e.role };
+  if (e.sorte === 'ouverture') return { sorte: 'roleApplicatif', nom: e.role };
   if (['transition', 'etat', 'circuit', 'etape'].includes(e.sorte)) return { sorte: 'cycle', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.cycle };
   return null;
 }
@@ -135,7 +137,7 @@ export function adresseDePage(r: Route): string {
   const parent = e && parentDe(e);
   if (!parent) return sans;
   const q = new URLSearchParams(sans.split('?')[1] ?? '');
-  for (const k of ['membre', 'etat', 'circuit', 'etape']) q.delete(k);
+  for (const k of ['membre', 'etat', 'circuit', 'etape', 'objet', 'ouvre']) q.delete(k);
   const reste = q.toString();
   return `${adresseDe(parent)}${reste ? `?${reste}` : ''}`;
 }

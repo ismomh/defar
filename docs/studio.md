@@ -845,6 +845,21 @@ Fait au lot S4, les écrans, les fonctionnalités et les règles :
 ![Créer un écran](captures/refonte-studio/s4-creation.png)
 ![Une fonctionnalité](captures/refonte-studio/s4-fonctionnalite.png)
 
+Fait au lot S5, les droits et le cadre du modèle :
+
+- **Droits.** La matrice reste un tableau : on coche pour ouvrir une fonctionnalité, une case d'accès s'ouvre dans le panneau de droite (opérations, fiches visibles, champs masqués, portée). La case dit en mots ce qu'elle donne : « Modifie », « Consulte », « une partie des fiches ». Un accès et une ouverture ont leur adresse (`?objet=<objet>`, `?ouvre=<module>:<fonctionnalité>`) ; l'ancien studio ouvre alors la fiche du rôle.
+- **Fiche d'un rôle.** Ce qu'il permet, ses accès, sa portée par structure, qui le porte ; ce qui ne peut pas s'appliquer est dit (« Non : ce rôle ne vaut que pour une partie des structures »).
+- **Expliquer un droit.** Une personne, une action, un objet, un enregistrement ; la réponse, puis le raisonnement étape par étape. S'ouvre aussi du menu « Actions » d'un objet. Rien ne s'y modifie.
+- **Structures.** L'arbre du jeu d'essai, en schéma ou en liste, avec les personnes et les rôles réservés. En lecture seule.
+- **Application.** Modules, menu, connexion, apparence et capacités sur une seule page, ouverte du menu du projet.
+- **Utilisé par.** En liste, ou en schéma d'impact : l'élément au milieu, ce qui en dépend autour, par sorte. Le schéma se dessine de ce que la fiche porte déjà ; il n'a pas de route à lui.
+
+![La matrice des droits d'un module](captures/refonte-studio/s5-droits.png)
+![Expliquer un droit](captures/refonte-studio/s5-explication.png)
+![Le schéma d'impact d'un objet](captures/refonte-studio/s5-impact.png)
+![L'arbre des structures](captures/refonte-studio/s5-structures.png)
+![La page Application](captures/refonte-studio/s5-application.png)
+
 Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé
