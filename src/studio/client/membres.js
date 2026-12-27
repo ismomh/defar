@@ -47,7 +47,7 @@ function ligne(m, { gere, seul }) {
     ? `<select ${geste('droit', `droit-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`Droit ${deQui(m.nom)}`)}"${dernier ? ' disabled aria-describedby="membres-seul"' : ''}>${options(Object.entries(DROITS), m.droit)}</select>`
     : DROITS[m.droit];
   const aide = !gere ? (m.assistant && !lecteur ? 'Peut l\'utiliser' : 'Non autorisé')
-    : `<label class="studio-coche"><input type="checkbox" ${geste('assistant', `aide-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`${m.nom} peut utiliser l'assistant`)}"${m.assistant && !lecteur ? ' checked' : ''}${lecteur ? ' disabled' : ''}><span>${lecteur ? 'Pas pour un lecteur' : 'Peut l\'utiliser'}</span></label>`;
+    : `<label class="studio-coche"><input type="checkbox" ${geste('assistant', `aide-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`${m.nom} peut utiliser l'assistant et connecter des agents`)}"${m.assistant && !lecteur ? ' checked' : ''}${lecteur ? ' disabled' : ''}><span>${lecteur ? 'Pas pour un lecteur' : 'Peut l\'utiliser'}</span></label>`;
   return `<tr><th scope="row"><span class="studio-membre"><span class="studio-avatar" aria-hidden="true">${echapper(initiales(m.nom))}</span><span><strong>${nom}</strong>${m.id === etat.projetWeb.moi.id ? '<span class="studio-petit">vous</span>' : ''}</span></span></th>
 <td data-titre="Droit">${droit}</td>${lus.assistantActif || lus.agentsAdmis ? `<td data-titre="Assistant et agents">${aide}</td>` : ''}${gere ? `<td><button type="button" class="studio-bouton" ${geste('retirer', `retirer-${m.id}`, `data-personne="${m.id}"`)} aria-label="${echapper(`Retirer ${m.nom}`)}"${dernier ? ' disabled aria-describedby="membres-seul"' : ''}>Retirer</button></td>` : ''}</tr>`;
 }
