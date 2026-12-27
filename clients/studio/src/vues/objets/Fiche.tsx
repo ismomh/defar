@@ -22,6 +22,7 @@ const COMPORTEMENTS: [string, string, string, string][] = [
 export const actionsDeLObjet = (f: TypeFiche, assistant: Action[], vers?: string): (Action | null)[] => [
   { libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication', objet: `${f.module}:${f.nom}` })! },
   ...assistant,
+  f.attributs.length + f.relations.length > 1 ? { libelle: 'Régler plusieurs attributs…', icone: 'coche', faire: () => fenetre.poser({ sorte: 'plusieurs', element: elementObjet(f) }) } : null,
   { libelle: 'Renommer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', element: elementObjet(f), genre: 'entite', libelle: f.label! }) },
   { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer l'objet « ${f.label} » ?`, element: elementObjet(f), op: { op: 'supprimerEntite', module: f.module, entite: f.nom }, vers: vers ?? `#/modele/objets/${f.module}` }) },
 ];

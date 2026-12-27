@@ -9,7 +9,7 @@
 .schema .react-flow__background { --xy-background-pattern-color: var(--hairline); }
 .schema .react-flow__node:focus-visible .bloc { outline: 2px solid var(--accent); outline-offset: 3px; }
 .schema .react-flow__node { outline: none; }
-.bloc { width: 100%; height: 100%; background: var(--bg); border: 1px solid var(--field-border); border-radius: var(--radius-lg); padding: 9px 12px; color: var(--ink); text-align: left; cursor: pointer; }
+.bloc { position: relative; width: 100%; height: 100%; background: var(--bg); border: 1px solid var(--field-border); border-radius: var(--radius-lg); padding: 9px 12px; color: var(--ink); text-align: left; cursor: pointer; }
 .bloc-titre { font: var(--type-body-strong); font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bloc-titre > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bloc-alerte { color: var(--changed); }
@@ -91,3 +91,8 @@
 .touches div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
 .touches dt { font: var(--type-body-strong); }
 @media (prefers-reduced-motion: reduce) { .poignee-plus { transition: none; } }
+
+/* Numéro d'une note de relecture : posé au coin du bloc, sans en changer la taille. */
+.repere-note { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: var(--type-caption); font-weight: 600; }
+.bloc > .repere-note { position: absolute; top: -10px; left: -8px; z-index: 1; }
+.trait-nom > .repere-note { margin-right: 4px; }

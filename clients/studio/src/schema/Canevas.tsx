@@ -24,6 +24,7 @@ const Bloc = memo(function Bloc({ data, selected }: NodeProps<Node<DonneesBloc>>
   return (
     <div className={['bloc', `est-${n.forme ?? 'bloc'}`, n.estompe && 'est-estompe', n.marque && `est-${n.marque}`, selected && 'est-choisi'].filter(Boolean).join(' ')}>
       <Handle type="target" position={entree} isConnectable={reliable} />
+      {n.repere && <span className="repere-note">{n.repere}</span>}
       <p className="bloc-titre">{ecrit === 'nom' && gestes ? <NomSurPlace nom={n.titre} fermer={() => ecrire?.(null)} valider={(v) => void gestes.renommer(n.id, v)} /> : <span>{n.titre}</span>}{n.alerte && <span className="bloc-alerte" title={n.alerte}><Icone nom="anomalies" taille={13} /></span>}</p>
       {(n.detail || n.marque) && <p className="bloc-detail">{n.detail}{n.marque && <Marque ton={TON[n.marque]}>{MOTS[n.marque]}</Marque>}</p>}
       {n.lignes && n.lignes.length > 0 && <ul>{n.lignes.map((l) => <li key={l.id} className={l.marque && `est-${l.marque}`}>{ouvrirLigne && !n.estompe ? <button type="button" tabIndex={-1} className="nodrag" onClick={(e) => { e.stopPropagation(); ouvrirLigne(l.id); }}>{l.texte}</button> : <span title={l.texte}>{l.texte}</span>}{l.detail && <small>{l.detail}</small>}</li>)}</ul>}
@@ -64,7 +65,7 @@ const Trait = memo(function Trait({ id, source, target, sourceX, sourceY, target
   return (
     <>
       <BaseEdge id={id} path={chemin} markerEnd={markerEnd} interactionWidth={18} className={['trait', l.pointille && 'est-pointille', l.marque && `est-${l.marque}`, l.alerte && 'est-alerte', (l.accent || selected) && 'est-accent'].filter(Boolean).join(' ')} />
-      {(nom || l.note) && <EdgeLabelRenderer><button type="button" tabIndex={-1} data-lien={id} className={`trait-nom nodrag nopan${selected ? ' est-choisi' : ''}${l.marque ? ` est-${l.marque}` : ''}${l.alerte ? ' est-alerte' : ''}`} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }} onClick={ouvrir} disabled={!ouvrir}>{nom}{l.note && <small>{l.note}</small>}</button></EdgeLabelRenderer>}
+      {(nom || l.note || l.repere) && <EdgeLabelRenderer><button type="button" tabIndex={-1} data-lien={id} className={`trait-nom nodrag nopan${selected ? ' est-choisi' : ''}${l.marque ? ` est-${l.marque}` : ''}${l.alerte ? ' est-alerte' : ''}`} style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }} onClick={ouvrir} disabled={!ouvrir}>{l.repere && <span className="repere-note">{l.repere}</span>}{nom}{l.note && <small>{l.note}</small>}</button></EdgeLabelRenderer>}
     </>
   );
 });
@@ -109,7 +110,7 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
   const voulus = useMemo<Node<DonneesBloc>[]>(() => noeuds.map((n) => (actif === n.id && n.toutes ? { ...n, lignes: n.toutes } : n)).map((n) => (actif === n.id && actions?.ligne && !n.estompe ? { ...n, saisie: true } : n)).map((n) => ({
     id: n.id, type: 'bloc', position: positions[n.id], ...tailleDe(n), selected: actif === n.id, zIndex: actif === n.id ? 10 : 0,
     data: { n, sens, reliable, ...(actions ? { gestes: actions, ecrire: setEcrit, ...(ecrit?.id === n.id ? { ecrit: ecrit.quoi } : {}) } : {}), ouvrirLigne: ouvrirLigne ? (l) => gestes.current.ouvrirLigne?.(n.id, l) : undefined },
-    ariaLabel: [`${n.sorte} ${n.titre}`, n.detail, n.marque && MOTS[n.marque], n.alerte, n.lignes?.length && `contient ${n.lignes.map((l) => l.texte).join(', ')}`].filter(Boolean).join('. '),
+    ariaLabel: [`${n.sorte} ${n.titre}`, n.detail, n.marque && MOTS[n.marque], n.alerte, n.repere && `note ${n.repere}`, n.lignes?.length && `contient ${n.lignes.map((l) => l.texte).join(', ')}`].filter(Boolean).join('. '),
     // La mesure du navigateur n'est pas attendue : les tailles sont calculées.
     measured: tailleDe(n), initialWidth: tailleDe(n).width, initialHeight: tailleDe(n).height,
   })), [noeuds, positions, sens, reliable, actif, ecrit, actions, Boolean(ouvrirLigne)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -126,7 +127,7 @@ function Toile({ nom, cle, noeuds, liens, sens = 'LR', actif, ouvrirNoeud, ouvri
       const rang = vusEntre.get(paire) ?? 0;
       if ((fond === null && haut === null) || l.source === l.cible) vusEntre.set(paire, rang + 1); // un retour passe par le bas, un détour par le haut
       const choisi = Boolean(actif) && (actif === l.id || actif === l.groupe);
-      return { id: l.id, source: l.source, target: l.cible, type: 'trait', selected: choisi, ...(choisi && actions ? { zIndex: 20, reconnectable: actions.rebrancher.bouts === 'deux' ? true : 'target' as const } : { reconnectable: false }), ariaLabel: [l.phrase, l.marque && MOTS[l.marque]].filter(Boolean).join('. '), markerEnd: l.sansFleche ? undefined : { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { l, rang, fond: fond === null ? null : fond + 24 * retours++, haut: haut === null ? null : haut - 24 * detours++, ouvrir: ouvrirLien ? () => gestes.current.ouvrirLien?.(l.id) : undefined } };
+      return { id: l.id, source: l.source, target: l.cible, type: 'trait', selected: choisi, ...(choisi && actions ? { zIndex: 20, reconnectable: actions.rebrancher.bouts === 'deux' ? true : 'target' as const } : { reconnectable: false }), ariaLabel: [l.phrase, l.marque && MOTS[l.marque], l.repere && `note ${l.repere}`].filter(Boolean).join('. '), markerEnd: l.sansFleche ? undefined : { type: MarkerType.ArrowClosed, width: 16, height: 16 }, data: { l, rang, fond: fond === null ? null : fond + 24 * retours++, haut: haut === null ? null : haut - 24 * detours++, ouvrir: ouvrirLien ? () => gestes.current.ouvrirLien?.(l.id) : undefined } };
     });
   }, [liens, noeuds, positions, sens, actif, actions, Boolean(ouvrirLien)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Le dessin entier se montre à l'ouverture, et quand des blocs arrivent ou partent.

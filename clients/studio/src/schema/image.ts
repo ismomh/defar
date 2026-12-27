@@ -22,7 +22,7 @@ export function svgDuSchema(nom: string, noeuds: NoeudSchema[], liens: LienSchem
     const b = boites.get(l.cible);
     if (!a || !b) return '';
     const couleur = l.marque ? COULEURS[l.marque] : l.alerte ? COULEURS.retire : l.accent ? '#0058b0' : '#86868b';
-    const texte = [l.libelle, l.marque && MOTS[l.marque], l.note].filter(Boolean).join(' · ');
+    const texte = [l.repere && `(${l.repere})`, l.libelle, l.marque && MOTS[l.marque], l.note].filter(Boolean).join(' · ');
     const dessin = (chemin: string, cx: number, cy: number) => `<path d="${chemin}" fill="none" stroke="${couleur}" stroke-width="1.4"${l.pointille ? ' stroke-dasharray="5 4"' : ''} marker-end="url(#f)"/>${texte ? `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="11" fill="#3a3a3c" stroke="#fff" stroke-width="4" paint-order="stroke">${x(couper(texte, l.note ? 60 : 34))}</text>` : ''}`;
     const fond = fondDuRetour(l, noeuds, positions);
     if (fond !== null) {
@@ -49,7 +49,7 @@ export function svgDuSchema(nom: string, noeuds: NoeudSchema[], liens: LienSchem
     const titre = `<text x="${cx}" y="${b.y + 23}"${ancre} font-size="13" font-weight="600" fill="#1d1d1f">${x(couper(n.titre, 26))}</text>`;
     const detail = [n.detail, n.marque && MOTS[n.marque]].filter(Boolean).join(' · ');
     const lignes = (n.lignes ?? []).map((l, i) => `<text x="${b.x + 12}" y="${b.y + 55 + (n.detail || n.marque ? 19 : 0) + i * 24}" font-size="12" fill="#3a3a3c">${x(couper(l.detail ? `${l.texte}, ${l.detail}` : l.texte, 32))}</text>`).join('');
-    return `<g>${cadre}${titre}${detail ? `<text x="${cx}" y="${b.y + 41}"${ancre} font-size="11" fill="#6e6e73">${x(couper(detail, 32))}</text>` : ''}${lignes}</g>`;
+    return `<g>${cadre}${titre}${detail ? `<text x="${cx}" y="${b.y + 41}"${ancre} font-size="11" fill="#6e6e73">${x(couper(detail, 32))}</text>` : ''}${lignes}${n.repere ? `<text x="${b.x + 2}" y="${b.y - 5}" font-size="12" font-weight="700" fill="#0058b0">${x(`Note ${n.repere}`)}</text>` : ''}</g>`;
   }).join('');
   return { largeur, hauteur, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}" font-family="system-ui, sans-serif"><title>${x(nom)}</title><defs><marker id="f" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#86868b"/></marker></defs><rect x="${x0}" y="${y0}" width="100%" height="100%" fill="#ffffff"/>${traits}${blocs}</svg>` };
 }

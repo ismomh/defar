@@ -41,6 +41,7 @@ function UneRelecture({ r }: { r: any }) {
   const erreurs = r.controle.erreurs;
   const n = r.changements.length;
   const h = r.horsEtapes;
+  const annotable = { notes: b.annotations ?? [], chemin: fermee ? null : '/api/brouillon/annotations' };
   const changements = (
     <>
       <RelectureDemandee demandes={b.revues ?? []}><p className="aide">Le brouillon reste à publier ou à abandonner ici.</p></RelectureDemandee>
@@ -60,7 +61,7 @@ function UneRelecture({ r }: { r: any }) {
       <Decision titre={`Relire « ${b.nom} »`} etat={<>Brouillon {b.id} · ouvert le {date(b.ouvert)}{b.revues?.length > 0 && <> <Marque ton="accent">En relecture</Marque></>}</>}
         actions={[!fermee && { libelle: 'Demander une relecture…', icone: 'image', faire: () => setDemande(true) }, { libelle: 'Revenir au brouillon', icone: 'retour', href: '#/brouillon' }]}
         changements={changements}
-        effet={<Effet source={source} cle={`relecture:${b.id}`} persona={persona} choisirPersonne={(x) => aller(`#/brouillon/revue?persona=${encodeURIComponent(x)}`, { remplacer: true })} sur="Après publication, par rapport au projet."
+        effet={<Effet annotable={annotable} source={source} cle={`relecture:${b.id}`} persona={persona} choisirPersonne={(x) => aller(`#/brouillon/revue?persona=${encodeURIComponent(x)}`, { remplacer: true })} sur="Après publication, par rapport au projet."
           donnees={maj?.enService ? { contenu: <EffetDonnees etat="brouillon" fermee={fermee} />, attente: maj.enAttente } : null} />}
         compte={<>{erreurs ? `Le brouillon a ${pluriel(erreurs, 'erreur')}, à corriger avant de publier.` : pluriel(n, 'changement à publier', 'changements à publier')}{maj?.enAttente > 0 && <small className="sous-ligne">{decisionsAPrendre(maj.enAttente)} sur les données : vous pouvez publier maintenant et décider plus tard, seule la version attendra.</small>}</>}
         decision={<><LienBouton href="#/brouillon">Revenir au brouillon</LienBouton><BoutonPublier erreurs={erreurs} /></>} />

@@ -6,6 +6,7 @@
 // porte sa justification et dit si elle est faite par hypothèse. La plateforme calcule, opération par
 // opération, les changements, et signale ce qui sort du périmètre, ce qui est supposé, ce qui supprime.
 import { champActeur } from '../acteur.js';
+import { annoter } from './annotations.js';
 import { appliquerOperations, ErreurEdition, NOMS_OPERATIONS, proposer } from '../edition.js';
 import { chargerTableDesTypes, definitionsDeLOperation, elementDuModule, schemaDeLOperation, tableDesTypes } from '../operations-types.js';
 import { clonerEspace, ecrireEspace, fichiersRetires, ouvrirEspace, validerEspace } from '../espace.js';
@@ -852,6 +853,7 @@ function abreger(p) {
     ...(p.recalculs?.length ? { recalculs: p.recalculs.length } : {}),
     // Demande de revue (studio, « Demander une revue ») : un attribut, pas un statut ; la proposition reste
     // acceptable ou refusable.
+    ...(p.annotations?.length ? { annotations: p.annotations.map((a) => a.n).join(',') } : {}),
     revue: p.revue?.demandes?.length ? { demandee: p.revue.demandes.at(-1).date, demandes: p.revue.demandes.length, retours: p.revue.retours?.length ?? 0 } : null,
   };
 }
@@ -1573,6 +1575,15 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const revue = { ...p.revue, retours: [...(p.revue.retours ?? []), { date, auteur, texte, ...champActeur() }] };
       marquer(id, { revue });
       return revue;
+    }),
+    /** Ajoute ou retire une note sur un schéma de la relecture (annotations.js), tant que la proposition se décide. */
+    annoter: (id, demande) => enSection(() => {
+      const p = trouver(id);
+      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+      if (p.decision) throw new ErreurEdition(`la proposition ${id} est décidée : elle ne s'annote plus`);
+      const annotations = annoter(p.annotations, demande);
+      marquer(id, { annotations });
+      return annotations;
     }),
     /**
      * Saisie directe de l'analyste (studio, POST /api/saisies) : voir saisirDedans. `garde()` est appelée dans la file

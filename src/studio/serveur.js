@@ -21,7 +21,7 @@ import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
-import { changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
+import { annoterBrouillon, changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
 import { dossierDeLApplication } from './dossier.js';
@@ -1415,6 +1415,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const corps = await lireCorps(req);
       return m[2] === 'revue' ? demanderRevue(m[1], corps) : noterRetour(m[1], corps);
     }
+    m = /^\/api\/propositions\/(p\d+)\/annotations$/.exec(chemin);
+    if (methode === 'POST' && m) {
+      session.proposition(m[1]);
+      return { annotations: await session.annoter(m[1], await lireCorps(req)) };
+    }
     m = /^\/api\/revues\/([^/]+)$/.exec(chemin);
     if (methode === 'GET' && m) {
       if (!NOM_REVUE.test(m[1]) || !existsSync(join(DOSSIER_REVUES, m[1]))) throw new ErreurHttp(404, 'revue introuvable');
@@ -1526,6 +1531,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/brouillon/vues') return vuesServies(await vuesDuBrouillon());
     if (methode === 'GET' && chemin === '/api/brouillon/apercu') return apercuDuBrouillon(req);
     if (methode === 'POST' && chemin === '/api/brouillon/revue') return demanderRevueBrouillon(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/brouillon/annotations') {
+      const corps = await lireCorps(req);
+      return { annotations: await session.section(() => annoterBrouillon(session.dossier, corps, { ecrivain: 'studio' })) };
+    }
     if (methode === 'POST' && chemin === '/api/brouillon/revenir') {
       const corps = await lireCorps(req);
       // L'assistant travaille sur le brouillon pendant une conversation : le changer sous lui fausserait ses

@@ -20,6 +20,7 @@ import { comparer } from '../comparaison.js';
 import { ErreurEdition } from '../edition.js';
 import { empreinteEspace, ouvrirRegistre } from './propositions.js';
 import { champActeur } from '../acteur.js';
+import { annoter } from './annotations.js';
 import { retirerDepotsNonCites } from '../depots.js';
 import { annulerSaisiesDesEtapes, archiverJournal, cloreEtapeDeSaisies, poserEtapeHorsOutillage } from './saisies.js';
 
@@ -327,6 +328,17 @@ export function noterRevueBrouillon(dossierProjet, { date, fichier, ecrivain }) 
     cloreEtapeDeSaisies(fiche, 'revue', date);
     tx.ecrireJson(chemins(dossierProjet).meta, fiche);
     return fiche;
+  }, { ecrivain });
+}
+
+/** Ajoute ou retire une note sur un schéma de la relecture du brouillon ouvert (annotations.js). Rend les notes. */
+export function annoterBrouillon(dossierProjet, demande, { ecrivain } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    const fiche = brouillonOuvert(dossierProjet);
+    if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
+    fiche.annotations = annoter(fiche.annotations, demande);
+    tx.ecrireJson(chemins(dossierProjet).meta, fiche);
+    return fiche.annotations;
   }, { ecrivain });
 }
 

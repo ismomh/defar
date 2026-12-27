@@ -9,6 +9,9 @@ import { confirmer, Fenetre, Formulaire } from '../../atelier/saisie';
 import { SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
 import { ACCES, elementAcces, elementRole, exporterAuBesoin, type RoleDisponible } from '../../metier/droits';
+import { ChoisirPlusieurs } from '../../metier/ChoisirPlusieurs';
+import { reglerRoles, rolesVises, type ReglageDeRole } from '../../metier/plusieurs';
+import { proposer } from '../../metier/proposer';
 import { nomEnTirets } from '../../metier/noms';
 import { fenetre, fermerFenetre } from './commun';
 
@@ -66,6 +69,34 @@ function DonnerAcces({ f }: { f: Fiche }) {
   );
 }
 
+/** Un même droit pour plusieurs rôles : une proposition, une ligne par rôle. */
+function ReglerPlusieurs({ d }: { d: Fiche }) {
+  type V = { quoi: 'acces' | 'fonctionnalite'; objet: string | null; acces: 'read' | 'write' | 'none'; fonctionnalite: string | null; ouvre: boolean; noms: string[] };
+  const objets = (d.entites as any[]).map((e) => ({ valeur: e.entite, libelle: e.label }));
+  const fonctionnalites = (d.fonctionnalites.colonnes as any[]).map((c) => ({ valeur: c.nom, libelle: c.label }));
+  const reglage = (v: V): ReglageDeRole | null => (v.quoi === 'acces' ? (v.objet ? { quoi: 'acces', objet: v.objet, acces: v.acces } : null) : v.fonctionnalite ? { quoi: 'fonctionnalite', fonctionnalite: v.fonctionnalite, ouvre: v.ouvre } : null);
+  return (
+    <Formulaire<V> sujet="Réglage de plusieurs rôles" element={{ sorte: 'droits', module: d.module }} fermer={fermerFenetre} bouton="Préparer la proposition"
+      depart={{ quoi: objets.length ? 'acces' : 'fonctionnalite', objet: objets[0]?.valeur ?? null, acces: 'read', fonctionnalite: fonctionnalites[0]?.valeur ?? null, ouvre: true, noms: [] }}
+      controler={(v) => { const r = reglage(v); return { noms: r && reglerRoles(d, r, v.noms).operations.length ? null : 'Cochez au moins un rôle.' }; }}
+      op={() => ({ operations: [] })}
+      envoyer={async (v) => { const p = reglerRoles(d, reglage(v)!, v.noms); await proposer(p.demande, p.perimetre, p.operations, { fermer: fermerFenetre }); return true; }}>
+      {({ v, poser, erreurs }) => { const r = reglage(v); return <>
+        {objets.length > 0 && fonctionnalites.length > 0 && <ChampChoix label="Ce qu'on règle" valeur={v.quoi} options={[{ valeur: 'acces', libelle: 'L\'accès à un objet' }, { valeur: 'fonctionnalite', libelle: 'L\'ouverture d\'une fonctionnalité' }]} changer={(quoi) => poser({ quoi })} />}
+        {v.quoi === 'acces' ? <>
+          <ChampChoix label="Objet" valeur={v.objet} options={objets} changer={(objet) => poser({ objet })} />
+          <ChampChoix label="Accès" valeur={v.acces} options={ACCES} changer={(acces) => poser({ acces })} aide="Les filtres et les exceptions par champ déjà réglés sont gardés." />
+        </> : <>
+          <ChampChoix label="Fonctionnalité" valeur={v.fonctionnalite} options={fonctionnalites} changer={(fonctionnalite) => poser({ fonctionnalite })} />
+          <ChampChoix label="Pour ces rôles" valeur={v.ouvre} options={[{ valeur: true, libelle: 'L\'ouvrir' }, { valeur: false, libelle: 'La fermer' }]} changer={(ouvre) => poser({ ouvre })} />
+        </>}
+        {r && <ChoisirPlusieurs legende="Rôles" candidats={rolesVises(d, r)} choisis={v.noms} erreur={erreurs.noms} changer={(noms) => poser({ noms })} />}
+        <p className="aide">Rien n'est encore écrit : la proposition se relit ligne à ligne.</p>
+      </>; }}
+    </Formulaire>
+  );
+}
+
 const MOTIF = { requis: true, motif: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$', messageMotif: 'Un nom technique de rôle s\'écrit en minuscules, mots séparés par des tirets, sans accent (ex. chef-de-service).' };
 function Renommer({ role, libelle }: { role: Element; libelle: string }) {
   const [nom, setNom] = useState(role.nom!);
@@ -85,14 +116,14 @@ function Renommer({ role, libelle }: { role: Element; libelle: string }) {
   );
 }
 
-const TITRES = { role: 'Créer un rôle', roleApplicatif: 'Créer un rôle de l\'application', acces: 'Donner accès à un objet', renommer: 'Changer le nom technique' };
+const TITRES = { role: 'Créer un rôle', roleApplicatif: 'Créer un rôle de l\'application', acces: 'Donner accès à un objet', plusieurs: 'Régler plusieurs rôles', renommer: 'Changer le nom technique' };
 export function Fenetres() {
   const o = useMagasin(fenetre);
-  const requete = useFiche(o?.sorte === 'roleApplicatif' ? { sorte: 'droitsApplication' } : o?.sorte === 'acces' ? o.role : null);
+  const requete = useFiche(o?.sorte === 'roleApplicatif' ? { sorte: 'droitsApplication' } : o?.sorte === 'acces' ? o.role : o?.sorte === 'plusieurs' ? { sorte: 'droits', module: o.module } : null);
   if (!o) return null;
   return (
     <Fenetre titre={TITRES[o.sorte]} fermer={fermerFenetre}>
-      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
+      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : o.sorte === 'plusieurs' ? <ReglerPlusieurs d={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
     </Fenetre>
   );
 }

@@ -383,6 +383,7 @@
 .effet-indirects { padding-top: var(--space-4); display: grid; gap: var(--space-2); }
 .effet-schemas { display: grid; gap: var(--space-4); }
 .effet-schemas .filtres { margin-bottom: 0; }
+.notes-schema { display: grid; gap: var(--space-3); }
 .effet-detail, .effet-donnees, .rejeu { display: grid; gap: var(--space-3); align-content: start; }
 .rejeu-rouge { padding-block: var(--space-3); }
 .rejeu-rouge > * + * { margin-top: var(--space-1); }
@@ -478,6 +479,11 @@
 .copie-repris dd { margin: 0; overflow-wrap: anywhere; }
 .copie-autres { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .copie-autres legend { padding: 0; margin-bottom: var(--space-2); }
+/* Un réglage pour plusieurs : des cases, puis ceux qu'il ne changerait pas. */
+.choisir-plusieurs { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.choisir-plusieurs legend { padding: 0; margin-bottom: var(--space-2); }
+.choisir-plusieurs small { color: var(--ink-secondary); }
+.choisir-plusieurs ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 @media (max-width: 720px) { .copie-repris > div { grid-template-columns: 1fr; gap: 0; } }
 
 /* Page « Application » (maquette UX-AP) : onglets, départ d'un projet vide, apparence et son aperçu, capacités. */
