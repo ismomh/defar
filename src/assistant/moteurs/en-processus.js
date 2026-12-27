@@ -3,6 +3,7 @@
 // registre du projet (source « assistant ») et suit le brouillon ouvert.
 import { ouvrirSession } from '../outils.js';
 import { creerOutils, executerOutil } from '../outils-mcp.js';
+import { outilsALaDemande } from '../operations-a-la-demande.js';
 import { abregerEntree, abregerResultat } from './consigne.js';
 
 /**
@@ -12,19 +13,23 @@ import { abregerEntree, abregerResultat } from './consigne.js';
  * en erreur). La session garde le registre : elle lit le brouillon ouvert et les propositions en attente
  * (scenarios_jouer sur une proposition), sans rien y écrire. `conversation` (identifiant de la conversation
  * du studio) est noté dans chaque proposition faite : le studio attribue ainsi les propositions à leur
- * conversation, et non à tout ce qui s'écrit dans le registre pendant qu'elle dure.
+ * conversation, et non à tout ce qui s'écrit dans le registre pendant qu'elle dure. `operations` : « completes » (le schéma
+ * de toutes les opérations est servi d'office) ou « a-la-demande » (operations_lire), à l'essai au banc d'évaluation.
  */
-export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer', conversation = null }) {
+export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer', conversation = null, operations = 'completes' }) {
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant', conversation, ecrivain: 'assistant du studio' });
-  const outils = creerOutils(session, { decision: false, mode, journal: false });
+  const servis = creerOutils(session, { decision: false, mode, journal: false });
+  // La table des types n'est complète qu'après types() : la liste se compose à sa première lecture.
+  let outils = null;
+  const lister = () => (outils ??= operations === 'a-la-demande' ? outilsALaDemande(servis, catalogue) : servis);
   return {
-    outils,
-    mode: outils.mode,
+    get outils() { return lister(); },
+    mode: servis.mode,
     /** Attend la table des types du catalogue (opérations typées dans le schéma de proposer). */
     types: () => session.types(),
     async appeler(nom, entree = {}) {
       evenement({ type: 'outil', outil: nom, entree: abregerEntree(nom, entree) });
-      const r = await executerOutil(outils, nom, entree);
+      const r = await executerOutil(lister(), nom, entree);
       evenement({ type: 'resultat', outil: nom, erreur: r.erreur, resume: abregerResultat(nom, r.texte, r.erreur) });
       if (nom === 'questions_poser' && !r.erreur) evenement({ type: 'questions', questions: entree.questions ?? [] });
       return r;

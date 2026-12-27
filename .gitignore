@@ -12,3 +12,6 @@ ecrans-wf/
 scratchpad/
 livraisons/
 clients/web/tsconfig.tsbuildinfo
+# Banc d'essai de l'assistant : résultats et versions extraites pour comparer
+evaluations/assistant/resultats/
+.evaluation/

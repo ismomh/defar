@@ -34,7 +34,7 @@ function chronologie(c) {
       lignes.push(`${enCours ? '*' : ''}${secondes(e.t)} | ${texteLigne(OUTILS[e.outil] ?? e.outil)}${r?.erreur ? ' (refusé)' : ''} | ${texteLigne(detail)}`);
     } else if (e.type === 'texte' && c.reponse?.trim() === e.texte.trim()) continue; // la réponse finale est montrée à part
     else if (e.type === 'texte') lignes.push(`${secondes(e.t)} | L'assistant écrit | ${texteLigne(e.texte.length > 300 ? `${e.texte.slice(0, 298)}…` : e.texte)}`);
-    else if (e.type === 'info') lignes.push(`${secondes(e.t)} | Démarrage | ${texteLigne(e.texte)}`);
+    else if (e.type === 'info') lignes.push(`${secondes(e.t)} | ${texteLigne(e.titre ?? 'Démarrage')} | ${texteLigne(e.texte)}`);
   }
   return lignes;
 }
