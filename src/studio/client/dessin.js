@@ -65,7 +65,7 @@ export const fichesDeLaRoute = (r) => {
 
 export const DELAI = 120; // ms avant la silhouette : une réponse rapide remplace la page d'avant sans clignoter
 let chargee = null; // adresse dont l'état a été chargé en dernier
-let majChargee = null; // effet d'une mise à jour lu par le dernier chargement, et non rendu par une action
+const majLues = new WeakSet(); // effets d'une mise à jour lus par un chargement, et non rendus par une action
 let attendue = null; // adresse dont l'attente dépasse DELAI
 const lues = new Map(); // lecture propre à une page (besoin, bon…) → état du modèle sur lequel elle a été faite
 
@@ -442,8 +442,10 @@ export async function charger({ garderMessage = false, siChange = false, differe
     }
   }
   const majLue = await (avance.miseAJour ?? effetDeLaVue(r, Boolean(reduit.brouillon)));
-  // Une action a répondu pendant cette lecture (décision, préparation, compte rendu déposé) : sa réponse est plus récente.
-  const miseAJour = majLue && etat.miseAJour !== majAvant && etat.miseAJour !== majChargee ? etat.miseAJour : majLue;
+  if (majLue) majLues.add(majLue);
+  // Une action a répondu pendant cette lecture (décision, préparation, compte rendu déposé) : sa réponse est plus récente,
+  // même si une autre lecture, partie avant elle aussi, a fini entre-temps.
+  const miseAJour = majLue && etat.miseAJour && etat.miseAJour !== majAvant && !majLues.has(etat.miseAJour) ? etat.miseAJour : majLue;
   if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await avance.moteur;
   const brouillon = r.vue === 'brouillon' ? await avance.page : etat.brouillon;
   const besoin = r.vue === 'besoin' ? await avance.page : etat.besoin;
@@ -451,7 +453,6 @@ export async function charger({ garderMessage = false, siChange = false, differe
   // L'adresse a changé pendant la lecture : le chargement de la nouvelle page est déjà en route, celui-ci s'efface.
   if (cleDe(route()) !== cle) return;
   chargee = cle;
-  majChargee = miseAJour;
   attendue = null;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
