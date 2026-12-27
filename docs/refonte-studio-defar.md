@@ -369,6 +369,8 @@ Les lots A, B et C touchent `src/assistant/`. Ils avancent en parallèle de S0 �
 
 Augmenter `max_tokens` ne suffit pas : le relais du Studio Web borne aussi cette valeur à 16 000. Les propositions restent **indépendantes** ; ce qui dépend d'une proposition en attente est annoncé et demandé après son acceptation. Les agents MCP ne sont pas concernés : leur boucle est chez eux.
 
+**Réalisé le 27 décembre 2026 (PR #90).** Précisions du code : les deux reprises se comptent par conversation, pas par réponse ; des appels interrompus pour une autre raison (contexte plein) ne sont pas exécutés et font eux aussi échouer la conversation. Détail : [`assistant.md`](assistant.md), « Réponse tronquée ».
+
 ### B. Toutes les erreurs de forme d'un coup
 
 **Constat.** `verifierEntree` (`src/assistant/outils.js`) s'arrête à la première opération fausse. Chaque faute coûte un aller-retour. **Les agents MCP y gagnent autant** : ils écrivent leurs opérations sans que le schéma complet leur soit imposé (G7).
@@ -379,6 +381,8 @@ Augmenter `max_tokens` ne suffit pas : le relais du Studio Web borne aussi cette
 3. Un nom d'opération inconnu mais proche reçoit une suggestion.
 4. Une erreur d'application s'arrête toujours à la première, et dit combien d'opérations n'ont pas été contrôlées.
 5. `verifierPourAssistant` reste appelé avant. Rien de plus n'est dit sur les scénarios tenus à l'écart.
+
+**Réalisé le 27 décembre 2026 (PR #90),** pour l'assistant intégré comme pour les agents MCP.
 
 ### C. Banc d'essai avec un vrai modèle
 
@@ -392,6 +396,8 @@ Augmenter `max_tokens` ne suffit pas : le relais du Studio Web borne aussi cette
 - **Comparer** l'état d'avant A et B à celui d'après.
 
 **Question que ce banc doit trancher :** l'assistant intégré reçoit d'office le schéma des 166 opérations, soit 73 Ko sur `suivi-achats`. Les agents MCP les lisent à la demande par `operations_lire`. Essayer cette seconde voie pour l'assistant intégré, et ne l'adopter que si les réussites ne baissent pas.
+
+**Prêt depuis le 27 décembre 2026 (PR #90), jamais lancé avec un vrai modèle.** Ismaël a remis la première mesure à plus tard le même jour. La question ci-dessus reste donc ouverte : l'assistant intégré garde le schéma complet, et la lecture à la demande n'y est réglable que par le banc. Mode d'emploi : `evaluations/assistant/README.md`.
 
 ### D. Le MCP dans le nouveau studio
 
@@ -465,5 +471,5 @@ En attendant une réponse, continue sur un autre lot.
 - [ ] schémas 1 à 9 en service, chacun avec sa liste équivalente
 - [ ] les cinq parcours de la section 8 sans clic de plus que la mesure de S0
 - [ ] cibles de la section 7.4 tenues, `npm test` et la CI verts
-- [ ] lots A et B faits, lot C prêt et sa première mesure lancée avec l'accord d'Ismaël
+- [ ] lots A et B faits, lot C prêt et sa première mesure lancée avec l'accord d'Ismaël (A, B et C faits le 27 décembre 2026 ; mesure remise à plus tard par Ismaël)
 - [ ] documentation à jour, ancien client retiré
