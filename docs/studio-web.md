@@ -92,6 +92,7 @@ Deux serrures, vérifiées par deux programmes : **Cloudflare Access** arrête t
 | `DEFAR_STUDIO_IA_PLAFOND_MOIS`, `_PLAFOND_PROJET` | dépense mensuelle maximale en USD, pour le studio (obligatoire avec une clé) et par projet (la même à défaut) |
 | `DEFAR_STUDIO_IA_MODELE` | modèle, parmi ceux dont le tarif est connu (`src/assistant/moteurs/api.js`) |
 | `DEFAR_STUDIO_FABRIQUE` | dossier partagé avec la fabrique ; absent, le studio ne fabrique pas (`compose.yaml` le règle) |
+| `DEFAR_THEMES` | fichier des thèmes d'organisation proposés dans « Application », « Apparence » ([conception](conception-themes-organisation.md)). L'image en porte un, `deploiement/studio-web/themes.json`, sans thème par défaut : aucun n'est imposé aux projets |
 | `DEFAR_STUDIO_HOTE`, `_PORT`, `_PORT_ESSAI` | écoute (défaut `127.0.0.1`, 8780 et 8781) |
 | `DEFAR_STUDIO_CATALOGUE`, `DEFAR_WF` | catalogue des modules ; copie locale de wf, pour les maquettes (sinon le CDN) |
 

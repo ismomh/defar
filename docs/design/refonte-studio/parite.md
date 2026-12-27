@@ -156,6 +156,8 @@ Trace figée le 27 décembre 2026, au retrait de l'ancien client : chaque geste 
 | Désactiver une capacité | `edition-capacites.test.js` (opération) | `application.spec.ts` |
 | Régler la connexion | `edition-operations.test.js` (opération) | `application.spec.ts` |
 | Régler l'apparence : thème, couleurs | `edition-documents.test.js` (opération) | `application.spec.ts` |
+| Déposer, remplacer, retirer le logo et la police | nouveau (maquette UX-AP) | `application.spec.ts` |
+| Choisir ce que dit un courriel | nouveau (maquette UX-AP) | `application.spec.ts` |
 | Ajouter un groupe au menu | `studio-creation-ecran.test.js` | `application.spec.ts` |
 | Modifier un groupe du menu, l'ordre de ses entrées | `edition-essai-menu.test.js` (opération) | `application.spec.ts` |
 | Supprimer un groupe du menu | `edition-essai-menu.test.js` (opération) | `application.spec.ts` |

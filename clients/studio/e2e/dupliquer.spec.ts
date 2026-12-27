@@ -27,7 +27,7 @@ test('dupliquer une fonctionnalité : nommer, lire ce qui est repris, relire la 
   await d.getByRole('button', { name: 'Préparer la proposition' }).click();
   await expect(page).toHaveURL(/#\/propositions\/p\d+/, { timeout: 20_000 });
   await expect(page.getByText('Dupliquer « Réserver une salle » en « Réserver un véhicule »').first()).toBeVisible();
-  const id = /p\d+/.exec(page.url())![0];
+  const id = /propositions\/(p\d+)/.exec(page.url())![1];
   expect((await studio.api(`/api/propositions/${id}`)).statut).toBe('en attente');
   await verifier(page, 'dupliquer : proposition');
   if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/dupliquer-proposition.png`, fullPage: true });

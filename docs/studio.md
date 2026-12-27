@@ -368,7 +368,7 @@ Fait au lot S5, les droits et le cadre du modèle :
 - **Fiche d'un rôle.** Ce qu'il permet, ses accès, sa portée par structure, qui le porte ; ce qui ne peut pas s'appliquer est dit (« Non : ce rôle ne vaut que pour une partie des structures »).
 - **Expliquer un droit.** Une personne, une action, un objet, un enregistrement ; la réponse, puis le raisonnement étape par étape. S'ouvre aussi du menu « Actions » d'un objet. Rien ne s'y modifie.
 - **Structures.** L'arbre du jeu d'essai, en schéma ou en liste, avec les personnes et les rôles réservés. En lecture seule.
-- **Application.** Modules, menu, connexion, apparence et capacités sur une seule page, ouverte du menu du projet.
+- **Application** (maquette UX-AP, 27 décembre 2026). Ouverte du menu du projet, en quatre onglets qui ont chacun leur adresse : Modules et menu, Apparence (`?onglet=apparence`), Connexion et courriels (`?onglet=connexion`), Capacités (`?onglet=capacites`). Un projet vide y trouve ses premières étapes. L'apparence règle le logo, la couleur, la police et le thème de l'organisation à côté d'un aperçu clair ou sombre, aux couleurs que l'application calculera (`src/studio/apercu-apparence.js`). Un fichier remplacé ou retiré quitte le projet dans la même saisie. Les capacités sont rangées par usage.
 - **Utilisé par.** En liste, ou en schéma d'impact : l'élément au milieu, ce qui en dépend autour, par sorte. Le schéma se dessine de ce que la fiche porte déjà ; il n'a pas de route à lui.
 
 ![La matrice des droits d'un module](captures/refonte-studio/s5-droits.png)
@@ -376,6 +376,8 @@ Fait au lot S5, les droits et le cadre du modèle :
 ![Le schéma d'impact d'un objet](captures/refonte-studio/s5-impact.png)
 ![L'arbre des structures](captures/refonte-studio/s5-structures.png)
 ![La page Application](captures/refonte-studio/s5-application.png)
+
+![L'apparence et son aperçu](captures/refonte-studio/application-apparence.png)
 
 Fait au lot S6, ce qui se fait tout seul, les documents et les reprises :
 
@@ -750,7 +752,7 @@ La page « Mise en service » (`#/livrees`, nommée « Versions livrées » jusq
 **Réalisé le 22 décembre 2026** (lot L5, DA-26). Un analyste part d'un projet vide et arrive à une application qu'une personne ouvre sans l'assistant et sans écrire de JSON ; la création d'un écran a suivi (section suivante) ; celle d'un scénario reste à l'assistant jusqu'à la seconde livraison de [`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md).
 
 - **Page « Application »** (`#/modele/application`, `client/vue-application.js`, `client/surfaces-application.js`, fiche `src/studio/fiche-application.js`) : créer un module (nom technique tiré du libellé), utiliser un module du catalogue en choisissant ce qu'il apporte, composer le menu (groupe qui reprend un module ou choisit ses entrées ; une entrée hors de tout groupe est signalée), dire qui se connecte, activer et désactiver une capacité (la désactivation se confirme et ses refus s'affichent).
-- **Apparence** (page « Application », `surfaceApparence`) : thème de l'organisation, choisi parmi ceux de l'installation (`DEFAR_THEMES`, [`conception-themes-organisation.md`](conception-themes-organisation.md)), et couleur principale. Un thème que l'installation ne connaît pas reste affiché, avec la mention « absent de l'installation ». Sans fichier de thèmes sur le poste, le nom se saisit.
+- **Apparence** (page « Application », `surfaceApparence`) : thème de l'organisation, choisi parmi ceux de l'installation (`DEFAR_THEMES`, [`conception-themes-organisation.md`](conception-themes-organisation.md)), et couleur principale. Un thème que l'installation ne connaît pas reste affiché, avec la mention « absent de l'installation ». Sans fichier de thèmes sur le poste, le nom se saisissait ; depuis la maquette UX-AP, le réglage ne paraît que si l'installation fournit des thèmes ou si le projet en nomme un.
 - **En-tête de la fiche** (propriétés d'un écran `form`, `client/surfaces-en-tete.js`) : référence, marques, sous-titre et valeurs mises en avant, une liste de choix par place ([`conception-en-tete-de-fiche.md`](conception-en-tete-de-fiche.md)). Seuls se proposent les champs de l'objet qui se lisent en une ligne ; un chemin à travers une relation, écrit par l'assistant, reste affiché et peut être retiré. Tests : `tests/studio-vues-liste.test.js`.
 - **Page « Jeu d'essai »** (`#/modele/essai`, `client/vue-essai.js`) : date du jeu, personas choisis parmi les personnes enregistrées, avec leurs rôles applicatifs ; puis une adresse par objet (`#/modele/essai/<module>/<Entité>`) où ses enregistrements se saisissent par des champs de leur type, relations choisies parmi ce qui existe, lignes d'une composition sous leur enregistrement. Ce que livre un module du catalogue se lit seulement ; un ajout va dans `trial.json`. Un fichier d'essai se dépose toujours par `npm run deposer`.
 - **Premier rôle** : la matrice d'un module sans rôle s'ouvre, vide, avec « Ajouter le premier rôle » ; le premier rôle applicatif se crée au même endroit.
