@@ -31,6 +31,10 @@ jobs:
       # Dépendances de production (@pdfme/pdf-lib, fontkit, Ajv) : aucune faille élevée admise (décision 11 de docs/conception-documents.md).
       - name: Audit des dépendances
         run: npm audit --audit-level=high
+      # Des tests ouvrent la page du studio, seul client depuis le retrait de l'ancien.
+      - name: Client du studio (clients/studio/dist)
+        run: npm ci && npm run build
+        working-directory: clients/studio
       - run: npm test
       - name: Fabriquer les applications d'exemple (cible « reference »)
         run: |

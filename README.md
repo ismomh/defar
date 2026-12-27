@@ -8,6 +8,7 @@ Direction du projet : [`docs/orientation.md`](docs/orientation.md). Spécificati
 
 ```bash
 npm install
+npm --prefix clients/studio ci && npm --prefix clients/studio run build   # des tests ouvrent la page du studio
 npm test
 ```
 
