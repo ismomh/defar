@@ -301,8 +301,8 @@ Chaque geste du client d'avant la refonte a sa ligne. `tests/refonte-parite.test
 
 | Geste | Avant | Après |
 |---|---|---|
-| Publier une version avec sa phrase, demander sa publication | `studio-web-publication.test.js` | `studio-web-publication.test.js` |
-| Voir les versions, repartir de l'une d'elles | `studio-web-publication.test.js` | `studio-web-publication.test.js` |
+| Publier une version avec sa phrase, demander sa publication | `studio-web-publication.test.js` | `studio-nouveau-web.test.js` |
+| Voir les versions, repartir de l'une d'elles | `studio-web-publication.test.js` | `studio-nouveau-web.test.js` |
 
 ## S9 : Vue d'ensemble
 

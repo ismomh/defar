@@ -898,7 +898,7 @@ Fait au lot S8, changer sans rien perdre des gardes :
 ![L'assistant](captures/refonte-studio/s8-assistant.png)
 ![Une revue sur téléphone, en sombre](captures/refonte-studio/s8-revue-telephone-sombre.png)
 
-Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js`. Le job « Client du studio » joue le tout.
+Vérifier : dans `clients/studio`, `npm run build`, `npm test`, `npm run e2e` ; à la racine, `node --test tests/studio-nouveau.test.js tests/studio-nouveau-web.test.js`. Le job « Client du studio » joue le tout.
 
 ## Ordre de réalisation proposé
 

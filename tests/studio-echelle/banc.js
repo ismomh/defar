@@ -594,9 +594,10 @@ export async function signatureDom(page) {
       .replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/g, 'JJ/MM/AAAA HH:MM')
       .replace(/\bwf-(\d+)(?=-)/g, (_, n) => { if (!rangs.has(n)) rangs.set(n, rangs.size + 1); return `wf-n${rangs.get(n)}`; });
     const visite = (el, profondeur) => {
+      if (el.dataset?.action === 'nouveau-studio') return; // offert seulement quand le nouveau client est construit
       const tag = el.tagName.toLowerCase();
       const garde = (n) => n.startsWith('data-') || n.startsWith('aria-') || ['href', 'class', 'role', 'disabled'].includes(n);
-      const attrs = [...el.attributes].filter((a) => garde(a.name)).map((a) => `${a.name}=${JSON.stringify(normaliser(a.value))}`).sort();
+      const attrs = [...el.attributes].filter((a) => garde(a.name) && a.name !== 'data-nouveau-studio').map((a) => `${a.name}=${JSON.stringify(normaliser(a.value))}`).sort();
       let texte = '';
       if (!['style', 'script'].includes(tag)) {
         texte = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
