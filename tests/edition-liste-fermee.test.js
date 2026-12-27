@@ -261,6 +261,41 @@ describe('cycles de vie et circuits', () => {
     refus(salles, { op: 'supprimerTransition', module: M, fonctionnalite: F, transition: 'inconnue' }, 'transition-inconnue');
   });
 
+  test('supprimerEtat : ses transitions partent avec lui, une transition qui part aussi d\'ailleurs reste', () => {
+    const { espace } = appliquerOperations(salles, [{ op: 'supprimerEtat', module: M, fonctionnalite: F, code: 'VALIDEE' }]);
+    const w = lire(espace, WORKFLOW);
+    assert.deepEqual(w.transitions.map((t) => t.id), ['soumettre', 'rejeter', 'annuler']);
+    assert.equal(w.transitions[2].from, 'SOUMISE');
+    assert.deepEqual(lire(espace, DOMAINE).enums.StatutReservation.values.map((v) => v.code), ['BROUILLON', 'SOUMISE', 'REJETEE', 'ANNULEE']);
+    assert.deepEqual(lire(appliquerOperations(salles, [{ op: 'supprimerEtat', module: M, fonctionnalite: F, code: 'ANNULEE' }]).espace, WORKFLOW).final, ['REJETEE']);
+  });
+
+  test('supprimerEtat : un état tout juste ajouté s\'en va sans rien laisser, sous forme longue ou courte', async () => {
+    const ajout = { op: 'ajouterEtat', module: M, fonctionnalite: F, code: 'ARCHIVEE', label: 'Archivée', final: true, modifiable: true };
+    const retrait = { op: 'supprimerEtat', module: M, fonctionnalite: F, code: 'ARCHIVEE' };
+    assert.equal(empreinteEspace(preparer(salles, [ajout, retrait])), empreinteEspace(salles));
+    const { resumes } = await valide(preparer(salles, [ajout]), [retrait]);
+    assert.ok(resumes.includes('Modification de la liste « Statut d\'une réservation » : valeur « Archivée » retirée.'), resumes.join('\n'));
+    const court = preparer(salles, []);
+    lire(court, DOMAINE).enums.StatutReservation = ['BROUILLON', 'SOUMISE', 'VALIDEE', 'REJETEE', 'ANNULEE'];
+    assert.deepEqual(lire(preparer(court, [{ ...retrait, code: 'ANNULEE' }]), DOMAINE).enums.StatutReservation, ['BROUILLON', 'SOUMISE', 'VALIDEE', 'REJETEE']);
+  });
+
+  test('supprimerEtat : état inconnu, état de départ', () => {
+    refus(salles, { op: 'supprimerEtat', module: M, fonctionnalite: F, code: 'PERDUE' }, 'etat-inconnu');
+    refus(salles, { op: 'supprimerEtat', module: M, fonctionnalite: F, code: 'BROUILLON' }, 'etat-de-depart', /un autre départ/);
+    assert.ok(preparer(salles, [{ op: 'modifierCycle', module: M, fonctionnalite: F, changements: { initial: 'SOUMISE' } }, { op: 'supprimerEtat', module: M, fonctionnalite: F, code: 'BROUILLON' }]));
+  });
+
+  test('supprimerCycle : le cycle part avec ses transitions et ses circuits, l\'attribut d\'état reste', async () => {
+    const operation = { op: 'supprimerCycle', module: M, fonctionnalite: F };
+    const p = await proposer(salles, [operation]);
+    assert.equal(p.espace ? lire(p.espace, WORKFLOW) : undefined, undefined);
+    assert.ok(p.changements.some((c) => c.resume === 'Suppression du cycle de vie « Cycle de vie d\'une réservation ».'));
+    assert.deepEqual(lire(preparer(salles, [operation]), DOMAINE), lire(salles, DOMAINE));
+    refus(preparer(salles, [operation]), operation, 'cycle-inconnu');
+  });
+
   test('modifierCircuit écarte des personnes, dit lesquelles, et les retire ; une relation qui n\'est pas une personne est une anomalie', async () => {
     const change = (depart, excludeApprovers) => valide(depart, [{ op: 'modifierCircuit', module: M, fonctionnalite: F, circuit: C, changements: { excludeApprovers } }]);
     const { espace, resumes } = await change(salles, ['demandeur']);
