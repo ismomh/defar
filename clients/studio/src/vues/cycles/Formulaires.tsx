@@ -39,7 +39,7 @@ export function CreerCycle({ module: depart, entite, fonctionnalite }: { module:
         {index.modules.length > 1 && <ChampChoix label="Module" valeur={module} options={index.modules.map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(x) => { setModule(x); setObjet(null); }} />}
         <ChampChoix label="Objet qui suit ce cycle" valeur={objet} options={objets.map((o) => ({ valeur: o.nom, libelle: o.label }))} changer={setObjet} focus={!objet} />
       </div>
-      {objet && <SelonFiche requete={requete}>{(f) => <FormulaireCycle key={`${module}:${objet}`} f={f} application={application.data!} dans={module === depart ? fonctionnalite : undefined} />}</SelonFiche>}
+      {objet && <SelonFiche key={`${module}:${objet}`} frais requete={requete}>{(f) => <FormulaireCycle f={f} application={application.data!} dans={module === depart ? fonctionnalite : undefined} />}</SelonFiche>}
     </>
   );
 }
@@ -218,7 +218,7 @@ export function Fenetres() {
   if (o.sorte === 'cycle') return <Fenetre titre="Nouveau cycle de vie" fermer={fermerFenetre}><CreerCycle module={o.module} entite={o.entite} fonctionnalite={o.fonctionnalite} /></Fenetre>;
   return (
     <Fenetre key={JSON.stringify(o)} titre={o.sorte === 'transition' && o.de && o.vers ? 'Relier deux états' : TITRES[o.sorte]} fermer={fermerFenetre}>
-      <SelonFiche requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} depuis={o.depuis} />
+      <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} depuis={o.depuis} />
         : o.sorte === 'transition' ? <CreerTransition f={f} element={o.cycle} de={o.de} vers={o.vers} />
           : o.sorte === 'circuit' ? <CreerCircuit f={f} element={o.cycle} transition={o.transition} />
             : <AjouterEtape f={f} element={o.cycle} circuit={o.circuit} />)}</SelonFiche>

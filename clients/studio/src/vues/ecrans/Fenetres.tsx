@@ -109,7 +109,7 @@ export function Fenetres() {
   return (
     <Fenetre key={JSON.stringify(o)} titre={titre} fermer={fermerFenetre}>
       {o.sorte === 'creer' ? <OuCreer module={o.module} /> : o.sorte === 'maquettes' ? <Maquettes />
-        : <SelonFiche requete={requete}>{(f) => (o.sorte === 'ajout' ? <AjouterAuPlan f={f} /> : <Relier f={f} cible={o.cible} />)}</SelonFiche>}
+        : <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'ajout' ? <AjouterAuPlan f={f} /> : <Relier f={f} cible={o.cible} />)}</SelonFiche>}
     </Fenetre>
   );
 }

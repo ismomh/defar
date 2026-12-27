@@ -25,7 +25,7 @@ function Creer({ module }: { module: string }) {
   const nom = (v: Saisie) => nomEnTirets(v.label, (m?.reprises ?? []).map((r) => r.nom));
   const requete = useFiche({ sorte: 'module', module });
   return (
-    <SelonFiche requete={requete}>{() => (
+    <SelonFiche frais requete={requete}>{() => (
       <Formulaire<Saisie> sujet="Nouvelle reprise" element={{ sorte: 'module', module }} bouton="Ajouter la reprise" fermer={fermerFenetre} depart={{ label: '', entite: objets.length === 1 ? objets[0]!.nom : null, encodage: 'utf-8', separateur: ';' }}
         controler={(v) => ({ label: requis(v.label), entite: requis(v.entite) })}
         op={(v) => ({ op: 'ajouterReprise', module, reprise: nom(v), label: v.label.trim(), entite: v.entite, source: { format: 'csv', encoding: v.encodage, separator: v.separateur } })}
@@ -47,7 +47,7 @@ function Deposer({ module }: { module: string }) {
   const fermee = useLecture();
   const envoyer = async () => { if (depot && await saisir({ op: 'deposerFichierDImport', module, depot: depot.depot, nom: depot.nom })) fermerFenetre(); };
   return (
-    <SelonFiche requete={requete}>{() => (
+    <SelonFiche frais requete={requete}>{() => (
       <form className="formulaire" noValidate onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
         <p><strong>Fichiers fictifs seulement : le vrai fichier n'entre jamais dans le studio.</strong> Prenez les mêmes colonnes que l'ancien outil, avec des valeurs inventées.</p>
         <ChampFichier label="Fichier d'essai" aide="Un fichier CSV, 2 000 lignes au plus." sorte="fichier-d-import" module={module} accept="text/csv,.csv" changer={setDepot} />

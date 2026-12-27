@@ -23,7 +23,7 @@ function Creer({ module }: { module: string }) {
   const m = index?.modules.find((x) => x.nom === module);
   const objets = m?.entites ?? [];
   return (
-    <SelonFiche requete={requete}>{(f) => {
+    <SelonFiche frais requete={requete}>{(f) => {
       const gabarits: any[] = f.gabarits ?? [];
       const nom = (v: Saisie) => nomEnTirets(v.label, (m?.documents ?? []).map((d) => d.nom));
       const aDeposer = (v: Saisie) => !gabarits.length || v.gabarit?.mode === 'deposer';
@@ -56,7 +56,7 @@ function Remplacer({ module, nom, citee }: { module: string; nom: string; citee:
   const court = nom.replace(/^templates\//, '');
   const remplacer = async () => { if (depot && await saisir({ op: 'deposerGabarit', module, depot: depot.depot, nom: court })) fermerFenetre(); };
   return (
-    <SelonFiche requete={requete}>{() => (
+    <SelonFiche frais requete={requete}>{() => (
       <form className="formulaire" noValidate onSubmit={(e) => { e.preventDefault(); void remplacer(); }}>
         <p>Le nouveau fichier prend la place de « {court} ». Les champs de même nom restent liés ; {citee} sera à approuver de nouveau.</p>
         <ChampFichier label="Nouveau gabarit" aide={AIDE_GABARIT} sorte="gabarit" module={module} accept="application/pdf,.pdf" changer={setDepot} />

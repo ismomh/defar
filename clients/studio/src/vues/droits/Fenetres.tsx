@@ -92,7 +92,7 @@ export function Fenetres() {
   if (!o) return null;
   return (
     <Fenetre titre={TITRES[o.sorte]} fermer={fermerFenetre}>
-      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
+      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
     </Fenetre>
   );
 }
