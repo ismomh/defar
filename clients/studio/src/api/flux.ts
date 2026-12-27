@@ -3,7 +3,7 @@
 // en attendant, relit lentement tout ce qui est à l'écran.
 import { creerMagasin } from '../magasin';
 import { adresseApi, appeler, ErreurApi } from './client';
-import { liaison, lireContexte, message, web } from './etat';
+import { liaison, lireContexte, message, perimerLecture, web } from './etat';
 import { clientRequetes, CLES, perimer } from './requetes';
 import { enVol, estPropre } from './saisies';
 import type { Main, Personne } from './types';
@@ -19,6 +19,7 @@ export const avisMain = creerMagasin<AvisMain | null>(null);
 export const suspendu = { depuis: null as string | null };
 
 function surMain({ cause, main, de, demande }: { cause: string; main: Main | null; de?: Personne; demande?: any }) {
+  perimerLecture();
   const w = web.lire();
   if (!w) return;
   const jeLAvais = de?.id === w.moi.id;

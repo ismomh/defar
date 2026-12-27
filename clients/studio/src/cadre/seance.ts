@@ -26,7 +26,7 @@ function retenirOuLOnEst() {
   const w = web.lire();
   const projet = clientRequetes.getQueryData<Projet>(CLES.projet);
   if (!w || !projet) return;
-  const fiche = document.querySelector('[data-titre-fiche]')?.textContent?.trim();
+  const fiche = document.querySelector<HTMLElement>('[data-titre-fiche]')?.dataset.titreFiche;
   const page = [PAGES[route.lire().vue], fiche].filter(Boolean).join(' › ');
   try { sessionStorage.setItem('defar-ou', JSON.stringify({ projet: CHEMIN, ou: `${projet.app.label} › ${page}`, identifiant: w.moi.identifiant })); } catch { /* stockage refusé */ }
   fetch(`${adresseProjetWeb()}/position`, { method: 'POST', keepalive: true, headers: { ...entetes, 'content-type': 'application/json' }, body: JSON.stringify({ ancre: location.hash, ou: page }) }).catch(() => {});
