@@ -26,8 +26,36 @@ test('la fiche : un champ par ligne, ce qu\'il montre et ce que cela donne à l\
   await expect(page.getByRole('link', { name: 'Télécharger le PDF de l\'aperçu' })).toHaveAttribute('href', /format=pdf/);
 });
 
+test('une liste ouverte tient quand la page bouge sous elle, et se ferme quand on le veut', async ({ page, studio }) => {
+  await studio.ouvrir(page, ADRESSE);
+  await expect(page.getByRole('link', { name: 'Télécharger le PDF de l\'aperçu' })).toBeVisible();
+  const champ = page.getByRole('combobox', { name: 'Ce que montre « motif »' });
+  const option = page.getByRole('option', { name: 'Laissé vide', exact: true });
+  const defiler = () => champ.evaluate((x: HTMLElement) => { for (let p = x.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 40 && getComputedStyle(p).overflowY !== 'visible') { p.scrollTop += 30; return true; } return false; });
+  await champ.click();
+  await champ.fill('Laissé');
+  await expect(option).toBeVisible();
+  expect(await defiler()).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(champ).toHaveValue('Laissé');
+  await expect(option).toBeVisible();
+  // Échap ferme pour de bon et rend la valeur d'avant.
+  await champ.press('Escape');
+  await page.waitForTimeout(300);
+  await expect(option).toBeHidden();
+  await expect(champ).toHaveValue('Motif');
+  // Un clic ailleurs aussi.
+  await champ.click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.mouse.click(5, 400);
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('listbox')).toBeHidden();
+});
+
 test('un champ délié passe en tête, puis se laisse vide ou se lie', async ({ page, studio }) => {
   await studio.ouvrir(page, ADRESSE);
+  // Les valeurs de l'aperçu arrivent après la fiche : une liste ouverte avant elles se refermerait en se décalant.
+  await expect(page.getByRole('link', { name: 'Télécharger le PDF de l\'aperçu' })).toBeVisible();
   const montre = 'Ce que montre « motif »';
   const source = async () => { const d = await fiche(studio); return [d.inventaire.find((c: any) => c.nom === 'motif').etat, d.correspondance.find((c: any) => c.champ === 'motif')?.source ?? null]; };
   await choisir(page, page, montre, 'À lier');

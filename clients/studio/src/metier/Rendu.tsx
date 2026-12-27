@@ -46,6 +46,12 @@ function ouvrirVolet(entete: Element) {
   return volets[rang] ?? null;
 }
 
+/** Dernière hauteur de chaque écran rendu : sa place est tenue dès qu'on y revient, rien ne descend sous le pointeur. */
+const HAUTEURS = new Map<string, number>();
+const hauteurDe = (titre: string) => HAUTEURS.get(titre) ?? 240;
+/** Place d'un rendu qui se prépare. */
+export const PlaceDuRendu = ({ titre }: { titre: string }) => <div className="rendu" aria-hidden="true" style={{ height: hauteurDe(titre) }} />;
+
 interface Props {
   html: string;
   titre: string;
@@ -57,7 +63,7 @@ interface Props {
 }
 export function Rendu({ html, titre, choisi = null, choisissables, choisir }: Props) {
   const cadre = useRef<HTMLIFrameElement>(null);
-  const [hauteur, setHauteur] = useState(240);
+  const [hauteur, setHauteur] = useState(() => hauteurDe(titre));
   const [prete, setPrete] = useState(0);
   const jetons = useJetons();
   const actif = Boolean(choisir);
@@ -86,12 +92,12 @@ export function Rendu({ html, titre, choisi = null, choisissables, choisir }: Pr
   useEffect(() => {
     const d = cadre.current?.contentDocument;
     if (!d?.body || !prete) return undefined;
-    const mesurer = () => setHauteur(Math.max(80, Math.ceil(d.body.getBoundingClientRect().height)));
+    const mesurer = () => { const h = Math.max(80, Math.ceil(d.body.getBoundingClientRect().height)); HAUTEURS.set(titre, h); setHauteur(h); };
     const o = new ResizeObserver(mesurer);
     o.observe(d.body);
     mesurer();
     return () => o.disconnect();
-  }, [prete]);
+  }, [prete, titre]);
   useEffect(() => {
     const d = cadre.current?.contentDocument;
     if (!d?.body || !prete) return;

@@ -7,7 +7,7 @@ import { appeler } from '../../api/client';
 import type { Element } from '../../api/types';
 import { Alerte, pluriel, Replie, Silhouette } from '../../atelier/base';
 import { ChampChoix } from '../../atelier/champs';
-import { Rendu } from '../../metier/Rendu';
+import { PlaceDuRendu, Rendu } from '../../metier/Rendu';
 import { LienElement } from '../../metier/Liens';
 import type { Apercu as Donnees, EcranApercu } from './commun';
 import { DetailPersonne } from '../../metier/Personne';
@@ -78,7 +78,7 @@ interface Props { ecran: Element; titre: string; requete: { data?: Donnees; erro
 export function Apercu({ titre, requete, choisirPersonne, choisi, choisissables, choisir, bref }: Props) {
   const { data: a, error, isPending } = requete;
   if (error && !a) return <Alerte ton="erreur" titre="L'écran ne peut pas être montré"><p>{(error as Error).message}</p></Alerte>;
-  if (isPending || !a) return <Silhouette annonce="L'écran se prépare avec le jeu d'essai…" />;
+  if (isPending || !a) return <div className="apercu" data-attente=""><Silhouette annonce="L'écran se prépare avec le jeu d'essai…" /><PlaceDuRendu titre={titre} /></div>;
   const rendre = (html: string) => <Rendu html={html} titre={titre} {...(choisir ? { choisi, choisissables, choisir } : {})} />;
   const brut = a.sansDonnees?.rendu ? <>{rendre(a.sansDonnees.rendu)}<p className="aide">Montré sans données, tel qu'il est écrit.</p><Conditions conditions={a.sansDonnees.conditions} /></> : null;
   if (a.indisponible) return <><Alerte ton="attention" titre="Pas d'aperçu avec le jeu d'essai"><p>{majuscule(a.indisponible)}.</p></Alerte>{brut}</>;

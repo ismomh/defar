@@ -144,10 +144,38 @@ export function ChampChoix({ label, labelCache, aide, erreur, requis, lecture, d
 }
 
 export interface PropsEtiquettes extends Commun { valeurs: any[]; options: Option[]; changer: (v: any[]) => void; ajouter?: string; vide?: string }
-/** Le champ d'une liste ouverte au focus : un clic la rouvre si un défilement l'a refermée alors que le champ garde le focus. */
+/** Dernier geste qui referme une liste : la page défilée à la main, un clic ailleurs, une touche de sortie ou de choix. */
+const TOUCHES_DE_FIN = new Set(['Escape', 'Enter', 'Tab']);
+let dernierGeste = { quand: 0, cible: null as EventTarget | null };
+const noterGeste = (ev: Event) => {
+  const touche = 'key' in ev ? String(ev.key) : null;
+  if (touche === null) dernierGeste = { quand: ev.timeStamp, cible: ev.target };
+  else if (TOUCHES_DE_FIN.has(touche)) dernierGeste = { quand: ev.timeStamp, cible: null };
+};
+if (typeof window !== 'undefined') for (const t of ['wheel', 'touchmove', 'pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(t, noterGeste, { capture: true, passive: true });
+/** Au-delà, une fermeture ne vient plus de ce geste. */
+const DELAI_GESTE = 500;
+
+/**
+ * Le champ d'une liste ouverte au focus. Un clic la rouvre si un défilement l'a refermée alors que le champ garde le
+ * focus. Et quand la page se redessine sous elle (une saisie qui vient d'être enregistrée), elle se rouvre d'elle-même,
+ * avec ce qu'on y avait tapé.
+ */
 function SaisieDeListe({ placeholder }: { placeholder?: string }) {
   const liste = useContext(ComboBoxStateContext);
-  return <Input placeholder={placeholder} onClick={() => { if (!liste?.isOpen) liste?.open(null, 'focus'); }} />;
+  const champ = useRef<HTMLInputElement>(null);
+  const avant = useRef({ ouverte: false, texte: '' });
+  const ouverte = Boolean(liste?.isOpen);
+  const texte = liste?.inputValue ?? '';
+  useEffect(() => {
+    const a = avant.current;
+    avant.current = { ouverte, texte };
+    if (!liste || ouverte || !a.ouverte || document.activeElement !== champ.current) return;
+    if (dernierGeste.cible !== champ.current && performance.now() - dernierGeste.quand < DELAI_GESTE) return;
+    liste.setInputValue(a.texte);
+    liste.open(null, 'manual');
+  }, [ouverte, texte]);
+  return <Input ref={champ} placeholder={placeholder} onClick={() => { if (!liste?.isOpen) liste?.open(null, 'focus'); }} />;
 }
 
 /** Plusieurs choix : on voit ceux qui sont faits, on cherche pour en ajouter. Remplace les listes de cases. */

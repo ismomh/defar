@@ -18,6 +18,9 @@ test('le parcours des écrans : un écran s\'ouvre à côté, un lien se crée',
   await bloc('Types de salle').click();
   const panneau = page.getByRole('complementary', { name: 'Détail' });
   await expect(panneau.getByRole('heading', { name: 'Types de salle' })).toBeVisible();
+  // L'écran rendu prend sa hauteur, puis plus rien ne bouge sous le pointeur.
+  await expect(panneau.locator('iframe.rendu')).toBeVisible();
+  await expect(panneau.locator('iframe.rendu').contentFrame().locator('[data-noeud]').first()).toBeVisible();
   await panneau.getByRole('button', { name: 'Relier à un autre écran…' }).click();
   const d = page.getByRole('dialog', { name: 'Relier deux écrans' });
   await choisir(page, d, 'Écran à ouvrir', /^Salles/);
