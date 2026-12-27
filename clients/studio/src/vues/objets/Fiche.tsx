@@ -8,7 +8,7 @@ import { BoutonIcone, LienBouton, Ligne, LigneAjouter, Marque, Replie, Tableau, 
 import { confirmer, Propriete, useLecture } from '../../atelier/saisie';
 import { ouvrirPanneau, useRoute } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { phraseContrainte, sensDe, texteDuSens, TYPES } from '../../metier/objets';
 import { elementObjet, fenetre } from './commun';
 import { AjouterAttribut, AjouterContrainte, AjouterRelation } from './Formulaires';
@@ -19,9 +19,9 @@ const COMPORTEMENTS: [string, string, string, string][] = [
   ['optimisticLock', 'Protéger contre deux modifications en même temps', 'modifications simultanées', 'La seconde personne est prévenue au lieu d\'écraser la première.'],
 ];
 
-export const actionsDeLObjet = (f: TypeFiche, assistant: Action | null, vers?: string): (Action | null)[] => [
+export const actionsDeLObjet = (f: TypeFiche, assistant: Action[], vers?: string): (Action | null)[] => [
   { libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication', objet: `${f.module}:${f.nom}` })! },
-  assistant,
+  ...assistant,
   { libelle: 'Renommer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', element: elementObjet(f), genre: 'entite', libelle: f.label! }) },
   { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer l'objet « ${f.label} » ?`, element: elementObjet(f), op: { op: 'supprimerEntite', module: f.module, entite: f.nom }, vers: vers ?? `#/modele/objets/${f.module}` }) },
 ];
@@ -152,7 +152,7 @@ export function FicheObjet({ element }: { element: Element }) {
   const requete = useFiche(element);
   const r = useRoute();
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const actif = r.panneau?.sorte === 'membre' && r.panneau.entite === element.nom ? r.panneau.nom : null;
   return (
     <SelonFiche requete={requete} retour="#/modele/objets">{(f) => {

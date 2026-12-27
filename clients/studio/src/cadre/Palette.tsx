@@ -17,7 +17,7 @@ import { aller, PAGES } from './route';
 const ouverte = creerMagasin(false);
 export const ouvrirPalette = () => ouverte.poser(true);
 
-export interface ActionPalette { libelle: string; mots?: string; icone?: NomIcone; faire: () => void; ecrit?: boolean }
+export interface ActionPalette { libelle: string; mots?: string; icone?: NomIcone; faire: () => void; ecrit?: boolean; /** Seulement si l'assistant est offert à cette personne. */ assistant?: boolean }
 /** Actions qu'une vue ajoute à la boîte (« Créer un objet »). */
 const ACTIONS: ActionPalette[] = [];
 export function inscrireActions(...a: ActionPalette[]) { for (const x of a) if (!ACTIONS.some((y) => y.libelle === x.libelle)) ACTIONS.push(x); }
@@ -55,7 +55,7 @@ function Boite({ fermer }: { fermer: () => void }) {
     }).filter(Boolean) : [];
     const pages = [...Object.entries(ADRESSES), ...MODELE.map((v) => [v, `#/modele/${v}`])].filter(([v]) => trouve(PAGES[v])).map(([v, a]): Ligne => ({ cle: `page:${v}`, groupe: 'Pages', libelle: PAGES[v], icone: 'ouvrir', faire: () => aller(a) }));
     const lecture = Boolean(lectureDe(w));
-    const actions = ACTIONS.filter((a) => !(a.ecrit && lecture) && trouve(`${a.libelle} ${a.mots ?? ''}`)).map((a): Ligne => ({ cle: `action:${a.libelle}`, groupe: 'Actions', libelle: a.libelle, icone: a.icone ?? 'plus', faire: a.faire }));
+    const actions = ACTIONS.filter((a) => !(a.ecrit && lecture) && !(a.assistant && w && !w.assistant) && trouve(`${a.libelle} ${a.mots ?? ''}`)).map((a): Ligne => ({ cle: `action:${a.libelle}`, groupe: 'Actions', libelle: a.libelle, icone: a.icone ?? 'plus', faire: a.faire }));
     return f ? [...elements, ...actions, ...pages] as Ligne[] : [...actions, ...pages];
   }, [f, data, index, w]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setRang(0), [f, data]);

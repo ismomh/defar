@@ -11,7 +11,7 @@ import { Icone } from '../../atelier/Icone';
 import { Propriete, useLecture, useSaisie } from '../../atelier/saisie';
 import { ouvrirPanneau } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
-import { useActionAssistant, useLibelleModule } from '../../metier/Liens';
+import { useActionsAide, useLibelleModule } from '../../metier/Liens';
 import { AIDE_MODIFICATIONS, caseDAcces, elementAcces, elementRole, optionsPortee } from '../../metier/droits';
 import { fenetre } from './commun';
 
@@ -124,7 +124,7 @@ function TableDuModule({ d, element }: { d: TypeFiche; element: Element }) {
 export function MatriceModule({ element }: { element: Element }) {
   const requete = useFiche(element);
   const { data: index } = useIndex();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const module = element.module!;
   const ajouter = () => fenetre.poser({ sorte: 'role', module });
   const applicatifs = index?.rolesApplicatifs.length ?? 0;
@@ -133,7 +133,7 @@ export function MatriceModule({ element }: { element: Element }) {
       const n = d.fonctionnalites.lignes.length;
       return (
         <Fiche large element={element} nom={`Droits de ${d.label}`} sorte="Droits du module" titre={d.label} phrase={n > 0 && <p>Cochez pour ouvrir une fonctionnalité. Une case d'accès s'ouvre pour le détail : opérations, fiches visibles, champs masqués.</p>} liste={{ href: '#/modele/droits', libelle: 'Droits' }}
-          actions={[d.saisissable && { libelle: 'Ajouter un rôle', icone: 'plus', faire: ajouter }, n > 0 && { libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication' })! }, assistant({ sorte: 'droits', module }, `Droits du module ${d.label}`)]}>
+          actions={[d.saisissable && { libelle: 'Ajouter un rôle', icone: 'plus', faire: ajouter }, n > 0 && { libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication' })! }, ...assistant({ sorte: 'droits', module }, `Droits du module ${d.label}`)]}>
           {n > 0 ? <div className="partie"><TableDuModule d={d} element={element} />{(d.entites as any[]).some((e) => e.suivie) && <p className="aide">{AIDE_MODIFICATIONS}</p>}</div>
             : <Vide titre="Ce module n'a pas encore de rôle" action={d.saisissable && <Bouton variante="principal" icone="plus" onPress={ajouter}>Ajouter le premier rôle</Bouton>}><p>Un rôle de module dit ce qu'on peut faire dans ce module : demander, valider, administrer.</p></Vide>}
           {n > 0 && !applicatifs && <Partie id="application" titre="Rôles de l'application" estVide vide="Aucun encore : sans eux, aucune personne n'a de droit." ajouter={{ libelle: 'Créer un rôle de l\'application', faire: () => fenetre.poser({ sorte: 'roleApplicatif' }) }} />}

@@ -11,7 +11,7 @@ import { aller, useRoute } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
 import { composantsDe, elementEcran, lusDansLEnTete, MODELES, PARTIES_EN_TETE, planDeLEcran, surEnTete, trouver } from '../../metier/ecrans';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { noeudsDuRendu } from '../../metier/Rendu';
 import { Apercu } from './Apercu';
 import { choisi, choisir, elementDuSchema, entreesDe, fenetre, useApercu, useSchemaEcrans } from './commun';
@@ -111,7 +111,7 @@ export function FicheEcran({ element }: { element: Element }) {
   const module = useLibelleModule();
   const { data: index } = useIndex();
   const nomObjet = (o: Element) => (index?.modules.find((m) => m.nom === o.module)?.entites ?? index?.entitesCatalogue?.filter((x: any) => x.module === o.module))?.find((x: any) => x.nom === o.nom)?.label ?? o.nom;
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/ecrans">{(f) => {
       const op = (faire: (v: any) => Record<string, unknown>) => (v: any) => ({ op: 'modifierEcran', module: f.module, ecran: f.nom, changements: faire(v) });
@@ -122,7 +122,7 @@ export function FicheEcran({ element }: { element: Element }) {
           titre={<Propriete seul type="titre" label="Titre de l'écran" valeur={f.titreEcrit ?? f.label} requis op={op((title) => ({ title }))} />}
           phrase={<><Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire à quoi sert cet écran" op={op((description) => ({ description }))} /><p className="aide">Dans la fonctionnalité <a href={`#/modele/regles/${f.module}/${f.fonctionnalite}`}>{f.fonctionnaliteLabel ?? f.fonctionnalite}</a>{objet && <>, sur l'objet <LienElement element={objet}>{nomObjet(objet)}</LienElement></>}.</p></>}
           principale={<LienBouton href={`#/modele/ecrans/${f.module}?vue=schema`} icone="schema">Voir le parcours</LienBouton>}
-          actions={[assistant(element, `Écran ${f.label}`), { libelle: 'Créer un autre écran ici', icone: 'plus', faire: () => creerUnEcran(f.module, f.fonctionnalite) }, supprimer(f)]}>
+          actions={[...assistant(element, `Écran ${f.label}`), { libelle: 'Créer un autre écran ici', icone: 'plus', faire: () => creerUnEcran(f.module, f.fonctionnalite) }, supprimer(f)]}>
           <Contenu f={f} />
           <Parcours f={f} />
           <Droits f={f} />
@@ -144,12 +144,12 @@ export function PanneauEcran({ element }: { element: Element }) {
   const requete = useFiche(element);
   const [persona, poserPersonne] = usePersonne();
   const apercu = useApercu(element, persona);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete}>{(f) => {
       const op = (faire: (v: any) => Record<string, unknown>) => (v: any) => ({ op: 'modifierEcran', module: f.module, ecran: f.nom, changements: faire(v) });
       return (
-        <Panneau sorte={`${nature(f)} · ${f.fonctionnaliteLabel ?? f.fonctionnalite}`} titre={f.label!} element={element} actions={[assistant(element, `Écran ${f.label}`), supprimer(f)]}>
+        <Panneau sorte={`${nature(f)} · ${f.fonctionnaliteLabel ?? f.fonctionnalite}`} titre={f.label!} element={element} actions={[...assistant(element, `Écran ${f.label}`), supprimer(f)]}>
           <Apercu ecran={element} titre={f.label!} requete={apercu} choisirPersonne={poserPersonne} bref />
           <Propriete label="Titre" valeur={f.titreEcrit ?? f.label} requis op={op((title) => ({ title }))} />
           <Parcours f={f} />

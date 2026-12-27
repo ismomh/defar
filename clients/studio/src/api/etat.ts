@@ -11,7 +11,7 @@ export const useWeb = () => useMagasin(web);
 /** Liaison du flux : « repli » se voit dans la barre. */
 export const liaison = creerMagasin<'fermé' | 'ouvert' | 'repli' | 'périmé'>('fermé');
 
-export interface Message { ton: 'info' | 'succes' | 'attention' | 'erreur'; titre: string; texte?: string; liens?: { libelle: string; href: string }[] }
+export interface Message { ton: 'info' | 'succes' | 'attention' | 'erreur'; titre: string; texte?: string; liens?: { libelle: string; href: string }[]; /** Repli sous le texte (fichiers écrits). */ detail?: { titre: string; texte: string } }
 /** Message de page (action aboutie ou refusée), montré en tête du contenu jusqu'à la page suivante. */
 export const message = creerMagasin<Message | null>(null);
 

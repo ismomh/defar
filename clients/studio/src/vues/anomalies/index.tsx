@@ -39,7 +39,7 @@ export default function Anomalies() {
   );
 }
 
-const Une = ({ a }: { a: Anomalie }) => (
+export const Une = ({ a }: { a: Anomalie }) => (
   <li>
     <Marque ton={a.gravite === 'erreur' ? 'retire' : 'modifie'}>{a.gravite === 'erreur' ? 'Erreur' : 'À regarder'}</Marque>
     <div>

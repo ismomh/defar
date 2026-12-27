@@ -10,7 +10,7 @@ export type Positions = Record<string, { x: number; y: number }>;
 export function disposer(noeuds: NoeudSchema[], liens: LienSchema[], { sens = 'LR' }: { sens?: 'LR' | 'TB' } = {}): Positions {
   if (noeuds.length && noeuds.every((n) => n.place)) return Object.fromEntries(noeuds.map((n) => [n.id, n.place!]));
   const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: sens, nodesep: 32, ranksep: sens === 'TB' ? 64 : liens.some((l) => l.libelle) ? 40 : 96, edgesep: 20, marginx: 16, marginy: 16 });
+  g.setGraph({ rankdir: sens, nodesep: sens === 'TB' && liens.some((l) => l.libelle) ? 96 : 32, ranksep: sens === 'TB' ? 64 : liens.some((l) => l.libelle) ? 40 : 96, edgesep: 20, marginx: 16, marginy: 16 });
   g.setDefaultEdgeLabel(() => ({}));
   // Un nœud sans lien n'a pas de rang : ils sont rangés en grille sous les autres.
   const relies = new Set(liens.filter((l) => l.source !== l.cible).flatMap((l) => [l.source, l.cible]));

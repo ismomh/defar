@@ -2,13 +2,14 @@
 // « Utilisé par » et « Qui y a droit » s'écrivent ici, une fois pour toutes les fiches.
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { adresseDe } from '../../../../src/studio/adresses.js';
-import { CLE_CIBLE_ASSISTANT } from '../../../../src/studio/refonte.js';
-import { useWeb } from '../api/etat';
+import { message, useWeb } from '../api/etat';
 import { useIndex } from '../api/requetes';
-import type { Element } from '../api/types';
+import type { Element, ProjetWeb } from '../api/types';
 import { pluriel, type Action } from '../atelier/base';
 import { aUnPanneau } from '../cadre/Panneau';
 import { aller, ouvrirPanneau } from '../cadre/route';
+import { confierALAssistant } from './assistant';
+import { demandePourAgent } from './revue';
 import { Schema, useVueSchema, type LienSchema, type NoeudSchema } from '../schema';
 import { tailleDe } from '../schema/taille';
 
@@ -29,13 +30,29 @@ export function useLibelleModule() {
   return (nom?: string) => data?.modules.find((m) => m.nom === nom)?.label ?? nom ?? '';
 }
 
-/** Entrée « Demander à l'assistant » du menu Actions, si l'assistant est offert à cette personne. */
+/** « Demander à l'assistant » : il s'ouvre à côté de la page, avec cet élément pour cible. null s'il n'est pas offert à cette personne. */
 export function useActionAssistant(): (e: Element, libelle: string) => Action | null {
   const w = useWeb();
-  return (e, libelle) => (w && !w.assistant ? null : {
-    libelle: 'Demander à l\'assistant', icone: 'assistant',
-    faire: () => { try { sessionStorage.setItem(CLE_CIBLE_ASSISTANT, JSON.stringify({ ...designation(e), libelle })); } catch { /* la page s'ouvre sans cible */ } aller('#/assistant'); },
-  });
+  return (e, libelle) => (w && !w.assistant ? null : { libelle: 'Demander à l\'assistant', icone: 'assistant', faire: () => confierALAssistant({ cible: { element: designation(e), libelle }, suite: false }) });
+}
+
+/** Copie une demande prête à coller dans l'agent de la personne ; à défaut de presse-papiers, la montre. */
+async function copierPourMonAgent(w: ProjetWeb, e: Element, libelle: string) {
+  const adresse = adresseDe(designation(e));
+  const texte = demandePourAgent({ projet: w.libelle, id: w.id, libelle, adresse: adresse ? `${location.origin}/p/${w.id}/${adresse}` : `${location.origin}/p/${w.id}/` });
+  try {
+    await navigator.clipboard.writeText(texte);
+    message.poser({ ton: 'succes', titre: 'Demande copiée', texte: 'Collez-la dans votre agent, puis dites ce que vous voulez. Sa proposition arrivera dans « Changements », et c\'est vous qui déciderez.' });
+  } catch { message.poser({ ton: 'attention', titre: 'La copie n\'est pas permise ici', texte: 'Sélectionnez la demande ci-dessous et copiez-la vous-même.', detail: { titre: 'Demande à copier', texte } }); }
+}
+/** Les aides offertes sur un élément : l'assistant du studio, et l'agent que la personne a connecté (ou peut connecter). */
+export function useActionsAide(): (e: Element, libelle: string) => Action[] {
+  const w = useWeb();
+  const assistant = useActionAssistant();
+  return (e, libelle) => {
+    const a = assistant(e, libelle);
+    return [...(a ? [a] : []), ...(w?.agent === 'connecte' ? [{ libelle: 'Demander à mon agent', icone: 'copier' as const, faire: () => void copierPourMonAgent(w, e, libelle) }] : w?.agent ? [{ libelle: 'Connecter mon agent…', icone: 'copier' as const, href: '/agents' }] : [])];
+  };
 }
 
 const SORTES: Record<string, string> = {

@@ -8,7 +8,7 @@ import { ChampChoix, type Option } from '../../atelier/champs';
 import { useLecture } from '../../atelier/saisie';
 import { aller, ouvrirPanneau } from '../../cadre/route';
 import { PageSchema, SelonFiche } from '../../gabarits';
-import { useActionAssistant } from '../../metier/Liens';
+import { useActionsAide } from '../../metier/Liens';
 import { ACCORD, DEMANDE, dessinDuCircuit, dessinDuCycle, elementCycle, elementDuCycle, REFUS } from '../../metier/cycles';
 import { cleTransition, NON_VERIFIEE } from '../../metier/scenarios';
 import { Schema } from '../../schema';
@@ -17,14 +17,14 @@ import { fenetre } from './commun';
 
 /** Actions d'un cycle, les mêmes au-dessus du schéma et sur la fiche. */
 export function useActionsDuCycle() {
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const fermee = useLecture();
   return (f: Fiche) => [
     ...(fermee ? [] : [
       { libelle: 'Ajouter une transition', icone: 'cycles' as const, faire: () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f) }) },
       { libelle: 'Créer un circuit d\'approbation', icone: 'coche' as const, faire: () => fenetre.poser({ sorte: 'circuit', cycle: elementCycle(f) }) },
     ]),
-    assistant(elementCycle(f), f.label!),
+    ...assistant(elementCycle(f), f.label!),
   ];
 }
 

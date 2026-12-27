@@ -7,7 +7,7 @@ import { adresseDe } from '../../../../src/studio/adresses.js';
 import { lectureDe, useWeb } from '../api/etat';
 import { useConversation } from '../api/requetes';
 import { defaire, figer, Refus, saisir, saisirABlanc, statut, type AFaire, type Reponse } from '../api/saisies';
-import type { Element, Operation } from '../api/types';
+import type { Element, Operation, ProjetWeb } from '../api/types';
 import { aller, noterEnCours } from '../cadre/route';
 import { creerMagasin, useMagasin } from '../magasin';
 import { Bouton, BoutonIcone, Ligne, pluriel } from './base';
@@ -22,15 +22,20 @@ export function useElement(): Element {
   return e;
 }
 
-/** Pourquoi rien ne se modifie en ce moment, en une phrase, ou null. */
-export function useLecture(): string | null {
-  const w = useWeb();
-  const { data } = useConversation();
+/** Pourquoi cette personne ne peut pas écrire (droit, projet archivé, main d'une autre), en une phrase, ou null. */
+export function phraseDeLecture(w: ProjetWeb | null): string | null {
   const raison = lectureDe(w);
   if (raison === 'retire') return 'Vous n\'êtes plus membre de ce projet.';
   if (raison === 'archive') return 'Ce projet est archivé.';
   if (raison === 'lecteur') return 'Votre droit sur ce projet est Lecteur.';
-  if (raison === 'main') return `${w!.main!.nom} modifie ce projet.`;
+  return raison === 'main' ? `${w!.main!.nom} modifie ce projet.` : null;
+}
+/** Pourquoi rien ne se modifie en ce moment, en une phrase, ou null. */
+export function useLecture(): string | null {
+  const w = useWeb();
+  const { data } = useConversation();
+  const raison = phraseDeLecture(w);
+  if (raison) return raison;
   const c = data?.conversation;
   return c?.statut === 'en cours' && c.mode !== 'discuter' ? 'L\'assistant prépare des changements : vos saisies reprendront à la fin.' : null;
 }

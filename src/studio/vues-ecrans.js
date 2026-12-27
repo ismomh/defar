@@ -261,7 +261,7 @@ function lecteur(espace) {
  * HTML wf d'une version d'un écran, avec ses pastilles et ses étiquettes. marques : Map nœud → { n, nature, titre }.
  * Rend aussi les conditions de l'écran (rôles et règles de `when`, chacune une fois) pour la légende liée.
  */
-function rendreEcran(espace, fichier, doc, marques, reperes = false) {
+function rendreEcran(espace, fichier, doc, marques, reperes = false, statique = reperes) {
   const [, module, , id] = RE_ECRAN.exec(fichier);
   const lire = lecteur(espace);
   const conditions = [];
@@ -270,7 +270,7 @@ function rendreEcran(espace, fichier, doc, marques, reperes = false) {
   const contenu = traduireContenu(reperes ? avecReperes(source) : source, ctx) ?? [];
   const problemes = [];
   const html = serialiser({ device: { type: 'desktop', url: `${module}/${id}`, content: contenu } }, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
-  return { html, problemes, conditions, ...(reperes ? { rendu: rendreAvecReperes(contenu) } : {}) };
+  return { html, problemes, conditions, ...(statique ? { rendu: rendreAvecReperes(contenu) } : {}) };
 }
 
 /** Résumés des changements portant sur l'écran lui-même (titre, entité, rôles…). */
@@ -279,9 +279,11 @@ const proprietesEcran = (changements, fichier) => changements.filter((c) => c.fi
 /**
  * Écrans touchés entre deux espaces : pour chacun, le rendu wf avant et après (HTML sûr), les composants
  * concernés numérotés comme leurs pastilles, et les changements de l'écran lui-même. Avec `tout` (vues de
- * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran.
+ * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran. Avec `statique`,
+ * chacun porte aussi ses deux versions en HTML simple (`statique` : { avant, apres }), pour la fenêtre isolée du
+ * nouveau client.
  */
-export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null, reperes = false } = {}) {
+export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null, reperes = false, statique = false } = {}) {
   const fichiers = [...new Set([...avant.fichiers.keys(), ...apres.fichiers.keys()])].filter((f) => RE_ECRAN.test(f) && (!filtre || filtre(f))).sort();
   const resultats = [];
   for (const fichier of fichiers) {
@@ -303,8 +305,8 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false, fil
         if (m.apres && !marquesApres.has(m.apres)) marquesApres.set(m.apres, { n, nature: m.nature, titre });
       }
     }
-    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant, reperes) : null;
-    const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres, reperes) : null;
+    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant, reperes, reperes || statique) : null;
+    const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres, reperes, reperes || statique) : null;
     const L = libelles(lecteurEspace(b ? apres : avant));
     resultats.push({
       fichier,
@@ -317,7 +319,8 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false, fil
       nature,
       avant: ra?.html ?? null,
       apres: rb?.html ?? null,
-      ...(rb?.rendu ? { rendu: rb.rendu } : {}),
+      ...(rb?.rendu && !statique ? { rendu: rb.rendu } : {}),
+      ...(statique ? { statique: { avant: ra?.rendu ?? null, apres: rb?.rendu ?? null } } : {}),
       composants,
       // Conditions de l'écran (après, sinon avant) : légende liée sous le rendu, hors de la fenêtre inerte.
       conditions: (rb ?? ra)?.conditions ?? [],

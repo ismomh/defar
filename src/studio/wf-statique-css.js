@@ -8,6 +8,12 @@ export const CSS_WF_STATIQUE = `
 .w-rangee > * { flex: 1 1 var(--atelier-size-sidebar); min-width: 0; }
 .w-rangee > .w-bouton, .w-rangee > .w-pastille, .w-rangee > .w-texte { flex: 0 1 auto; }
 .w-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--atelier-size-sidebar), 1fr)); gap: var(--atelier-space-3); }
+.w-marque { position: relative; outline: 2px solid var(--marque); outline-offset: 3px; border-radius: var(--atelier-radius-md); margin: var(--atelier-space-1) 0; }
+.w-marque > .w-numero { position: absolute; z-index: 1; top: -11px; left: -11px; min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--atelier-radius-pill); background: var(--marque); color: var(--atelier-bg); font: var(--atelier-label); }
+.w-marque.est-ajout { --marque: var(--atelier-added); }
+.w-marque.est-modification { --marque: var(--atelier-changed); }
+.w-marque.est-suppression { --marque: var(--atelier-removed); outline-style: dashed; }
+.w-marque.est-deplacement { --marque: var(--atelier-accent); }
 .w-titre { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--atelier-space-2); }
 .w-titre-texte, .w-carte-titre { margin: 0; font: var(--atelier-heading); color: var(--atelier-ink); }
 .w-carte-titre { font: var(--atelier-body-strong); font-weight: 600; }

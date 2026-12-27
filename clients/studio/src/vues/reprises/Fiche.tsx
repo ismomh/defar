@@ -9,7 +9,7 @@ import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisi
 import { Panneau } from '../../cadre/Panneau';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { changements } from '../../metier/droits';
-import { LienElement, useActionAssistant, useLibelleModule, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import {
   bilan, changerAuteur, changerColonne, changerFormat, changerValeur, compter, DECIMALES, ENCODAGES, estNombre, EXISTANT, filtrer, geste, ISSUES, lectureDe, lignesDeColonnes, membresAFixer, membresRemplissables,
   MILLIERS, modifier, ongletDepart, SEPARATEURS, textesATraduire, textesDe, type LigneColonne, type Onglet,
@@ -205,7 +205,7 @@ function Contenu({ d }: { d: TypeFiche }) {
 export function FicheReprise({ element }: { element: Element }) {
   const requete = useFiche(element);
   const module = useLibelleModule();
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete} retour="#/modele/reprises">{(d) => {
       const op = (cle: string) => (v: unknown) => modifier(d, { [cle]: v });
@@ -214,7 +214,7 @@ export function FicheReprise({ element }: { element: Element }) {
       const s = d.definition?.source ?? {};
       return (
         <Fiche large element={element} nom={d.label!} sorte={`Reprise de données · ${module(d.module)}`} liste={{ href: vers(d.module), libelle: 'Reprises de données' }}
-          actions={[assistant(element, `Reprise ${d.label}`), { libelle: 'Changer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', reprise: element, libelle: d.label! }) }, supprimer(d, element)]}
+          actions={[...assistant(element, `Reprise ${d.label}`), { libelle: 'Changer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', reprise: element, libelle: d.label! }) }, supprimer(d, element)]}
           titre={<Propriete seul type="titre" label="Nom de la reprise" valeur={d.label} requis op={op('label')} />}
           phrase={<><Propriete seul type="zone" label="Description" valeur={d.definition?.description} invite="Dire d'où vient ce fichier" op={op('description')} /><p>Remplit {d.entite ? <LienElement element={{ sorte: 'entite', module: d.entite.module, nom: d.entite.nom }}>{d.entite.label}</LienElement> : 'un objet absent'} depuis un {d.source.phrase}{d.apres.length > 0 && <>, après {d.apres.map((x: any, i: number) => <span key={x.nom}>{i > 0 && ' et '}<LienElement element={{ sorte: 'reprise', module: d.module, nom: x.nom }}>{x.label}</LienElement></span>)}</>}.</p></>}>
           <Contenu key={`${d.module}:${d.nom}`} d={d} />

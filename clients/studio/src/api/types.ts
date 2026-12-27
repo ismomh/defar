@@ -71,6 +71,8 @@ export interface ProjetWeb {
   archive?: boolean;
   retire?: boolean;
   assistant?: boolean;
+  /** Agent extérieur de cette personne sur ce projet (« Agents connectés »). */
+  agent?: 'connecte' | 'possible' | null;
   version?: { date: string; phrase: string; par: Personne; numero?: number } | null;
   demande?: { phrase: string; par: Personne } | null;
   [autre: string]: any;

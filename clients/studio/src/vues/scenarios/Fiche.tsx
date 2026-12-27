@@ -10,7 +10,7 @@ import { confirmer, Fenetre, Formulaire, Propriete, useLecture, useSaisie } from
 import { ouvrirPanneau, useRoute } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
-import { LienElement, useActionAssistant } from '../../metier/Liens';
+import { LienElement, useActionsAide } from '../../metier/Liens';
 import { elementDuCycle } from '../../metier/cycles';
 import { cyclesDuTrajet, elementScenario, etatEnClair, idDe, identifiant, TONS, trajet } from '../../metier/scenarios';
 import { Schema } from '../../schema';
@@ -109,7 +109,7 @@ export function FicheScenario({ element }: { element: Element }) {
   const passage = usePassage(element);
   const { data: liste } = useScenarios();
   const { enCours } = useMagasin(jeu);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const fermee = useLecture();
   const [ouverte, setOuverte] = useState<Ouverte>(null);
   return (
@@ -137,7 +137,7 @@ export function FicheScenario({ element }: { element: Element }) {
           actions={[
             !fermee && { libelle: 'Dupliquer…', icone: 'copier', faire: () => setOuverte({ sorte: 'copie' }) },
             !fermee && (d.tenu ? { libelle: 'Montrer à l\'assistant…', icone: 'assistant', faire: () => ecart(false) } : { libelle: 'Tenir à l\'écart de l\'assistant…', icone: 'verrou', faire: () => ecart(true) }),
-            !d.tenu && assistant(element, `Scénario ${d.label}`),
+            ...(d.tenu ? [] : assistant(element, `Scénario ${d.label}`)),
             !fermee && { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: supprimer },
           ]}>
           <div className="alertes-fiche">

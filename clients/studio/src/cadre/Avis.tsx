@@ -95,7 +95,7 @@ export function Avis() {
       {w && !w.retire && !enAttente && main?.sorte === 'libre' && !w.main && w.droit !== 'lecteur' && (
         <Alerte titre={main.cause === 'liberee' ? 'La main est libre' : `${main.qui.nom} a rendu la main`} fermer={() => avisMain.poser(null)} actions={<Bouton variante="accent" onPress={() => void agirSurLaMain('prendre').then(() => avisMain.poser(null))}>Prendre la main</Bouton>}><p>Vous pouvez continuer à partir de là.</p></Alerte>
       )}
-      {m && <Alerte ton={m.ton} titre={m.titre} fermer={() => message.poser(null)}>{m.texte && <p>{m.texte}</p>}{m.liens?.map((l) => <a key={l.href} href={l.href}>{l.libelle}</a>)}</Alerte>}
+      {m && <Alerte ton={m.ton} titre={m.titre} fermer={() => message.poser(null)}>{m.texte && <p>{m.texte}</p>}{m.liens?.map((l) => <a key={l.href} href={l.href}>{l.libelle}</a>)}{m.detail && <details className="technique"><summary>{m.detail.titre}</summary><p>{m.detail.texte}</p></details>}</Alerte>}
     </div>
   );
 }

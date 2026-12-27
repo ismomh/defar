@@ -8,7 +8,7 @@ import { Panneau } from '../../cadre/Panneau';
 import { adresseDePage, parentDe, route } from '../../cadre/route';
 import { Partie, SelonFiche } from '../../gabarits';
 import { LienCreerRegle } from '../../metier/LienCreerRegle';
-import { LienElement, useActionAssistant, UtilisePar } from '../../metier/Liens';
+import { LienElement, useActionsAide, UtilisePar } from '../../metier/Liens';
 import {
   avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, elementDuCycle, joursDe, liste, optionsApprobateurs, optionsConditions, optionsEtats, optionsMembres, optionsRoles, quiDe, siCondition, surEtape, texteApprobateur,
   texteDelai, trajetDe, transitionLue, transitionsDe,
@@ -28,7 +28,7 @@ const objetLocal = (f: Fiche): string | null => { const [a, b] = String(f.entite
 
 export function PanneauEtat({ element }: { element: Element }) {
   const requete = useFiche(parentDe(element));
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const fermee = useLecture();
   return (
     <SelonFiche requete={requete}>{(f) => {
@@ -41,7 +41,7 @@ export function PanneauEtat({ element }: { element: Element }) {
       const entrantes = transitionsDe(f).filter((t) => t.to === code);
       const lignes = (ts: any[]) => <ul className="lignes">{ts.map((t) => <li key={t.id}><LienElement element={elementDuCycle(f, 'transition', t.id)}>{t.label ?? t.id}</LienElement> <small>{trajetDe(f, t)}</small></li>)}</ul>;
       return (
-        <Panneau sorte={`État de ${f.label}`} titre={e.label} element={element} actions={[assistant(elementCycle(f), `${e.label} (${f.label})`), !fermee && def.initial !== code && { libelle: 'En faire l\'état de départ', icone: 'cycles', faire: () => void confirmer({ titre: `Commencer le cycle à « ${e.label} » ?`, verbe: 'Commencer ici', danger: false, sansUtilise: true, element: elementCycle(f), op: { op: 'modifierCycle', ...base(f), changements: { initial: code } } }) }]}>
+        <Panneau sorte={`État de ${f.label}`} titre={e.label} element={element} actions={[...assistant(elementCycle(f), `${e.label} (${f.label})`), !fermee && def.initial !== code && { libelle: 'En faire l\'état de départ', icone: 'cycles', faire: () => void confirmer({ titre: `Commencer le cycle à « ${e.label} » ?`, verbe: 'Commencer ici', danger: false, sansUtilise: true, element: elementCycle(f), op: { op: 'modifierCycle', ...base(f), changements: { initial: code } } }) }]}>
           <div>
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />
             {def.initial === code && <Ligne label="Départ"><p>Chaque fiche commence ici.</p></Ligne>}
@@ -77,7 +77,7 @@ function Verification({ element }: { element: Element }) {
 export function PanneauTransition({ element }: { element: Element }) {
   const requete = useFiche(parentDe(element));
   const usages = useFiche(element);
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const fermee = useLecture();
   return (
     <SelonFiche requete={requete}>{(f) => {
@@ -92,7 +92,7 @@ export function PanneauTransition({ element }: { element: Element }) {
       const effets = [...new Set(liste(t.onComplete).flatMap((e) => Object.keys(e ?? {})).map((k) => EFFETS[k]).filter(Boolean))];
       const supprimer = () => void confirmer({ titre: `Supprimer la transition « ${label} » ?`, element: elementCycle(f), cible: element, vers: page(), op: { op: 'supprimerTransition', ...base(f), transition: id } });
       return (
-        <Panneau sorte={`Transition de ${f.label}`} titre={label} element={element} actions={[assistant(element, `${label} (${f.label})`), !fermee && !t.approval && !t.system && { libelle: 'Demander une approbation…', icone: 'coche', faire: () => fenetre.poser({ sorte: 'circuit', cycle: elementCycle(f), transition: id }) }, { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: supprimer }]}>
+        <Panneau sorte={`Transition de ${f.label}`} titre={label} element={element} actions={[...assistant(element, `${label} (${f.label})`), !fermee && !t.approval && !t.system && { libelle: 'Demander une approbation…', icone: 'coche', faire: () => fenetre.poser({ sorte: 'circuit', cycle: elementCycle(f), transition: id }) }, { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: supprimer }]}>
           <div>
             <Propriete label="Nom du bouton" valeur={t.label} requis op={op((v) => ({ label: v }))} />
             <Propriete label="De l'état" type="etiquettes" valeur={liste(t.from)} options={optionsEtats(f)} ajouter="Ajouter un état…" op={(v) => (v.length ? changerTransition(f, id, { from: departs(v) }) : { erreur: 'une transition part d\'au moins un état' })} />
@@ -148,7 +148,7 @@ export function Etapes({ f, circuit }: { f: Fiche; circuit: string }) {
 
 export function PanneauCircuit({ element }: { element: Element }) {
   const requete = useFiche(parentDe(element));
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   return (
     <SelonFiche requete={requete}>{(f) => {
       const nom = element.nom!;
@@ -163,7 +163,7 @@ export function PanneauCircuit({ element }: { element: Element }) {
       const modifies = [c.quorum === 'any' && 'un seul suffit', c.onNoApprover === 'skip' && 'étape passée sans approbateur', c.allowSelfApproval && 'le demandeur peut approuver', c.delegation && 'remplacement', liste(c.excludeApprovers).length > 0 && 'personnes écartées'].filter(Boolean) as string[];
       const supprimer = () => void confirmer({ titre: `Supprimer le circuit « ${label} » ?`, sansUtilise: true, element: elementCycle(f), op: { op: 'supprimerCircuit', ...base(f), circuit: nom }, vers: page() });
       return (
-        <Panneau sorte={`Circuit d'approbation de ${f.label}`} titre={label} element={element} actions={[assistant(elementCycle(f), `${label} (${f.label})`), { libelle: 'Supprimer…', icone: 'corbeille', danger: true, empeche: cite.length ? 'Une transition le demande : choisissez d\'abord « Sans approbation » sur elle.' : null, faire: supprimer }]}>
+        <Panneau sorte={`Circuit d'approbation de ${f.label}`} titre={label} element={element} actions={[...assistant(elementCycle(f), `${label} (${f.label})`), { libelle: 'Supprimer…', icone: 'corbeille', danger: true, empeche: cite.length ? 'Une transition le demande : choisissez d\'abord « Sans approbation » sur elle.' : null, faire: supprimer }]}>
           <div>
             <Propriete label="Nom" valeur={c.label} invite={nom} op={op((v) => ({ label: v }))} />
             <Ligne label="Demandé par"><p>{cite.length ? cite.map((t, i) => <span key={t.id}>{i > 0 && ', '}<LienElement element={elementDuCycle(f, 'transition', t.id)}>{t.label ?? t.id}</LienElement></span>) : 'Aucune transition encore : choisissez-le dans « Approbation » d\'une transition.'}</p></Ligne>
@@ -191,7 +191,7 @@ export function PanneauCircuit({ element }: { element: Element }) {
 
 export function PanneauEtape({ element }: { element: Element }) {
   const requete = useFiche(parentDe(element));
-  const assistant = useActionAssistant();
+  const assistant = useActionsAide();
   const fermee = useLecture();
   return (
     <SelonFiche requete={requete}>{(f) => {
@@ -205,7 +205,7 @@ export function PanneauEtape({ element }: { element: Element }) {
       const approbateurs = optionsApprobateurs(f);
       const retirer = () => void confirmer({ titre: `Retirer l'étape « ${e.label} » ?`, verbe: 'Retirer', sansUtilise: true, element: elementCycle(f), op: surEtape(circuit, position, () => ({ op: 'retirerEtapeApprobation' })), vers: page() });
       return (
-        <Panneau sorte={`Étape ${position + 1} sur ${c.steps.length}`} titre={e.label} element={element} actions={[assistant(elementCycle(f), `${e.label} (${c.label ?? circuit})`), !fermee && { libelle: 'Retirer…', icone: 'corbeille', danger: true, empeche: c.steps.length < 2 ? 'Un circuit garde au moins une étape.' : null, faire: retirer }]}>
+        <Panneau sorte={`Étape ${position + 1} sur ${c.steps.length}`} titre={e.label} element={element} actions={[...assistant(elementCycle(f), `${e.label} (${c.label ?? circuit})`), !fermee && { libelle: 'Retirer…', icone: 'corbeille', danger: true, empeche: c.steps.length < 2 ? 'Un circuit garde au moins une étape.' : null, faire: retirer }]}>
           <div>
             <Ligne label="Circuit"><p><LienElement element={elementDuCycle(f, 'circuit', circuit)}>{c.label ?? circuit}</LienElement></p></Ligne>
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />

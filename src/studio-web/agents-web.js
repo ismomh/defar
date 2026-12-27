@@ -241,6 +241,11 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
       if (a) registre.journaliser('agent-retire', { par, agent: a.nom, personne: a.personne });
       return a;
     },
+    /** Un agent de cette personne sur ce projet, pour « Demander à mon agent » : « connecte », « possible » (à connecter), ou null. */
+    pour(personne, projet) {
+      if (!admis() || !['concepteur', 'responsable'].includes(permis(projet, personne))) return null;
+      return agents.lister(personne).some((a) => a.ecrire && a.projets.includes(projet)) ? 'connecte' : 'possible';
+    },
     retirerTout: agents.retirerTout.bind(agents),
   };
 }

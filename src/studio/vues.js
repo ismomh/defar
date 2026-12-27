@@ -74,6 +74,9 @@ export function reglesDeLEntite(espace, module, nom) {
   return [...contraintes, ...regles];
 }
 
+/** Entité visée par une relation, qualifiée par son module : de quoi relier deux objets dans un schéma. */
+const cibleDe = (module, cible) => (typeof cible !== 'string' ? null : cible.includes(':') ? cible : `${module}:${cible}`);
+
 function ficheEntite(module, nom, a, b, L, Lavant, resumes, lires = {}, ancien = null) {
   const fichier = `modules/${module}/domain.json`;
   const base = `/entities/${nom}`;
@@ -102,7 +105,7 @@ function ficheEntite(module, nom, a, b, L, Lavant, resumes, lires = {}, ancien =
     // Affichage dit par le libellé de l'attribut (« Intitulé »), jamais par sa clé technique.
     affichageLabel: typeof def.display === 'string' ? (def.attributes?.[def.display]?.label ?? def.display) : null,
     attributs: lignes('attributes', (d, Lx, lire) => ({ type: Lx.typeDe(module, d, TYPES), liste: lire ? listeAttribut(lire, Lx, module, d) : null })),
-    relations: lignes('relations', (d, Lx) => ({ type: `${CARDINALITES[d.kind] ?? d.kind ?? ''} → ${Lx.entite(module, d.target)}` })),
+    relations: lignes('relations', (d, Lx) => ({ type: `${CARDINALITES[d.kind] ?? d.kind ?? ''} → ${Lx.entite(module, d.target)}`, genre: d.kind ?? null, cible: cibleDe(module, d.target), cibleLabel: Lx.entite(module, d.target) })),
     // Changements de l'entité elle-même (libellé, affichage, contraintes, comportements…).
     proprietes: a && b ? resumes(fichier, base, { exact: true }) : [],
   };
@@ -278,7 +281,7 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
     for (const [id, { t, i }] of tb) {
       const m = !a ? 'ajout' : marque(ta.get(id)?.t, t);
       if (m) transitions.set(id, m);
-      liste.push({ id, label: t.label ?? id, de: [].concat(t.from ?? []), vers: t.to, deLibelles: [].concat(t.from ?? []).map(eb.label), versLibelle: eb.label(t.to), marque: m, details: m === 'modification' ? resumes(fichier, `/transitions/${i}`) : [], ...detailTransition(apres, fichier, b, t, modeles.apres) });
+      liste.push({ id, label: t.label ?? id, de: [].concat(t.from ?? []), vers: t.to, deLibelles: [].concat(t.from ?? []).map(eb.label), versLibelle: eb.label(t.to), marque: m, details: m === 'modification' ? resumes(fichier, `/transitions/${i}`) : [], ...(m === 'modification' ? { ancien: { de: [].concat(ta.get(id).t.from ?? []), vers: ta.get(id).t.to } } : {}), ...detailTransition(apres, fichier, b, t, modeles.apres) });
     }
     for (const [id, { t }] of ta) {
       if (tb.has(id)) continue;
@@ -299,6 +302,7 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
       fonctionnalite: fichier.split('/')[3],
       label: (b ?? a).label ?? fichier.split('/').at(-1),
       entite: (b ?? a).entity ?? null,
+      schema: etatsMarques(a, b, ea, eb),
       etats: (b ? eb : ea).codes.map((c) => ({ code: c, label: (b ? eb : ea).label(c), initial: c === (b ?? a).initial })),
       nature: marque(a, b),
       avant: a ? flux(avant, fichier, a, { etatsEnAvant: enAvantAvant, transitions: new Map([...transitions].filter(([, m]) => m !== 'ajout')) }) : null,
@@ -310,6 +314,26 @@ export function diagrammesWorkflows(avant, apres, changements = comparer(avant, 
     });
   }
   return resultats;
+}
+
+/**
+ * États d'un cycle de vie dans ses deux versions, en une seule liste : de quoi dessiner un schéma où l'ajout, la
+ * modification et le retrait sont marqués. `depart` et `final` disent la version d'après, ou celle d'avant pour un
+ * état retiré.
+ */
+function etatsMarques(a, b, ea, eb) {
+  const lire = (w, e, code) => {
+    if (!w || !e.codes.includes(code)) return undefined;
+    const departs = (w.transitions ?? []).flatMap((t) => [].concat(t.from ?? []));
+    return { label: e.label(code), depart: code === w.initial, final: (w.final ?? []).includes(code) || !departs.includes(code) };
+  };
+  return [...new Set([...eb.codes, ...ea.codes])].map((code) => {
+    const avant = lire(a, ea, code);
+    const apres = lire(b, eb, code);
+    // Un état qui n'est plus final parce qu'une transition en part n'est pas modifié : c'est la transition qui l'est.
+    const m = avant && apres ? (avant.label === apres.label && avant.depart === apres.depart ? null : 'modification') : marque(avant, apres);
+    return { code, ...(apres ?? avant), marque: m };
+  });
 }
 
 /** Éléments typés des fonctionnalités, autres que les workflows (job, service…) : [fichier, document]. */
@@ -393,7 +417,7 @@ export function vuesMetier(avant, apres, { modeles = {}, journal = [] } = {}) {
   return {
     entites: fichesEntites(avant, apres, changements, { renommages }),
     workflows: diagrammesWorkflows(avant, apres, changements, { modeles }),
-    ecrans: rendusEcrans(avant, apres, changements),
+    ecrans: rendusEcrans(avant, apres, changements, { statique: true }),
     droits: vuesDroits(avant, apres),
     // Automatismes (éléments typés autres que les workflows, réactions aux événements) : présents s'il y en a.
     ...avecAutomatismes(automatismes(avant, apres, changements)),
