@@ -476,6 +476,16 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves :** section 7 de la conception.
 
+### DA-40 — Studio refait en React, avec des schémas React Flow
+- **Statut :** **demandée par Ismaël le 27 déc. 2026**, réalisation et mises en ligne comprises ; choix de détail **par délégation** ([conception](../refonte-studio-defar.md), R1 à R11). Lève l'exclusion du « diagramme d'états éditable » de l'édition directe. Le menu de DA-37 sera remplacé par celui de la section 4.7.
+- **Contexte :** un client de 64 modules écrit du HTML en texte sur wf ; on s'y perd (formulaire avant le contenu, ajout jamais au même endroit, liens qui font quitter sa page) et ses schémas se regardent sans permettre d'agir.
+- **Options :** (a) continuer sur wf ; (b) React avec Ant Design, comme les applications ; (c) React avec des composants Atelier propres au studio. Pour les schémas : (a) React Flow et Dagre ; (b) React Flow et ELK ; (c) BPMN.
+- **Recommandation et raison :** (c), pour garder le design Atelier ; (a), assez pour des graphes de 40 blocs, plus léger et sans question de licence ; pas de BPMN, choix d'Ismaël.
+- **Conséquences :** nouveau client `clients/studio/`, avec une étape de construction ; l'ancien reste servi jusqu'à la parité, puis il est retiré (lot S10). Ni le modèle, ni les opérations, ni les droits, ni les applications ne changent ; l'API reçoit les ajouts de la section 7.3. wf reste pour les maquettes et l'échange avec son éditeur.
+- **Maquettes :** Ismaël lève la validation préalable (section 3.5) pour les lots S0 à S10 ; la galerie et les captures en tiennent lieu. Elle reste pour la section 6.2.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** table de parité entièrement verte, un test par ligne ; cinq parcours sans clic de plus qu'aujourd'hui ; cibles de la section 7.4.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

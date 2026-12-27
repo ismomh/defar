@@ -343,7 +343,7 @@ Le chantier vient après le 14, qui est fait. Le banc du 14 garde son compteur (
 ## 18. Hors champ
 
 - plusieurs analystes, des comptes, un studio hébergé ; le verrou doux par élément du rapport ; un projet ouvert depuis deux machines ;
-- un éditeur de formules (question 2 de `studio.md`) et le diagramme d'états éditable (question 3) ;
+- un éditeur de formules (question 2 de `studio.md`) et le diagramme d'états éditable (question 3), exclusion levée le 27 décembre 2026 par DA-40 ([`refonte-studio-defar.md`](refonte-studio-defar.md)) ;
 - l'édition de la mise en page d'un écran dans le studio, la création d'écran par gabarit ;
 - les correctifs rapides, le regroupement des anomalies par cause et les points d'attention écartés (parcours 4) ;
 - le renommage des transitions, écrans, fonctionnalités, événements, énumérations, personas et rôles applicatifs ;
