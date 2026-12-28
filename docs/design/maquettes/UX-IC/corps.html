@@ -1,0 +1,329 @@
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.cadre{flex:1;min-height:0;height:auto}
+.choix{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px 16px;background:#3a2f6b;color:#fff}
+.choix select{color:#1d1d1f;background:#fff;border:0;border-radius:6px;padding:6px 8px;max-width:100%;min-height:32px}
+.menu-m{background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:12px 8px;overflow:auto}
+.menu-m h2{font:var(--type-label);letter-spacing:0;color:var(--ink-secondary);padding:14px 10px 4px}
+.menu-m a{display:flex;gap:10px;align-items:center;min-height:32px;padding:0 10px;color:var(--ink);border-radius:var(--radius-md)}
+.menu-m a.ici{background:var(--surface-active)}
+.page.est-large{gap:0;max-width:1120px}
+.onglets-page{display:flex;gap:var(--space-5);border-bottom:1px solid var(--hairline);margin:var(--space-4) 0 var(--space-5);overflow-x:auto;scrollbar-width:none}
+.onglets-page button{min-height:40px;white-space:nowrap;color:var(--ink-secondary);border-bottom:2px solid transparent;margin-bottom:-1px}
+.onglets-page button[aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:500}
+.sous{color:var(--ink-secondary);max-width:68ch}
+.dessin{flex:none;color:inherit;overflow:visible}
+.dessin.trait{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dessin.plein{fill:currentColor}
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:var(--space-4);align-items:start}
+.carte{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:8px 8px 8px 12px}
+.carte-tete{display:flex;align-items:center;gap:8px;min-height:40px}.carte-tete h4{flex:1}
+.prise{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--radius-md);border:1px solid transparent;color:var(--ink-tertiary);flex:none}
+.prise:hover{border-color:var(--field-border)}.carte-tete .prise{background:var(--surface-control)}
+.prise.est-vide{border:1px dashed var(--field-border);color:var(--ink-secondary)}
+.carte li{display:flex;align-items:center;gap:8px;min-height:40px;border-top:1px solid var(--hairline-soft)}.carte li>span{flex:1}
+/* Fenêtre du choix */
+.fenetre.ic{width:min(940px,100%);height:min(690px,calc(100dvh - 32px));flex-direction:column}
+.ic-tete{display:flex;align-items:center;gap:8px;padding:14px 14px 10px 20px}.ic-tete h2{flex:1;font-size:17px}
+.ic-outils{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 14px;border-bottom:1px solid var(--hairline)}
+.ic-cherche{position:relative;flex:1 1 260px}.ic-cherche .icone{position:absolute;left:10px;top:7px;color:var(--ink-secondary)}
+.ic-cherche input{padding-left:36px}
+.ic-corps{flex:1;min-height:0;display:grid;grid-template-columns:176px minmax(0,1fr) 216px}
+.ic-cats{overflow:auto;padding:10px 8px;border-right:1px solid var(--hairline-soft);background:var(--surface-sidebar)}
+.ic-cats button{display:flex;width:100%;justify-content:space-between;gap:6px;align-items:center;min-height:30px;padding:0 10px;border-radius:var(--radius-md);text-align:left}
+.ic-cats button:hover{background:var(--surface-control)}.ic-cats button[aria-pressed=true]{background:var(--surface-active);font-weight:500}
+.ic-cats small{font-variant-numeric:tabular-nums}.ic-cats hr{border:0;border-top:1px solid var(--hairline);margin:8px 10px}
+.ic-choix-cat{display:none}
+.ic-liste{overflow:auto;padding:12px 16px 20px;position:relative}
+.ic-liste h3{font:var(--type-label);color:var(--ink-secondary);margin:10px 0 6px;letter-spacing:0}.ic-liste h3:first-child{margin-top:0}
+.ic-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px}
+.ic-grille button{height:52px;display:grid;place-items:center;border-radius:var(--radius-lg);color:var(--ink)}
+.ic-grille button:hover{background:var(--surface-control)}
+.ic-grille button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 2px var(--accent)}
+.ic-vu{border-left:1px solid var(--hairline-soft);padding:16px;overflow:auto;display:grid;align-content:start;gap:12px;background:var(--surface-detail)}
+.ic-vu h3{font:var(--type-heading);overflow-wrap:anywhere}
+.ic-grand{display:flex;align-items:end;gap:16px;color:var(--ink)}
+.ex{border:1px solid var(--hairline);border-radius:var(--radius-lg);overflow:hidden;font-size:12.5px}
+.ex p{display:flex;align-items:center;gap:8px;padding:8px 10px;color:#5F6879;background:#fff}.ex p.ici{background:#e9eef4;color:#1F4E79;font-weight:600}
+.ex.so p{background:#16181D;color:#A2A9B4}.ex.so p.ici{background:#25313e;color:#8fc0ee}
+.ex p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex .bt{display:inline-flex;gap:7px;align-items:center;background:#1F4E79;color:#fff;border-radius:5px;padding:7px 11px;font-weight:500}
+.ex.est-bouton{padding:12px;background:#fff;display:flex;gap:8px;flex-wrap:wrap}.ex .bt.b2{background:#fff;color:#1D2939;box-shadow:inset 0 0 0 1px #cfd4dc}
+.ic-pied{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--hairline)}.ic-pied span{flex:1}
+.ic-rien{padding:32px 8px;text-align:center;display:grid;gap:10px;justify-items:center}
+/* Import */
+.imp{flex:1;min-height:0;overflow:auto;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-content:start}
+.imp>div{display:grid;gap:14px;align-content:start}
+.depot{border:1.5px dashed var(--field-border);border-radius:var(--radius-xl);padding:22px 16px;display:grid;justify-items:center;gap:8px;text-align:center}
+.depot.est-dessus{border-color:var(--accent);background:var(--accent-soft)}
+.imp textarea{font:12px/17px var(--font-mono);height:120px;max-height:120px;field-sizing:fixed}
+.imp-res{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:16px;display:grid;gap:14px}
+.imp-tailles{display:flex;align-items:center;gap:20px;flex-wrap:wrap;min-height:64px}
+.fait li{display:grid;grid-template-columns:18px 1fr;gap:8px;padding:3px 0}.fait .icone{margin-top:2px;color:var(--added)}
+.essais{border-top:1px solid var(--hairline-soft);padding-top:10px}
+/* Projet, écran */
+.projet-ic{display:grid;gap:0}
+.projet-ic li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hairline-soft)}
+.projet-ic .cadre-ic{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--hairline);border-radius:var(--radius-lg)}
+.at{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin-top:20px;align-items:start}
+.feuille{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:20px;background:#fff;color:#1D2939;display:grid;gap:14px;box-shadow:var(--shadow-window)}
+.feuille header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.feuille b{font-size:18px}
+.feuille .bt{display:inline-flex;gap:7px;align-items:center;background:#1F4E79;color:#fff;border-radius:6px;padding:8px 12px;font-weight:500;outline:2px solid #0071e3;outline-offset:3px}
+.feuille .tb div{display:flex;gap:12px;justify-content:space-between;padding:10px 0;border-top:1px solid #E4E7EC}
+.regl{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:16px;display:grid;gap:14px;background:var(--surface-detail)}
+.champ-ic{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:4px 10px;border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);text-align:left}
+.champ-ic span{flex:1}.champ-ic small{color:var(--accent-ink)}
+.annonce{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;background:var(--bg);border:1px solid var(--control-border);border-radius:var(--radius-xl);box-shadow:var(--shadow-window);padding:9px 14px;display:flex;gap:8px;align-items:center}
+.annonce .icone{color:var(--added)}
+[hidden]{display:none!important}
+@media(max-width:900px){.menu-m{display:none}.at{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.voile{padding:0;place-items:end stretch}.fenetre.ic{width:100%;height:calc(100dvh - 24px);border-radius:16px 16px 0 0}.ic-corps{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.ic-cats{display:none}.ic-choix-cat{display:block;flex:1 1 140px}.ic-cherche{flex-basis:100%}.ic-vu{border:0;border-top:1px solid var(--hairline-soft);display:flex;align-items:center;gap:14px;padding:8px 20px}.ic-vu .ex,.ic-vu .ic-moyen,.ic-vu .aide{display:none}.ic-vu .ic-grand svg{width:32px;height:32px}.imp{grid-template-columns:minmax(0,1fr)}.ic-pied{padding:10px 20px}.prise{width:40px;height:40px}.barre-chercher span,.barre-chercher kbd{display:none}.barre-chercher{width:auto}.projet-ic li{grid-template-columns:44px minmax(0,1fr)}.projet-ic li>.gestes{grid-column:2}}
+</style></head><body>
+<div class="choix"><label for="situation">Maquette UX-IC, contenu fictif. Situation :</label><select id="situation"></select></div>
+<div class="cadre">
+<header class="barre"><button class="barre-projet"><strong>Suivi des achats</strong><i data-i="bas" data-t="14"></i></button><span class="barre-ressort"></span><button class="barre-chercher"><i data-i="chercher"></i><span>Chercher ou agir</span><kbd>/</kbd></button><button class="bouton est-simple"><i data-i="jouer" data-t="16"></i><span>Essayer</span></button></header>
+<nav class="cadre-menu menu-m" aria-label="Menu" id="menu"></nav>
+<main class="cadre-contenu"><div class="page est-large" id="page"><p class="sous" id="attente">Chargement des icônes…</p></div></main>
+</div>
+<div class="voile" id="voile" hidden><div class="fenetre ic" role="dialog" aria-modal="true" aria-labelledby="ft" id="fen"></div></div>
+<div class="annonce" id="annonce" role="status" hidden></div>
+<script>
+{
+const T={accueil:'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6',besoin:'M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3',objets:'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',regles:'M3 6.5h6l2 2.5h10v10.5H3z',cycles:'M7 5h4v4H7zM13 15h4v4h-4zM9 9v4a2 2 0 0 0 2 2h2M17 5v5M14.5 7.5h5',ecrans:'M3 5h18v12H3zM9 21h6M12 17v4',droits:'M12 3l7 3v5.5c0 4.5-3 7.5-7 9.5-4-2-7-5-7-9.5V6z',scenarios:'M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6.5h9M11 12.5h9M11 18.5h9',anomalies:'M12 4l9 16H3zM12 10v4.5M12 17.2v.1',assistant:'M4 5h16v11H11l-4 4v-4H4z',changements:'M7 4v16M7 8h6a4 4 0 0 1 4 4v1M14.5 10.5L17 13l2.5-2.5M7 20h10',livraison:'M12 16V4M7.5 8.5L12 4l4.5 4.5M4 15v5h16v-5',application:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',plus:'M12 5v14M5 12h14',chercher:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',fermer:'M6 6l12 12M18 6L6 18',retour:'M10 6l-6 6 6 6M4 12h16',bas:'M6 9l6 6 6-6',coche:'M5 12.5l4.5 4.5L19 7.5',jouer:'M7 4.5v15l12-7.5z',image:'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01'};
+const $=s=>document.querySelector(s),I=(n,t=18)=>`<svg class="icone" width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}" stroke-width="1.6"/></svg>`;
+const X=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=I(e.dataset.i,+e.dataset.t||18));
+const MENU=[['','accueil:Accueil','besoin:Besoin'],['Décrire','objets:Objets gérés','regles:Fonctionnalités','cycles:Cycles de vie','ecrans:Écrans','droits:Droits','application:Application'],['Vérifier','scenarios:Scénarios','anomalies:Anomalies'],['Changer','assistant:Assistant','changements:Changements'],['Livrer','livraison:Livraison']];
+const menu=ou=>{$('#menu').innerHTML=MENU.map(([t,...l])=>(t?`<h2>${t}</h2>`:'')+l.map(x=>{const[i,n]=x.split(':');return`<a class="${n===ou?'ici':''}">${I(i)}${n}</a>`}).join('')).join('')};
+const MOTS=/*MOTS*/[];
+const CAT={Document:'Documents','E-commerce':'Achats et argent',Buildings:'Bâtiments',Communication:'Messages',System:'Usage courant',Charts:'Graphiques',Vehicles:'Véhicules',Map:'Lieux et cartes',Health:'Santé',Devices:'Appareils',Media:'Son et vidéo',Computers:'Ordinateurs',Database:'Données',Development:'Informatique',Food:'Repas',Nature:'Nature',Weather:'Météo',Sport:'Sport',Electrical:'Électricité',Arrows:'Flèches',Shapes:'Formes',Design:'Mise en page',Currencies:'Monnaies',Badges:'Badges',Photography:'Photo',Mood:'Humeurs',Animals:'Animaux',Games:'Jeux',Symbols:'Symboles',Letters:'Lettres',Numbers:'Chiffres',Math:'Mathématiques',Text:'Texte',Gestures:'Gestes',Laundry:'Lavage',Gender:'Genres',Zodiac:'Zodiaque',Logic:'Logique',Extensions:'Types de fichier','Version control':'Versions de code',Brand:'Marques'};
+const net=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').replace(/['’]/g,' ');
+const racine=m=>m.length>3?m.replace(/(aux)$/,'al').replace(/[sx]$/,''):m;
+const VIDES=new Set('de des du la le les un une et ou a au aux en d l par pour sur mes mon ma nos notre mis demander nouvelle nouveau ajouter'.split(' '));
+const NUANCE=/^(off|x|up|down|plus|minus|ai|cog|code|bolt|pin|star|heart|share|question|exclamation|search|pause|cancel|dollar|check|2|3|4|off)$/;
+const DICO=MOTS.map(([f,e])=>[net(f).split(' ').map(racine).join(' '),e,f]);
+const FR={'truck-delivery':'livraison',plus:'plus',check:'coche',truck:'camion',users:'groupe de personnes',user:'personne',wallet:'portefeuille',tags:'étiquettes',checks:'double coche',package:'colis','package-import':'réception',settings:'roue dentée',sitemap:'structure','clipboard-list':'liste sur un support','shopping-cart':'chariot','chart-bar':'graphique en barres','file-text':'document',search:'loupe',pencil:'crayon',home:'maison'};for(const [,e,f] of DICO)if(e[0]&&!FR[e[0]])FR[e[0]]=f;
+let IC=[],PAR={},PROJET={},st;
+const nomDe=n=>{if(n==null)return'Sans icône';if(PROJET[n])return PROJET[n].nom;const f=FR[n.replace(/:plein$/,'')];return f?f[0].toUpperCase()+f.slice(1):n.replace(/:plein$/,'').replace(/-/g,' ')};
+function D(n,t=20){
+ if(n==null)return'';
+ if(PROJET[n])return PROJET[n].svg(t);
+ const p=n.endsWith(':plein'),x=PAR[n.replace(/:plein$/,'')];if(!x)return'';
+ return`<svg class="dessin ${p?'plein':'trait'}" width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true">${(p?x[4]:x[3]).split('|').map(d=>`<path d="${X(d)}"/>`).join('')}</svg>`;
+}
+// Recherche : le mot français donne des icônes choisies, puis leurs voisines ; un mot anglais marche aussi.
+function chercher(q,souple){
+ const mots=net(q).split(/[^a-z0-9]+/).filter(m=>m&&!VIDES.has(m)).map(racine);if(!mots.length)return[];
+ const tot=new Map(),vus=new Map();
+ const phrase=mots.join(' ');
+ mots.forEach((m,rang)=>{
+  const s=new Map(),pose=(n,v)=>{if((s.get(n)||0)<v)s.set(n,v)};
+  // « approuver » trouve « approbation » : à défaut du mot, son début.
+  const proche=!DICO.some(([f])=>f===m||f===phrase||(m.length>2&&f.startsWith(m)))&&m.length>4?m.slice(0,5):null;
+  for(const[f,e]of DICO){const ex=f===m||f===phrase||(proche&&f.startsWith(proche));if(!ex&&!(m.length>2&&f.startsWith(m)))continue;
+   e.forEach((n,i)=>{pose(n,(ex?1000:600)-i*20);const b=n.split('-')[0];if(b.length>2)for(const x of IC)if(x[0].startsWith(b+'-')&&!(souple&&b==='building')&&!(souple&&x[0].split('-').some(y=>NUANCE.test(y))))pose(x[0],(ex?300:180)-i*30-x[0].length)})}
+  if(m.length>1)for(const x of IC){const t=x[0].split('-');if(x[0]===m)pose(x[0],900);else if(t.includes(m))pose(x[0],420-x[0].length);else if(!souple&&m.length>2&&t.some(y=>y.startsWith(m)))pose(x[0],200-x[0].length);else if(!souple&&m.length>2&&(' '+x[2]).includes(' '+m))pose(x[0],100-x[0].length)}
+  for(const[n,v]of s){tot.set(n,(tot.get(n)||0)+v*(souple?1-rang*.15:1));vus.set(n,(vus.get(n)||0)+1)}});
+ const max=Math.max(0,...vus.values());
+ return[...tot].filter(([n])=>souple||vus.get(n)===max).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+}
+const DEPART=()=>({
+ groupes:[{n:'Achats',i:'shopping-cart',e:[['Mes demandes d\'achat','clipboard-list'],['Demandes à approuver','checks'],['Commandes','package'],['Réceptions','package-import']]},
+ {n:'Pilotage',i:'gauge',e:[['Pilotage des achats','chart-bar'],['Budget','wallet'],['Lignes budgétaires',null]]},
+ {n:'Administration',i:'settings',e:[['Fournisseurs',null],['Catégories d\'achat','tags'],['Agents','users'],['Structures','sitemap']]}],
+ bouton:'plus'});
+const SVG={
+ bon:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" onload="alert('bonjour')">
+  <script>fetch('https://exemple.test/vol')<\/script>
+  <a href="https://exemple.test"><path d="M6 40V20l12-9 12 9v20z" fill="#14532D"/></a>
+  <path d="M30 24h12v16H30z" fill="#E0A32E" onclick="voler()"/>
+  <rect x="14" y="26" width="8" height="14" fill="#fff"/>
+</svg>`,
+ trait:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 20V9l8-5 8 5v11"/><path d="M8 20v-7h8v7"/><circle cx="12" cy="9" r="1"/>
+</svg>`,
+ photo:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <image href="data:image/png;base64,iVBORw0KGgo=" width="64" height="64"/>
+</svg>`};
+// Nettoyage : on ne corrige pas le fichier reçu, on en recopie seulement les formes connues.
+const FORMES={path:['d'],rect:['x','y','width','height','rx','ry'],circle:['cx','cy','r'],ellipse:['cx','cy','rx','ry'],line:['x1','y1','x2','y2'],polyline:['points'],polygon:['points'],g:[]};
+const STYLE={fill:/^(none|currentcolor|#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s.,%]+\))$/i,stroke:/^(none|currentcolor|#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s.,%]+\))$/i,'stroke-width':/^[\d.]+(px)?$/,'stroke-linecap':/^(butt|round|square)$/,'stroke-linejoin':/^(miter|round|bevel)$/,'fill-rule':/^(nonzero|evenodd)$/,'clip-rule':/^(nonzero|evenodd)$/,opacity:/^[\d.]+$/,'fill-opacity':/^[\d.]+$/,'stroke-opacity':/^[\d.]+$/,transform:/^[a-z\d\s.,()+-]+$/i};
+const GEO=/^[\d\s.,eE+a-zA-Z%-]*$/;
+function nettoyer(txt){
+ if(txt.length>65536)return{refus:'Ce fichier est trop lourd pour une icône : 64 Ko au plus. Exportez-le en « SVG simplifié », ou réduisez le nombre de points.'};
+ if(/<!DOCTYPE|<!ENTITY/i.test(txt))txt=txt.replace(/<!DOCTYPE[^>[]*(\[[^\]]*\])?[^>]*>/i,'');
+ const doc=new DOMParser().parseFromString(txt,'image/svg+xml'),r=doc.documentElement;
+ if(doc.querySelector('parsererror')||r.localName!=='svg')return{refus:'Ce n\'est pas un dessin SVG lisible. Vérifiez que le fichier se termine bien par .svg.'};
+ if(doc.querySelector('image,foreignObject'))return{refus:'Ce fichier contient une photo, pas un dessin. Une icône doit être faite de formes : demandez un export « vectoriel ».'};
+ if(doc.querySelector('text'))return{refus:'Ce dessin contient du texte, qui dépend d\'une police. Convertissez le texte en formes dans votre logiciel de dessin, puis réessayez.'};
+ let code=0,liens=0,effets=0,n=0;const couleurs=new Set();
+ const cls={};for(const s of doc.querySelectorAll('style'))for(const m of s.textContent.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/g))cls[m[1]]=(cls[m[1]]||'')+m[2]+';';
+ const style=(e,o)=>{const v={};for(const a of e.attributes)if(STYLE[a.name])v[a.name]=a.value.trim();
+  for(const c of (e.getAttribute('class')||'').split(/\s+/))lireS(cls[c],v);lireS(e.getAttribute('style'),v);
+  for(const[k,x]of Object.entries(v)){if(/url\(/.test(x)){effets++;continue}if(!STYLE[k].test(x))continue;if((k==='fill'||k==='stroke')&&x!=='none')couleurs.add(x.toLowerCase());o[k]=x}
+  for(const a of e.attributes){if(/^on/i.test(a.name))code++;if(/href$/i.test(a.name))liens++}return o};
+ const lireS=(s,v)=>{for(const d of(s||'').split(';')){const i=d.indexOf(':');if(i>0){const k=d.slice(0,i).trim();if(STYLE[k])v[k]=d.slice(i+1).trim()}}};
+ const suivre=e=>[...e.children].flatMap(c=>{const t=c.localName;
+  if(t==='script'){code++;return[]}
+  if(t==='a'){liens++;return suivre(c)}
+  if(!(t in FORMES)){if(!/^(title|desc|metadata|defs|style|namedview)$/.test(t))effets++;return[]}
+  const o={};for(const k of FORMES[t]){const x=c.getAttribute(k);if(x!=null&&GEO.test(x))o[k]=x}style(c,o);
+  if(t==='g'){const f=suivre(c);return f.length?[['g',o,f]]:[]}n++;return[[t,o]]});
+ const base=style(r,{}),formes=suivre(r);
+ if(!n)return{refus:'Ce fichier ne contient aucune forme à dessiner.'};
+ let vb=(r.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);if(vb.length!==4||vb.some(x=>!isFinite(x)))vb=[0,0,parseFloat(r.getAttribute('width'))||24,parseFloat(r.getAttribute('height'))||24];
+ return{vb:vb.join(' '),base,formes,n,code,liens,effets,couleurs:[...couleurs],large:Math.max(vb[2]/vb[3],vb[3]/vb[2])>1.6};
+}
+const peindre=(r,garde)=>t=>{const at=o=>Object.entries(o).map(([k,v])=>{if(!garde&&(k==='fill'||k==='stroke')&&v!=='none')v=/^(#fff(fff)?|white)$/i.test(v)?'var(--fond-ic,transparent)':'currentColor';return` ${k}="${X(v)}"`}).join(''),f=l=>l.map(([b,o,e])=>`<${b}${at(o)}>${e?f(e):''}</${b}>`).join('');
+ return`<svg class="dessin" width="${t}" height="${t}" viewBox="${X(r.vb)}" aria-hidden="true"><g${at({fill:'currentColor',...r.base})}>${f(r.formes)}</g></svg>`};
+const btn=(t,x='',a='')=>`<button class="bouton ${x}" ${a}>${t}</button>`;
+const utilisees=()=>{const u={};const p=(i,o)=>{if(i)(u[i]??=[]).push(o)};for(const g of M.groupes){p(g.i,`groupe « ${g.n} »`);for(const[e,i]of g.e)p(i,`menu « ${e} »`)}p(M.bouton,'bouton « Nouvelle demande »');return u};
+let M=DEPART(),page='menu',C=null;
+/* ---- Pages ---- */
+function pageMenu(){
+ menu('Application');
+ $('#page').innerHTML=tete('Application','Ce qui vaut pour toute l\'application « Suivi des achats ».')+onglets(0)+`<section class="partie"><div class="partie-tete"><h3>Menu<span class="partie-compte">3</span></h3><div class="gestes">${btn(I('plus',15)+'Ajouter un groupe','est-petit')}</div></div><p class="sous">Appuyez sur une icône pour la changer. Une entrée sans icône montre un « + ».</p>
+ <div class="cartes" style="margin-top:12px">${M.groupes.map((g,a)=>`<section class="carte"><div class="carte-tete">${prise(g.i,g.n,a)}<h4>${X(g.n)}</h4></div><ul>${g.e.map(([n,i],b)=>`<li>${prise(i,n,a+'.'+b)}<span>${X(n)}</span></li>`).join('')}</ul></section>`).join('')}</div></section>`;
+}
+const prise=(i,n,ou)=>`<button class="prise ${i?'':'est-vide'}" data-ou="${ou}" aria-label="${X(i?`Icône de « ${n} » : ${nomDe(i)}. Changer`:`Choisir l'icône de « ${n} »`)}" title="${i?'Changer l\'icône':'Choisir une icône'}">${i?D(i,18):I('plus',14)}</button>`;
+const tete=(t,p)=>`<header class="page-tete"><div><h1>${t}</h1><p class="page-phrase">${p}</p></div></header>`;
+const onglets=o=>`<div class="onglets-page" role="tablist" aria-label="Application">${['Modules et menu','Apparence','Connexion et courriels','Capacités'].map((n,i)=>`<button role="tab" aria-selected="${i===o}" ${i<2?`data-page="${i?'projet':'menu'}"`:''}>${n}</button>`).join('')}</div>`;
+function pageProjet(){
+ menu('Application');const u=utilisees(),l=Object.entries(PROJET);
+ $('#page').innerHTML=tete('Application','Ce qui vaut pour toute l\'application « Suivi des achats ».')+onglets(1)+`<section class="partie"><div class="partie-tete"><h3>Icônes du projet<span class="partie-compte">${l.length}</span></h3><div class="gestes">${btn(I('image',15)+'Importer un SVG…','est-petit','data-geste="importer-seul"')}</div></div><p class="sous">Les dessins que vous avez importés. Ils se choisissent partout où l'on choisit une icône, en tête de liste.</p>
+ <ul class="projet-ic" style="margin-top:8px">${l.map(([k,x])=>`<li><span class="cadre-ic">${D(k,26)}</span><div><strong>${X(x.nom)}</strong><p class="aide">${u[k]?`Utilisée par ${X(u[k].join(', '))}`:'Pas encore utilisée'} · ${x.garde?'garde ses couleurs':'prend la couleur de l\'application'}</p></div><div class="gestes">${btn('Remplacer…','est-petit','data-geste="importer-seul"')}${btn('Supprimer…','est-petit est-nu',`data-suppr="${k}" ${u[k]?'aria-disabled="true" title="Encore utilisée : changez d\'abord ces icônes"':''}`)}</div></li>`).join('')||'<li><span></span><p class="sous">Aucune pour l\'instant.</p></li>'}</ul></section>`;
+}
+function pageEcran(){
+ menu('Écrans');
+ $('#page').innerHTML=tete('Mes demandes d\'achat','Écran, liste des demandes. Le bouton « Nouvelle demande » est choisi.')+`<div class="at"><div class="feuille"><header><b>Mes demandes d'achat</b><span class="bt">${D(M.bouton,17)}Nouvelle demande</span></header><div class="tb">${[['DA-0042','Écrans 27 pouces','Soumise'],['DA-0041','Fauteuils de bureau','Approuvée'],['DA-0039','Papier A4','Brouillon']].map(r=>`<div><span style="color:#1F4E79;font-weight:500">${r[0]}</span><span style="flex:1">${r[1]}</span><span>${r[2]}</span></div>`).join('')}</div></div>
+ <aside class="regl" aria-label="Réglages du bouton"><h3>Bouton</h3><div class="champ"><label class="champ-label" for="lb">Libellé</label><input id="lb" class="champ-controle" value="Nouvelle demande"></div><div class="champ"><span class="champ-label">Icône</span><button class="champ-ic" data-ou="bouton">${M.bouton?D(M.bouton,18):I('plus',14)}<span>${X(nomDe(M.bouton))}</span><small>Changer</small></button></div><p class="aide">Le même choix vaut pour un bouton, un indicateur, une liste, un menu d'actions ou un écran vide.</p></aside></div>`;
+}
+const dessiner=()=>({menu:pageMenu,projet:pageProjet,ecran:pageEcran})[page]();
+/* ---- Fenêtre ---- */
+function ouvrir(ou,o={}){
+ const b=ou==='bouton',[a,e]=b?[]:String(ou).split('.');
+ const nom=b?'Nouvelle demande':e==null?M.groupes[a].n:M.groupes[a].e[e][0],i=b?M.bouton:e==null?M.groupes[a].i:M.groupes[a].e[e][1];
+ C={ou,b,nom,i,avant:i,cat:'suggere',plein:0,q:'',vue:'choix',imp:null,...o};
+ $('#voile').hidden=false;fenetre();if(C.vue==='choix')$('#q').focus({preventScroll:true});
+}
+function fermer(){const ou=C?.ou;$('#voile').hidden=true;C=null;dessiner();document.querySelector(`[data-ou="${ou}"]`)?.focus()}
+function ecrireChoix(i){const{ou,b,nom}=C;if(b)M.bouton=i;else{const[a,e]=String(ou).split('.');if(e==null)M.groupes[a].i=i;else M.groupes[a].e[e][1]=i}
+ fermer();annoncer(i?`Icône de « ${nom} » : ${nomDe(i)}`:`« ${nom} » n'a plus d'icône`)}
+let minu;const annoncer=t=>{const a=$('#annonce');a.innerHTML=I('coche')+`<p>${X(t)}</p>`;a.hidden=false;clearTimeout(minu);minu=setTimeout(()=>a.hidden=true,3500)};
+const nb=n=>n.toLocaleString('fr-FR');
+function cats(){
+ const c={};for(const x of IC)if(!C.plein||x[4])c[x[1]]=(c[x[1]]||0)+1;
+ return[['suggere','Suggérées',''],['deja','Déjà utilisées',Object.keys(utilisees()).length],['projet','Icônes du projet',Object.keys(PROJET).length],['tout','Toutes',Object.values(c).reduce((a,b)=>a+b,0)],null,...Object.keys(CAT).filter(k=>c[k]).map(k=>[k,CAT[k],c[k]])];
+}
+function fenetre(){
+ if(C.vue==='import')return fenetreImport();
+ $('#fen').innerHTML=`<div class="ic-tete"><h2 id="ft">Icône de « ${X(C.nom)} »</h2><button class="bouton-icone" data-geste="fermer" aria-label="Fermer">${I('fermer')}</button></div>
+ <div class="ic-outils"><div class="ic-cherche">${I('chercher')}<label class="sr" for="q">Chercher une icône</label><input id="q" class="champ-controle" type="search" autocomplete="off" placeholder="Chercher : camion, facture, congé…" value="${X(C.q)}"></div>
+ <select class="champ-controle ic-choix-cat" id="catm" aria-label="Catégorie" style="width:auto">${cats().filter(Boolean).map(c=>`<option value="${c[0]}" ${c[0]===C.cat?'selected':''}>${c[1]}</option>`).join('')}</select>
+ <div class="segmente" role="group" aria-label="Style"><button data-plein="0" ${C.plein?'':'data-selected'} aria-pressed="${!C.plein}">Au trait</button><button data-plein="1" ${C.plein?'data-selected':''} aria-pressed="${!!C.plein}">Pleines</button></div>
+ ${btn(I('image',16)+'Importer un SVG…','','data-geste="importer"')}</div>
+ <div class="ic-corps"><nav class="ic-cats" aria-label="Catégories">${cats().map(c=>c?`<button data-cat="${c[0]}" aria-pressed="${!C.q&&c[0]===C.cat}">${c[1]}<small>${c[2]===''?'':nb(c[2])}</small></button>`:'<hr>').join('')}</nav>
+ <div class="ic-liste" id="liste"></div><aside class="ic-vu" id="vu" aria-label="Aperçu"></aside></div>
+ <div class="ic-pied">${btn('Sans icône','est-nu','data-geste="sans"')}<span></span>${btn('Annuler','','data-geste="fermer"')}${btn('Choisir cette icône','est-principal','data-geste="choisir" id="ok"')}</div>`;
+ liste();vu();
+}
+let suite=null;
+function liste(){
+ const z=$('#liste'),ok=n=>PROJET[n]||!C.plein||PAR[n.replace(/:plein$/,'')]?.[4],st=n=>PROJET[n]||!C.plein||n.endsWith(':plein')?n:n+':plein';
+ let blocs;
+ if(C.q.trim()){const p=net(C.q.trim()),pr=Object.keys(PROJET).filter(k=>net(PROJET[k].nom).includes(p)),r=chercher(C.q);
+  blocs=[pr.length&&['Icônes du projet',pr],r.length&&[`${nb(r.filter(ok).length)} pour « ${C.q.trim()} »`,r]]}
+ else if(C.cat==='suggere'){const s=chercher(C.nom,1).slice(0,18);blocs=[s.length&&[`D'après le nom « ${C.nom} »`,s],Object.keys(PROJET).length&&['Icônes du projet',Object.keys(PROJET)],['Déjà utilisées dans l\'application',Object.keys(utilisees())],['Les plus courantes',COURANTES]]}
+ else if(C.cat==='deja')blocs=[['Déjà utilisées dans l\'application',Object.keys(utilisees())]];
+ else if(C.cat==='projet')blocs=Object.keys(PROJET).length?[['Importées dans ce projet',Object.keys(PROJET)]]:[];
+ else blocs=[[C.cat==='tout'?'Toutes les icônes':CAT[C.cat],IC.filter(x=>C.cat==='tout'||x[1]===C.cat).map(x=>x[0])]];
+ blocs=blocs.filter(Boolean).map(([t,l])=>[t,l.filter(ok).map(st)]).filter(b=>b[1].length);
+ suite=null;z.scrollTop=0;
+ if(!blocs.length){z.innerHTML=`<div class="ic-rien"><p>${C.q?`Aucune icône pour « ${X(C.q.trim())} »${C.plein?' parmi les icônes pleines':''}.`:'Aucune icône importée dans ce projet.'}</p><p class="aide">${C.q?'Essayez un mot plus courant, ou importez votre dessin.':'Un dessin SVG importé sert ensuite partout dans le projet.'}</p>${btn(I('image',16)+'Importer un SVG…','','data-geste="importer"')}</div>`;return}
+ z.innerHTML=blocs.map(([t,l],i)=>`<h3>${X(t)}</h3><div class="ic-grille" id="g${i}">${l.slice(0,240).map(cas).join('')}</div>`).join('');
+ const d=blocs.at(-1);if(d[1].length>240)suite={l:d[1],i:240,g:'g'+(blocs.length-1)};
+ z.querySelector('[data-n]')?.setAttribute('tabindex','0');
+}
+const cas=n=>`<button data-n="${X(n)}" tabindex="-1" aria-pressed="${n===C.i}" aria-label="${X(nomDe(n))}" title="${X(nomDe(n))}">${D(n,24)}</button>`;
+function vu(){
+ const ch=C.i!==C.avant||C.i;$('#ok').setAttribute('aria-disabled',!C.i);
+ $('#vu').innerHTML=!C.i?`<p class="aide" style="display:block">Appuyez sur une icône pour la voir ici, comme dans l'application.</p>`:`<div class="ic-grand">${D(C.i,56)}<span class="ic-moyen">${D(C.i,24)}</span><span class="ic-moyen">${D(C.i,16)}</span></div><h3>${X(nomDe(C.i))}</h3><p class="aide">Dans l'application</p>${C.b?`<div class="ex est-bouton"><span class="bt">${D(C.i,16)}${X(C.nom)}</span><span class="bt b2">${D(C.i,16)}${X(C.nom)}</span></div>`:['','so'].map(s=>`<div class="ex ${s}"><p class="ici">${D(C.i,17)}<span>${X(C.nom)}</span></p><p>${D('file-text',17)}<span>Autre entrée</span></p></div>`).join('')}`;
+}
+function choisirN(n){C.i=n;document.querySelectorAll('#liste [data-n]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===n));vu()}
+/* ---- Import ---- */
+function fenetreImport(){
+ const r=C.imp;
+ $('#fen').innerHTML=`<div class="ic-tete">${C.seul?'':`<button class="bouton-icone" data-geste="retour" aria-label="Revenir au choix">${I('retour')}</button>`}<h2 id="ft">Importer une icône</h2><button class="bouton-icone" data-geste="fermer" aria-label="Fermer">${I('fermer')}</button></div>
+ <div class="imp" style="border-top:1px solid var(--hairline)"><div><div class="depot" id="depot">${I('image',26)}<p>Déposez un fichier SVG ici</p><label class="bouton" for="fichier" tabindex="-1">Choisir un fichier…</label><input class="sr" type="file" id="fichier" accept=".svg,image/svg+xml"><p class="aide">64 Ko au plus, de préférence carré</p></div>
+ <div class="champ"><label class="champ-label" for="code">Ou collez le code du dessin</label><textarea id="code" class="champ-controle" spellcheck="false" placeholder="&lt;svg …&gt;">${X(C.txt||'')}</textarea></div>
+ <div class="essais"><p class="aide">Pour essayer la maquette :</p><div class="gestes" style="margin-top:6px">${btn('Dessin avec du code caché','est-petit','data-svg="bon"')}${btn('Dessin au trait','est-petit','data-svg="trait"')}${btn('Photo','est-petit','data-svg="photo"')}</div></div></div>
+ <div id="res">${resultat(r)}</div></div>
+ <div class="ic-pied"><span></span>${btn('Annuler','',`data-geste="${C.seul?'fermer':'retour'}"`)}${btn(C.seul?'Ajouter au projet':'Ajouter et choisir','est-principal',`data-geste="ajouter" aria-disabled="${!r||!!r.refus}"`)}</div>`;
+}
+function resultat(r){
+ if(!r)return`<div class="imp-res"><h3>Résultat</h3><p class="sous">Le dessin s'affiche ici, à la taille d'un menu et d'un bouton. Seules ses formes sont gardées : le code, les liens et tout le reste ne sont jamais enregistrés.</p></div>`;
+ if(r.refus)return`<div class="alerte est-erreur" role="alert">${I('anomalies')}<div class="alerte-texte"><p class="alerte-titre"><strong>Icône refusée</strong></p><p>${X(r.refus)}</p></div></div>`;
+ const f=peindre(r,C.garde),pl=(n,a,b)=>`${n} ${n>1?b:a}`;
+ const ret=[r.code&&pl(r.code,'morceau de code','morceaux de code'),r.liens&&pl(r.liens,'lien','liens'),r.effets&&pl(r.effets,'effet (dégradé, ombre…)','effets (dégradés, ombres…)')].filter(Boolean);
+ return`<div class="imp-res"><h3>Résultat</h3><div class="imp-tailles">${f(64)}${f(32)}${f(18)}<div class="ex" style="--fond-ic:#e9eef4"><p class="ici">${f(17)}<span>${X(C.nom||'Entrée du menu')}</span></p></div></div>
+ <ul class="fait"><li>${I('coche',15)}<span>${pl(r.n,'forme gardée','formes gardées')}</span></li>${ret.length?`<li>${I('coche',15)}<span>Retiré : ${ret.join(', ')}</span></li>`:`<li>${I('coche',15)}<span>Rien à retirer</span></li>`}</ul>
+ ${r.effets?`<div class="alerte est-attention">${I('anomalies')}<div class="alerte-texte"><p>Des effets ont été retirés : vérifiez que le dessin reste reconnaissable.</p></div></div>`:''}${r.large?`<p class="aide">Ce dessin est très allongé : il paraîtra petit à côté des autres.</p>`:''}
+ <fieldset class="phrases"><legend>Couleur</legend><label><input type="radio" name="garde" value="0" ${C.garde?'':'checked'}><span>Celle de l'application<small>Suit le thème clair, le thème sombre et la couleur des boutons.</small></span></label><label><input type="radio" name="garde" value="1" ${C.garde?'checked':''}><span>Les siennes<small>Pour un emblème dont les couleurs comptent.</small></span></label></fieldset>
+ <div class="champ"><label class="champ-label" for="nomic">Nom <span class="champ-requis">(sert à la retrouver)</span></label><input id="nomic" class="champ-controle" value="${X(C.nomic??'')}" placeholder="Emblème du magasin"></div></div>`;
+}
+const recevoir=(t,nom)=>{C.txt=t.slice(0,65537);C.imp=t.trim()?nettoyer(t.trim()):null;if(nom!=null)C.nomic=nom;fenetreImport()};
+const lireF=f=>{if(!f)return;if(f.size>65536)return recevoir(' '.repeat(65537)+'x');f.text().then(t=>recevoir(t,f.name.replace(/\.svg$/i,'').replace(/[-_]+/g,' ')))};
+const COURANTES='home,file-text,folder,inbox,calendar,clock,user,users,building,package,chart-bar,layout-grid,mail,shield,settings,search,check,list,download,plus,pencil,trash,upload,alert-triangle,bell,info-circle,lock,star,eye,message,phone,map-pin,share,copy,printer,truck,credit-card,wallet,receipt,briefcase,book,key,tag,flag'.split(',');
+/* ---- Situations ---- */
+const exemple=()=>{const r=nettoyer(SVG.bon);PROJET={'p:magasin':{nom:'Emblème du magasin',garde:1,svg:peindre(r,1)},'p:atelier':{nom:'Atelier',garde:0,svg:peindre(nettoyer(SVG.trait),0)}}};
+const SIT={
+ menu:['1. Les icônes du menu',()=>{page='menu'}],
+ choisir:['2. Choisir : des icônes suggérées d\'après le nom',()=>{page='menu';return()=>ouvrir('2.0')}],
+ chercher:['3. Chercher « camion »',()=>{page='menu';return()=>{ouvrir('2.0',{q:'camion',i:'truck-delivery'})}}],
+ importer:['4. Importer un SVG, nettoyé de son code',()=>{page='menu';return()=>{ouvrir('2.0',{vue:'import',garde:1,nomic:'Emblème du magasin'});recevoir(SVG.bon)}}],
+ refuse:['5. Un import refusé',()=>{page='menu';return()=>{ouvrir('2.0',{vue:'import'});recevoir(SVG.photo)}}],
+ projet:['6. Les icônes du projet',()=>{page='projet';exemple();M.groupes[2].e[0][1]='p:magasin'}],
+ bouton:['7. L\'icône d\'un bouton, dans un écran',()=>{page='ecran'}]};
+$('#situation').innerHTML=Object.entries(SIT).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+function aller(k){M=DEPART();PROJET={};C=null;$('#voile').hidden=true;$('#situation').value=k;const f=SIT[k][1]();dessiner();f?.();$('main').scrollTop=0}
+$('#situation').addEventListener('change',x=>{aller(x.target.value);history.replaceState(null,'','#'+x.target.value)});
+document.addEventListener('click',x=>{
+ if(x.target.id==='voile')return fermer();
+ const b=x.target.closest('button');if(!b||b.getAttribute('aria-disabled')==='true')return;const d=b.dataset;
+ if('page'in d){page=d.page;return dessiner()}
+ if('ou'in d)return ouvrir(d.ou);
+ if('n'in d)return choisirN(d.n);
+ if('cat'in d){C.cat=d.cat;C.q='';fenetre();return $(`[data-cat="${d.cat}"]`).focus()}
+ if('plein'in d){C.plein=+d.plein;fenetre();return $(`[data-plein="${d.plein}"]`).focus()}
+ if('svg'in d){C.garde=d.svg==='bon'?1:0;return recevoir(SVG[d.svg],{bon:'Emblème du magasin',trait:'Atelier',photo:''}[d.svg])}
+ if('suppr'in d){delete PROJET[d.suppr];dessiner();return annoncer('Icône supprimée du projet')}
+ switch(d.geste){
+  case'fermer':return fermer();
+  case'sans':return ecrireChoix(null);
+  case'choisir':return ecrireChoix(C.i);
+  case'importer':C.vue='import';C.imp=null;C.txt='';C.garde=0;C.nomic='';fenetre();return $('#code').focus();
+  case'importer-seul':C={vue:'import',seul:1,nom:'',nomic:'',garde:0};$('#voile').hidden=false;return fenetre();
+  case'retour':C.vue='choix';fenetre();return $('#q').focus();
+  case'ajouter':{const n=$('#nomic').value.trim();if(!n){$('#nomic').setAttribute('aria-invalid','true');return $('#nomic').focus()}
+   let k='p:'+net(n).replace(/[^a-z0-9]+/g,'-');while(PROJET[k])k+='-2';PROJET[k]={nom:n,garde:C.garde,svg:peindre(C.imp,C.garde)};
+   if(C.seul){fermer();return annoncer(`« ${n} » ajoutée aux icônes du projet`)}return ecrireChoix(k)}}
+});
+document.addEventListener('dblclick',x=>{if(x.target.closest('#liste [data-n]')&&C?.i)ecrireChoix(C.i)});
+document.addEventListener('input',x=>{const t=x.target;if(t.id==='q'){C.q=t.value;liste();document.querySelectorAll('.ic-cats button').forEach(b=>b.setAttribute('aria-pressed',!C.q&&b.dataset.cat===C.cat))}if(t.id==='nomic'){C.nomic=t.value;t.removeAttribute('aria-invalid')}});
+document.addEventListener('change',x=>{const t=x.target;if(t.id==='catm'){C.cat=t.value;C.q='';$('#q').value='';liste()}if(t.id==='code')recevoir(t.value,C.nomic||'');if(t.id==='fichier')lireF(t.files[0]);if(t.name==='garde'){C.garde=+t.value;$('#res').innerHTML=resultat(C.imp);$(`[name=garde][value="${C.garde}"]`).focus()}});
+document.addEventListener('paste',x=>{if(x.target.id==='code')setTimeout(()=>recevoir($('#code').value,C.nomic||''))});
+for(const t of['dragover','dragleave','drop'])document.addEventListener(t,x=>{const d=$('#depot');if(!d)return;x.preventDefault();d.classList.toggle('est-dessus',t==='dragover');if(t==='drop')lireF(x.dataTransfer.files[0])});
+$('#fen').addEventListener('scroll',x=>{const z=x.target;if(z.id!=='liste'||!suite||z.scrollTop+z.clientHeight<z.scrollHeight-400)return;
+ document.getElementById(suite.g).insertAdjacentHTML('beforeend',suite.l.slice(suite.i,suite.i+240).map(cas).join(''));suite.i+=240;if(suite.i>=suite.l.length)suite=null},true);
+document.addEventListener('keydown',x=>{
+ if(!C)return;if(x.key==='Escape')return fermer();
+ if(x.key==='Tab'){const f=[...$('#fen').querySelectorAll('button:not([tabindex="-1"]),input,select,textarea,[tabindex="0"]')].filter(e=>e.offsetParent);const a=f[0],z=f.at(-1);if(x.shiftKey&&document.activeElement===a){z.focus();x.preventDefault()}else if(!x.shiftKey&&document.activeElement===z){a.focus();x.preventDefault()}return}
+ const t=[...document.querySelectorAll('#liste [data-n]')];
+ if(x.target.id==='q'){if(x.key==='ArrowDown'&&t[0]){x.preventDefault();t[0].focus()}if(x.key==='Enter'&&C.q&&t[0]){x.preventDefault();choisirN(t[0].dataset.n);t[0].focus()}return}
+ const i=t.indexOf(x.target);if(i<0)return;
+ const c=Math.max(1,getComputedStyle(x.target.parentElement).gridTemplateColumns.split(' ').length),p={ArrowRight:1,ArrowLeft:-1,ArrowDown:c,ArrowUp:-c}[x.key];if(!p)return;x.preventDefault();
+ if(i+p<0)return $('#q').focus();const n=t[Math.min(t.length-1,i+p)];x.target.tabIndex=-1;n.tabIndex=0;n.focus()});
+const lire=()=>aller(SIT[location.hash.slice(1)]?location.hash.slice(1):'choisir');
+menu('Application');
+fetch('icones.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(l=>{IC=l;PAR=Object.fromEntries(l.map(x=>[x[0],x]));addEventListener('hashchange',lire);lire()}).catch(()=>{$('#attente').textContent='Les icônes n\'ont pas pu être chargées. Rechargez la page.'});
+}
+</script></body></html>
