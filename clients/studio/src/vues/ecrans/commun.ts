@@ -17,7 +17,7 @@ export const entreesDe = (n: EcranSchema): string[] => [...n.menu.map((g) => `Au
 
 export interface PersonneApercu { id: string; label: string; roles?: string[]; visibles: number; structure?: { libelle: string } | null; [autre: string]: any }
 export interface EcranApercu { fichier?: string; dossiers?: { page: string; label: string }[]; rendu?: string; titre: string; conditions?: any[]; masques?: any; historique?: { entite: string; label: string; creation?: boolean }; [autre: string]: any }
-export interface Apercu { personas: PersonneApercu[]; persona: string | null; ecrans?: EcranApercu[]; nonMontres?: any[]; personne?: any; horloge?: string | null; avertissements?: string[]; indisponible?: string; sansDonnees?: { rendu?: string; conditions?: any[] } }
+export interface Apercu { /** Absentes quand le jeu d'essai ne se charge pas. */ personas?: PersonneApercu[]; persona: string | null; ecrans?: EcranApercu[]; nonMontres?: any[]; personne?: any; horloge?: string | null; avertissements?: string[]; indisponible?: string; sansDonnees?: { rendu?: string; conditions?: any[] } }
 /** Écran rendu avec le jeu d'essai, pour une personne ; l'aperçu précédent reste affiché pendant la lecture. */
 export const useApercu = (e: Element, persona: string | null, page: string | null = null) => useQuery({
   queryKey: ['apercu', adresseDe(e), persona, page],
@@ -47,3 +47,11 @@ export const fenetre = creerMagasin<FenetreEcrans | null>(null);
 export const fermerFenetre = () => fenetre.poser(null);
 
 export const adresseCreation = (module: string, fonctionnalite: string) => `#/modele/ecrans?nouveau=${encodeURIComponent(module)}/${encodeURIComponent(fonctionnalite)}`;
+
+/** L'écran sur lequel on compose, et le même vu par deux personnes : deux présentations de l'adresse d'un écran. */
+const presente = (vue: string) => (e: Element, persona?: string | null, avec?: string | null) => `${adresseDe(e)}?${new URLSearchParams({ vue, ...(persona ? { persona } : {}), ...(avec ? { avec } : {}) })}`;
+export const adresseAtelier = presente('atelier');
+export const adresseComparaison = presente('comparer');
+
+/** Le nom sans la fonction qui le suit, pour une phrase : « Awa Diop, agent du service » se dit « Awa Diop ». */
+export const nomCourt = (label = '') => label.split(',')[0]!.trim();

@@ -1,6 +1,7 @@
 // Réglages propres à chaque composant d'un écran, côté calcul : ce qu'un champ, un bouton, un tableau, un indicateur,
 // un graphique, un calendrier, une section ou un message laisse choisir, et les changements que donne chaque choix.
 // Tout passe par l'opération ordinaire `modifierComposant` ; aucun accès à la page ni au réseau.
+import { champsMelanges, rangerLesChamps } from '../../../../src/studio/agencement-ecran.js';
 import type { Fiche } from '../api/types';
 import type { Option } from '../atelier/champs';
 import { avecActuel } from './cycles';
@@ -232,9 +233,14 @@ export function colonnageDe(f: Fiche, c: Composant, natureDe: (c: Composant) => 
   const suivis = champs.every((x, i) => i === 0 || Number(x.pointeur.split('/').at(-1)) === Number(champs[i - 1]!.pointeur.split('/').at(-1)) + 1);
   return champs.length > 1 && suivis ? { valeur: 1, grille: null, champs } : null;
 }
+const lisible = (f: Fiche) => ({ module: f.module, nom: f.nom, composants: (f.composants ?? []) as Composant[] });
+/** Vrai si les champs d'un bloc ont des largeurs différentes, qu'on peut remettre d'accord d'un geste. */
+export const peutToutRanger = (f: Fiche, c: Composant): boolean => champsMelanges(lisible(f), c.pointeur);
 /** Range les champs d'un bloc sur `cols` colonnes : la grille qui est là, ou une nouvelle qui les reprend. */
 export function surColonnage(f: Fiche, c: Composant, cols: number, natureDe: (c: Composant) => string): AvecChoix {
   const x = colonnageDe(f, c, natureDe);
+  // Des rangées de largeurs différentes : tous les champs reviennent dans une seule.
+  if (!x && peutToutRanger(f, c)) { const r: any = rangerLesChamps(lisible(f), c.pointeur, cols); return r.operations ? { operations: r.operations } : { erreur: r.refus }; }
   const base = { module: f.module, ecran: f.nom };
   if (!x) return { erreur: 'la mise en page de ce bloc a changé : relisez-la, puis recommencez' };
   if (x.grille) return { op: 'modifierComposant', ...base, composant: x.grille.pointeur, attendu: x.grille.attendu, changements: { cols } };

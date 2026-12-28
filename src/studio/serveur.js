@@ -20,7 +20,7 @@ import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
-import { copierEcran, reglagesDeLEcran } from './reglages-ecran.js';
+import { copierEcran, ecransACorriger, reglagesDeLEcran } from './reglages-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { annoterBrouillon, changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
@@ -35,7 +35,7 @@ import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
 import { creerRejeu, effetsSurLeJeuDEssai } from './rejeu.js';
-import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
+import { apercuEcran, apercuUtilisateur, contexteDExecution, galerieDesEcrans, modeleResolu, revueParEcran, vignetteDEcran } from './apercu.js';
 import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
 import { expliquerDroit } from './explication.js';
@@ -768,6 +768,19 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
   }
 
+  /** Galerie des écrans : qui voit chacun, et ceux à corriger ; l'image de chacun se demande ensuite, une par une. */
+  async function laGalerie() {
+    const espace = session.actualiser();
+    return { ...(await galerieDesEcrans(espace, { catalogue })), aCorriger: ecransACorriger(espace) };
+  }
+  function laVignette(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const demande = { module: q.get('module'), fonctionnalite: q.get('fonctionnalite'), ecran: q.get('ecran') };
+    const espace = session.actualiser();
+    if (!espace.fichiers.has(`modules/${demande.module}/features/${demande.fonctionnalite}/screens/${demande.ecran}.json`)) throw new ErreurHttp(404, 'cet écran n\'existe pas dans le modèle actuel');
+    return vignetteDEcran(espace, demande, { catalogue });
+  }
+
   /** Objet repris d'un tableau ou d'un formulaire PDF (src/studio/depuis-existant.js) : lu puis préparé, rien n'est écrit. */
   async function depuisLExistant(faire) {
     try { return await faire(session.actualiser(), { catalogue, dossierProjet: session.dossier }); } catch (e) {
@@ -1467,6 +1480,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
     if (methode === 'GET' && chemin === '/api/ecrans/reglages') return ecranLu(req, reglagesDeLEcran);
+    if (methode === 'GET' && chemin === '/api/ecrans/galerie') return laGalerie();
+    if (methode === 'GET' && chemin === '/api/ecrans/vignette') return laVignette(req);
     if (methode === 'GET' && chemin === '/api/ecrans/copie') return ecranLu(req, copierEcran);
     if (methode === 'GET' && chemin === '/api/fonctionnalites/copie') {
       const { module, nom } = Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams);

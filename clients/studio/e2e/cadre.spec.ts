@@ -131,7 +131,7 @@ test('à distance, une page lue se rouvre aussitôt ; une page de décision atte
   await studio.ouvrir(page, '#/modele/objets');
   const menu = page.getByRole('navigation', { name: 'Studio' });
   await expect(page.locator('.bloc-titre').first()).toBeVisible();
-  await menu.getByRole('link', { name: 'Écrans', exact: true }).click();
+  await menu.getByRole('link', { name: 'Cycles de vie', exact: true }).click();
   await expect(page.locator('.bloc-titre').first()).toBeVisible();
   let laisser!: () => void;
   const tenue = new Promise<void>((ok) => { laisser = ok; });

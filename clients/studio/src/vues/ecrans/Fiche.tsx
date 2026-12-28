@@ -1,7 +1,6 @@
 // Fiche d'un écran : son rendu et son plan côte à côte, comment on y arrive, qui y a droit, ce qui s'en sert, ses
 // réglages ; et le panneau qui la résume ailleurs, depuis le parcours ou une autre page.
 import { useCallback, useMemo, useState } from 'react';
-import { adresseDe } from '../../../../../src/studio/adresses.js';
 import { useFiche, useIndex } from '../../api/requetes';
 import type { Element, Fiche as TypeFiche } from '../../api/types';
 import { Alerte, Bouton, LienBouton, Ligne, LigneAjouter, pluriel, Replie, type Action } from '../../atelier/base';
@@ -14,7 +13,7 @@ import { ajouter, composantsDe, elementEcran, lusDansLEnTete, MODELES, PARTIES_E
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { noeudsDuRendu } from '../../metier/Rendu';
 import { Apercu } from './Apercu';
-import { choisi, choisir, elementDuSchema, entreesDe, fenetre, useApercu, useReglagesEcran, useSchemaEcrans } from './commun';
+import { adresseAtelier, adresseComparaison, choisi, choisir, elementDuSchema, entreesDe, fenetre, useApercu, useReglagesEcran, useSchemaEcrans } from './commun';
 import { creerUnEcran } from './Fenetres';
 import { Plan } from './Plan';
 import { Reglages } from './Reglages';
@@ -54,7 +53,7 @@ function Contenu({ f }: { f: TypeFiche }) {
 }
 
 /** Ce qui empêcherait l'écran de servir, dit là où on le compose, avec de quoi le corriger d'un geste. */
-function ASavoir({ f }: { f: TypeFiche }) {
+export function ASavoir({ f }: { f: TypeFiche }) {
   const element = elementEcran(f);
   const fermee = useLecture();
   const { data } = useReglagesEcran(element);
@@ -100,7 +99,7 @@ export function Parcours({ f }: { f: TypeFiche }) {
   );
 }
 
-function EnTeteDeFiche({ f }: { f: TypeFiche }) {
+export function EnTeteDeFiche({ f }: { f: TypeFiche }) {
   if (!f.enTete) return null;
   const { actuel, chemins } = f.enTete;
   const nombre = PARTIES_EN_TETE.reduce((n, p) => n + lusDansLEnTete(actuel, p.partie).length, 0);
@@ -130,7 +129,7 @@ function Droits({ f }: { f: TypeFiche }) {
   );
 }
 
-const nature = (f: TypeFiche) => MODELES[f.modele] ?? 'Écran';
+export const nature = (f: TypeFiche) => MODELES[f.modele] ?? 'Écran';
 const supprimer = (f: TypeFiche): Action => ({ libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer l'écran « ${f.label} » ?`, element: elementEcran(f), cible: elementEcran(f), op: { op: 'supprimerEcran', module: f.module, ecran: f.nom }, vers: `#/modele/ecrans/${f.module}` }) });
 
 export function FicheEcran({ element }: { element: Element }) {
@@ -139,6 +138,7 @@ export function FicheEcran({ element }: { element: Element }) {
   const { data: index } = useIndex();
   const nomObjet = (o: Element) => (index?.modules.find((m) => m.nom === o.module)?.entites ?? index?.entitesCatalogue?.filter((x: any) => x.module === o.module))?.find((x: any) => x.nom === o.nom)?.label ?? o.nom;
   const assistant = useActionsAide();
+  const [persona] = usePersonne();
   return (
     <SelonFiche requete={requete} retour="#/modele/ecrans">{(f) => {
       const op = (faire: (v: any) => Record<string, unknown>) => (v: any) => ({ op: 'modifierEcran', module: f.module, ecran: f.nom, changements: faire(v) });
@@ -148,8 +148,8 @@ export function FicheEcran({ element }: { element: Element }) {
         <Fiche element={element} large nom={f.label!} sorte={`${nature(f)} · ${module(f.module)}`} liste={{ href: '#/modele/ecrans', libelle: 'Écrans' }}
           titre={<Propriete seul type="titre" label="Titre de l'écran" valeur={f.titreEcrit ?? f.label} requis op={op((title) => ({ title }))} />}
           phrase={<><Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire à quoi sert cet écran" op={op((description) => ({ description }))} /><p className="aide">Dans la fonctionnalité <a href={`#/modele/regles/${f.module}/${f.fonctionnalite}`}>{f.fonctionnaliteLabel ?? f.fonctionnalite}</a>{objet && <>, sur l'objet <LienElement element={objet}>{nomObjet(objet)}</LienElement></>}.</p></>}
-          principale={<LienBouton href={`#/modele/ecrans/${f.module}?vue=schema`} icone="schema">Voir le parcours</LienBouton>}
-          actions={[...assistant(element, `Écran ${f.label}`), { libelle: 'Créer un autre écran ici', icone: 'plus', faire: () => creerUnEcran(f.module, f.fonctionnalite) }, { libelle: 'Dupliquer…', icone: 'copier', faire: () => fenetre.poser({ sorte: 'dupliquer', ecran: elementEcran(f) }) }, supprimer(f)]}>
+          principale={<LienBouton href={adresseAtelier(element, persona)} variante="principal" icone="crayon">Composer</LienBouton>}
+          actions={[{ libelle: 'Voir le parcours', icone: 'schema', href: `#/modele/ecrans/${f.module}?vue=schema` }, { libelle: 'Comparer deux personnes', icone: 'membres', href: adresseComparaison(element, persona) }, ...assistant(element, `Écran ${f.label}`), { libelle: 'Créer un autre écran ici', icone: 'plus', faire: () => creerUnEcran(f.module, f.fonctionnalite) }, { libelle: 'Dupliquer…', icone: 'copier', faire: () => fenetre.poser({ sorte: 'dupliquer', ecran: elementEcran(f) }) }, supprimer(f)]}>
           <Contenu f={f} />
           <Parcours f={f} />
           <Droits f={f} />
@@ -180,7 +180,7 @@ export function PanneauEcran({ element }: { element: Element }) {
           <Apercu ecran={element} titre={f.label!} requete={apercu} choisirPersonne={poserPersonne} bref />
           <Propriete label="Titre" valeur={f.titreEcrit ?? f.label} requis op={op((title) => ({ title }))} />
           <Parcours f={f} />
-          <div className="gestes"><Bouton icone="crayon" onPress={() => aller(adresseDe(element)!)}>Modifier son contenu</Bouton></div>
+          <div className="gestes"><Bouton icone="crayon" onPress={() => aller(adresseAtelier(element, persona))}>Composer</Bouton></div>
         </Panneau>
       );
     }}</SelonFiche>

@@ -467,7 +467,7 @@ Supprimer un état dit d'abord ce qui part avec lui, ce qui reste et ce qu'il fa
 
 ### Régler un écran jusqu'au bout (28 décembre 2026)
 
-Analyse demandée par Ismaël : un écran créé dans le studio ne se finissait pas sans l'assistant ou l'éditeur de wf. Fait dans la page existante, sans en changer la disposition ; la suite est la maquette [UX-EC](design/maquettes/UX-EC/README.md), à valider.
+Analyse demandée par Ismaël : un écran créé dans le studio ne se finissait pas sans l'assistant ou l'éditeur de wf. Fait dans la page existante, sans en changer la disposition ; la suite est l'atelier, plus bas.
 
 - **Tout se règle à côté du rendu** (`clients/studio/src/metier/reglages-ecran.ts`, pur ; `vues/ecrans/Reglages.tsx`) : un tableau (règle de filtre, tri, recherche, page par page, ce qu'une ligne ouvre, phrase quand il n'y a rien), un champ (présentation, aide, exemple, hauteur), un bouton (apparence, icône), une section (repliable, champs sur une, deux ou trois colonnes), un indicateur, un graphique (objet, calcul, répartition, dessin), un calendrier, un message. Chaque réglage passe par `modifierComposant` : aucune opération de plus. Une valeur écrite ailleurs, que le studio ne sait pas proposer, est montrée et gardée telle quelle.
 - **Ajouter** plusieurs champs d'un coup, un indicateur, un graphique, un tableau de répartition, une liste ou un message ; **dupliquer** un bloc ou un écran entier (la copie n'entre dans aucun menu).
@@ -475,8 +475,20 @@ Analyse demandée par Ismaël : un écran créé dans le studio ne se finissait 
 - **« À corriger sur cet écran »** : ce que la création signalait déjà (champ obligatoire absent, écran sans bouton) l'est aussi sur un écran existant, avec le geste qui corrige.
 - **Mots de l'analyste** pour chaque type de bloc ; un graphique est dessiné dans le studio, et reste un tableau dans une page exportée (`src/studio/wf-statique.js`).
 - **Routes** : `GET /api/ecrans/reglages` et `/api/ecrans/copie` (`src/studio/reglages-ecran.js`), à part de la fiche pour la garder légère ; `page=` sur `/api/modele/apercu`.
-- **Limites** : un calendrier reste montré en tableau ; un champ sur toute la largeur ou à côté d'un autre à la souris, la galerie des écrans et la comparaison entre personnes sont dans la maquette.
+- **Limite** : un calendrier reste montré en tableau.
 - **Tests** : `clients/studio/src/tests/reglages-ecran.test.ts` essaie chaque réglage avec chacun de ses choix sur les écrans de trois projets d'exemple et refuse la moindre erreur du validateur ; `tests/studio-reglages-ecran.test.js` ; `clients/studio/e2e/ecrans.spec.ts`.
+
+### L'atelier des écrans (maquette UX-EC, DA-42, 28 décembre 2026)
+
+Trois pages de plus sous « Écrans », sans opération, droit ni notion de modèle nouveaux.
+
+- **Galerie** (`clients/studio/src/vues/ecrans/Galerie.tsx`, présentation d'office ; « Schéma » et « Liste » restent, le choix est retenu) : une image par écran, filtrée par texte, module, type, personne et « À corriger ». `GET /api/ecrans/galerie` dit qui voit chaque écran et la personne montrée, `GET /api/ecrans/vignette` rend une image (`src/studio/apercu.js`). Les images se demandent quand elles arrivent à l'affichage ; les écrans d'une même personne se rendent ensemble et se gardent avec l'état du modèle. Sur `guichet-epreuve` (69 écrans) : 0,2 s pour la galerie, 1 s pour toutes les images, 0,2 s pour la plus lente. La page montre ses titres tout de suite ; la dernière image visible arrive en 1,1 s environ, cible revue dans `tests/studio-echelle/cibles.js`.
+- **Atelier** (`Atelier.tsx`, `Toile.tsx`, `?vue=atelier`) : à gauche ce qu'on ajoute (champs qui manquent, blocs) ou le plan ; au centre l'écran, à la largeur d'un ordinateur, d'une tablette ou d'un téléphone ; à droite les réglages. Le menu se replie en icônes le temps de la page. On glisse un champ ou un bloc **sur l'écran lui-même**, au-dessus, au-dessous, dans un bloc, ou au bord d'un autre pour les mettre côte à côte ; un double-clic retape un texte sur place ; Suppr retire, Alt et les flèches déplacent, Échap renonce.
+- **Le calcul des places** est pur (`src/studio/agencement-ecran.js`) : il traduit « à droite de ce champ » ou « la moitié de la largeur » en `ajouterComposant`, `deplacerComposant` et `retirerComposant`, gardés par ce qu'on a vu. Une place que les opérations ne savent pas faire n'est pas proposée.
+- **Le rendu reste isolé** : aucun script n'y tourne. Une surface posée par-dessus suit la souris et lit les repères `data-noeud`.
+- **Comparer** (`Comparaison.tsx`, `src/metier/comparer.ts`, `?vue=comparer&persona=…&avec=…`) : le même dossier vu par deux personnes ; ce que l'une voit seule, ce qu'elle saisit quand l'autre lit, et les valeurs différentes sont entourés, puis expliqués. Sans choix, la seconde personne est de celles qui ouvrent le même dossier.
+- **Limites** : un onglet ou une étape se déplace dans le plan ; au doigt, on ajoute d'un appui et l'on déplace par la poignée ; un dossier au-delà des quarante premiers d'une personne n'est pas proposé.
+- **Tests** : `tests/agencement-ecran.test.js` (chaque place, sur tous les écrans d'exemple, jouée par les vraies opérations), `tests/studio-galerie-ecrans.test.js`, `clients/studio/src/tests/{comparer,toile}.test.ts`, `clients/studio/e2e/atelier.spec.ts`. Le parcours « un champ obligatoire, montré sur la fiche » passe de 11 clics au plus à 8.
 
 ## Comment le studio s'est construit
 

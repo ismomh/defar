@@ -18,10 +18,11 @@ body { margin: 0; padding: var(--atelier-space-4); font: var(--atelier-body); di
 .est-choisissable [data-noeud] { cursor: pointer; }
 .est-choisissable [data-noeud]:hover:not(:has([data-noeud]:hover)) { outline: 1px dashed var(--atelier-accent); outline-offset: 2px; }
 .est-noeud-choisi { outline: 2px solid var(--atelier-accent) !important; outline-offset: 2px; border-radius: var(--atelier-radius-sm); }
+.est-marque { outline: 2px solid var(--atelier-changed-ink) !important; outline-offset: 3px; border-radius: var(--atelier-radius-sm); }
 `;
 
 /** Jetons suivis quand le thème change, celui du système ou celui que la personne choisit. */
-function useJetons(): string {
+export function useJetons(): string {
   const [v, setV] = useState(jetonsDeLaPage);
   useEffect(() => {
     const relire = () => setV(jetonsDeLaPage());
@@ -34,10 +35,11 @@ function useJetons(): string {
   return v;
 }
 
+export const noeudDuRendu = (d: Document, pointeur: string) => d.querySelector(`[data-noeud="${pointeur.replace(/["\\]/g, '\\$&')}"]`);
 /** Volets d'une rangée d'onglets ou d'étapes : ses voisins, dans le même ordre. */
 const voletsDe = (tete: Element) => [...tete.parentElement!.children].filter((x) => x.hasAttribute('data-volet'));
 /** Ouvre un onglet ou une étape du rendu : son en-tête et son volet. */
-function ouvrirVolet(entete: Element) {
+export function ouvrirVolet(entete: Element) {
   const tete = entete.parentElement!;
   const rang = [...tete.querySelectorAll('[data-onglet]')].indexOf(entete);
   const volets = voletsDe(tete);
@@ -62,17 +64,27 @@ interface Props {
   choisir?: (pointeur: string) => void;
   /** À la largeur d'un téléphone. */
   telephone?: boolean;
+  /** Composants à entourer : ce qui diffère d'une personne à l'autre. */
+  marques?: string[];
+  /** La page suit elle-même la souris, par-dessus le rendu : il ne répond à rien. */
+  passif?: boolean;
+  /** Le rendu est là, ou vient de changer (contenu, taille, volet ouvert) : ses places sont à relire. */
+  surRendu?: (cadre: HTMLIFrameElement) => void;
 }
-export function Rendu({ html, titre, choisi = null, choisissables, choisir, telephone }: Props) {
+export function Rendu({ html, titre, choisi = null, choisissables, choisir, telephone, marques, passif, surRendu }: Props) {
   const cadre = useRef<HTMLIFrameElement>(null);
   const [hauteur, setHauteur] = useState(() => hauteurDe(titre));
   const [prete, setPrete] = useState(0);
   const jetons = useJetons();
   const actif = Boolean(choisir);
-  const srcDoc = useMemo(() => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${titre.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</title><style>${CSS}</style></head><body${actif ? ' class="est-choisissable"' : ''}><div class="w-pile">${html}</div></body></html>`, [html, titre, actif]);
+  // La fenêtre se charge une fois ; ce qui change ensuite s'y remplace sur place, sans clignoter. Aucun script n'y tourne.
+  const charge = useRef(html);
+  const montre = useRef(html);
+  const srcDoc = useMemo(() => { charge.current = html; return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${titre.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</title><style>${CSS}</style></head><body${actif ? ' class="est-choisissable"' : ''}><div class="w-pile">${html}</div></body></html>`; }, [titre, actif]);
   // Les gestes lisent toujours la dernière version des choix, sans recharger la fenêtre.
-  const gestes = useRef({ choisissables, choisir });
-  gestes.current = { choisissables, choisir };
+  const gestes = useRef({ choisissables, choisir, surRendu });
+  gestes.current = { choisissables, choisir, surRendu };
+  const prevenir = () => { if (cadre.current) gestes.current.surRendu?.(cadre.current); };
   const chargee = () => {
     const d = cadre.current?.contentDocument;
     if (!d?.body) return;
@@ -88,13 +100,24 @@ export function Rendu({ html, titre, choisi = null, choisissables, choisir, tele
         if (p && g.choisissables?.has(p)) { g.choisir(p); return; }
       }
     });
+    montre.current = charge.current;
     setPrete((n) => n + 1);
   };
+  useEffect(() => {
+    const pile = cadre.current?.contentDocument?.body?.firstElementChild;
+    if (!prete || !pile || montre.current === html) return;
+    // L'onglet ouvert le reste : les volets sont dans le même ordre d'un rendu à l'autre.
+    const ouverts = [...pile.querySelectorAll('[data-onglet]')].map((x) => x.matches('.est-actif, .est-courante'));
+    pile.innerHTML = html;
+    montre.current = html;
+    const entetes = [...pile.querySelectorAll('[data-onglet]')];
+    if (entetes.length === ouverts.length) entetes.forEach((x, i) => { if (ouverts[i]) ouvrirVolet(x); });
+  }, [html, prete]);
   useEffect(() => { cadre.current?.contentDocument?.documentElement.setAttribute('style', jetons); }, [jetons, prete]);
   useEffect(() => {
     const d = cadre.current?.contentDocument;
     if (!d?.body || !prete) return undefined;
-    const mesurer = () => { const h = Math.max(80, Math.ceil(d.body.getBoundingClientRect().height)); HAUTEURS.set(titre, h); setHauteur(h); };
+    const mesurer = () => { const h = Math.max(80, Math.ceil(d.body.getBoundingClientRect().height)); HAUTEURS.set(titre, h); setHauteur(h); prevenir(); };
     const o = new ResizeObserver(mesurer);
     o.observe(d.body);
     mesurer();
@@ -104,8 +127,8 @@ export function Rendu({ html, titre, choisi = null, choisissables, choisir, tele
     const d = cadre.current?.contentDocument;
     if (!d?.body || !prete) return;
     d.querySelectorAll('.est-noeud-choisi').forEach((x) => x.classList.remove('est-noeud-choisi'));
-    const n = choisi ? d.querySelector(`[data-noeud="${choisi.replace(/["\\]/g, '\\$&')}"]`) : null;
-    if (!n) return;
+    const n = choisi ? noeudDuRendu(d, choisi) : null;
+    if (!n) { prevenir(); return; }
     for (let x: Element | null = n; x; x = x.parentElement) {
       if (!x.hasAttribute('data-volet')) continue;
       const tete = [...x.parentElement!.children].find((y) => y.querySelector(':scope > [data-onglet]'));
@@ -113,8 +136,18 @@ export function Rendu({ html, titre, choisi = null, choisissables, choisir, tele
       if (entete) ouvrirVolet(entete);
     }
     n.classList.add('est-noeud-choisi');
-  }, [choisi, prete, srcDoc]);
-  return <iframe ref={cadre} className={`rendu${telephone ? ' est-telephone' : ''}`} title={`Écran « ${titre} », tel qu'il sera vu`} sandbox="allow-same-origin" srcDoc={srcDoc} style={{ height: hauteur }} onLoad={chargee} />;
+    prevenir();
+  }, [choisi, prete, html]);
+  useEffect(() => {
+    const d = cadre.current?.contentDocument;
+    if (!d?.body || !prete) return;
+    d.querySelectorAll('.est-marque').forEach((x) => x.classList.remove('est-marque'));
+    for (const p of marques ?? []) noeudDuRendu(d, p)?.classList.add('est-marque');
+  }, [marques, prete, html]);
+  return <iframe ref={cadre} className={`rendu${telephone ? ' est-telephone' : ''}${passif ? ' est-passif' : ''}`} title={`Écran « ${titre} », tel qu'il sera vu`} sandbox="allow-same-origin" srcDoc={srcDoc} style={{ height: hauteur }} onLoad={chargee} />;
 }
 /** Composants présents dans un rendu : le plan dit ceux qu'une personne ne voit pas. */
 export const noeudsDuRendu = (html: string) => new Set([...html.matchAll(/ data-noeud="([^"]*)"/g)].map((m) => m[1]));
+
+/** Image réduite d'un écran : le même rendu, qu'on regarde seulement. */
+export const Vignette = ({ html, jetons }: { html: string; jetons: string }) => <iframe title="" tabIndex={-1} sandbox="" srcDoc={`<!doctype html><html lang="fr" style="${jetons.replace(/[&"]/g, (c) => `&#${c.charCodeAt(0)};`)}"><head><meta charset="utf-8"><style>${CSS}body{overflow:hidden}</style></head><body><div class="w-pile">${html}</div></body></html>`} />;
