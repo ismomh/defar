@@ -8,6 +8,8 @@ export const CSS_WF_STATIQUE = `
 .w-rangee > * { flex: 1 1 var(--atelier-size-sidebar); min-width: 0; }
 .w-rangee > .w-bouton, .w-rangee > .w-pastille, .w-rangee > .w-texte { flex: 0 1 auto; }
 .w-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--atelier-size-sidebar), 1fr)); gap: var(--atelier-space-3); }
+.w-colonnes.est-en-1 { grid-template-columns: minmax(0, 1fr); }
+${[2, 3, 4].map((n) => `.w-colonnes.est-en-${n} { grid-template-columns: repeat(auto-fit, minmax(max(min(100%, ${n > 2 ? '150px' : 'var(--atelier-size-sidebar)'}), calc((100% - ${n - 1} * var(--atelier-space-3)) / ${n})), 1fr)); }`).join('\n')}
 .w-marque { position: relative; outline: 2px solid var(--marque); outline-offset: 3px; border-radius: var(--atelier-radius-md); margin: var(--atelier-space-1) 0; }
 .w-marque > .w-numero { position: absolute; z-index: 1; top: -11px; left: -11px; min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--atelier-radius-pill); background: var(--marque); color: var(--atelier-bg); font: var(--atelier-label); }
 .w-marque.est-ajout { --marque: var(--atelier-added); }
@@ -38,6 +40,16 @@ export const CSS_WF_STATIQUE = `
 .w-interrupteur { width: var(--atelier-space-6); border-radius: var(--atelier-radius-pill); }
 .w-rond.est-coche { border: var(--atelier-space-1) solid var(--atelier-accent); }
 .w-case.est-coche, .w-interrupteur.est-coche { background: var(--atelier-accent); border-color: var(--atelier-accent); }
+.w-segments { display: inline-flex; flex-wrap: wrap; align-self: flex-start; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); overflow: hidden; }
+.w-segment { padding: var(--atelier-space-1) var(--atelier-space-3); }
+.w-segment.est-coche { background: var(--atelier-accent-soft); color: var(--atelier-accent-ink); font: var(--atelier-body-strong); }
+.w-graphique { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); }
+.w-graphique svg { display: block; width: 100%; max-width: 760px; height: auto; font: var(--atelier-caption); fill: var(--atelier-ink-secondary); }
+.w-axe { stroke: var(--atelier-hairline); }
+.w-courbe { stroke-width: 2; }
+.w-legendes { display: flex; flex-wrap: wrap; gap: var(--atelier-space-1) var(--atelier-space-3); margin: 0; padding: 0; list-style: none; font: var(--atelier-caption); }
+.w-puce { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+${[1, 0.55, 0.3, 0.8, 0.42, 0.2].map((o, i) => `rect.w-serie-${i + 1}, circle.w-serie-${i + 1}:not([fill]) { fill: var(--atelier-accent); fill-opacity: ${o}; } .w-courbe.w-serie-${i + 1} { fill: none; stroke: var(--atelier-accent); stroke-opacity: ${o}; } circle[fill].w-serie-${i + 1} { stroke: var(--atelier-accent); stroke-opacity: ${o}; } .w-puce.w-serie-${i + 1} { background: var(--atelier-accent); opacity: ${o}; }`).join('\n')}
 .w-bouton { display: inline-flex; align-items: center; gap: var(--atelier-space-1); min-height: var(--atelier-size-control); box-sizing: border-box; padding: var(--atelier-space-1) var(--atelier-space-3); border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); font: var(--atelier-body-strong); color: var(--atelier-ink); background: var(--atelier-bg); white-space: nowrap; }
 .w-bouton.est-principal { background: var(--atelier-accent); border-color: var(--atelier-accent); color: var(--atelier-on-accent); }
 .w-bouton.est-danger { color: var(--atelier-removed); }

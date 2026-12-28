@@ -38,6 +38,7 @@ export const ROUTES = [
   ['POST', /^\/api\/scenarios\/jouer$/, 'lire'],
   // « Créer un écran » : les choix appliqués en mémoire, rien d'écrit.
   ['POST', /^\/api\/ecrans\/preparer$/, 'lire'],
+  ['GET', /^\/api\/ecrans\/(reglages|copie)$/, 'lire'],
   ['POST', /^\/api\/fonctionnalites\/preparer$/, 'lire'],
   // Un tableau ou un formulaire lu en mémoire, puis l'objet qu'il donnerait : rien d'écrit.
   ['POST', /^\/api\/objets\/(lire|preparer)$/, 'lire'],

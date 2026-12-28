@@ -110,10 +110,20 @@ function listeDesTouches(modele, touches) {
   return refs;
 }
 
-/** Page à montrer pour un écran : de préférence une page remplie (enregistrement, sélection), sinon la page de l'écran. */
-function pageDeLEcran(pages, ref) {
+const DOSSIERS_MAX = 40;
+/** Dossiers sur lesquels une personne peut voir l'écran : [{ page, label }], les existants d'abord, « nouveau » à la fin. */
+function dossiersDeLEcran(pages, ref) {
+  const tous = [...pages.entries()].filter(([, p]) => p.ecran === ref && p.dossier).map(([page, p]) => ({ page, label: p.dossier }));
+  const vus = new Set();
+  const uniques = tous.filter((d) => !vus.has(d.label) && vus.add(d.label));
+  const neuf = (d) => /--nouveau\.html$/.test(d.page);
+  return [...uniques.filter((d) => !neuf(d)).slice(0, DOSSIERS_MAX), ...uniques.filter(neuf)];
+}
+
+/** Page à montrer pour un écran : celle qu'on demande si elle existe, sinon de préférence une page remplie (enregistrement, sélection), sinon la page de l'écran. */
+function pageDeLEcran(pages, ref, voulue = null) {
   const candidates = [...pages.entries()].filter(([, p]) => p.ecran === ref);
-  const [fichier, page] = candidates.find(([f]) => /--/.test(f) && !/--nouveau\.html$/.test(f))
+  const [fichier, page] = candidates.find(([f]) => f === voulue) ?? candidates.find(([f]) => /--/.test(f) && !/--nouveau\.html$/.test(f))
     ?? candidates.find(([f]) => !/--/.test(f))
     ?? candidates[0] ?? [];
   return page ? { fichier, page } : null;
@@ -293,8 +303,8 @@ function raisonSansPage(s) {
  * conditions de l'écran (légende liée) et composants qu'il ne voit pas (réservés à un autre rôle, masqués par une
  * condition fausse ici).
  */
-function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
-  const trouvee = pageDeLEcran(pagesPersona.pages, ref);
+function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, voulue }) {
+  const trouvee = pageDeLEcran(pagesPersona.pages, ref, voulue);
   if (!trouvee) return null;
   const { fichier, page } = trouvee;
   // Page d'un enregistrement existant (et non la page « nouveau » de la création, ni la liste d'un maître-détail).
@@ -314,6 +324,7 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
   });
   return {
     page: page.titre,
+    ...(noeuds ? {} : { fichier, dossiers: dossiersDeLEcran(pagesPersona.pages, ref) }),
     // Maître-détail sans aucune ligne pour ce persona : la fiche (et ce qui y change) n'est pas montrée.
     sansEnregistrement: modele.screens[ref].template === 'masterDetail' && !/--/.test(fichier),
     // HTML simple, pour la fenêtre isolée du client (clients/studio, section 6.1 de la refonte) ; la page de revue
@@ -383,9 +394,25 @@ function voientLEcran(contexte, personas, ref, sauf) {
   return { rendus: rendus.map((p) => p.label), autres: [...rendus, ...autres.filter((p) => !rendus.includes(p))].map((p) => p.label) };
 }
 
+/**
+ * Vrai si une personne a au moins une ligne dans une liste avec fiche : sans elle, la fiche n'y est pas montrée, et
+ * une autre personne la montrera mieux. Vrai pour tout autre écran.
+ */
+function aDesLignes(contexte, persona, ref) {
+  const s = contexte.modele.screens[ref];
+  if (s.template !== 'masterDetail' || !s.entity) return true;
+  contexte.lignes ??= new Map();
+  const cle = `${persona.id}|${ref}`;
+  if (!contexte.lignes.has(cle)) {
+    const r = contexte.api.traiter({ methode: 'GET', chemin: `/api/data/${s.entity.replace(':', '/')}`, requete: { size: 1, screen: ref }, corps: null, identifiant: persona.id });
+    contexte.lignes.set(cle, r.status < 400 && (r.corps?.items?.length ?? 0) > 0);
+  }
+  return contexte.lignes.get(cle);
+}
+
 const personaPublic = ({ id, label, roles, visibles, structure }) => ({ id, label, roles, visibles, ...(structure !== undefined ? { structure } : {}) });
 
-async function executer(espace, choisir, { catalogue, persona: voulu = null, quoi, noeuds = false }) {
+async function executer(espace, choisir, { catalogue, persona: voulu = null, quoi, noeuds = false, page = null }) {
   const contexte = await contexteDExecution(espace, catalogue);
   if (!contexte.valide) {
     const n = contexte.erreurs;
@@ -408,6 +435,7 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
   const montreUnDirect = (p) => p.directs && directs.some((t) => p.voit.has(t.ref)
     && montreUnChangement(t, rolesDeModule(contexte, p.id)) && peutAvoirUnePage(contexte, p, t.ref));
   const choisi = personas.find((p) => p.id === voulu)
+    ?? personas.find((p) => montreUnDirect(p) && directs.some((t) => p.voit.has(t.ref) && aDesLignes(contexte, p, t.ref)))
     ?? personas.find(montreUnDirect) ?? personas.find((p) => p.directs) ?? personas.find((p) => p.visibles) ?? personas[0];
   choisi.meta = metaDe(contexte, choisi.id);
 
@@ -423,7 +451,7 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
     for (const t of touches) {
       if (!choisi.meta.screens[t.ref]) continue;
       const s = modele.screens[t.ref];
-      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds });
+      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds, voulue: page });
       const base = { ref: t.ref, module: s.module, ecran: s.id, titre: titre(t.ref), direct: t.direct, nature: t.nature };
       if (t.direct) {
         if (rendu) ecrans.push({ ...base, ...rendu });

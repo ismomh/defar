@@ -465,6 +465,19 @@ Dans « Objets gérés » et « Cycles de vie », le schéma suffit pour constru
 
 Supprimer un état dit d'abord ce qui part avec lui, ce qui reste et ce qu'il faudra corriger ; l'état de départ ne se supprime pas. Supprimer un cycle garde l'objet, son attribut d'état et ses valeurs. Sur une application en service, la mise à jour demande ensuite quoi faire des enregistrements.
 
+### Régler un écran jusqu'au bout (28 décembre 2026)
+
+Analyse demandée par Ismaël : un écran créé dans le studio ne se finissait pas sans l'assistant ou l'éditeur de wf. Fait dans la page existante, sans en changer la disposition ; la suite est la maquette [UX-EC](design/maquettes/UX-EC/README.md), à valider.
+
+- **Tout se règle à côté du rendu** (`clients/studio/src/metier/reglages-ecran.ts`, pur ; `vues/ecrans/Reglages.tsx`) : un tableau (règle de filtre, tri, recherche, page par page, ce qu'une ligne ouvre, phrase quand il n'y a rien), un champ (présentation, aide, exemple, hauteur), un bouton (apparence, icône), une section (repliable, champs sur une, deux ou trois colonnes), un indicateur, un graphique (objet, calcul, répartition, dessin), un calendrier, un message. Chaque réglage passe par `modifierComposant` : aucune opération de plus. Une valeur écrite ailleurs, que le studio ne sait pas proposer, est montrée et gardée telle quelle.
+- **Ajouter** plusieurs champs d'un coup, un indicateur, un graphique, un tableau de répartition, une liste ou un message ; **dupliquer** un bloc ou un écran entier (la copie n'entre dans aucun menu).
+- **Choisir le dossier montré** et la largeur d'un téléphone. D'office, l'aperçu prend une personne qui a des lignes à voir.
+- **« À corriger sur cet écran »** : ce que la création signalait déjà (champ obligatoire absent, écran sans bouton) l'est aussi sur un écran existant, avec le geste qui corrige.
+- **Mots de l'analyste** pour chaque type de bloc ; un graphique est dessiné dans le studio, et reste un tableau dans une page exportée (`src/studio/wf-statique.js`).
+- **Routes** : `GET /api/ecrans/reglages` et `/api/ecrans/copie` (`src/studio/reglages-ecran.js`), à part de la fiche pour la garder légère ; `page=` sur `/api/modele/apercu`.
+- **Limites** : un calendrier reste montré en tableau ; un champ sur toute la largeur ou à côté d'un autre à la souris, la galerie des écrans et la comparaison entre personnes sont dans la maquette.
+- **Tests** : `clients/studio/src/tests/reglages-ecran.test.ts` essaie chaque réglage avec chacun de ses choix sur les écrans de trois projets d'exemple et refuse la moindre erreur du validateur ; `tests/studio-reglages-ecran.test.js` ; `clients/studio/e2e/ecrans.spec.ts`.
+
 ## Comment le studio s'est construit
 
 Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.

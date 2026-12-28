@@ -20,6 +20,7 @@ import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
+import { copierEcran, reglagesDeLEcran } from './reglages-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { annoterBrouillon, changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
@@ -725,9 +726,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (Object.values(ecran).some((v) => !v || !/^[A-Za-z0-9_-]{1,120}$/.test(v))) throw new ErreurHttp(400, 'écran attendu : module, fonctionnalite et ecran dans l\'adresse');
     const espace = session.actualiser();
     const persona = q.get('persona') || null;
-    const cle = JSON.stringify([empreinteEspace(espace), ecran, persona]);
+    // Le dossier montré : un nom de page rendu par un aperçu précédent ; inconnu, celui d'office.
+    const page = q.get('page') || null;
+    const cle = JSON.stringify([empreinteEspace(espace), ecran, persona, page]);
     if (apercusModele.has(cle)) return apercusModele.get(cle);
-    const r = await apercuEcran(espace, ecran, { catalogue, persona });
+    const r = await apercuEcran(espace, ecran, { catalogue, persona, page });
     apercusModele.set(cle, r);
     if (apercusModele.size > 8) apercusModele.delete(apercusModele.keys().next().value);
     return r;
@@ -752,6 +755,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const r = await preparerEcran(espace, corps, { catalogue });
       return { ...r, empreinteElement: empreinteElement(espace, { sorte: 'fonctionnalite', module: r.module, nom: r.fonctionnalite }) };
     } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
+  /** De quoi régler un écran jusqu'au bout, ou le copier (src/studio/reglages-ecran.js) : rien n'est écrit. */
+  function ecranLu(req, lire) {
+    try { return lire(session.actualiser(), Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams)); } catch (e) {
       if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
       throw e;
     }
@@ -1455,6 +1466,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
+    if (methode === 'GET' && chemin === '/api/ecrans/reglages') return ecranLu(req, reglagesDeLEcran);
+    if (methode === 'GET' && chemin === '/api/ecrans/copie') return ecranLu(req, copierEcran);
     if (methode === 'GET' && chemin === '/api/fonctionnalites/copie') {
       const { module, nom } = Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams);
       return laCopie((espace) => copiePossible(espace, { module, nom }));

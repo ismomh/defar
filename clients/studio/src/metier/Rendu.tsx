@@ -60,8 +60,10 @@ interface Props {
   /** Composants qu'on peut choisir d'un clic ; sans eux, le rendu se regarde seulement. */
   choisissables?: Set<string>;
   choisir?: (pointeur: string) => void;
+  /** À la largeur d'un téléphone. */
+  telephone?: boolean;
 }
-export function Rendu({ html, titre, choisi = null, choisissables, choisir }: Props) {
+export function Rendu({ html, titre, choisi = null, choisissables, choisir, telephone }: Props) {
   const cadre = useRef<HTMLIFrameElement>(null);
   const [hauteur, setHauteur] = useState(() => hauteurDe(titre));
   const [prete, setPrete] = useState(0);
@@ -112,7 +114,7 @@ export function Rendu({ html, titre, choisi = null, choisissables, choisir }: Pr
     }
     n.classList.add('est-noeud-choisi');
   }, [choisi, prete, srcDoc]);
-  return <iframe ref={cadre} className="rendu" title={`Écran « ${titre} », tel qu'il sera vu`} sandbox="allow-same-origin" srcDoc={srcDoc} style={{ height: hauteur }} onLoad={chargee} />;
+  return <iframe ref={cadre} className={`rendu${telephone ? ' est-telephone' : ''}`} title={`Écran « ${titre} », tel qu'il sera vu`} sandbox="allow-same-origin" srcDoc={srcDoc} style={{ height: hauteur }} onLoad={chargee} />;
 }
 /** Composants présents dans un rendu : le plan dit ceux qu'une personne ne voit pas. */
 export const noeudsDuRendu = (html: string) => new Set([...html.matchAll(/ data-noeud="([^"]*)"/g)].map((m) => m[1]));

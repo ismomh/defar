@@ -6,6 +6,7 @@ import type { Construite } from '../api/saisies';
 import type { Element, Fiche, Operation } from '../api/types';
 import type { Option } from '../atelier/champs';
 import { nomEnTirets } from './noms';
+import { groupeDOffice, groupesDe, type ObjetDuModule } from './reglages-ecran';
 
 export { blocDe, deplacerDUnCran, natureDe, planDeLEcran, recoit, typeDe };
 export interface Composant { pointeur: string; freres: number; attendu: Record<string, any>; cleLibelle?: string; colonnes?: string[]; liste?: { entite: string; ouvre?: boolean }; libelleDomaine?: string; conteneur?: boolean }
@@ -22,6 +23,8 @@ export const MODELES: Record<string, string> = { list: 'Liste', form: 'Formulair
 const TYPES: Record<string, string> = {
   field: 'Champ', button: 'Bouton', card: 'Section', tab: 'Onglet', heading: 'En-tête', table: 'Tableau', list: 'Tableau', section: 'Section', accordion: 'Section repliable', modal: 'Fenêtre', drawer: 'Panneau', step: 'Étape', badge: 'Pastille',
   text: 'Texte', note: 'Note', alert: 'Alerte', kpi: 'Indicateur', chart: 'Graphique', calendar: 'Calendrier', stepper: 'Avancement', toolbar: 'Barre d\'outils', search: 'Recherche', filters: 'Filtres', timeline: 'Historique', breadcrumb: 'Fil d\'Ariane',
+  input: 'Champ', select: 'Choix dans une liste', radio: 'Choix en boutons', segmented: 'Choix en boutons', checkbox: 'Case à cocher', switch: 'Interrupteur', dropdown: 'Menu d\'actions', progress: 'Barre d\'avancement', toast: 'Message bref', empty: 'Message quand il n\'y a rien',
+  avatar: 'Photo ou initiales', icon: 'Icône', layout: 'Mise en page', sidebar: 'Colonne de côté', nav: 'Navigation', placeholder: 'Emplacement réservé', specs: 'Tableau de notes', device: 'Cadre d\'appareil', flow: 'Schéma de parcours', marker: 'Repère', states: 'États', state: 'État',
 };
 /** Nom du texte d'un composant, selon la clé qui le porte (jamais la clé elle-même). */
 export const NOM_DU_LIBELLE: Record<string, string> = { label: 'Libellé', title: 'Titre', content: 'Texte affiché', text: 'Texte affiché', placeholder: 'Texte d\'aide' };
@@ -32,8 +35,8 @@ export function libelleDe(c: Composant): { type: string; texte: string | null } 
   const p = proprietes(c);
   const ecrit = [c.cleLibelle && p[c.cleLibelle], p.title, p.label].find((x) => typeof x === 'string' && x) ?? null;
   const lien = liste(p.bind)[0];
-  const colonnes = type === 'table' && !ecrit && c.colonnes ? c.colonnes.slice(0, 3).join(', ') : null;
-  return { type: TYPES[type] ?? type, texte: ecrit ?? c.libelleDomaine ?? colonnes ?? (typeof lien === 'string' ? lien : null) ?? (typeof p.content === 'string' ? p.content : null) };
+  const colonnes = ['table', 'list'].includes(type) && !ecrit && c.colonnes ? c.colonnes.slice(0, 3).join(', ') : null;
+  return { type: TYPES[type] ?? 'Composant propre au projet', texte: ecrit ?? c.libelleDomaine ?? colonnes ?? (typeof lien === 'string' ? lien : null) ?? (typeof p.content === 'string' ? p.content : null) };
 }
 export const sujetDe = (c: Composant): string => { const l = libelleDe(c); return `${l.type}${l.texte ? ` « ${l.texte} »` : ''}`; };
 
@@ -82,7 +85,8 @@ export type Geste =
   | { geste: 'colonneRetirer' | 'colonneAjouter'; chemin: string }
   | { geste: 'filtre'; chemin: string; valeur: boolean }
   | { geste: 'ecran'; valeur: string | null }
-  | { geste: 'ouverture'; valeur: string | null };
+  | { geste: 'ouverture'; valeur: string | null }
+  | { geste: 'reglage'; changements: Record<string, unknown>; type?: string };
 
 /**
  * Geste sur un composant, construit sur la fiche que la page tient quand la saisie part : le composant est retrouvé par
@@ -134,6 +138,8 @@ export function surComposant(f: Fiche | undefined, pointeur: string, type: strin
     }
     case 'ecran': return modifier({ screen: g.valeur });
     case 'ouverture': return modifier({ open: g.valeur });
+    // Un réglage qui dit déjà ce qui est écrit ne garde que ce qui change.
+    case 'reglage': return { ...modifier(Object.fromEntries(Object.entries(g.changements).filter(([k, v]) => v !== null || p[k] !== undefined))), ...(g.type && g.type !== type ? { type: g.type } : {}) };
   }
 }
 /** Un bouton ordinaire (ni étape d'un cycle, ni enregistrer, exporter…) peut ouvrir un écran. */
@@ -158,8 +164,10 @@ export function optionsAffichage(f: Fiche): Option[] {
 
 // ---- Ajouts ---------------------------------------------------------------------------------------------------------
 
-export type SorteAjout = 'champ' | 'section' | 'onglet' | 'etape' | 'tableau' | 'delais' | 'bouton';
-export interface Ajout { sorte: SorteAjout; chemin: string | null; libelle: string; titre: string; rang: number }
+export type SorteAjout = 'champ' | 'section' | 'onglet' | 'etape' | 'tableau' | 'delais' | 'bouton' | 'chiffre' | 'graphique' | 'repartition' | 'liste' | 'message';
+export interface Ajout { sorte: SorteAjout; chemins: string[]; libelle: string; titre: string; rang: number; objet: string | null }
+/** Ajouts qui comptent ou montrent un objet du module, au choix. */
+export const SUR_UN_OBJET: SorteAjout[] = ['chiffre', 'graphique', 'repartition', 'liste'];
 
 /** Champs offerts à l'ajout : ceux que l'écran ne montre pas encore d'abord. S'il n'en manque qu'un, c'est lui. */
 export function champsAAjouter(f: Fiche): { options: Option[]; seul: string | null } {
@@ -176,13 +184,18 @@ export function champsAAjouter(f: Fiche): { options: Option[]; seul: string | nu
 export function sortesDAjout(f: Fiche): { valeur: SorteAjout; libelle: string }[] {
   const a = f.ajouts ?? { boutons: [], lignes: [] };
   const types = composantsDe(f).map(typeDe);
+  const compte: { valeur: SorteAjout; libelle: string }[] = types.includes('wizard') ? [] : [{ valeur: 'chiffre', libelle: 'Un indicateur : un chiffre' }, { valeur: 'graphique', libelle: 'Un graphique' }, { valeur: 'repartition', libelle: 'Une répartition en tableau' }, { valeur: 'liste', libelle: 'Une liste d\'un objet' }];
+  const pilotage = f.modele === 'dashboard';
   return [
-    ...(f.chemins?.length ? [{ valeur: 'champ' as const, libelle: 'Un champ' }] : []),
+    ...(pilotage ? compte : []),
+    ...(f.chemins?.length ? [{ valeur: 'champ' as const, libelle: 'Des champs' }] : []),
     { valeur: 'section', libelle: 'Une section' },
     ...(types.includes('wizard') ? [{ valeur: 'etape' as const, libelle: 'Une étape' }] : [{ valeur: 'onglet' as const, libelle: types.includes('tab') ? 'Un onglet' : 'Des onglets : le premier' }]),
     ...(a.lignes?.length ? [{ valeur: 'tableau' as const, libelle: 'Un tableau de lignes' }] : []),
     ...(f.circuits?.length ? [{ valeur: 'delais' as const, libelle: 'Les délais par étape' }] : []),
     ...(a.boutons?.length ? [{ valeur: 'bouton' as const, libelle: 'Un bouton' }] : []),
+    { valeur: 'message', libelle: 'Un message' },
+    ...(pilotage ? [] : compte),
   ];
 }
 /** Section des délais par étape d'un objet qui a un circuit : combien de décisions, délai moyen et le plus long. */
@@ -196,22 +209,61 @@ const carteDesDelais = (entity: string) => ({
   },
 });
 
-/** Ajout d'un bloc, à sa place d'après la ligne choisie dans le plan. */
-export function ajouter(f: Fiche | undefined, choisi: string | null, v: Ajout): AvecChoix {
+/** Un chiffre, un graphique, une répartition ou une liste d'un objet, avec ce qu'il faut pour se lire d'emblée. */
+function noeudSurUnObjet(f: Fiche, v: Ajout, o: ObjetDuModule): Record<string, unknown> | string {
+  const pris = composantsDe(f).map((c) => proprietes(c).id).filter(Boolean).map(String);
+  const groupe = groupeDOffice(o);
+  const label = (d: string) => v.titre.trim() || d;
+  if (v.sorte === 'chiffre') { const l = label(o.pluriel); return { kpi: { id: nomEnTirets(l, pris), label: l, entity: o.nom, measure: 'count' } }; }
+  if (v.sorte === 'liste') {
+    const colonnes = o.champs.filter((c) => !c.long && !['image', 'file', 'json'].includes(c.type));
+    const bind = [...colonnes.filter((c) => c.requis), ...colonnes.filter((c) => !c.requis)].slice(0, 4).map((c) => c.chemin);
+    if (!bind.length) return `« ${o.label} » n'a pas de champ qui tienne dans une colonne`;
+    const fiche = o.ecrans.find((e) => e.forme === 'form' && e.id !== f.nom);
+    return { card: { title: label(o.pluriel), content: [{ table: { entity: o.nom, bind, ...(fiche ? { screen: fiche.id } : {}), empty: 'Rien à afficher' } }] } };
+  }
+  if (!groupe) return `« ${o.label} » n'a rien qui le répartisse : ni état, ni choix, ni lien, ni date`;
+  const par = groupesDe(o).find((x) => x.valeur === groupe)?.libelle ?? '';
+  const l = label(`${o.pluriel} par ${par.charAt(0).toLowerCase()}${par.slice(1)}`);
+  const id = nomEnTirets(l, pris);
+  return v.sorte === 'graphique' ? { chart: { id, label: l, entity: o.nom, group: groupe, measure: 'count', kind: 'bar' } } : { card: { title: l, content: [{ table: { id, entity: o.nom, group: [groupe], measure: ['count'] } }] } };
+}
+
+/** Ajout d'un bloc, à sa place d'après la ligne choisie dans le plan ; plusieurs champs se suivent dans l'ordre choisi. */
+export function ajouter(f: Fiche | undefined, choisi: string | null, v: Ajout, objets: ObjetDuModule[] = []): AvecChoix {
   if (!f) return CHANGE;
-  const libelle = v.libelle.trim() ? { label: v.libelle.trim() } : {};
+  const libelle = v.libelle.trim() && v.chemins.length === 1 ? { label: v.libelle.trim() } : {};
   const titre = v.titre.trim();
+  if (SUR_UN_OBJET.includes(v.sorte)) {
+    const o = objets.find((x) => x.nom === v.objet);
+    if (!o) return { erreur: 'choisissez l\'objet à montrer' };
+    const n = noeudSurUnObjet(f, v, o);
+    return typeof n === 'string' ? { erreur: n } : poserNoeud(f, n, choisi);
+  }
+  if (v.sorte === 'champ') return v.chemins.length ? poserNoeuds(f, v.chemins.map((bind) => ({ field: { bind, ...libelle } })), choisi) : { erreur: 'choisissez ce qui s\'ajoute' };
   const noeud = ({
-    champ: () => (v.chemin ? { field: { bind: v.chemin, ...libelle } } : null),
     section: () => ({ card: { title: titre, content: [] } }),
     onglet: () => ({ tab: { label: titre, content: [] } }),
     etape: () => ({ step: { label: titre, content: [] } }),
     tableau: () => { const l = f.ajouts?.lignes?.[v.rang]; return l ? { table: { relation: l.relation, bind: l.colonnes, empty: 'Aucune ligne' } } : null; },
     delais: () => { const o = f.circuits?.[v.rang]; return o ? carteDesDelais(o.entite) : null; },
     bouton: () => { const b = f.ajouts?.boutons?.[v.rang]; return b ? { button: b.button } : null; },
-  } as Record<SorteAjout, () => Record<string, unknown> | null>)[v.sorte]();
+    message: () => ({ alert: { variant: 'info', content: titre } }),
+  } as Partial<Record<SorteAjout, () => Record<string, unknown> | null>>)[v.sorte]?.();
   if (!noeud) return { erreur: 'choisissez ce qui s\'ajoute' };
   return poserNoeud(f, noeud, choisi);
+}
+/** Plusieurs composants de même sorte, posés l'un après l'autre ; le dernier est choisi. */
+export function poserNoeuds(f: Fiche, noeuds: Record<string, unknown>[], choisi: string | null): AvecChoix {
+  const r = poserNoeud(f, noeuds[0]!, choisi);
+  if (!('operations' in r) || noeuds.length === 1) return r;
+  const [premiere] = r.operations as Operation[];
+  const rang = premiere!.position as number;
+  return {
+    // Tous à la même place, du dernier au premier : ils se retrouvent dans l'ordre choisi.
+    operations: [...noeuds].reverse().map((composant) => ({ ...premiere!, composant })),
+    choisir: r.choisir?.replace(/\d+$/, String(rang + noeuds.length - 1)),
+  };
 }
 /** Pose un composant neuf, à la place que lui donne le plan. */
 export function poserNoeud(f: Fiche, noeud: Record<string, unknown>, choisi: string | null): AvecChoix {

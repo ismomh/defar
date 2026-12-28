@@ -218,6 +218,9 @@ function listeOuverte(espace, module, doc, type, corps) {
   return { entite, ...(ouvre ? { ouvre: true } : {}) };
 }
 
+/** Un champ, et les autres façons de le montrer. */
+const LIES = new Set(['field', 'input', 'select', 'radio', 'segmented', 'checkbox', 'switch']);
+
 /**
  * Composants d'un écran, en profondeur d'abord : [{ pointeur, freres, attendu, cleLibelle?, libelleDomaine?,
  * conteneur?, liste? (listeOuverte) }]. `pointeur` désigne le composant (« /content/1/card/content/0 ») ; son dernier segment est sa place
@@ -267,9 +270,9 @@ export function composantsDeLEcran(espace, module, doc) {
         pointeur, freres: liste.length,
         attendu: formeDuComposant(type, corps),
         ...(cle ? { cleLibelle: cle } : {}),
-        ...(type === 'table' && binds.length ? { colonnes: binds.map((b) => libelleChemin(b, objetDuTableau(corps)) ?? b) } : {}),
+        ...((type === 'table' || type === 'list') && binds.length ? { colonnes: binds.map((b) => libelleChemin(b, objetDuTableau(corps)) ?? b) } : {}),
         ...(listeVues ? { liste: listeVues } : {}),
-        ...(type === 'field' && binds[0] ? { libelleDomaine: libelleChemin(binds[0]) } : {}),
+        ...(LIES.has(type) && typeof corps.bind === 'string' ? { libelleDomaine: libelleChemin(binds[0]) } : {}),
         ...(CONTENEURS.has(type) && (corps.content === undefined || Array.isArray(corps.content)) ? { conteneur: true } : {}),
       });
       parcourir(corps.content, `${pointeur}/${type}/content`);
