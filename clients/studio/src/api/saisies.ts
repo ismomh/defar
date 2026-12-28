@@ -91,9 +91,11 @@ const empreinteDe = (element: Element): string | null => (element.sorte === 'bes
 
 /**
  * Une saisie faite depuis une liste, un schéma ou une fenêtre garde elle aussi une fiche, lue d'abord si la page ne la
- * montre pas : absente, ou lue avant une écriture, elle ferait croire que l'élément a changé ailleurs.
+ * montre pas : absente, ou lue avant une écriture, elle ferait croire que l'élément a changé ailleurs. Une fiche à
+ * l'écran garde son empreinte, sauf pendant la relecture que cause notre propre saisie : elle est alors attendue.
  */
-const aLire = (element: Element) => { const q = clientRequetes.getQueryCache().find({ queryKey: CLES.fiche(element) }); return !q?.state.data || (q.state.isInvalidated && !q.isActive()); };
+let relectures = 0;
+const aLire = (element: Element) => { const q = clientRequetes.getQueryCache().find({ queryKey: CLES.fiche(element) }); return !q?.state.data || (q.state.isInvalidated && (relectures > 0 || !q.isActive())); };
 const lireLaFiche = async (element: Element) => { if (element.sorte !== 'besoin' && aLire(element)) await clientRequetes.fetchQuery(requeteFiche(element)).catch(() => {}); };
 
 const memeLieu = (a: Anomalie, e: Element) => Boolean(a.element) && a.element!.module === e.module && (a.element!.nom === e.nom || a.element!.entite === e.nom);
@@ -121,7 +123,8 @@ async function ranger(r: Reponse, element: Element | null) {
   if (r.projet) clientRequetes.setQueryData(CLES.projet, r.projet);
   const relire = r.touches && !r.touches.global ? relireModules(r.touches.modules ?? []) : clientRequetes.invalidateQueries({ queryKey: CLES.index });
   const sauf: (readonly unknown[])[] = [CLES.index, CLES.conversation, CLES.propositions, ...(r.projet ? [CLES.projet] : []), ...(element && r.fiche ? [CLES.fiche(element)] : [])];
-  await Promise.all([relire.catch(() => {}), perimer(sauf)]);
+  relectures += 1;
+  try { await Promise.all([relire.catch(() => {}), perimer(sauf)]); } finally { relectures -= 1; }
 }
 
 /**

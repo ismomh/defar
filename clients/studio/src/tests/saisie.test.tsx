@@ -3,8 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { clientRequetes, CLES } from '../api/requetes';
-import { saisir, statut } from '../api/saisies';
+import { clientRequetes, CLES, useFiche } from '../api/requetes';
+import { saisir, saisirABlanc, statut } from '../api/saisies';
 import { confirmer, Confirmation, ContexteElement, EtatSaisie, Propriete } from '../atelier/saisie';
 
 const element = { sorte: 'entite', module: 'achats', nom: 'Demande' };
@@ -30,6 +30,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(r), { status, headers: { 'content-type': 'application/json' } });
   }));
 });
+const Lue = () => <p>{useFiche(element).data?.label}</p>;
 const op = (label: string) => ({ op: 'modifierEntite', label });
 const monter = (contenu: ReactNode) => render(<QueryClientProvider client={clientRequetes}><ContexteElement.Provider value={element}>{contenu}<EtatSaisie /><Confirmation /></ContexteElement.Provider></QueryClientProvider>);
 
@@ -94,6 +95,16 @@ it('une fiche lue avant une écriture, et qui n\'est plus à l\'écran, est relu
   tenue = fiche('Demande', 'e4');
   await saisir(element, op('Autre'));
   expect(envois[0].empreinteElement).toBe('e4');
+});
+it('une fiche à l\'écran, que notre propre saisie fait relire, est attendue avant de servir d\'empreinte', async () => {
+  monter(<Lue />);
+  await screen.findByText('Demande');
+  const module = { sorte: 'module', module: 'achats' };
+  clientRequetes.setQueryData(CLES.fiche(module), { sorte: 'module', empreinteElement: 'm1' });
+  reponse = () => { tenue = fiche('Convention', 'e2'); return [{ ecrit: true, touches: { modules: [] }, projet: {} }]; };
+  await saisir(module, op('Convention')); // l'objet a changé, la page ne l'a pas encore relu
+  await saisirABlanc(element, { op: 'supprimerEntite' });
+  expect(envois[1]).toMatchObject({ aBlanc: true, empreinteElement: 'e2' });
 });
 it('deux saisies partent l\'une après l\'autre, la seconde avec l\'empreinte rendue par la première', async () => {
   const u = userEvent.setup();
