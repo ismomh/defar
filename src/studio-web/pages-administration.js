@@ -112,7 +112,7 @@ export function phraseDeLActe(a, noms) {
     invitation: () => `A préparé un lien pour ${qui}`,
     'mot-de-passe-choisi': () => 'A choisi son mot de passe',
     'mot-de-passe-change': () => 'A changé son mot de passe',
-    'projet-cree': () => 'A créé le projet',
+    'projet-cree': () => `A créé le projet${a.agent ? ` avec ${a.agent}` : ''}`,
     'projet-renomme': () => 'A renommé le projet',
     'projet-archive': () => 'A archivé le projet',
     'projet-rouvert': () => 'A rouvert le projet',

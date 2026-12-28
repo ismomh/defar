@@ -24,7 +24,7 @@ defar fabrique des applications de gestion interne à partir d'un modèle en JSO
 
 ## Méthode
 
-1. projets_lister dit à quels projets vous avez accès. Avec plusieurs projets, chaque outil demande « projet ».
+1. projets_lister dit à quels projets vous avez accès. Avec plusieurs projets, chaque outil demande « projet ». Pour une nouvelle application, projet_creer, sous le nom que la personne a choisi ; un projet créé ne se supprime pas d'ici.
 2. Lisez au grain de la demande : projet_resume (avec « module »), puis element_lire pour un élément, puis projet_lire pour un fichier entier. catalogue_resume et reference_lire au besoin : docs/metamodele.md décrit le modèle, les projets d'exemple sont à imiter.
 3. operations_lire donne la liste des opérations, puis la forme exacte de celles que vous nommez. Lisez-la avant de proposer : une opération mal formée est refusée avec sa raison.
 4. proposer envoie une ou plusieurs opérations, chacune avec son « pourquoi », tiré de la demande. Marquez hypothese: true tout ce que la demande ne dit pas. Déclarez un périmètre fidèle à la demande.
@@ -98,9 +98,16 @@ export function descriptionsPourAgent({ ecrire }) {
     name, title, description, annotations: { title, ...annotations },
     inputSchema: sansProjet ? inputSchema : { ...inputSchema, properties: { projet: PROJET, ...inputSchema.properties } },
   }));
-  return [{ name: 'projets_lister', title: 'Lister les projets', description: 'Projets auxquels vous avez accès, avec ce que vous pouvez y faire. À appeler en premier.', annotations: { title: 'Lister les projets', ...LIRE }, inputSchema: { type: 'object', properties: {} } }, ...outils];
+  const creer = {
+    name: PROJET_CREER, title: 'Créer un projet', annotations: { title: 'Créer un projet', ...ECRIRE },
+    description: 'Crée un projet au nom de la personne, vide ou depuis un modèle de départ, et vous l\'ouvre. Seulement quand elle demande une nouvelle application, et sous un nom qu\'elle a donné ou accepté ; pour changer une application existante, proposez dans son projet.',
+    inputSchema: { type: 'object', properties: { nom: { type: 'string', maxLength: 80, description: 'Nom affiché, par exemple « Prêt de matériel »' }, modele: { type: 'string', enum: ['demande-a-valider', 'registre-a-tenir'], description: 'Facultatif. demande-a-valider : un agent demande, un responsable valide ou refuse. registre-a-tenir : un gestionnaire tient une liste que les autres consultent. Sans lui, le projet est vide.' } }, required: ['nom'] },
+  };
+  return [{ name: 'projets_lister', title: 'Lister les projets', description: 'Projets auxquels vous avez accès, avec ce que vous pouvez y faire. À appeler en premier.', annotations: { title: 'Lister les projets', ...LIRE }, inputSchema: { type: 'object', properties: {} } }, ...(ecrire ? [creer] : []), ...outils];
 }
 
+/** Seul outil qui agit sans qu'une personne accepte : elle l'a permis d'avance (« Mes prochains projets »). */
+export const PROJET_CREER = 'projet_creer';
 /** Outils qui ne portent sur aucun projet : la passerelle y répond elle-même. */
 export const SANS_PROJET = ['mode_d_emploi', 'operations_lire', 'reference_lire'];
 export const QUI_PROPOSENT = ['proposer', 'refuser'];

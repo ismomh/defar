@@ -155,10 +155,10 @@ export function creerPasserelle(config) {
   }
 
   /** Crée un projet vide, à partir d'un modèle de départ, ou de l'archive ouverte dans le dossier `archive` : jamais publié, un premier brouillon ouvert, et la main à son auteur. */
-  async function creerProjet({ libelle, depart = 'vide', modele }, personne, archive = null) {
+  async function creerProjet({ libelle, depart = 'vide', modele }, personne, { archive = null, agent = null } = {}) {
     if (!archive && depart !== 'vide' && depart !== 'modele') throw new Refus(400, 'point de départ attendu : vide ou modele');
     if (depart === 'modele' && !Object.hasOwn(MODELES, String(modele))) throw new Refus(400, 'modèle de départ inconnu');
-    const p = await registre.creerProjet({ libelle, depart: archive ? 'importe' : depart === 'vide' ? 'vide' : modele }, personne);
+    const p = await registre.creerProjet({ libelle, depart: archive ? 'importe' : depart === 'vide' ? 'vide' : modele, agent }, personne);
     await enFile(p.id, () => revisions.preparer(p.id, personne, { neuf: true }));
     await ecrireDans(p.id, personne, 'modifier', async () => {
       const cible = await processus.ouvrir(p.id);
@@ -174,6 +174,7 @@ export function creerPasserelle(config) {
         return await processus.demander(cible.projet, 'repartir', { source: temporaire, nom, demande: `Modèle de départ : ${MODELES[modele].libelle}`, origine: 'modele', acteur: personne });
       } finally { rmSync(temporaire, { recursive: true, force: true }); }
     });
+    agentsWeb.ouvrirLeNouveau(personne.id, p.id);
     await resumes.refaire(p.id);
     return p;
   }
@@ -446,7 +447,7 @@ export function creerPasserelle(config) {
   async function importer(req, projet, { personne, recherche }) {
     if (!projet) {
       return avecArchive(req, async (source, { fichiers, ignores, anomalies }) => {
-        const p = await creerProjet({ libelle: recherche.get('libelle') }, personne, source);
+        const p = await creerProjet({ libelle: recherche.get('libelle') }, personne, { archive: source });
         registre.journaliser('import', { par: personne, projet: p.id });
         return { status: 201, corps: { ...p, fichiers, ignores, anomalies } };
       });
@@ -1057,7 +1058,7 @@ export function creerPasserelle(config) {
       return lancer();
     });
   }
-  const agentsWeb = creerAgentsWeb({ config, registre, html, json, renvoyer, lireOctets, lireFormulaire, aUnMotDePasse, executer: executerPourUnAgent });
+  const agentsWeb = creerAgentsWeb({ config, registre, html, json, renvoyer, lireOctets, lireFormulaire, aUnMotDePasse, executer: executerPourUnAgent, creerProjet: (demande, personne, agent) => creerProjet(demande, personne, { agent }) });
 
   const ecouter = (serveur, port) => new Promise((ok, ko) => { serveur.once('error', ko); serveur.listen(port, config.hote, () => ok(serveur.address().port)); });
   const arreter = (serveur) => new Promise((ok) => { serveur.close(ok); serveur.closeAllConnections(); });

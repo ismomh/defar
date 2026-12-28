@@ -259,7 +259,7 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
      * Crée un projet. `remplir(dossier)` y met son contenu ; à défaut, une application vide de ce libellé. Le dossier
      * est préparé à côté puis mis en place d'un geste : un projet n'existe qu'entier.
      */
-    async creerProjet({ libelle, depart = null }, par, remplir = null) {
+    async creerProjet({ libelle, depart = null, agent = null }, par, remplir = null) {
       const label = texte(libelle, 'nom du projet', 80);
       const base = nomTechnique(label);
       if (!base) throw new Refus(400, 'nom du projet : au moins une lettre est attendue');
@@ -280,7 +280,7 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
           r.projets[libre] = { libelle: label, cree: new Date().toISOString(), ...(depart ? { depart } : {}), membres: { [par.id]: { droit: 'responsable' } } };
           return libre;
         });
-        journaliser('projet-cree', { par, projet: id });
+        journaliser('projet-cree', { par, projet: id, ...(agent ? { agent } : {}) });
         return { id, libelle: label, droit: 'responsable' };
       } finally { rmSync(attente, { recursive: true, force: true }); }
     },

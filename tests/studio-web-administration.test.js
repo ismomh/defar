@@ -253,7 +253,7 @@ test('dans deux navigateurs : admettre, copier le lien, archiver un projet ouver
     await o.getByLabel('Identifiant').fill('khady@exemple.test');
     await o.getByRole('button', { name: 'Ajouter' }).click();
     await o.getByRole('heading', { name: 'Lien pour Khady Exemple' }).waitFor();
-    assert.equal(await o.evaluate(() => document.activeElement.id), 'lien-titre');
+    await o.waitForFunction(() => document.activeElement.id === 'lien-titre'); // le navigateur donne le focus au premier affichage, après le titre
     await o.getByRole('button', { name: 'Copier le lien' }).click();
     await o.getByRole('button', { name: 'Copié' }).waitFor();
     assert.equal(await o.evaluate(() => navigator.clipboard.readText()), await o.getByLabel('Lien à transmettre').inputValue());
