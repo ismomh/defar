@@ -758,6 +758,11 @@ function exigenceDe(espace, id) {
   return e;
 }
 
+/** Exigence ou hypothèse : ce qui les met en œuvre et ce qui les vérifie se relient de la même façon. */
+function exigenceOuHypotheseDe(espace, id) {
+  return (espace.fichiers.get('requirements.json')?.assumptions ?? []).find((x) => x?.id === id) ?? exigenceDe(espace, id);
+}
+
 /** Numéro d'exigence ou d'hypothèse : motif du schéma, unique dans le fichier (exigences et hypothèses ensemble). */
 function verifierNumeroLibre(espace, id) {
   if (typeof id !== 'string' || !/^[A-Z][A-Za-z0-9-]*$/.test(id)) echec(`le numéro « ${id} » commence par une majuscule (ex. E12, H4)`, 'parametres-invalides');
@@ -769,10 +774,10 @@ function verifierNumeroLibre(espace, id) {
 /**
  * Élément « module:chemin » cité par une exigence (realizedBy) : forme du schéma, puis existence dans un module
  * local (entités, attributs, relations, listes, règles, rôles, écrans, événements, fonctionnalités, abonnements,
- * API, paramètres) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
+ * API, paramètres, documents) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
  */
 function verifierElementCite(espace, reference) {
-  if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
+  if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings|documents)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
     echec(`« ${reference} » doit désigner un élément par « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)`, 'reference-inconnue');
   }
   const i = reference.indexOf(':');
@@ -801,6 +806,7 @@ function verifierElementCite(espace, reference) {
     subscriptions: () => dansFonctionnalites(/^subscriptions\.json$/, (doc) => (doc?.subscriptions ?? []).some((x) => x?.id === nom)),
     api: () => dansFonctionnalites(/^feature\.json$/, (doc) => (doc?.api ?? []).some((x) => x?.id === nom)),
     settings: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/settings.json`)?.settings ?? {}, nom),
+    documents: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/documents.json`)?.documents ?? {}, nom),
   }[categorie];
   if (!existe()) echec(`« ${reference} » ne désigne aucun élément du module « ${module} »`, 'reference-inconnue');
 }
@@ -2365,18 +2371,45 @@ const OPERATIONS = {
     if (changements.text === null || (changements.text !== undefined && (typeof changements.text !== 'string' || !changements.text.trim()))) echec('le texte d\'une exigence est une phrase non vide', 'parametres-invalides');
     fusionner(e, structuredClone(changements));
   },
-  lierExigence(espace, { identifiant, element, scenario }) {
+  // Les hypothèses qui la précisaient ne la citent plus ; elles restent, avec leur décision.
+  supprimerExigence(espace, { identifiant }) {
+    exigenceDe(espace, identifiant);
+    const doc = besoin(espace);
+    doc.requirements = doc.requirements.filter((x) => x?.id !== identifiant);
+    const hypotheses = [];
+    for (const h of doc.assumptions ?? []) {
+      if (!h?.requirements?.includes(identifiant)) continue;
+      h.requirements = h.requirements.filter((x) => x !== identifiant);
+      if (!h.requirements.length) delete h.requirements;
+      hypotheses.push(h.id);
+    }
+    return hypotheses.length ? { hypotheses } : undefined;
+  },
+  deplacerExigence(espace, { identifiant, position }) {
     const e = exigenceDe(espace, identifiant);
+    const liste = besoin(espace).requirements;
+    if (!Number.isInteger(position) || position < 0 || position >= liste.length) echec(`position ${position} hors des exigences (0 à ${liste.length - 1})`, 'position-invalide');
+    liste.splice(liste.indexOf(e), 1);
+    liste.splice(position, 0, e);
+  },
+  modifierEnonce(espace, { texte }) {
+    if (texte !== null && (typeof texte !== 'string' || !texte.trim())) echec('le texte du besoin est un texte non vide, ou null pour le retirer', 'parametres-invalides');
+    if (texte === null) { delete besoin(espace).statement; return; }
+    const { $schema, statement: _s, ...reste } = besoin(espace, { creer: true });
+    espace.fichiers.set('requirements.json', { ...($schema ? { $schema } : {}), statement: texte.trim(), ...reste });
+  },
+  lierExigence(espace, { identifiant, element, scenario }) {
+    const e = exigenceOuHypotheseDe(espace, identifiant);
     const { cle, valeur } = lienDExigence({ element, scenario });
     if (cle === 'realizedBy') verifierElementCite(espace, valeur);
     else verifierScenarioCite(espace, valeur);
-    if ((e[cle] ?? []).includes(valeur)) echec(`l'exigence ${identifiant} est déjà liée à « ${valeur} »`, 'deja-lie');
+    if ((e[cle] ?? []).includes(valeur)) echec(`${identifiant} est déjà liée à « ${valeur} »`, 'deja-lie');
     (e[cle] ??= []).push(valeur);
   },
   delierExigence(espace, { identifiant, element, scenario }) {
-    const e = exigenceDe(espace, identifiant);
+    const e = exigenceOuHypotheseDe(espace, identifiant);
     const { cle, valeur } = lienDExigence({ element, scenario });
-    if (!(e[cle] ?? []).includes(valeur)) echec(`l'exigence ${identifiant} n'est pas liée à « ${valeur} »`, 'lien-inconnu');
+    if (!(e[cle] ?? []).includes(valeur)) echec(`${identifiant} n'est pas liée à « ${valeur} »`, 'lien-inconnu');
     e[cle] = e[cle].filter((x) => x !== valeur);
     if (!e[cle].length) delete e[cle];
   },
@@ -2386,6 +2419,31 @@ const OPERATIONS = {
     if (!['analyst', 'assistant'].includes(origine)) echec('l\'origine d\'une hypothèse vaut analyst (l\'analyste) ou assistant', 'parametres-invalides');
     // Toujours « à confirmer » : confirmer ou rejeter reste une décision à part (confirmerHypothese, rejeterHypothese).
     (besoin(espace, { creer: true }).assumptions ??= []).push({ id: identifiant, text: texte, origin: origine, status: 'toConfirm' });
+  },
+  // Une décision porte sur un texte : celui d'une hypothèse tranchée ne change plus, et elle ne s'efface pas.
+  modifierHypothese(espace, { identifiant, changements }) {
+    const [, h] = hypotheseDe(espace, identifiant);
+    verifierChangements(changements, ['text', 'requirements'], 'd\'une hypothèse', {
+      id: 'le numéro d\'une hypothèse ne change pas',
+      status: 'une hypothèse se confirme ou se rejette par confirmerHypothese et rejeterHypothese',
+      realizedBy: 'un élément se lie et se délie par lierExigence et delierExigence',
+      verifiedBy: 'un scénario se lie et se délie par lierExigence et delierExigence',
+    });
+    if (changements.text !== undefined) {
+      if (h.status !== 'toConfirm') echec(`l'hypothèse ${identifiant} est tranchée : son texte ne change plus (ajoutez-en une autre)`, 'hypothese-tranchee');
+      if (typeof changements.text !== 'string' || !changements.text.trim()) echec('le texte d\'une hypothèse est une phrase non vide', 'parametres-invalides');
+    }
+    if (changements.requirements) {
+      if (!Array.isArray(changements.requirements) || new Set(changements.requirements).size !== changements.requirements.length) echec('les exigences d\'une hypothèse sont une liste de numéros, sans doublon', 'parametres-invalides');
+      for (const id of changements.requirements) exigenceDe(espace, id);
+    }
+    fusionner(h, structuredClone({ ...changements, ...(changements.requirements && !changements.requirements.length ? { requirements: null } : {}) }));
+  },
+  supprimerHypothese(espace, { identifiant }) {
+    const [liste, h] = hypotheseDe(espace, identifiant);
+    if (h.status !== 'toConfirm') echec(`l'hypothèse ${identifiant} est tranchée : elle reste, pour mémoire de la décision`, 'hypothese-tranchee');
+    liste.splice(liste.indexOf(h), 1);
+    if (!liste.length) delete espace.fichiers.get('requirements.json').assumptions;
   },
 
   // ---- Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11)

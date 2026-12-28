@@ -11,7 +11,7 @@ import { Case, ChampChoix } from '../../atelier/champs';
 import { dessinDesObjets, type Dossier as Donnees } from '../../metier/dossier';
 
 const PARTIES = [
-  ['objets', 'Ce que l\'application gère'], ['cycles', 'Circuits et cycles de vie'], ['droits', 'Qui fait quoi'],
+  ['besoin', 'Ce qui a été demandé'],   ['objets', 'Ce que l\'application gère'], ['cycles', 'Circuits et cycles de vie'], ['droits', 'Qui fait quoi'],
   ['regles', 'Règles et contrôles'], ['decisions', 'Ce qui reste à décider'],
 ] as const;
 type Partie = (typeof PARTIES)[number][0];
@@ -60,6 +60,7 @@ function Papier({ d, vue, sousTitre }: { d: Donnees; vue: (p: Partie) => boolean
     <article className="papier" aria-label={`Dossier de validation, ${d.application.label}`}>
       <header><p>Dossier de validation</p><h2>{d.application.label}</h2><p>{sousTitre}</p></header>
       <p className="papier-chapeau">{d.application.description ? `${d.application.description.replace(/([^.!?])$/, '$1.')} ` : ''}{d.chapeau}</p>
+      {partie('besoin', d.besoin.enonce || d.besoin.exigences.length, <>{d.besoin.enonce && <p>{d.besoin.enonce}</p>}<ul className="papier-besoin">{d.besoin.exigences.map((e) => <li key={e.id}><strong>{e.id}</strong> {e.texte}</li>)}</ul></>, 'Le besoin n\'est pas encore écrit.')}
       {partie('objets', d.modules.length, d.modules.map((m) => <Objets key={m.module} m={m} titre={plusieurs} />), 'Aucun objet n\'est encore décrit.')}
       {partie('cycles', d.cycles.length, d.cycles.map((c, i) => (
         <div key={i} className="papier-bloc">

@@ -42,6 +42,7 @@ const LISTE_FERMEE = [
 const preparer = (espace, operations) => appliquerOperations(espace, operations).espace;
 
 /** Propose sur l'espace : aucune anomalie nouvelle ; rend les résumés. */
+const besoinDe = (espace) => espace.fichiers.get('requirements.json');
 async function valide(espace, operations) {
   const p = await proposer(espace, operations);
   assert.deepEqual(p.introduites, [], formaterAnomalies(p.introduites));
@@ -437,6 +438,51 @@ describe('besoin : exigences et hypothèses', () => {
     refus(conges, { op: 'modifierExigence', identifiant: 'E1', changements: { text: null } }, 'parametres-invalides');
     refus(conges, { op: 'modifierExigence', identifiant: 'E404', changements: { note: 'x' } }, 'exigence-inconnue');
     refus(salles, { op: 'modifierExigence', identifiant: 'E1', changements: { note: 'x' } }, 'exigence-inconnue', /requirements\.json absent/);
+  });
+
+  test('supprimerExigence retire aussi son numéro des hypothèses, qui restent', async () => {
+    const h = besoinDe(conges).assumptions.find((x) => x.requirements?.length);
+    const id = h.requirements[0];
+    const { espace } = await valide(conges, [{ op: 'supprimerExigence', identifiant: id }]);
+    assert.ok(!besoinDe(espace).requirements.some((x) => x.id === id));
+    assert.ok(!(besoinDe(espace).assumptions.find((x) => x.id === h.id).requirements ?? []).includes(id));
+    refus(conges, { op: 'supprimerExigence', identifiant: 'E404' }, 'exigence-inconnue');
+  });
+
+  test('deplacerExigence change la place, jamais le numéro', async () => {
+    const { espace } = await valide(conges, [{ op: 'deplacerExigence', identifiant: 'E3', position: 0 }]);
+    assert.deepEqual(besoinDe(espace).requirements.slice(0, 3).map((x) => x.id), ['E3', 'E1', 'E2']);
+    refus(conges, { op: 'deplacerExigence', identifiant: 'E3', position: 99 }, 'position-invalide');
+  });
+
+  test('modifierEnonce écrit, remplace ou retire le texte du besoin, en tête du fichier', async () => {
+    const { espace } = appliquerOperations(salles, [{ op: 'modifierEnonce', texte: ' Réserver une salle. ' }]);
+    assert.equal(besoinDe(espace).statement, 'Réserver une salle.');
+    const sans = (await valide(conges, [{ op: 'modifierEnonce', texte: null }])).espace;
+    assert.equal(besoinDe(sans).statement, undefined);
+    refus(conges, { op: 'modifierEnonce', texte: '  ' }, 'parametres-invalides');
+  });
+
+  test('modifierHypothese et supprimerHypothese : une hypothèse tranchée garde son texte et reste', async () => {
+    const { espace: base } = appliquerOperations(conges, [{ op: 'ajouterHypothese', identifiant: 'H90', texte: 'Un stagiaire ne pose pas de congé.', origine: 'analyst' }]);
+    const { espace } = await valide(base, [{ op: 'modifierHypothese', identifiant: 'H90', changements: { text: 'Un stagiaire pose des congés.', requirements: ['E1'] } }]);
+    assert.deepEqual(besoinDe(espace).assumptions.find((x) => x.id === 'H90').requirements, ['E1']);
+    const vide = appliquerOperations(espace, [{ op: 'modifierHypothese', identifiant: 'H90', changements: { requirements: [] } }]).espace;
+    assert.ok(!('requirements' in besoinDe(vide).assumptions.find((x) => x.id === 'H90')));
+    refus(base, { op: 'modifierHypothese', identifiant: 'H90', changements: { requirements: ['E404'] } }, 'exigence-inconnue');
+    refus(base, { op: 'modifierHypothese', identifiant: 'H90', changements: { status: 'confirmed' } }, 'propriete-reservee');
+    const { espace: tranchee } = appliquerOperations(base, [{ op: 'rejeterHypothese', identifiant: 'H90' }]);
+    refus(tranchee, { op: 'modifierHypothese', identifiant: 'H90', changements: { text: 'x' } }, 'hypothese-tranchee');
+    refus(tranchee, { op: 'supprimerHypothese', identifiant: 'H90' }, 'hypothese-tranchee');
+    appliquerOperations(tranchee, [{ op: 'modifierHypothese', identifiant: 'H90', changements: { requirements: ['E2'] } }]);
+    assert.ok(!besoinDe(appliquerOperations(base, [{ op: 'supprimerHypothese', identifiant: 'H90' }]).espace).assumptions.some((x) => x.id === 'H90'));
+  });
+
+  test('une hypothèse se relie et se délie comme une exigence', async () => {
+    const h = besoinDe(conges).assumptions.find((x) => x.realizedBy?.length);
+    const element = h.realizedBy[0];
+    const { espace } = await valide(conges, [{ op: 'delierExigence', identifiant: h.id, element }]);
+    await valide(espace, [{ op: 'lierExigence', identifiant: h.id, element }]);
   });
 
   test('lierExigence et delierExigence : élément ou scénario, existants, sans doublon', async () => {

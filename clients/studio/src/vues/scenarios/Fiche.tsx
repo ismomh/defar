@@ -154,7 +154,7 @@ export function FicheScenario({ element }: { element: Element }) {
           {d.depart.length > 0 && <Partie id="depart" titre="Situation de départ"><ul className="lignes">{d.depart.map((t: string) => <li key={t}>{t}</li>)}</ul><p className="aide">En plus du jeu d'essai. Elle se lit ici, sans se modifier.</p></Partie>}
           <QuiJoue d={d} />
           <Partie id="verifie" titre="Ce qu'il vérifie" compte={verifie} estVide={!verifie && !d.couvre.length} vide="Aucune exigence du besoin." outils={<a href="#/besoin">Besoin</a>}>
-            <ul className="lignes">{d.exigences.map((x: any) => <li key={x.id}><a href="#/besoin">{x.id}</a> {x.texte}</li>)}{d.hypotheses.map((x: any) => <li key={x.id}><a href="#/besoin">{x.id}</a> {x.texte} <small>hypothèse</small></li>)}</ul>
+            <ul className="lignes">{d.exigences.map((x: any) => <li key={x.id}><a href={`#/besoin?exigence=${x.id}`}>{x.id}</a> {x.texte}</li>)}{d.hypotheses.map((x: any) => <li key={x.id}><a href={`#/besoin?hypothese=${x.id}`}>{x.id}</a> {x.texte} <small>hypothèse</small></li>)}</ul>
             {d.couvre.length > 0 && <p className="aide">Couvre : {d.couvre.map((x: any, i: number) => <span key={x.cle}>{i > 0 && ', '}{x.sorte && adresseDe(x) ? <LienElement element={x}>{x.label}</LienElement> : x.label}</span>)}</p>}
           </Partie>
           <Partie id="reglages" titre="Réglages"><Ligne label="Nom technique"><p><code>{id}</code></p></Ligne></Partie>

@@ -143,9 +143,9 @@ export function morceauxDeReponse(texte: string): { sorte: 'texte' | 'gras' | 'c
 }
 
 /** Demande prête à coller dans son agent (Claude, ChatGPT…) : le projet, l'élément et son adresse, et où finira la réponse. */
-export const demandePourAgent = ({ projet, id, libelle, adresse }: { projet: string; id: string; libelle: string; adresse: string }): string => `Dans le studio defar, projet « ${projet} » (${id}), je veux changer : ${libelle}.
+export const demandePourAgent = ({ projet, id, libelle, adresse, demande = '' }: { projet: string; id: string; libelle: string; adresse: string; demande?: string }): string => `Dans le studio defar, projet « ${projet} » (${id}), je veux changer : ${libelle}.
 Adresse de l'élément : ${adresse}
 
-Ce que je veux : 
+Ce que je veux : ${demande}
 
 Lis d'abord cet élément et ce qui en dépend, pose-moi tes questions s'il t'en manque, puis prépare une proposition avec l'outil « proposer ». Je la relirai et je déciderai dans le studio.`;

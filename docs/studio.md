@@ -490,6 +490,23 @@ Trois pages de plus sous « Écrans », sans opération, droit ni notion de mod�
 - **Limites** : un onglet ou une étape se déplace dans le plan ; au doigt, on ajoute d'un appui et l'on déplace par la poignée ; un dossier au-delà des quarante premiers d'une personne n'est pas proposé.
 - **Tests** : `tests/agencement-ecran.test.js` (chaque place, sur tous les écrans d'exemple, jouée par les vraies opérations), `tests/studio-galerie-ecrans.test.js`, `clients/studio/src/tests/{comparer,toile}.test.ts`, `clients/studio/e2e/atelier.spec.ts`. Le parcours « un champ obligatoire, montré sur la fiche » passe de 11 clics au plus à 8.
 
+### Besoin, de la phrase à la preuve (28 décembre 2026)
+
+Analyse demandée par Ismaël (DA-43) : la page disait si une exigence était couverte, sans aider à l'écrire, à la relier ni à la corriger. Fait sans changer le format de `requirements.json`, puis complété par « Texte » et « Matrice » de la maquette [UX-BE](design/maquettes/UX-BE/README.md), validée le même jour. Thèmes, priorités et exemples, qui étendraient ce format, ne sont pas retenus.
+
+- **Écrire** : le texte du besoin se lit replié et se modifie ; « Découper un texte en exigences » part d'un texte collé ou d'un document Word (`clients/studio/src/metier/decoupe.ts`, pur, sans l'assistant ; `src/studio/lire-texte.js`, rien n'est gardé), une exigence par phrase, une hypothèse par question, tout se relit avant l'ajout, qui s'annule d'un coup. 40 phrases à la fois au plus.
+- **Lire** : quatre présentations, « Texte », « Liste », « Matrice » et « Schéma ». « Texte » (`clients/studio/src/vues/besoin/Lire.tsx`), proposée d'abord sur un grand écran quand le texte existe, met la demande en face de ses exigences : chaque phrase est soulignée selon leur état, celle que rien ne reprend se voit et devient une exigence d'un geste, comme des mots sélectionnés ; l'exigence choisie se règle à droite. Le lien entre une phrase et une exigence se calcule sur les mots à chaque lecture (`clients/studio/src/metier/texteBesoin.ts`, mots de `src/studio/mots.js`) : il n'est ni enregistré ni une anomalie. « Matrice » compte, pour chaque exigence, les scénarios de chaque fonctionnalité.
+- **Ranger** : supprimer et déplacer une exigence ; chercher, filtrer (non couverte, en échec, rien ne la réalise), ranger par ce qui manque, par le besoin ou par module. « Couverte » sans rien qui la réalise se signale.
+- **Relier** : le studio suggère ce que la phrase nomme et les scénarios qui l'éprouvent déjà (`src/studio/suggestions-besoin.js`, pur), avec la raison ; rien ne se relie tout seul. La recherche propose aussi les champs, les documents et les réactions.
+- **Vérifier** : « Écrire un scénario » depuis une exigence l'écrit et le relie d'un seul geste (`&exigence=E5`).
+- **Hypothèses** : texte et exigences modifiables, ce qui l'applique visible ; rejetée mais encore appliquée, elle reste sous les yeux jusqu'à ce que ses liens soient retirés.
+- **« Ce que le besoin ne dit pas »** : fonctionnalités, objets et scénarios qu'aucune exigence ne cite, à rattacher ou à questionner.
+- **Aides de l'IA** : réaliser, vérifier, corriger après un rejet, relire tout le besoin. La demande est rédigée, la personne la relit et l'envoie, à l'assistant ou à son agent.
+- **Se retrouver** : `#/besoin?exigence=E5` et `?hypothese=H3`, la recherche générale trouve les exigences, « Utilisé par » et les scénarios y mènent ; le dossier à imprimer s'ouvre sur « Ce qui a été demandé ».
+- **Routes** : `GET /api/besoin/suggestions?pour=` et `/api/besoin/ecarts`, lues à la demande ; `POST /api/besoin/lire`.
+- **Limites** : un PDF se colle ; les suggestions rapprochent des mots, pas des idées (sur `conges`, elles retrouvent 32 des 55 liens écrits à la main ; sur `guichet-epreuve`, 18 sur 61).
+- **Tests** : `tests/suggestions-besoin.test.js`, `tests/edition-liste-fermee.test.js`, `clients/studio/src/tests/{decoupe,texteBesoin}.test.ts`, `clients/studio/e2e/{besoin-outils,besoin-lire}.spec.ts`.
+
 ## Comment le studio s'est construit
 
 Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.
