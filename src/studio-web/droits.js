@@ -45,6 +45,14 @@ export const ROUTES = [
   ['POST', /^\/api\/fonctionnalites\/preparer$/, 'lire'],
   // Un tableau ou un formulaire lu en mémoire, puis l'objet qu'il donnerait : rien d'écrit.
   ['POST', /^\/api\/objets\/(lire|preparer)$/, 'lire'],
+  // « Générer… » : préparé en mémoire, puis écrit comme une saisie.
+  ['POST', /^\/api\/objets\/generer\/preparer$/, 'lire'],
+  ['POST', /^\/api\/objets\/generer$/, 'modifier'],
+  // Modèles de cycle de vie ; ceux de l'organisation ne sont changés que par un administrateur du studio, quel que soit
+  // son droit sur le projet : la passerelle les écrit elle-même (acte à part, qu'aucun droit de membre ne donne).
+  ['GET', /^\/api\/modeles-de-cycle$/, 'lire', { adapter: 'modeles' }],
+  ['GET', /^\/api\/modeles-de-cycle\/extrait$/, 'lire'],
+  ['POST', /^\/api\/modeles-de-cycle\/organisation$/, 'organisation'],
   ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
   ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],

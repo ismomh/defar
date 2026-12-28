@@ -273,10 +273,17 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
     const auMenu = menu && forme !== 'form';
     const principal = auMenu && !entrees.length;
     const libelle = principal ? String(menu.libelle ?? '').trim() || titre : titre;
-    const r = composerEcran(courant, {
-      module, fonctionnalite: lieu, entite, forme, titre, nom: null, choix, roles: [],
-      menu: auMenu ? { libelle, ...(principal && menu.icone ? { icone: menu.icone } : {}), groupe: menu.groupe ?? null } : null,
-    });
+    let r;
+    try {
+      r = composerEcran(courant, {
+        module, fonctionnalite: lieu, entite, forme, titre, nom: null, choix, roles: [],
+        menu: auMenu ? { libelle, ...(principal && menu.icone ? { icone: menu.icone } : {}), groupe: menu.groupe ?? null } : null,
+      });
+    } catch (e) {
+      // Dire lequel des écrans est en cause.
+      if (e instanceof ErreurEdition && ['titre', 'forme'].includes(e.champ)) e.champ = `${e.champ}:${forme}`;
+      throw e;
+    }
     faire(...r.operations);
     if (forme === 'form') fiche = r.ecran;
     crees.push({ forme, id: r.ecran, titre, fonctionnalite: lieu });
