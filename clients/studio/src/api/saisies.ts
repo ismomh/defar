@@ -164,6 +164,28 @@ export function saisir(element: Element, aFaire: AFaire, { libelle = '', valeur 
   });
 }
 
+/**
+ * « Générer… » : la page envoie ses choix, le serveur compose les opérations et les écrit en une saisie. `empreinte` : la
+ * fiche de l'objet sur laquelle ces choix ont été préparés.
+ */
+export function generer(element: Element, demande: unknown, empreinte: string): Promise<Reponse> {
+  return enFile(async () => {
+    statut.poser({ etat: 'encours', texte: 'Enregistrement…' });
+    try {
+      const r: Reponse = await ecrire('/api/objets/generer', { demande, empreinteElement: empreinte });
+      statut.poser(r.sansEffet ? { etat: 'info', texte: 'Rien ne change : rien n\'a été enregistré.' } : direLeResultat(r, element));
+      if (!r.sansEffet) void ranger(r, element);
+      return r;
+    } catch (e) {
+      const api = e instanceof ErreurApi ? e : null;
+      const texte = majuscule((e as Error).message);
+      statut.poser({ etat: 'refus', texte: `Non enregistré : ${texte}` });
+      if (api?.code === 'main-prise') await lireContexte().catch(() => {}); else if (api?.status === 409) void perimer();
+      throw new Refus(texte, api?.donnees.champ ?? null, api?.code ?? null);
+    }
+  });
+}
+
 /** Joue une saisie à blanc : ce qu'elle toucherait, sans rien écrire. */
 export function saisirABlanc(element: Element, operation: Operation, cible?: Element, suite?: Operation[] | null): Promise<Reponse> {
   return enFile(async () => {

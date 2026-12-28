@@ -14,6 +14,7 @@ import { valeursDuTexte } from '../../metier/noms';
 import { NOMBRES, optionsDeType, PhraseDuSens, sensDe } from '../../metier/objets';
 import { elementObjet, fenetre } from './commun';
 import { actionsDeLObjet, Attributs, modifierObjet, Relations, typeLisible } from './Fiche';
+import { Invitation } from './Invitation';
 import { CreerListe } from './Formulaires';
 
 // ---- Attribut et relation -----------------------------------------------------------------------------------------
@@ -134,6 +135,7 @@ export function PanneauObjet({ element }: { element: Element }) {
     <SelonFiche requete={requete}>{(f) => (
       <Panneau sorte={`Objet · ${module(f.module)}`} titre={f.label!} element={element} actions={f.catalogue ? undefined : actionsDeLObjet(f, assistant(element, f.label!), adresseDePage(route.lire()))}>
         {!f.catalogue && <div><Propriete label="Nom" valeur={f.label} requis op={modifierObjet(f)((singular) => ({ label: { singular } }))} /><Propriete label="Description" type="zone" valeur={f.definition?.description} invite="Dire ce que cet objet représente" op={modifierObjet(f)((description) => ({ description }))} /></div>}
+        <Invitation f={f} />
         <Attributs f={f} compact />
         <Relations f={f} />
       </Panneau>

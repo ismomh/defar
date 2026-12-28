@@ -24,6 +24,7 @@ export function useActionsDuCycle() {
     ...(fermee ? [] : [
       { libelle: 'Ajouter une transition', icone: 'cycles' as const, faire: () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f) }) },
       { libelle: 'Créer un circuit d\'approbation', icone: 'coche' as const, faire: () => fenetre.poser({ sorte: 'circuit', cycle: elementCycle(f) }) },
+      { libelle: 'Garder ce cycle comme modèle…', icone: 'copier' as const, faire: () => fenetre.poser({ sorte: 'garder', cycle: elementCycle(f) }) },
       { libelle: 'Nouveau cycle de vie…', icone: 'cycles' as const, faire: () => fenetre.poser({ sorte: 'cycle', module: f.module! }) },
     ]),
     ...assistant(elementCycle(f), f.label!),
