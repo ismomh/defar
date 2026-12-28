@@ -34,6 +34,7 @@ const TRACES = {
   jouer: 'M7 4.5v15l12-7.5z',
   annuler: 'M9 7L4.5 11.5 9 16M4.5 11.5H15a4.5 4.5 0 0 1 0 9h-3',
   schema: 'M3 5h7v5H3zM14 14h7v5h-7zM6.5 10v6.5H14',
+  tableau: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14',
   liste: 'M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4 6.5h.01M4 12h.01M4 17.5h.01',
   menu: 'M4 7h16M4 12h16M4 17h16',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01',

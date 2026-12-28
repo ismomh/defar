@@ -5,6 +5,8 @@ test.use({ projet: 'conges', aPart: 'besoin-outils' });
 test.describe.configure({ mode: 'serial' });
 
 const besoin = (studio: any) => studio.api('/api/besoin');
+/** La liste, quelle que soit la présentation d'accueil. */
+const enListe = async (page: any, studio: any) => { await studio.ouvrir(page, '#/besoin'); await page.getByRole('radio', { name: 'Liste' }).click(); };
 const exigence = (page: any, id: string) => page.getByRole('listitem', { name: `Exigence ${id}`, exact: true });
 const surExigence = async (page: any, id: string, geste: string | RegExp) => { await page.getByRole('button', { name: new RegExp(`^Actions sur « Exigence ${id} »`) }).click(); await page.getByRole('menuitem', { name: geste }).click(); };
 const surHypothese = async (page: any, id: string, geste: string | RegExp) => { await page.getByRole('button', { name: new RegExp(`^Actions sur « Hypothèse ${id} »`) }).click(); await page.getByRole('menuitem', { name: geste }).click(); };
@@ -12,7 +14,7 @@ const reglage = async (page: any, label: string, option: string | RegExp) => { a
 const capturer = async (page: any, nom: string) => { const d = process.env.DEFAR_CAPTURES; if (d) { mkdirSync(d, { recursive: true }); await page.screenshot({ path: `${d}/${nom}.png` }); } };
 
 test('chercher, filtrer et ranger un long besoin', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   const lignes = page.locator('[data-exigence]');
   const n = (await besoin(studio)).exigences.length;
   await expect(lignes).toHaveCount(n);
@@ -29,7 +31,7 @@ test('chercher, filtrer et ranger un long besoin', async ({ page, studio }) => {
 });
 
 test('ranger, puis supprimer une exigence en sachant ce qui la cite', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   await reglage(page, 'Ordre', 'Ordre du besoin');
   const ordre = async () => (await besoin(studio)).exigences.map((e: any) => e.id).slice(0, 3);
   await surExigence(page, 'E2', 'Monter');
@@ -45,7 +47,7 @@ test('ranger, puis supprimer une exigence en sachant ce qui la cite', async ({ p
 });
 
 test('une exigence sans lien : le studio suggère, l\'analyste retient, puis écrit son scénario', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   await page.getByRole('button', { name: 'Ajouter une exigence' }).first().click();
   const f = page.getByRole('dialog');
   await f.getByRole('textbox', { name: /^Exigence/ }).fill('Le demandeur annule sa demande de congé');
@@ -81,7 +83,7 @@ test('une exigence sans lien : le studio suggère, l\'analyste retient, puis éc
 });
 
 test('découper un texte : relire, corriger, ajouter d\'un coup', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   const avant = (await besoin(studio)).compteurs;
   await page.getByRole('button', { name: /^Actions/ }).first().click();
   await page.getByRole('menuitem', { name: 'Découper un texte en exigences…' }).click();
@@ -102,7 +104,7 @@ test('découper un texte : relire, corriger, ajouter d\'un coup', async ({ page,
 });
 
 test('modifier une hypothèse, la rejeter, puis retirer ce qui l\'appliquait', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   const b = await besoin(studio);
   const h = b.hypotheses.find((x: any) => x.elements.length && !x.confirmee && !x.rejetee);
   const lire = async () => (await besoin(studio)).hypotheses.find((x: any) => x.id === h.id);
@@ -119,7 +121,7 @@ test('modifier une hypothèse, la rejeter, puis retirer ce qui l\'appliquait', a
 });
 
 test('ce dont le besoin ne parle pas se rattache ; un lien mène droit à l\'exigence', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   const z = page.getByRole('region', { name: /^Ce que le besoin ne dit pas/ });
   await z.getByRole('button', { name: /^Rattacher…/ }).first().click();
   const f = page.getByRole('dialog');
@@ -131,11 +133,13 @@ test('ce dont le besoin ne parle pas se rattache ; un lien mène droit à l\'exi
   await studio.ouvrir(page, '#/besoin?exigence=E9');
   await expect(exigence(page, 'E9')).toBeInViewport();
   await expect(exigence(page, 'E9').locator('details')).toHaveAttribute('open', '');
+  await page.getByRole('radio', { name: 'Texte' }).click();
+  await expect(page.getByRole('region', { name: 'Exigence E9', exact: true })).toBeInViewport();
 });
 
 test('sur téléphone, rien ne déborde', async ({ page, studio }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   await expect(exigence(page, 'E2')).toBeVisible();
   await verifier(page, 'besoin sur téléphone');
   await capturer(page, 'besoin-telephone');

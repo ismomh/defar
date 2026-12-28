@@ -496,13 +496,13 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves attendues :** `tests/edition-liste-fermee.test.js`, `clients/studio/e2e/gestes.spec.ts`.
 
 ### DA-43 — Le besoin s'écrit, se range et se corrige en entier dans le studio
-- **Statut :** réalisée le 28 déc. 2026, à la demande d'Ismaël (« analyse détaillée, allons le plus loin possible ») ; à revoir par lui avec la demande de fusion. La nouvelle page ([UX-BE](../design/maquettes/UX-BE/README.md)) attend sa validation. (DA-42 : l'atelier des écrans.)
+- **Statut :** réalisée le 28 déc. 2026, à la demande d'Ismaël (« analyse détaillée, allons le plus loin possible ») ; à revoir par lui avec la demande de fusion. La maquette [UX-BE](../design/maquettes/UX-BE/README.md) est validée par lui le même jour pour le texte en face des exigences et la matrice, réalisés ; l'option (c) n'est pas retenue. (DA-42 : l'atelier des écrans.)
 - **Contexte :** une exigence ne se supprimait ni ne se déplaçait, le texte du besoin et celui d'une hypothèse ne se corrigeaient pas, et l'anomalie d'une hypothèse rejetée mais encore appliquée ne pouvait pas se lever dans le studio.
 - **Options :** (a) la page seule ; (b) la page et les opérations qui manquent ; (c) changer aussi le format du besoin (thèmes, priorités, exemples).
 - **Recommandation et raison :** (b) maintenant ; (c) se décide sur maquette, car le format du besoin est lu par le bon de livraison et par les projets existants.
 - **Conséquences :** cinq opérations typées de plus (`supprimerExigence`, `deplacerExigence`, `modifierEnonce`, `modifierHypothese`, `supprimerHypothese`), offertes aussi à l'assistant ; `lierExigence` et `delierExigence` portent aussi sur une hypothèse. Une hypothèse tranchée garde son texte et ne s'efface pas. Ni le schéma, ni les droits, ni les applications ne changent. Un document Word déposé est lu en mémoire, jamais gardé.
 - **Principes :** aucun n'est modifié.
-- **Preuves attendues :** `tests/edition-liste-fermee.test.js`, `tests/suggestions-besoin.test.js`, `clients/studio/e2e/besoin-outils.spec.ts`.
+- **Preuves attendues :** `tests/edition-liste-fermee.test.js`, `tests/suggestions-besoin.test.js`, `clients/studio/e2e/{besoin-outils,besoin-lire}.spec.ts`.
 
 ## 5. Modèle de fiche pour une décision future
 

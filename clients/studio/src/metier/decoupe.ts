@@ -7,25 +7,24 @@ export interface Morceau { texte: string; sorte: 'exigence' | 'hypothese'; /** T
 /** Une saisie porte au plus ce nombre de phrases (SUITE_MAX de src/assistant/outils.js). */
 export const MORCEAUX_MAX = 40;
 
-const PUCE = /^\s*(?:[-–—*•·▪◦●○■]+|\(?\d{1,2}(?:\.\d{1,2})*[.)]|\(?[a-z][.)])\s+/i;
+export const PUCE = /^\s*(?:[-–—*•·▪◦●○■]+|\(?\d{1,2}(?:\.\d{1,2})*[.)]|\(?[a-z][.)])\s+/i;
 const ABREVIATIONS = /(?:^|[\s('’])(?:M|MM|Mme|Mlle|Dr|art|cf|ex|p|no|n°|etc|env|max|min|réf|tél|vs|St)\.$/i;
 const SUPPOSE = /^(?:à confirmer|à vérifier|à préciser|à valider|hypothèse|on suppose|nous supposons|je suppose|peut-être)\b\s*(?:que\s+)?[:,]?\s*/i;
 
-/** Les phrases d'une ligne : une fin de phrase suivie d'une majuscule, jamais après une abréviation ni entre deux chiffres. */
-function phrasesDe(ligne: string): string[] {
-  const l: string[] = [];
+/** Où finit chaque phrase d'une ligne : une ponctuation suivie d'une majuscule, jamais après une abréviation ni entre deux chiffres. Un point-virgule sépare aussi, sauf entre parenthèses. */
+export function finsDePhrase(ligne: string): number[] {
+  const l: number[] = [];
   let debut = 0;
   for (const m of ligne.matchAll(/([.!?…;]+)(\s+)(?=["«(]?\s*[\p{L}\d])/gu)) {
     const fin = m.index! + m[1]!.length;
     const avant = ligne.slice(debut, fin);
-    const suite = ligne.slice(fin).trimStart().replace(/^["«(]\s*/, '');
-    if (m[1] !== ';' && (ABREVIATIONS.test(avant) || !/^[\p{Lu}\d]/u.test(suite))) continue;
-    l.push(avant);
+    if (m[1] === ';' ? avant.split('(').length > avant.split(')').length : ABREVIATIONS.test(avant) || !/^[\p{Lu}\d]/u.test(ligne.slice(fin).trimStart().replace(/^["«(]\s*/, ''))) continue;
+    l.push(fin);
     debut = fin;
   }
-  l.push(ligne.slice(debut));
-  return l.map((x) => x.trim()).filter(Boolean);
+  return [...l, ligne.length];
 }
+const phrasesDe = (ligne: string) => { const fins = finsDePhrase(ligne); return fins.map((f, i) => ligne.slice(fins[i - 1] ?? 0, f).trim()).filter(Boolean); };
 
 /** Une ligne coupée par la largeur d'un courriel ou d'un PDF se recolle à la précédente. */
 function lignesDe(texte: string): { texte: string; puce: boolean; titre: boolean }[] {
@@ -44,8 +43,9 @@ function lignesDe(texte: string): { texte: string; puce: boolean; titre: boolean
   return l;
 }
 
-const estTitre = (l: { texte: string; puce: boolean; titre: boolean }) => l.titre || /:$/.test(l.texte) || (!l.puce && !/[.!?…;,]$/.test(l.texte) && l.texte.split(/\s+/).length <= 5 && !/\b(?:peut|peuvent|doit|doivent|est|sont|faut|veut|souhaite)\b/i.test(l.texte));
-const nette = (t: string) => { const x = t.replace(/\s+/g, ' ').replace(/\s*[;,]$/, '').trim(); return `${x.charAt(0).toUpperCase()}${x.slice(1)}`.replace(/([^.!?…»")])$/, '$1.'); };
+export const estTitre = (l: { texte: string; puce: boolean; titre: boolean }) => l.titre || /:$/.test(l.texte) || (!l.puce && !/[.!?…;,]$/.test(l.texte) && l.texte.split(/\s+/).length <= 5 && !/\b(?:peut|peuvent|doit|doivent|est|sont|faut|veut|souhaite)\b/i.test(l.texte));
+/** Majuscule au début, point à la fin. */
+export const nette = (t: string) => { const x = t.replace(/\s+/g, ' ').replace(/\s*[;,]$/, '').trim(); return `${x.charAt(0).toUpperCase()}${x.slice(1)}`.replace(/([^.!?…»")])$/, '$1.'); };
 const cle = (t: string) => sansAccents(t).replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Les phrases du texte, dans son ordre. `connues` : ce que le besoin dit déjà. */

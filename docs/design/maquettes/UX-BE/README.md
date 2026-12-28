@@ -1,6 +1,6 @@
 # UX-BE : la page « Besoin »
 
-Maquette du 28 décembre 2026, demandée par Ismaël (« au niveau besoin, […] une analyse détaillée et allons le plus loin possible »). **À valider par Ismaël avant tout code** : <https://claude.ai/artifact/NRGpTDJyjPoT1iqsGRcXhv>. `maquette-UX-BE.html` répond aux gestes ; la réglette du haut montre trois situations. Texte, exigences, scénarios et hypothèses viennent de `examples/conges` ; une phrase, trois verdicts, les thèmes, les priorités et les exemples sont inventés pour montrer les cas utiles.
+Maquette du 28 décembre 2026, demandée par Ismaël (« au niveau besoin, […] une analyse détaillée et allons le plus loin possible »). **Validée par Ismaël le 28 décembre 2026, sans les thèmes, priorités et exemples ; réalisée le même jour** (`docs/studio.md`, « Besoin, de la phrase à la preuve ») : <https://claude.ai/artifact/NRGpTDJyjPoT1iqsGRcXhv>. `maquette-UX-BE.html` répond aux gestes ; la réglette du haut montre trois situations. Texte, exigences, scénarios et hypothèses viennent de `examples/conges` ; une phrase, trois verdicts, les thèmes, les priorités et les exemples sont inventés pour montrer les cas utiles.
 
 ## Déjà fait sans changer la page
 
@@ -14,7 +14,7 @@ Texte modifiable, découpage d'un texte collé ou d'un document Word, suggestion
 | Matrice | Chaque exigence face aux fonctionnalités, avec le nombre de scénarios de chaque case | rien |
 | Thèmes, priorités, exemples (option) | Trois renseignements facultatifs par exigence, repris par le bon de livraison et le dossier à imprimer | **`requirements.json` à étendre** |
 
-Les deux premières ne changent ni le format, ni les opérations, ni les droits. La troisième demande une décision au registre, un schéma étendu, une opération et une ligne au bon de livraison.
+Les deux premières ne changent ni le format, ni les opérations, ni les droits. La troisième, **non retenue**, demanderait une décision au registre, un schéma étendu, une opération et une ligne au bon de livraison.
 
 ## À retenir pour le code
 

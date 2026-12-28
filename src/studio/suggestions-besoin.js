@@ -2,24 +2,14 @@
 // et ce que le modèle contient sans qu'aucune exigence en parle. Calcul pur, sans l'assistant : des mots rapprochés et
 // les éléments que les scénarios disent couvrir. Chaque suggestion dit sa raison, et rien n'est relié tout seul.
 import { libelleElement } from './besoin.js';
-import { candidats, elementsDuModele, normaliser } from './index-modele.js';
+import { candidats, elementsDuModele } from './index-modele.js';
+import { memeMot, motsDe } from './mots.js';
 
 export const CATEGORIES = { entite: 'entities', enumeration: 'enums', regle: 'rules', role: 'roles', ecran: 'screens', fonctionnalite: 'features', parametre: 'settings', document: 'documents', reaction: 'subscriptions', evenement: 'events' };
 const VUES_AU_PLUS = 5;
 /** À raisons égales, ce qui parle le plus à l'analyste d'abord. */
 const POIDS = { entite: 5, ecran: 4, fonctionnalite: 4, document: 4, enumeration: 3, regle: 3, parametre: 3, role: 2, membre: 2, reaction: 1, evenement: 1 };
 
-const VIDES = new Set('un une des les la le aux par pour sur dans avec sans que qui dont est sont etre peut peuvent doit doivent son ses leur leurs cette ces tout tous toute toutes plus moins puis ensuite chaque entre meme ainsi donc mais non pas ont ete vers chez lui elle ils elles nous vous application'.split(' '));
-/** Mots qui comptent, sans accents ni pluriel. */
-export const motsDe = (t) => [...new Set(normaliser(t).split(/[^a-z0-9]+/).map((m) => (m.length > 3 ? m.replace(/[sx]$/, '') : m)).filter((m) => m.length > 2 && !VIDES.has(m)))];
-/** « demande » et « demandeur », « saisit » et « saisir » : même début, même longueur à trois lettres près. */
-export function memeMot(a, b) {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 3) return false;
-  let n = 0;
-  while (n < a.length && a[n] === b[n]) n += 1;
-  return n >= 5 && n >= Math.min(a.length, b.length) - 2;
-}
 const communs = (mots, dans) => mots.filter((m) => dans.some((x) => memeMot(m, x)));
 
 /** Référence d'un élément dans le besoin (« module:entities.Nom »), ou null s'il ne s'y cite pas. */

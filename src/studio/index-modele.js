@@ -3,10 +3,12 @@
 // son nom, son libellé et une empreinte courte, sans adresse (elle se calcule, src/studio/adresses.js) ; les
 // compteurs du menu s'en déduisent. La recherche parcourt en plus les membres, les transitions et les règles.
 // Tout vient des fichiers du modèle : rien n'est inventé, le jeu d'essai et les scénarios ne sont pas lus.
+export { normaliser } from './mots.js';
 import { resumerProjet } from '../assistant/outils.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteCourte, empreinteDocument } from '../empreintes.js';
 import { adresseDe } from './adresses.js';
+import { normaliser } from './mots.js';
 import { numerosDuModule } from './fiche-automatisme.js';
 import { resoudre } from '../references.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
@@ -199,8 +201,6 @@ export const SORTES_RECHERCHE = [
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */
 export const PAR_SORTE = 6;
 
-/** Texte comparé : minuscules, sans accents ni espaces superflus. */
-export const normaliser = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
  * Entités du catalogue que vise une relation d'une entité du projet (rh-socle:Agent), dans l'ordre où les relations

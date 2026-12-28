@@ -4,7 +4,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
-import { ecartsDuBesoin, memeMot, suggestionsPour } from '../src/studio/suggestions-besoin.js';
+import { memeMot } from '../src/studio/mots.js';
+import { ecartsDuBesoin, suggestionsPour } from '../src/studio/suggestions-besoin.js';
 import { lireLeDocument, texteDuWord } from '../src/studio/lire-texte.js';
 import { ecrireZip } from '../src/tableur/ecrire-zip.js';
 
