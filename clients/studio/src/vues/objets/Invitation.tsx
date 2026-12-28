@@ -19,8 +19,8 @@ export function Invitation({ f }: { f: Fiche }) {
   if (non || fermee || f.catalogue || f.definition?.referenceList || f.cycles?.length || contenu(f) || (f.utilisePar ?? []).some((u: any) => u.sorte === 'ecran')) return null;
   const ecarter = () => { setNon(true); try { localStorage.setItem(cle(f), 'non'); } catch { /* pour cette page seulement */ } };
   return (
-    <Alerte ton="info" titre="Cet objet n'a encore ni écran, ni cycle de vie" actions={<><LienBouton variante="principal" href={adresseGenerer(f.module!, f.nom!)}>Générer…</LienBouton><Bouton variante="nu" onPress={ecarter}>Pas maintenant</Bouton></>}>
+    <div className="invitation"><Alerte ton="info" titre="Cet objet n'a encore ni écran, ni cycle de vie" actions={<><LienBouton variante="principal" href={adresseGenerer(f.module!, f.nom!)}>Générer…</LienBouton><Bouton variante="nu" onPress={ecarter}>Pas maintenant</Bouton></>}>
       <p>Choisissez ce que vous voulez : une fiche, une liste, le menu, les droits, un cycle de vie.</p>
-    </Alerte>
+    </Alerte></div>
   );
 }

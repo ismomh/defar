@@ -306,7 +306,6 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
       faire({ op: 'ajouterPersona', persona, label, ...(p ? { login: p.login } : {}), roles: [r.applicatif] });
       personnes.push({ persona, label });
     }
-    if (nouveaux.length > personnes.length) remarques.push('Le jeu d\'essai n\'a plus de personne libre pour tous les nouveaux rôles : ajoutez-en sur la page « Jeu d\'essai ».');
   }
   return { operations, apres: courant, fonctionnalite, cycle: modele ? { module, fonctionnalite } : null, roles, nouveaux, ajoutes, ecrans: crees, entrees, personnes, remarques };
 }

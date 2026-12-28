@@ -194,7 +194,13 @@ export async function preparerLaGeneration(espace, demande, organisation, { cata
   }
   const [avantV, apresV] = await Promise.all([verificationPartagee(espace, catalogue), verificationPartagee(r.apres, catalogue)]);
   const deja = new Set(avantV.anomalies.map(cleDAnomalie));
-  const remarques = [...r.remarques, ...apresV.anomalies.filter((a) => !deja.has(cleDAnomalie(a))).map((a) => a.message)];
+  const neuves = apresV.anomalies.filter((a) => !deja.has(cleDAnomalie(a)));
+  // Dit une fois, avec le nom des rôles, au lieu d'un avertissement par rôle.
+  const sansPersonne = r.nouveaux.filter((x) => neuves.some((a) => a.code === 'role-sans-persona' && a.message.includes(`« ${x.applicatif} »`)));
+  const remarques = [
+    ...r.remarques, ...neuves.filter((a) => a.code !== 'role-sans-persona').map((a) => a.message),
+    ...(sansPersonne.length ? [`Personne, au jeu d'essai, ne tient encore ${sansPersonne.map((x) => `« ${x.label} »`).join(' ni ')} : pour l'essayer, donnez ce rôle à quelqu'un sur la page « Jeu d'essai »`] : []),
+  ];
   const montre = r.ecrans.find((e) => e.forme === demande.montre)?.forme ?? (choisi ? 'cycle' : r.ecrans[0]?.forme ?? null);
   const vu = r.ecrans.find((e) => e.forme === montre);
   let rendu = { apercu: null, statique: null };

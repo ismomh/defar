@@ -56,7 +56,7 @@ export function Modeles({ choix }: { choix: ReactNode }) {
     </section>
   );
   return (
-    <div className="page">
+    <div className="page modeles-page">
       <header className="modeles-entete"><h1 tabIndex={-1}>Modèles de cycle de vie</h1>{choix}</header>
       <p>Un modèle sert de point de départ. Le cycle créé est une copie : il se modifie librement, et changer le modèle plus tard n'y touche pas.</p>
       {refus && <Alerte ton="erreur" titre="Rien n'a changé"><p>{refus}</p></Alerte>}

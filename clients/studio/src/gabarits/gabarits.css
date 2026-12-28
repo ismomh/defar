@@ -851,8 +851,10 @@
 .generer-droits dt { font: var(--type-body-strong); }
 .generer-fait ul { max-width: 760px; margin-block: var(--space-4); }
 .generer-fait li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; min-height: 44px; border-bottom: 1px solid var(--hairline); }
+.page.modeles-page { max-width: 1160px; }
+.modeles-page > p { max-width: 70ch; }
 .modeles-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.modeles-de-cycle { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
+.modeles-de-cycle { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
 .modeles-de-cycle > li { display: grid; gap: var(--space-2); align-content: space-between; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
 .modele-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .mini-cycle { display: block; width: 100%; max-height: 170px; }
@@ -860,6 +862,9 @@
 .mini-cycle rect { fill: var(--bg); stroke: var(--field-border); }
 .mini-cycle .est-depart rect { stroke: var(--accent); fill: var(--accent-soft); }
 .mini-cycle text { font: var(--type-caption); fill: var(--ink); text-anchor: middle; }
+.mini-cycle .mini-visas { text-anchor: start; fill: var(--ink-secondary); }
+.invitation { margin-top: var(--space-5); }
+.generer .creation-paire { align-items: start; }
 .partir-modele { display: grid; gap: var(--space-2); }
 .partir-modele h3 { font: var(--type-body-strong); }
 .partir-modele ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }

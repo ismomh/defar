@@ -48,8 +48,14 @@ export function dessinDuModele(d: DefinitionModele): { noeuds: NoeudSchema[]; li
 const [L, H, PASX, PASY] = [104, 34, 150, 62];
 /** Petit dessin d'un modèle, dans sa carte : ses états et ce qui les relie, sans les noms des boutons, que la page donne. */
 export function MiniCycle({ definition: d }: { definition: DefinitionModele }) {
-  const rang = new Map([[d.states[0]!.code, 0]]);
-  for (const [code, n] of rang) for (const t of d.transitions) if (t.from.includes(code) && !rang.has(t.to)) rang.set(t.to, n + 1);
+  // Rang d'un état : le plus long chemin depuis le départ, les retours en arrière mis à part.
+  const rang = new Map<string, number>();
+  const placer = (code: string, n: number, chemin: string[]) => {
+    if (chemin.includes(code) || (rang.get(code) ?? -1) >= n) return;
+    rang.set(code, n);
+    for (const t of d.transitions) if (t.from.includes(code)) placer(t.to, n + 1, [...chemin, code]);
+  };
+  placer(d.states[0]!.code, 0, []);
   const colonnes = new Map<number, string[]>();
   for (const e of d.states) { const n = rang.get(e.code) ?? 0; colonnes.set(n, [...(colonnes.get(n) ?? []), e.code]); }
   const hauteur = Math.max(...[...colonnes.values()].map((c) => c.length));
@@ -68,6 +74,7 @@ export function MiniCycle({ definition: d }: { definition: DefinitionModele }) {
           <g key={`${l.de}>${l.vers}`}>
             <path d={arriere ? `M${x1} ${y1}C${x1} ${bas + 24} ${x2} ${bas + 24} ${x2} ${y2}` : `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`} />
             <path d={arriere ? `M${x2 - 4} ${y2 + 7}L${x2} ${y2}L${x2 + 4} ${y2 + 7}` : `M${x2 - 7} ${y2 - 4}L${x2} ${y2}L${x2 - 7} ${y2 + 4}`} />
+            {l.visas > 1 && <text className="mini-visas" x={x1 + 4} y={y1 - 14}>{l.visas} visas</text>}
           </g>
         );
       })}

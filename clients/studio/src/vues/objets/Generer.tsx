@@ -124,7 +124,7 @@ export default function Generer({ module, entite, modele, sansEcrans }: { module
 
   const nom = r.label.singulier;
   if (fait) return <Fait nom={nom} module={module} element={element} fait={fait} annuler={async () => { if (await defaire('annuler')) setFait(null); }} />;
-  if (r.impossible) return <div className="page"><h1 tabIndex={-1}>Générer pour « {nom} »</h1><Vide titre="Cet objet n'a pas d'écrans à lui" action={<LienBouton href={adresseDe(element)!}>Revenir à l'objet</LienBouton>}><p>{r.impossible}</p></Vide></div>;
+  if (r.impossible) return <div className="page"><h1 tabIndex={-1}>Générer pour « {nom} »</h1><Vide titre="Cet objet n'a pas d'écrans à lui" action={<LienBouton href={adresseDe(element)!}>Revenir à l'objet</LienBouton>}><p>{r.impossible}</p></Vide></div>;
 
   const ferme = Boolean(fermee);
   const refusDe = (champ: string) => (r.refus?.champ === champ ? phrase(r.refus.message) : null);
@@ -134,7 +134,7 @@ export default function Generer({ module, entite, modele, sansEcrans }: { module
   const nomDe = (place: string) => { const x = r.places.find((y) => y.id === place); return x ? choixDuRole(d.acteurs?.[place] ?? x.choix) : place; };
   const attribuer = (place: { id: string; label: string; choix: Attribution }) => {
     const v = d.acteurs?.[place.id] ?? place.choix;
-    const options: Option[] = [...r.roles.map((x) => ({ valeur: { role: x.nom }, libelle: x.label })), { valeur: { nouveau: place.label }, libelle: `Nouveau rôle « ${place.label} »` }];
+    const options: Option[] = [...r.roles.map((x) => ({ valeur: { role: x.nom }, libelle: x.label })), { valeur: { nouveau: place.label }, libelle: `Nouveau rôle «\u00a0${place.label}\u00a0»` }];
     return <ChampChoix key={place.id} label={place.label} lecture={ferme} valeur={v} options={options} changer={(x) => p.changer({ acteurs: { ...d.acteurs, [place.id]: x } })} />;
   };
   const menu = r.menu;
@@ -163,7 +163,7 @@ export default function Generer({ module, entite, modele, sansEcrans }: { module
   return (
     <div className="creation generer">
       <section className="creation-choix" aria-labelledby="titre-generer">
-        <div><p className="aide">Objet · {nomDuModule(module)}</p><h1 id="titre-generer" tabIndex={-1}>Générer pour « {nom} »</h1><p className="aide">Tout est facultatif : décochez ce que vous ne voulez pas.</p></div>
+        <div><p className="aide">Objet · {nomDuModule(module)}</p><h1 id="titre-generer" tabIndex={-1}>Générer pour « {nom} »</h1><p className="aide">Tout est facultatif : décochez ce que vous ne voulez pas.</p></div>
         {fermee && <p className="fiche-lecture">En lecture : {fermee}</p>}
 
         <h2>Cycle de vie</h2>
@@ -267,7 +267,7 @@ function Fait({ nom, module, element, fait, annuler }: { nom: string; module: st
   ];
   return (
     <div className="page generer-fait">
-      <h1 ref={titre} tabIndex={-1}>« {nom} » {fait.ecrans.length ? 'est prêt à essayer' : 'a son cycle de vie'}</h1>
+      <h1 ref={titre} tabIndex={-1}>« {nom} » {fait.ecrans.length ? 'est prêt à essayer' : 'a son cycle de vie'}</h1>
       <p>Tout a été écrit en une seule fois dans le brouillon.</p>
       <ul>{lignes.map(([icone, texte, href, lien]) => <li key={texte}><Icone nom={icone} taille={16} /><span>{texte}</span><a href={href}>{lien}</a></li>)}</ul>
       <div className="gestes"><Bouton variante="principal" icone="jouer" onPress={() => void essayer()}>Essayer</Bouton><LienBouton href={adresseDe(element)!}>Revenir à l'objet</LienBouton><Bouton variante="nu" onPress={annuler}>Tout annuler</Bouton></div>
