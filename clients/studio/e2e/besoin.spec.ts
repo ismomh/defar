@@ -66,7 +66,7 @@ test('les hypothèses se tranchent à la suite, au clavier', async ({ page, stud
   await page.keyboard.press('Enter');
   await expect(h('H3')).toBeFocused();
   expect((await besoin(studio)).hypotheses.find((x: any) => x.id === 'H2')).toMatchObject({ rejetee: true, motif: 'Ce cas n\'existe pas' });
-  await page.getByText('Déjà tranchées').click();
+  // Rejetée alors que l'application l'applique encore : elle reste sous les yeux, sans rien déplier.
   await page.getByRole('button', { name: 'Confirmer malgré tout H2' }).click();
   await expect.poll(async () => (await besoin(studio)).hypotheses.find((x: any) => x.id === 'H2').confirmee).toBe(true);
   await page.getByRole('button', { name: 'Ajouter une hypothèse…' }).click();

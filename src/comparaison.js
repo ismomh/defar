@@ -471,7 +471,10 @@ const COMPARATEURS = {
   requirements(L, module, fichier, avant, apres, sortie) {
     const bloc = 'besoin';
     const court = (t) => guillemets(t && t.length > 90 ? `${t.slice(0, 88)}…` : t);
-    if (!egal(avant.statement, apres.statement)) sortie({ bloc, fichier, nature: avant.statement === undefined ? 'ajout' : 'modification', chemin: '/statement', resume: 'Texte du besoin modifié.' });
+    if (!egal(avant.statement, apres.statement)) sortie({ bloc, fichier, nature: avant.statement === undefined ? 'ajout' : apres.statement === undefined ? 'suppression' : 'modification', chemin: '/statement', resume: `Texte du besoin ${avant.statement === undefined ? 'ajouté' : apres.statement === undefined ? 'retiré' : 'modifié'}.` });
+    // Ordre des exigences, lu sur celles qui restent.
+    const ids = (a, b) => (a.requirements ?? []).map((x) => x.id).filter((id) => (b.requirements ?? []).some((x) => x.id === id));
+    if (!egal(ids(avant, apres), ids(apres, avant))) sortie({ bloc, fichier, nature: 'modification', chemin: '/requirements', resume: 'Ordre des exigences modifié.' });
     const ex = (liste) => Object.fromEntries((liste ?? []).map((x) => [x.id, x]));
     parCle(ex(avant.requirements), ex(apres.requirements), {
       ajout: (id, e) => sortie({ bloc, fichier, nature: 'ajout', chemin: `/requirements/${indiceDe(apres.requirements, id)}`, resume: `Ajout de l'exigence ${id} : ${court(e.text)}.` }),

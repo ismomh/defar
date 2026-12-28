@@ -12,6 +12,7 @@ import { noterEnCours } from '../../cadre/route';
 import { useWeb } from '../../api/etat';
 import { Decision, Page } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
+import { enBase64 } from '../../metier/fichiers';
 import { ChampFichier, type Depot } from '../../metier/Depot';
 import { auPluriel, nomDeChamp, nomDObjet, valeursDuTexte } from '../../metier/noms';
 import { optionsDeType } from '../../metier/objets';
@@ -35,7 +36,6 @@ const adresse = (module: string, source?: Source) => `#/modele/objets/${module}$
 // ---- Lire ---------------------------------------------------------------------------------------------------------
 
 interface Entree { texte: string; fichier: { nom: string; contenu: string } | null; titres: boolean }
-const enBase64 = (f: File) => new Promise<string>((dire, rater) => { const l = new FileReader(); l.onload = () => dire(String(l.result).split(',')[1] ?? ''); l.onerror = () => rater(new Error('ce fichier ne se lit pas')); l.readAsDataURL(f); });
 const nomDuFichier = (nom: string) => { const t = nom.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s*\(\d+\)$/, '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 function LireTableau({ module, entree, poser, lire }: { module: string; entree: Entree; poser: (e: Partial<Entree>) => void; lire: () => Promise<void> }) {

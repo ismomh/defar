@@ -478,6 +478,22 @@ Analyse demandée par Ismaël : un écran créé dans le studio ne se finissait 
 - **Limites** : un calendrier reste montré en tableau ; un champ sur toute la largeur ou à côté d'un autre à la souris, la galerie des écrans et la comparaison entre personnes sont dans la maquette.
 - **Tests** : `clients/studio/src/tests/reglages-ecran.test.ts` essaie chaque réglage avec chacun de ses choix sur les écrans de trois projets d'exemple et refuse la moindre erreur du validateur ; `tests/studio-reglages-ecran.test.js` ; `clients/studio/e2e/ecrans.spec.ts`.
 
+### Besoin, de la phrase à la preuve (28 décembre 2026)
+
+Analyse demandée par Ismaël (DA-43) : la page disait si une exigence était couverte, sans aider à l'écrire, à la relier ni à la corriger. Fait dans la page existante, sans changer le format de `requirements.json` ; la suite est la maquette [UX-BE](design/maquettes/UX-BE/README.md), à valider.
+
+- **Écrire** : le texte du besoin se lit replié et se modifie ; « Découper un texte en exigences » part d'un texte collé ou d'un document Word (`clients/studio/src/metier/decoupe.ts`, pur, sans l'assistant ; `src/studio/lire-texte.js`, rien n'est gardé), une exigence par phrase, une hypothèse par question, tout se relit avant l'ajout, qui s'annule d'un coup. 40 phrases à la fois au plus.
+- **Ranger** : supprimer et déplacer une exigence ; chercher, filtrer (non couverte, en échec, rien ne la réalise), ranger par ce qui manque, par le besoin ou par module. « Couverte » sans rien qui la réalise se signale.
+- **Relier** : le studio suggère ce que la phrase nomme et les scénarios qui l'éprouvent déjà (`src/studio/suggestions-besoin.js`, pur), avec la raison ; rien ne se relie tout seul. La recherche propose aussi les champs, les documents et les réactions.
+- **Vérifier** : « Écrire un scénario » depuis une exigence l'écrit et le relie d'un seul geste (`&exigence=E5`).
+- **Hypothèses** : texte et exigences modifiables, ce qui l'applique visible ; rejetée mais encore appliquée, elle reste sous les yeux jusqu'à ce que ses liens soient retirés.
+- **« Ce que le besoin ne dit pas »** : fonctionnalités, objets et scénarios qu'aucune exigence ne cite, à rattacher ou à questionner.
+- **Aides de l'IA** : réaliser, vérifier, corriger après un rejet, relire tout le besoin. La demande est rédigée, la personne la relit et l'envoie, à l'assistant ou à son agent.
+- **Se retrouver** : `#/besoin?exigence=E5` et `?hypothese=H3`, la recherche générale trouve les exigences, « Utilisé par » et les scénarios y mènent ; le dossier à imprimer s'ouvre sur « Ce qui a été demandé ».
+- **Routes** : `GET /api/besoin/suggestions?pour=` et `/api/besoin/ecarts`, lues à la demande ; `POST /api/besoin/lire`.
+- **Limites** : un PDF se colle ; les suggestions rapprochent des mots, pas des idées (sur `conges`, elles retrouvent 32 des 55 liens écrits à la main ; sur `guichet-epreuve`, 18 sur 61).
+- **Tests** : `tests/suggestions-besoin.test.js`, `tests/edition-liste-fermee.test.js`, `clients/studio/src/tests/decoupe.test.ts`, `clients/studio/e2e/besoin-outils.spec.ts`.
+
 ## Comment le studio s'est construit
 
 Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.

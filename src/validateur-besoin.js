@@ -64,10 +64,10 @@ export function verifierBesoin(v) {
     noterId(exigence.id, pointeur(...base, 'id'));
     verifierLiens(exigence, base);
     if (!(exigence.realizedBy ?? []).length) {
-      v.avertissement('exigence-non-realisee', fichier, pointeur(...base), `l'exigence ${exigence.id} n'est reliée à aucun élément du modèle (realizedBy)`);
+      v.avertissement('exigence-non-realisee', fichier, pointeur(...base), `l'exigence ${exigence.id} n'est reliée à aucun élément du modèle`);
     }
     if (!(exigence.verifiedBy ?? []).length) {
-      v.avertissement('exigence-sans-scenario', fichier, pointeur(...base), `l'exigence ${exigence.id} n'est vérifiée par aucun scénario (verifiedBy) : rien ne montre que l'application la tient`);
+      v.avertissement('exigence-sans-scenario', fichier, pointeur(...base), `l'exigence ${exigence.id} n'est vérifiée par aucun scénario : rien ne montre que l'application la tient`);
     }
   });
   const exigences = new Set((doc.requirements ?? []).map((e) => e.id));

@@ -7,6 +7,7 @@ export interface Dossier {
   etat: 'projet' | 'brouillon'; brouillon: boolean;
   application: { label: string; version: string | null; description: string | null };
   chapeau: string;
+  besoin: { enonce: string | null; exigences: { id: string; texte: string }[] };
   modules: { module: string; label: string; objets: { id: string; label: string; liste?: boolean; champs: { label: string; type: string; obligatoire?: boolean }[]; liens: string[] }[]; noeuds: { id: string; label: string; voisin?: string; champs: { label: string; type: string }[] }[]; liens: { id: string; source: string; cible: string; label: string }[] }[];
   cycles: { label: string; objet: string; chemin: string[]; issues: string[]; gestes: { label: string; trajet: string; qui: string; details: string[] }[]; circuits: { label: string; ordre: boolean; phrase: string; etapes: string[]; refus: string | null }[] }[];
   droits: { roles: { label: string; notes: string[] }[]; lignes: { objet: string; cases: ({ acces: { texte: string; limites: string[] }[]; gestes: string[]; decide: string[] } | null)[] }[] };

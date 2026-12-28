@@ -401,12 +401,12 @@ export function verifierPourAssistant(entree, espace = null) {
 
 /**
  * Les opérations génériques peuvent écrire requirements.json (l'assistant y rédige le besoin lors du
- * cadrage) : elles ne doivent ni confirmer une hypothèse, ni retirer une hypothèse confirmée, ni retirer
+ * cadrage), et deux opérations typées en retirer une exigence ou une hypothèse : elles ne doivent ni confirmer une hypothèse, ni retirer une hypothèse confirmée, ni retirer
  * la référence d'une exigence à un scénario tenu à l'écart (l'IA ne la voit pas, voir masquerBesoin).
  */
 function verifierBesoinPourAssistant(entree, espace) {
   const generiques = (entree?.operations ?? []).map((operation, indice) => ({ operation, indice }))
-    .filter(({ operation }) => ['ajouter', 'remplacer', 'supprimer'].includes(operation?.op) && operation.fichier === 'requirements.json');
+    .filter(({ operation }) => (['ajouter', 'remplacer', 'supprimer'].includes(operation?.op) && operation.fichier === 'requirements.json') || ['supprimerExigence', 'supprimerHypothese'].includes(operation?.op));
   if (!generiques.length || !espace) return;
   let apres;
   try {

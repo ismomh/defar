@@ -51,6 +51,8 @@ import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilis
 import { sorteDeFichier } from '../references.js';
 import { avecCorrections } from './corrections.js';
 import { lireLExistant, preparerObjet } from './depuis-existant.js';
+import { lireLeDocument } from './lire-texte.js';
+import { ecartsDuBesoin, suggestionsPour } from './suggestions-besoin.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { etapesDesGestes, fonctionnaliteDesGestes, noterLesGestes } from './gestes-essai.js';
@@ -348,12 +350,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
 
   const jetonValide = (v) => typeof v === 'string' && v.length === jeton.length && timingSafeEqual(Buffer.from(v), jetonOctets);
 
-  async function lireCorps(req) {
+  async function lireCorps(req, max = TAILLE_MAX) {
     const morceaux = [];
     let taille = 0;
     for await (const m of req) {
       taille += m.length;
-      if (taille > TAILLE_MAX) throw new ErreurHttp(413, 'requête trop volumineuse');
+      if (taille > max) throw new ErreurHttp(413, 'requête trop volumineuse');
       morceaux.push(m);
     }
     const texte = Buffer.concat(morceaux).toString('utf8');
@@ -1596,6 +1598,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       // L'empreinte du besoin garde les saisies de la page Besoin (POST /api/saisies, élément « besoin »).
       return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
+    // Ce que le besoin pourrait citer, et ce dont il ne parle pas : lu à l'ouverture d'une fenêtre, pas avec la page.
+    if (methode === 'GET' && chemin === '/api/besoin/suggestions') {
+      const s = suggestionsPour(session.actualiser(), new URL(req.url, 'http://studio').searchParams.get('pour'));
+      if (!s) throw new ErreurHttp(404, 'cette exigence n\'existe pas, ou n\'existe plus');
+      return s;
+    }
+    if (methode === 'GET' && chemin === '/api/besoin/ecarts') return ecartsDuBesoin(session.actualiser());
+    if (methode === 'POST' && chemin === '/api/besoin/lire') { const corps = await lireCorps(req, 7 * 1024 * 1024); return depuisLExistant(() => lireLeDocument(corps)); }
     if (methode === 'GET' && chemin === '/api/scenarios') return listeDesScenarios();
     if (methode === 'GET' && chemin === '/api/scenarios/vocabulaire') {
       const module = new URL(req.url, 'http://studio').searchParams.get('module');

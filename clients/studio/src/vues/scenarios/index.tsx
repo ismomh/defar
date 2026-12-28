@@ -40,7 +40,7 @@ export default function Scenarios() {
     <>
       <ListeEtFiche resume titre="Scénarios" groupes={groupes} actif={r.element ?? (r.creation ? elementScenario(r.creation) : null)} ajouter={{ libelle: 'Écrire un scénario', faire: nouveau }}
         vide={<Vide titre="Aucun scénario"><p>Un scénario montre un cas concret : qui agit, ce qu'il fait, et ce qu'on en attend.</p></Vide>}>
-        {r.creation ? <Creation key={r.adresse} {...r.creation} transition={transition} essai={r.requete.has('essai')} />
+        {r.creation ? <Creation key={r.adresse} {...r.creation} transition={transition} exigence={r.requete.get('exigence')} essai={r.requete.has('essai')} />
           : r.invalide ? <Vide titre="Cette adresse ne désigne aucun scénario"><p>Choisissez-en un dans la liste.</p></Vide>
             : e ? <FicheScenario key={`${e.module}:${e.nom}`} element={e} />
               : <Bilan key={module ?? ''} module={module} fonctionnalites={fonctionnalites.filter((f) => !module || f.module === module)} nouveau={nouveau} />}

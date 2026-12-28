@@ -19,8 +19,8 @@ export const elementScenario = (s: Record<string, any>): Element => ({ sorte: 's
 export const NON_VERIFIEE = 'non vérifiée';
 export const cleTransition = (e: Element) => `${e.module}/${e.fonctionnalite}/${e.cycle}/${e.nom}`;
 export const elementTransition = (t: Transition): Element => ({ sorte: 'transition', module: t.module, fonctionnalite: t.fonctionnalite, cycle: t.cycle, nom: t.nom });
-/** Page où s'écrit un scénario ; `transition` : il commence par le trajet qui y mène. */
-export const adresseNouveau = (module: string, fonctionnalite: string, transition?: { cycle?: string; nom?: string }) => `#/modele/scenarios?nouveau=${encodeURIComponent(module)}/${encodeURIComponent(fonctionnalite)}${transition ? `&transition=${encodeURIComponent(`${transition.cycle}/${transition.nom}`)}` : ''}`;
+/** Page où s'écrit un scénario ; `transition` : il commence par le trajet qui y mène ; `exigence` : il lui est relié en naissant. */
+export const adresseNouveau = (module: string, fonctionnalite: string, transition?: { cycle?: string; nom?: string } | null, exigence?: string) => `#/modele/scenarios?nouveau=${encodeURIComponent(module)}/${encodeURIComponent(fonctionnalite)}${transition ? `&transition=${encodeURIComponent(`${transition.cycle}/${transition.nom}`)}` : ''}${exigence ? `&exigence=${encodeURIComponent(exigence)}` : ''}`;
 /** Identifiant tiré du titre, libre dans le module. */
 export const identifiant = (titre: string, module: string, tous: Pick<Scenario, 'module' | 'nom'>[] = []) => libre(nomTechnique(titre) ?? 'scenario', tous.filter((s) => s.module === module).map((s) => s.nom), '-');
 
