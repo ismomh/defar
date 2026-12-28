@@ -204,6 +204,7 @@ Conception : [`conception-agents-mcp.md`](conception-agents-mcp.md) (DA-39). Une
 3. L'agent ramène au studio : se connecter, cocher les projets, choisir « Lire et proposer » ou « Lire seulement ».
 
 - **Qui peut :** le responsable d'un projet, et les membres qu'il autorise (« Membres », colonne « Assistant et agents »).
+- **Nouveau projet :** avec « Mes prochains projets » cochée (page « Agents connectés », « Changer »), un projet que la personne crée s'ouvre aussitôt à son agent, et l'agent peut en créer un à sa demande, vide ou depuis un modèle de départ. Sans la case, la personne coche chaque nouveau projet elle-même.
 - **Agent sans page de connexion :** créer une clé sur la même page ; l'agent l'envoie dans `Authorization: Bearer <clé>`.
 - **Retirer :** la personne sur sa page, ou l'administrateur dans « Assistant et agents », où il peut aussi couper tous les agents. L'effet est immédiat. Perdre le droit sur un projet le ferme aussi à l'agent.
 - **Trace :** le journal garde les connexions, les propositions et, une fois par jour et par projet, les lectures.
