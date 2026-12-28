@@ -18,7 +18,7 @@ const defi = createHash('sha256').update(verificateur).digest('base64url');
 
 before(async () => {
   banc = await ouvrirBanc({ agents: { lireDocumentDAgent: async (id) => { if (!FICHES[id]) throw new Error('absente'); return FICHES[id]; }, appelsParMinute: 60 } });
-  banc.admettre('awa', 'moussa');
+  banc.admettre('awa', 'moussa', 'fatou');
   P = await banc.installer('gestion-salles', { awa: 'responsable', moussa: 'concepteur' }, 'Gestion des salles');
   autre = await banc.installer('conges', { awa: 'responsable', moussa: 'lecteur' }, 'Congés');
   [awa, moussa] = [await banc.connecter('awa'), await banc.connecter('moussa')];
@@ -233,6 +233,46 @@ test('clé personnelle : montrée une fois, changée, retirée ; aucun secret su
   assert.equal(await agentDe(awa, autre), 'connecte');
   await awa.envoyer('/agents', { geste: 'retirer', acces: id });
   assert.equal((await appeler(cle, { method: 'ping' })).status, 401);
+});
+
+test('créer un projet depuis l\'agent : seulement si la personne l\'a permis, puis y proposer', async () => {
+  const fatou = await banc.connecter('fatou');
+  // Aucun projet à ouvrir : seule la case des prochains projets est proposée, déjà cochée ; sans elle, rien à autoriser.
+  assert.match((await fatou.aller(`/oauth/autoriser?${demande()}`)).texte, /name="suivants" value="1" checked/);
+  assert.equal((await fatou.envoyer('/oauth/autoriser', { demande: demande().toString(), geste: 'autoriser', droit: 'proposer' })).status, 400);
+  assert.doesNotMatch((await awa.aller(`/oauth/autoriser?${demande()}`)).texte, /name="suivants" value="1" checked/);
+
+  const { access_token: ferme } = await connecter(awa, [P]);
+  assert.match((await outil(ferme, 'projet_creer', { nom: 'Interdit' })).erreur, /Mes prochains projets/);
+  const page = await fatou.envoyer('/agents', { geste: 'cle', nom: 'Agent maison', droit: 'proposer', suivants: '1' });
+  const cle = /value="(dfk_[^"]+)"/.exec(page.texte)[1];
+  const id = /dfk_(a[0-9a-f]{16})_/.exec(cle)[1];
+  assert.match((await fatou.aller('/agents')).texte, /Vos prochains projets/);
+  assert.match((await outil(cle, 'projet_creer', { nom: 'Prêts', modele: '../..' })).erreur, /modele inconnu/);
+  assert.match((await outil(cle, 'projet_creer', { nom: '***' })).erreur, /une lettre/);
+
+  const cree = await outil(cle, 'projet_creer', { nom: 'Prêt de matériel' });
+  assert.equal(cree.adresse, url(`/p/${cree.projet}/`));
+  assert.match((await outil(cle, 'projet_creer', { nom: ' prêt  de matériel ' })).erreur, new RegExp(`« ${cree.projet} »`));
+  assert.deepEqual((await outil(cle, 'projets_lister')).projets.map((p) => [p.projet, p.droit]), [[cree.projet, 'lire et proposer']]);
+  const [module] = Object.keys((await outil(cle, 'projet_resume')).modules);
+  const p = await outil(cle, 'proposer', { demande: 'Suivre les prêts', perimetre: [{ module }], operations: [{ op: 'ajouterEntite', module, entite: 'Pret', definition: { label: 'Prêt', key: 'numero', attributes: { numero: { type: 'text', label: 'Numéro', required: true } } }, pourquoi: 'la demande' }] });
+  assert.ok(p.id, JSON.stringify(p));
+  const vue = (await fatou.appeler('GET', `/p/${cree.projet}/api/propositions/${p.id}`)).corps;
+  const acceptee = await fatou.appeler('POST', `/p/${cree.projet}/api/propositions/${p.id}/accepter`, { indices: [0], brouillon: true, version: vue.version });
+  assert.equal(acceptee.status, 200, JSON.stringify(acceptee.corps));
+  assert.match((await awa.aller('/agents')).texte, /Gestion des salles/);
+  assert.equal(banc.registre.droit(cree.projet, banc.idDe('awa')), null, 'le projet n\'est ouvert à personne d\'autre');
+
+  // Un projet créé dans le studio s'ouvre aussi à l'agent, tant que la case est cochée.
+  const { corps: suivant } = await fatou.appeler('POST', '/studio/projets', { libelle: 'Registre', depart: 'modele', modele: 'registre-a-tenir' });
+  assert.ok((await outil(cle, 'projets_lister')).projets.some((x) => x.projet === suivant.id));
+  await fatou.envoyer('/agents', [['geste', 'modifier'], ['acces', id], ['droit', 'proposer'], ['projet', suivant.id]]);
+  await fatou.appeler('POST', '/studio/projets', { libelle: 'À part' });
+  assert.deepEqual((await outil(cle, 'projets_lister')).projets.map((x) => x.projet), [suivant.id]);
+  assert.match((await outil(cle, 'projet_creer', { nom: 'Encore' })).erreur, /Mes prochains projets/);
+  const oumar = await banc.connecter('oumar');
+  assert.match((await oumar.aller('/administration/journal')).texte, /A créé le projet avec Agent maison/);
 });
 
 test('trop d\'appels, studio coupé, personne écartée : l\'agent s\'arrête', async () => {
