@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/lifecycle-templates/v1.json",
+  "title": "Modèles de cycle de vie",
+  "description": "Modèles de cycle de vie à réemployer (docs/conception-generer-depuis-un-objet.md) : ceux d'un projet, dans lifecycle-templates.json à sa racine, et ceux de l'organisation, dans un fichier de même format tenu hors des projets. Un modèle est copié quand on s'en sert, jamais lié : il n'entre pas dans le modèle résolu et aucune application ne l'exécute.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "templates": {
+      "description": "Modèles, par nom.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/modele"
+      }
+    },
+    "hidden": {
+      "description": "Modèles fournis par defar que l'organisation ne propose pas (fichier de l'organisation seulement).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "templates"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "message": "un nom en minuscules, sans accent, avec des tirets (ex. validation-simple)"
+    },
+    "libelle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "etat": {
+      "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/enumCode"
+    },
+    "membre": {
+      "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName"
+    },
+    "modele": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/libelle"
+        },
+        "description": {
+          "description": "À quoi il sert, en une phrase.",
+          "type": "string",
+          "maxLength": 400
+        },
+        "actors": {
+          "description": "Rôles du modèle, à attribuer à chaque emploi. Le premier est celui qui crée la fiche.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "$ref": "#/$defs/libelle"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "states": {
+          "description": "États ; le premier est celui de départ.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/etat"
+              },
+              "label": {
+                "$ref": "#/$defs/libelle"
+              },
+              "final": {
+                "description": "Le cycle s'arrête là.",
+                "type": "boolean"
+              },
+              "editable": {
+                "description": "La fiche s'y modifie encore.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fields": {
+          "description": "Renseignements qu'un bouton exige, ajoutés à l'objet s'ils lui manquent.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/membre"
+              },
+              "label": {
+                "$ref": "#/$defs/libelle"
+              },
+              "type": {
+                "enum": [
+                  "text",
+                  "integer",
+                  "decimal",
+                  "amount",
+                  "date",
+                  "datetime",
+                  "time",
+                  "boolean",
+                  "email",
+                  "phone",
+                  "url"
+                ]
+              },
+              "multiline": {
+                "type": "boolean"
+              },
+              "maxLength": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "name",
+              "label",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "transitions": {
+          "description": "Boutons qui font passer d'un état à un autre.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "$ref": "#/$defs/libelle"
+              },
+              "from": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/etat"
+                }
+              },
+              "to": {
+                "$ref": "#/$defs/etat"
+              },
+              "actors": {
+                "description": "Rôles du modèle qui ont le bouton ; absent : toute personne qui modifie la fiche.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "requires": {
+                "description": "Renseignements (fields) à remplir.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/membre"
+                }
+              },
+              "approval": {
+                "description": "Circuit d'approbation à franchir.",
+                "$ref": "#/$defs/id"
+              },
+              "bulk": {
+                "description": "Peut se faire sur plusieurs fiches à la fois.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "$ref": "#/$defs/libelle"
+              },
+              "mode": {
+                "enum": [
+                  "sequential",
+                  "parallel"
+                ]
+              },
+              "quorum": {
+                "enum": [
+                  "all",
+                  "any"
+                ]
+              },
+              "onReject": {
+                "description": "Bouton qui refuse.",
+                "$ref": "#/$defs/id"
+              },
+              "onNoApprover": {
+                "enum": [
+                  "block",
+                  "skip"
+                ]
+              },
+              "allowSelfApproval": {
+                "type": "boolean"
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "$ref": "#/$defs/libelle"
+                    },
+                    "actor": {
+                      "$ref": "#/$defs/id"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "actor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "steps"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "label",
+        "actors",
+        "states",
+        "transitions"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

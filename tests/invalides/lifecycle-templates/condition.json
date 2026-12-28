@@ -1,0 +1,90 @@
+{
+  "$schema": "https://fabrique.local/schemas/lifecycle-templates/v1.json",
+  "templates": {
+    "v": {
+      "label": "Validation simple",
+      "description": "Une personne demande, une autre décide.",
+      "actors": [
+        {
+          "id": "demandeur",
+          "label": "Demandeur"
+        },
+        {
+          "id": "valideur",
+          "label": "Valideur"
+        }
+      ],
+      "states": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon",
+          "editable": true
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée",
+          "final": true
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée",
+          "final": true
+        }
+      ],
+      "fields": [
+        {
+          "name": "motifDuRefus",
+          "label": "Motif du refus",
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000
+        }
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "actors": [
+            "demandeur"
+          ],
+          "when": {
+            "var": "x"
+          }
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "actors": [
+            "valideur"
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "actors": [
+            "valideur"
+          ],
+          "requires": [
+            "motifDuRefus"
+          ]
+        }
+      ]
+    }
+  }
+}
