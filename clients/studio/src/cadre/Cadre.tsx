@@ -27,6 +27,14 @@ declare global { interface Window { defarTheme?: { sombre(): boolean; choix(): s
 const CLE_MENU = 'defar-menu-replie';
 /** Menu latéral replié, sur un ordinateur ; le choix est gardé dans ce navigateur. */
 const menuReplie = creerMagasin((() => { try { return localStorage.getItem(CLE_MENU) === '1'; } catch { return false; } })());
+/** Une page qui a besoin de toute la largeur replie le menu en icônes le temps qu'elle est là, sans toucher au choix gardé. */
+export function useMenuReplie() {
+  useEffect(() => {
+    const avant = menuReplie.lire();
+    menuReplie.poser(true);
+    return () => { if (menuReplie.lire()) menuReplie.poser(avant); };
+  }, []);
+}
 export function basculerMenu() {
   menuReplie.poser((x) => !x);
   try { if (menuReplie.lire()) localStorage.setItem(CLE_MENU, '1'); else localStorage.removeItem(CLE_MENU); } catch { /* gardé dans la page */ }

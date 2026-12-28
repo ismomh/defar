@@ -51,7 +51,9 @@ const CIBLES_14 = [
   // Refonte en React (docs/refonte-studio-defar.md, section 7.4), cibles revues le 27 décembre 2026 : la première entrée
   // dans une vue charge aussi son module (150 ms auparavant, tout le client étant déjà là), et trois de ces vues
   // s'ouvrent sur un schéma, qui a 500 ms pour être prêt.
-  ...MODELE.map((v) => ({ cle: `vue.${v}.ms`, libelle: `Première entrée dans la vue ${v}`, unite: 'ms', cible: v === 'droits' ? 350 : 500, plafond: v === 'droits' ? 1050 : 1500, bloqueDes: etapeVue(v) })),
+  // Les écrans s'ouvrent sur leur galerie (DA-42) : les titres paraissent tout de suite, et la mesure attend la dernière
+  // image visible, chacune rendue avec le jeu d'essai des personnes montrées (500 ms quand la page s'ouvrait sur le schéma).
+  ...MODELE.map((v) => ({ cle: `vue.${v}.ms`, libelle: `Première entrée dans la vue ${v}`, unite: 'ms', cible: { droits: 350, ecrans: 1100 }[v] ?? 500, plafond: { droits: 1050, ecrans: 3300 }[v] ?? 1500, bloqueDes: etapeVue(v) })),
   ...MODELE.map((v) => ({ cle: `vue.${v}.noeuds`, libelle: `Nœuds DOM, vue ${v}`, unite: 'nœuds', cible: 1300, bloqueDes: etapeVue(v) })),
   ...VUES_HAUTEUR.map((v) => ({ cle: `vue.${v}.ecrans`, libelle: `Hauteur, vue ${v}`, unite: 'écrans de 900 px', cible: 3, bloqueDes: etapeVue(v) })),
   { cle: 'redessin.ms', libelle: 'Redessin poussé après une écriture de domain.json', unite: 'ms', cible: 500, plafond: 1500, bloqueDes: 4 },

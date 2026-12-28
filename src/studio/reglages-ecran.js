@@ -31,6 +31,17 @@ export function reglagesDeLEcran(espace, demande) {
   };
 }
 
+/** Écrans du projet à corriger, comptés : { « module/fonctionnalité/écran »: nombre }. */
+export function ecransACorriger(espace) {
+  const sortie = {};
+  for (const [fichier, doc] of espace.fichiers) {
+    const m = /^modules\/([^/]+)\/features\/([^/]+)\/screens\/([^/]+)\.json$/.exec(fichier);
+    const n = m ? remarquesDeLEcran(espace, m[1], doc).length : 0;
+    if (n) sortie[`${m[1]}/${m[2]}/${m[3]}`] = n;
+  }
+  return sortie;
+}
+
 /** Écrans du module : leurs noms sont uniques dans tout le module. */
 const nomsPris = (espace, module) => [...espace.fichiers.keys()].map((f) => new RegExp(`^modules/${module}/features/[^/]+/screens/([^/]+)\\.json$`).exec(f)?.[1]).filter(Boolean);
 

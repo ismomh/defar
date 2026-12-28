@@ -1,6 +1,6 @@
 # UX-EC : l'atelier des écrans
 
-Maquette du 28 décembre 2026, demandée par Ismaël (« au niveau écrans, […] une analyse détaillée et allons le plus loin possible »). **À valider par Ismaël avant tout code** : <https://claude.ai/artifact/CBUdVZLGSrQ8BAyHjaM3LD>. `maquette-UX-EC.html` répond aux gestes ; la réglette du haut montre six situations. Les images de la galerie sont les vrais rendus de `examples/suivi-achats` ; « Évaluation interne » est retirée de la fiche « Fournisseur » pour avoir un champ à glisser.
+Maquette du 28 décembre 2026, demandée par Ismaël (« au niveau écrans, […] une analyse détaillée et allons le plus loin possible »). **Validée par Ismaël le 28 décembre 2026, 17 h 27 UTC, choix « Tout coder » (DA-42), puis réalisée** : <https://claude.ai/artifact/CBUdVZLGSrQ8BAyHjaM3LD>. `maquette-UX-EC.html` répond aux gestes ; la réglette du haut montre six situations. Les images de la galerie sont les vrais rendus de `examples/suivi-achats` ; « Évaluation interne » est retirée de la fiche « Fournisseur » pour avoir un champ à glisser.
 
 ## Déjà fait sans changer la page
 
@@ -25,3 +25,12 @@ Ni le métamodèle, ni les opérations, ni les droits, ni les applications ne ch
 - Le plan reste, en second onglet à gauche : tout geste à la souris garde son équivalent au clavier.
 - Sous 1 080 px, les trois colonnes passent l'une sous l'autre ; au doigt, on ajoute d'un appui et on déplace par la poignée.
 - Les images de la galerie se calculent à la demande, une par une, et se gardent par empreinte du modèle : à mesurer sur `guichet-epreuve` (69 écrans).
+
+## Réalisé, et ce qui diffère de la maquette
+
+[`docs/studio.md`](../../../studio.md), « L'atelier des écrans ».
+
+- Les largeurs sont « Toute la largeur », « La moitié » et « Un tiers » : « Colonne » dépendait de la rangée où l'on était.
+- La comparaison montre deux personnes, pas trois : l'écran garde une largeur lisible.
+- La galerie s'ouvre d'office, même pour qui avait retenu le schéma ou la liste ; son choix est ensuite gardé.
+- « Comparer » s'offre aussi sur chaque image de la galerie, au survol et au clavier.

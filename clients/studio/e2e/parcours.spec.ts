@@ -23,16 +23,12 @@ for (const largeur of [1360, 390]) test(`parcours 2 : un champ obligatoire, mont
   await clic(page.getByRole('button', { name: 'Ajouter', exact: true }));
   await expect(page.getByText(/Enregistré dans le brouillon/)).toBeVisible();
   await menu('Écrans');
-  if (largeur < 720) await clic(page.getByRole('link', { name: /^Réservation Réserver/ }));
-  else { await clic(page.locator('.react-flow__node', { has: page.locator('.bloc-titre', { hasText: /^Réservation$/ }) })); await clic(page.getByRole('button', { name: 'Modifier son contenu' })); }
-  await clic(page.getByRole('region', { name: 'Plan de l\'écran' }).getByRole('button', { name: 'Ajouter…' }));
-  const d = page.getByRole('dialog', { name: 'Ajouter à l\'écran' });
-  // Le seul champ que l'écran ne montre pas encore est déjà choisi.
-  await expect(d.getByRole('row', { name: nom })).toBeVisible();
-  await clic(d.getByRole('button', { name: 'Ajouter', exact: true }));
+  // La galerie mène à l'atelier ; le champ qui manque y attend, prêt à poser.
+  await clic(page.locator('.carte-ecran').getByRole('link', { name: 'Réservation', exact: true }));
+  await clic(page.locator('.piece', { hasText: nom }));
   expect(Object.values((await studio.api('/api/modele/element?sorte=entite&module=reservations&nom=Reservation')).definition.attributes ?? {})).toContainEqual(expect.objectContaining({ label: nom, required: true }));
-  await expect(page.locator('.plan [aria-current="true"]')).toContainText(nom);
-  await expect(page.locator('.ecran-rendu').frameLocator('iframe.rendu').getByText(nom)).toBeVisible();
+  await expect(page.locator('.reglages').getByRole('heading', { name: new RegExp(nom) })).toBeVisible();
+  await expect(page.locator('.toile').frameLocator('iframe.rendu').getByText(nom)).toBeVisible();
   await capture(page, `parcours-2-${largeur}`);
   console.log(`parcours 2, ${largeur} px : ${clics} clics`);
   expect(clics).toBeLessThanOrEqual(11);

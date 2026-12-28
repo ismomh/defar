@@ -410,6 +410,66 @@ function aDesLignes(contexte, persona, ref) {
   return contexte.lignes.get(cle);
 }
 
+const ECRAN = /^modules\/([^/]+)\/features\/([^/]+)\/screens\/([^/]+)\.json$/;
+/** Écrans écrits dans le projet (ceux du catalogue n'ont pas leur page dans le studio). */
+const ecransDuProjet = (espace, modele) => [...espace.fichiers.keys()].flatMap((fichier) => {
+  const m = ECRAN.exec(fichier);
+  const ref = m && `${m[1]}:${m[3]}`;
+  return m && modele.screens[ref] ? [{ ref, module: m[1], fonctionnalite: m[2], ecran: m[3], modele: espace.fichiers.get(fichier)?.template ?? null, direct: true, nature: 'modele' }] : [];
+});
+
+/**
+ * Galerie des écrans (GET /api/ecrans/galerie) : qui voit chaque écran, et la personne dont on montre l'image. Les
+ * personnes se choisissent l'une après l'autre, celle qui voit le plus d'écrans d'abord : peu de personnes suffisent
+ * pour tout montrer, et l'image de chaque écran ne se prépare qu'à la demande (vignetteDEcran). Gardée avec l'état du
+ * modèle.
+ * @returns {Promise<{ personas: [{ id, label }], ecrans: [{ module, fonctionnalite, ecran, modele, persona, voient }] } | { indisponible, … }>}
+ */
+export async function galerieDesEcrans(espace, { catalogue } = {}) {
+  const contexte = await contexteDExecution(espace, catalogue);
+  if (!contexte.valide) return { indisponible: 'le modèle a des erreurs : les écrans se montrent sans données', personas: [], ecrans: [...espace.fichiers].flatMap(([fichier, doc]) => { const m = ECRAN.exec(fichier); return m ? [{ module: m[1], fonctionnalite: m[2], ecran: m[3], modele: doc?.template ?? null, persona: null, voient: [] }] : []; }) };
+  contexte.galerie ??= (() => {
+    const tous = ecransDuProjet(espace, contexte.modele);
+    if (!contexte.moteur) return { personas: [], ecrans: tous.map(({ module, fonctionnalite, ecran, modele }) => ({ module, fonctionnalite, ecran, modele, persona: null, voient: [] })) };
+    const { personas } = personasDesTouches(contexte, tous);
+    const ordre = [...personas].sort((a, b) => b.visibles - a.visibles);
+    return {
+      personas: personas.map(({ id, label }) => ({ id, label })),
+      ecrans: tous.map(({ ref, module, fonctionnalite, ecran, modele }) => {
+        const possibles = ordre.filter((p) => p.voit.has(ref));
+        const persona = possibles.find((p) => peutAvoirUnePage(contexte, p, ref) && aDesLignes(contexte, p, ref)) ?? possibles.find((p) => peutAvoirUnePage(contexte, p, ref));
+        return { module, fonctionnalite, ecran, modele, persona: persona?.id ?? null, voient: personas.filter((p) => p.voit.has(ref)).map((p) => p.id) };
+      }),
+    };
+  })();
+  return contexte.galerie;
+}
+
+/**
+ * Image d'un écran de la galerie : { rendu }, l'écran vu par la personne choisie pour lui, sinon tel qu'il est écrit.
+ * Préparer les pages d'une personne coûte bien plus que d'en rendre une : ses autres écrans de la galerie se rendent
+ * dans la foulée, et se gardent avec l'état du modèle.
+ */
+export async function vignetteDEcran(espace, demande, { catalogue } = {}) {
+  const g = await galerieDesEcrans(espace, { catalogue });
+  const meme = (e) => e.module === demande.module && e.fonctionnalite === demande.fonctionnalite && e.ecran === demande.ecran;
+  const persona = g.ecrans.find(meme)?.persona ?? null;
+  if (persona) {
+    const contexte = await contexteDExecution(espace, catalogue);
+    contexte.vignettes ??= new Map();
+    if (!contexte.vignettes.has(`${demande.module}:${demande.ecran}`)) {
+      const { essai, modele } = contexte;
+      const pages = pagesDe(contexte, { id: persona, label: essai.personas[persona].label ?? persona, roles: essai.personas[persona].roles ?? [], meta: metaDe(contexte, persona) });
+      for (const e of g.ecrans.filter((x) => x.persona === persona)) contexte.vignettes.set(`${e.module}:${e.ecran}`, rendreLEcran(modele, pages, `${e.module}:${e.ecran}`, { avertir: () => {} })?.rendu ?? null);
+    }
+    const rendu = contexte.vignettes.get(`${demande.module}:${demande.ecran}`);
+    if (rendu) return { rendu };
+  }
+  const fichier = `modules/${demande.module}/features/${demande.fonctionnalite}/screens/${demande.ecran}.json`;
+  const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
+  return { rendu: e?.apres ?? '' };
+}
+
 const personaPublic = ({ id, label, roles, visibles, structure }) => ({ id, label, roles, visibles, ...(structure !== undefined ? { structure } : {}) });
 
 async function executer(espace, choisir, { catalogue, persona: voulu = null, quoi, noeuds = false, page = null }) {

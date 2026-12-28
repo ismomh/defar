@@ -6,13 +6,14 @@ import { Case, ChampChoix, ChampTexte, type Option } from '../../atelier/champs'
 import { confirmer, Formulaire, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
 import { useState } from 'react';
 import {
-  blocDe, deplacerDUnCran, composantsDe, elementEcran, libelleDe, natureDe, NOM_DU_LIBELLE, optionsAffichage, OUVERTURES, peutOuvrir, planDeLEcran, proprietes, raisonAbsent, rangements, sujetDe, surComposant, surVues, trouver, typeDe, VUES_MAX,
-  type AvecChoix, type Composant, type Geste, type GesteVue, type VueDeListe,
+  blocDe, deplacerDUnCran, composantsDe, elementEcran, libelleDe, natureDe, NOM_DU_LIBELLE, optionsAffichage, OUVERTURES, peutOuvrir, planDeLEcran, proprietes, NOMS_DES_LARGEURS, raisonAbsent, rangements, sujetDe, surComposant, surLargeur, surVues, trouver, typeDe, VUES_MAX,
+  type AvecChoix, type Composant, type Geste, type GesteVue, type Largeur, type VueDeListe,
 } from '../../metier/ecrans';
+import { largeurDe } from '../../../../../src/studio/agencement-ecran.js';
 import { LienCreerRegle } from '../../metier/LienCreerRegle';
 import { LienElement } from '../../metier/Liens';
 import { avecActuel } from '../../metier/cycles';
-import { colonnageDe, copierBloc, peutSeCopier, reglagesDe, surColonnage, type Reglage } from '../../metier/reglages-ecran';
+import { colonnageDe, copierBloc, peutSeCopier, peutToutRanger, reglagesDe, surColonnage, type Reglage } from '../../metier/reglages-ecran';
 import { choisir, useReglagesEcran, useSchemaEcrans } from './commun';
 import { useGeste } from './Plan';
 
@@ -145,6 +146,8 @@ export function Reglages({ f, c, vus }: { f: Fiche; c: Composant; vus: Set<strin
   const { data: donnees } = useReglagesEcran(element);
   const propres = reglagesDe(f, c, donnees);
   const colonnage = ['section', 'onglet', 'etape'].includes(nature) ? colonnageDe(f, c, natureDe) : null;
+  const melange = ['section', 'onglet', 'etape'].includes(nature) && !colonnage && peutToutRanger(f, c);
+  const largeur = largeurDe(tous, c.pointeur) as Largeur | null;
   const { saisir } = useSaisie(element);
   const copier = async () => {
     let vers: AvecChoix['choisir'];
@@ -169,7 +172,9 @@ export function Reglages({ f, c, vus }: { f: Fiche; c: Composant; vus: Set<strin
       {places.length > 1 && <Propriete label="Rangé dans" type="choix" valeur={blocDe(tous, c.pointeur)} options={places} op={op((valeur) => ({ geste: 'ranger', valeur }), true)} apres={() => { if (suivi !== undefined) choisir(f, suivi); }} />}
       {peutOuvrir(c) && (ecrans.length > 0 || p.screen) && <Propriete label="Ouvre l'écran" type="choix" valeur={p.screen ?? null} vide="Aucun" options={ecrans} op={op((valeur) => ({ geste: 'ecran', valeur }))} />}
       <Propres f={f} c={c} reglages={propres} />
-      {colonnage && <Propriete label="Champs rangés sur" type="choix" valeur={Math.min(3, colonnage.valeur)} options={[1, 2, 3].map((n) => ({ valeur: n, libelle: n > 1 ? `${n} colonnes` : 'Une colonne' }))} aide="Toujours une seule sur un téléphone." op={(n) => (x) => { const a = trouver(x ?? f, c.pointeur); return a ? surColonnage(x ?? f, a, n, natureDe) : { erreur: 'ce bloc a changé de place' }; }} />}
+      {(colonnage || melange) && <Propriete label="Champs rangés sur" type="choix" valeur={colonnage ? Math.min(3, colonnage.valeur) : null} vide={colonnage ? undefined : 'Des largeurs différentes'} options={[1, 2, 3].map((n) => ({ valeur: n, libelle: n > 1 ? `${n} colonnes` : 'Une colonne' }))} aide={colonnage ? 'Toujours une seule sur un téléphone.' : 'En choisir un nombre leur donne à tous la même largeur.'} op={(n) => (x) => { const a = trouver(x ?? f, c.pointeur); return n === null ? { erreur: 'choisissez un nombre de colonnes' } : a ? surColonnage(x ?? f, a, n, natureDe) : { erreur: 'ce bloc a changé de place' }; }} />}
+      {largeur && <Propriete label="Largeur" type="choix" valeur={largeur} options={(['toute', 'moitie', 'tiers', ...(largeur === 'quart' ? ['quart'] : [])] as Largeur[]).map((l) => ({ valeur: l, libelle: NOMS_DES_LARGEURS[l] }))} aide="Toute la largeur sur un téléphone."
+        op={(l) => (x) => { const r = surLargeur(x ?? f, c.pointeur, type, l); suivi = r.choisir; return r; }} apres={() => { if (suivi !== undefined) choisir(f, suivi); }} />}
       {['table', 'list'].includes(type) && c.colonnes && <Colonnes f={f} c={c} />}
       {c.liste && <Vues f={f} c={c} />}
       {(f.rolesModule ?? []).length > 0 && nature !== 'etape' && <Propriete label="Visible pour" type="etiquettes" valeur={liste(p.roles)} vide="Tous ceux qui ouvrent l'écran" ajouter="Réserver à un rôle…" options={f.rolesModule.map((r: any) => ({ valeur: r.nom, libelle: r.label }))} op={op((valeur) => ({ geste: 'roles', valeur }))} />}

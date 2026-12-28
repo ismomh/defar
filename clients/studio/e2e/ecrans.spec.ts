@@ -10,7 +10,7 @@ const choisir = async (page: any, zone: any, label: string, option: string | Reg
 const noms = async (page: any) => plan(page).locator('.plan-ligne button > span:not(.sr)').allTextContents();
 
 test('le parcours des écrans : un écran s\'ouvre à côté, un lien se crée', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/modele/ecrans');
+  await studio.ouvrir(page, '#/modele/ecrans?vue=schema');
   const blocs = page.locator('.react-flow__node');
   await expect(blocs).toHaveCount((await studio.api('/api/modele/schema?vue=ecrans&module=reservations')).noeuds.length);
   await verifier(page, 'parcours des écrans');

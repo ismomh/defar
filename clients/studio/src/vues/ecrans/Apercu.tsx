@@ -83,7 +83,8 @@ export function Apercu({ titre, requete, choisirPersonne, choisi, choisissables,
   const rendre = (html: string) => <Rendu html={html} titre={titre} telephone={telephone} {...(choisir ? { choisi, choisissables, choisir } : {})} />;
   const brut = a.sansDonnees?.rendu ? <>{rendre(a.sansDonnees.rendu)}<p className="aide">Montré sans données, tel qu'il est écrit.</p><Conditions conditions={a.sansDonnees.conditions} /></> : null;
   if (a.indisponible) return <><Alerte ton="attention" titre="Pas d'aperçu avec le jeu d'essai"><p>{majuscule(a.indisponible)}.</p></Alerte>{brut}</>;
-  const personne = a.personas.find((p) => p.id === a.persona);
+  const personnes = a.personas ?? [];
+  const personne = personnes.find((p) => p.id === a.persona);
   const qui = personne?.label ?? a.persona ?? '';
   const e = a.ecrans?.[0];
   const absent = a.nonMontres?.[0];
@@ -91,7 +92,7 @@ export function Apercu({ titre, requete, choisirPersonne, choisi, choisissables,
   return (
     <div className="apercu" aria-busy={requete.isFetching || undefined}>
       <div className="apercu-choix">
-        <ChoixPersonne personnes={a.personas} valeur={a.persona} changer={choisirPersonne} />
+        <ChoixPersonne personnes={personnes} valeur={a.persona} changer={choisirPersonne} />
         {choisirDossier && e?.dossiers && e.dossiers.length > 1 && <ChampChoix label="Dossier montré" valeur={e.fichier ?? null} options={e.dossiers.map((d) => ({ valeur: d.page, libelle: d.label }))} changer={choisirDossier} />}
         {!bref && e && <Interrupteur label="Sur un téléphone" valeur={telephone} changer={setTelephone} />}
       </div>

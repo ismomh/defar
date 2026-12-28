@@ -1,20 +1,27 @@
-// « Écrans » : le parcours des écrans d'un module, ou la liste et la fiche, au choix retenu de la personne
+// « Écrans » : la galerie en images, le parcours d'un module, ou la liste et la fiche, au choix retenu de la
+// personne ; l'atelier d'un écran et sa comparaison par `?vue=`
 // (docs/refonte-studio-defar.md, section 6).
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { avecPanneau, avecVue } from '../../../../../src/studio/adresses.js';
 import { useFiche, useIndex } from '../../api/requetes';
 import type { Element } from '../../api/types';
-import { LienBouton, pluriel, Silhouette, Vide } from '../../atelier/base';
+import { LienBouton, pluriel, Segmente, Silhouette, Vide } from '../../atelier/base';
 import { useLecture } from '../../atelier/saisie';
 import { adresseDePage, aller, useRoute } from '../../cadre/route';
 import { Fiche, ListeEtFiche, Partie, SelonFiche, type GroupeListe } from '../../gabarits';
-import { useVueSchema } from '../../schema';
 import { adresseCreation, elementDuSchema, fenetre, useSchemaEcrans } from './commun';
 import { creerUnEcran, Fenetres } from './Fenetres';
 import { FicheEcran } from './Fiche';
+import { Galerie } from './Galerie';
 import { SchemaDesEcrans } from './SchemaEcrans';
 
 const Creation = lazy(() => import('./Creation'));
+const Atelier = lazy(() => import('./Atelier'));
+const Comparaison = lazy(() => import('./Comparaison'));
+
+type Presentation = 'galerie' | 'schema' | 'liste';
+const RETENUE = 'defar-vue:presentation-ecrans';
+const PRESENTATIONS = [{ valeur: 'galerie', libelle: 'Galerie', icone: 'ecrans' }, { valeur: 'schema', libelle: 'Schéma', icone: 'schema' }, { valeur: 'liste', libelle: 'Liste', icone: 'liste' }] as const;
 
 function EcransDuModule({ element }: { element: Element }) {
   const requete = useFiche(element);
@@ -46,20 +53,26 @@ export default function Ecrans() {
   const modules = (index?.modules ?? []).filter((m) => m.fonctionnalites?.length);
   const module = e?.module ?? r.panneau?.module ?? modules[0]?.nom ?? null;
   const deModule = !e || e.sorte === 'module';
-  const { vue, segmente } = useVueSchema('ecrans', matchMedia('(max-width: 720px)').matches ? 'liste' : 'schema', {
-    demandee: r.schema,
-    surChoix: (v) => {
-      if (v === 'schema') aller(avecPanneau(`#/modele/ecrans/${module}?vue=schema`, e?.sorte === 'ecran' ? e : null) as string);
-      else aller(r.panneau?.sorte === 'ecran' ? `#/modele/ecrans/${r.panneau.module}/${r.panneau.fonctionnalite}/${r.panneau.nom}` : avecVue(adresseDePage(r), null) as string);
-    },
-  });
+  const [retenue, setRetenue] = useState<Presentation>(() => { try { return PRESENTATIONS.find((p) => p.valeur === localStorage.getItem(RETENUE))?.valeur ?? 'galerie'; } catch { return 'galerie'; } });
+  const vue: Presentation = r.schema ? 'schema' : retenue;
+  const presenter = (v: Presentation) => {
+    setRetenue(v);
+    try { localStorage.setItem(RETENUE, v); } catch { /* choix de cette page seulement */ }
+    if (v === 'schema') aller(avecPanneau(`#/modele/ecrans/${module}?vue=schema`, e?.sorte === 'ecran' ? e : null) as string);
+    else if (v === 'galerie') aller(e?.module && r.schema ? `#/modele/ecrans/${e.module}` : '#/modele/ecrans');
+    else aller(r.panneau?.sorte === 'ecran' ? `#/modele/ecrans/${r.panneau.module}/${r.panneau.fonctionnalite}/${r.panneau.nom}` : avecVue(adresseDePage(r), null) as string);
+  };
+  const segmente = (valeur: Presentation) => <Segmente label="Présentation" valeur={valeur} changer={presenter} options={[...PRESENTATIONS]} />;
   // L'adresse d'une fiche avec ?vue=schema : le parcours de son module, la fiche dans le panneau.
   const versSchema = r.schema && e && !deModule ? avecPanneau(`#/modele/ecrans/${e.module}?vue=schema`, r.panneau ?? e) as string : null;
   useEffect(() => { if (versSchema) aller(versSchema, { remplacer: true }); }, [versSchema]);
   if (!index || versSchema) return <div className="page"><Silhouette annonce="Lecture des écrans…" /></div>;
   if (r.creation) return <Suspense fallback={<div className="page"><Silhouette /></div>}><Creation key={`${r.creation.module}/${r.creation.fonctionnalite}`} {...r.creation} /></Suspense>;
+  const pleine = e?.sorte === 'ecran' ? { atelier: Atelier, comparer: Comparaison }[r.requete.get('vue') ?? ''] : undefined;
+  if (pleine) { const Page = pleine; return <Suspense fallback={<div className="page"><Silhouette /></div>}><Page key={`${e!.module}:${e!.nom}`} element={e!} /></Suspense>; }
   if (!module) return <div className="page"><Vide titre="Aucun écran" action={<LienBouton href="#/modele/regles">Créer une fonctionnalité</LienBouton>}><p>Un écran appartient à une fonctionnalité, qui réunit les écrans, les règles et le cycle de vie d'un même travail. Créez-en une d'abord.</p></Vide></div>;
   if (vue === 'schema' && deModule && !r.invalide) return <><SchemaDesEcrans key={module} module={module} panneau={r.panneau} choix={segmente('schema')} /><Fenetres /></>;
+  if (vue === 'galerie' && deModule && !r.invalide) return <><Galerie module={e?.module ?? null} choix={segmente('galerie')} /><Fenetres /></>;
   const groupes: GroupeListe[] = modules.map((m) => ({ cle: m.nom, titre: m.label, lien: `#/modele/ecrans/${m.nom}`, lignes: (m.fonctionnalites ?? []).flatMap((f) => (f.ecrans ?? []).map((x) => ({ element: { sorte: 'ecran', module: m.nom, fonctionnalite: f.nom, nom: x.nom }, titre: x.label, detail: f.label }))) }));
   const total = groupes.reduce((n, g) => n + g.lignes.length, 0);
   return (

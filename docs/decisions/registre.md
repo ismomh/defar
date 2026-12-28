@@ -495,6 +495,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** `tests/edition-liste-fermee.test.js`, `clients/studio/e2e/gestes.spec.ts`.
 
+### DA-42 — Composer un écran sur l'écran lui-même
+- **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout coder »), sur la maquette [UX-EC](../design/maquettes/UX-EC/README.md) ; réalisée le même jour.
+- **Contexte :** un écran se réglait à côté de son aperçu, bloc par bloc ; la place d'un champ se décidait dans un plan en liste, et rien ne montrait tous les écrans ni ce qui change d'une personne à l'autre.
+- **Options :** (a) l'atelier seul ; (b) l'atelier, la galerie et la comparaison ; (c) en rester aux réglages.
+- **Recommandation et raison :** (b) : les trois lisent le même rendu, déjà calculé pour l'aperçu.
+- **Conséquences :** la galerie devient la première page des écrans ; deux routes de lecture de plus (`/api/ecrans/galerie`, `/api/ecrans/vignette`). Aucune opération, aucun droit, aucune notion de modèle ; les applications ne changent pas.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/agencement-ecran.test.js`, `tests/studio-galerie-ecrans.test.js`, `clients/studio/e2e/atelier.spec.ts`.
+
 ### DA-43 — Le besoin s'écrit, se range et se corrige en entier dans le studio
 - **Statut :** réalisée le 28 déc. 2026, à la demande d'Ismaël (« analyse détaillée, allons le plus loin possible ») ; à revoir par lui avec la demande de fusion. La maquette [UX-BE](../design/maquettes/UX-BE/README.md) est validée par lui le même jour pour le texte en face des exigences et la matrice, réalisés ; l'option (c) n'est pas retenue. (DA-42 : l'atelier des écrans.)
 - **Contexte :** une exigence ne se supprimait ni ne se déplaçait, le texte du besoin et celui d'une hypothèse ne se corrigeaient pas, et l'anomalie d'une hypothèse rejetée mais encore appliquée ne pouvait pas se lever dans le studio.

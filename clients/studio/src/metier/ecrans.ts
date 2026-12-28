@@ -2,6 +2,7 @@
 // (docs/conception-ecrans-scenarios.md, section 5). Le plan et les places viennent de src/studio/plan-ecran.js.
 // Aucun accès à la page ni au réseau.
 import { blocDe, deplacerDUnCran, natureDe, placeDe, placer, placerNouveau, planDeLEcran, recoit, typeDe } from '../../../../src/studio/plan-ecran.js';
+import { agencer, elargir } from '../../../../src/studio/agencement-ecran.js';
 import type { Construite } from '../api/saisies';
 import type { Element, Fiche, Operation } from '../api/types';
 import type { Option } from '../atelier/champs';
@@ -277,6 +278,44 @@ export function poserNoeud(f: Fiche, noeud: Record<string, unknown>, choisi: str
     operations: [{ op: 'ajouterComposant', ...base(f), composant: groupe ? { tabs: { content: [noeud] } } : noeud, position: p.position, ...(p.parent ? { parent: p.parent, parentAttendu: trouver(f, p.parent)?.attendu } : {}), ...(p.slot ? { slot: p.slot } : {}) }],
     choisir: p.pointeur,
   };
+}
+
+// ---- Sur l'écran lui-même (src/studio/agencement-ecran.js) ------------------------------------------------------------
+
+export type Cote = 'avant' | 'apres' | 'gauche' | 'droite' | 'dedans';
+export type Largeur = 'toute' | 'moitie' | 'tiers' | 'quart';
+export const NOMS_DES_LARGEURS: Record<Largeur, string> = { toute: 'Toute la largeur', moitie: 'La moitié', tiers: 'Un tiers', quart: 'Un quart' };
+const enSaisie = (r: any): AvecChoix => (r.operations ? r : { erreur: r.refus ?? 'ce composant est déjà à cette place' });
+/** Ce qu'agencer lit d'une fiche : le module, le nom, les composants. */
+const lisible = (f: Fiche) => ({ module: f.module, nom: f.nom, composants: composantsDe(f) });
+export const places = (f: Fiche, source: string | { noeud: Record<string, unknown> }, cible: string, cote: Cote): { operations?: Operation[]; refus?: string; surPlace?: boolean } => agencer(lisible(f), source, cible, cote) as any;
+/** Pose un composant, neuf ou déplacé, contre un autre ou dans un bloc ; `attendu` : ceux que la page montrait. */
+export function poserContre(f: Fiche | undefined, source: string | { noeud: Record<string, unknown> }, cible: string, cote: Cote, attendu: { source?: string | null; cible?: string | null } = {}): AvecChoix {
+  if (!f || (typeof source === 'string' && typeDe(trouver(f, source)) !== attendu.source) || (cible && typeDe(trouver(f, cible)) !== attendu.cible)) return CHANGE;
+  return enSaisie(agencer(lisible(f), source, cible, cote));
+}
+export const surLargeur = (f: Fiche | undefined, pointeur: string, type: string, l: Largeur): AvecChoix => (!f || typeDe(trouver(f, pointeur)) !== type ? CHANGE : enSaisie(elargir(lisible(f), pointeur, l)));
+
+export type Piece = 'section' | 'tableau' | 'chiffre' | 'graphique' | 'message';
+export const PIECES: { valeur: Piece; libelle: string; icone: 'objets' | 'liste' | 'info' | 'graphique' | 'courriel' }[] = [
+  { valeur: 'section', libelle: 'Section', icone: 'objets' }, { valeur: 'tableau', libelle: 'Tableau', icone: 'liste' }, { valeur: 'chiffre', libelle: 'Indicateur', icone: 'info' },
+  { valeur: 'graphique', libelle: 'Graphique', icone: 'graphique' }, { valeur: 'message', libelle: 'Message', icone: 'courriel' },
+];
+/** Le composant neuf d'une pièce glissée sur l'écran ; un compte ou une liste part de l'objet de l'écran, et se règle ensuite. */
+export function noeudDeLaPiece(f: Fiche, piece: Piece, objets: ObjetDuModule[]): Record<string, unknown> | string {
+  if (piece === 'section') return { card: { title: 'Nouvelle section', content: [] } };
+  if (piece === 'message') return { alert: { variant: 'info', content: 'Message à écrire' } };
+  const o = objets.find((x) => x.nom === f.entiteLocale) ?? objets[0];
+  if (!o) return 'créez d\'abord un objet : ce bloc en montre les données';
+  return noeudSurUnObjet(f, { sorte: piece === 'tableau' ? 'liste' : piece, chemins: [], libelle: '', titre: '', rang: 0, objet: o.nom }, o);
+}
+/** Champs de l'objet qui ne sont pas à l'écran, les obligatoires d'abord, et ceux qui y sont, avec leur composant. */
+export function champsDeLEcran(f: Fiche, objets: ObjetDuModule[]): { libres: { chemin: string; label: string; requis: boolean }[]; poses: { chemin: string; label: string; pointeur: string }[] } {
+  const requis = new Set((objets.find((x) => x.nom === f.entiteLocale)?.champs ?? []).filter((c) => c.requis).map((c) => c.chemin));
+  const ou = new Map(composantsDe(f).filter((c) => natureDe(c) === 'champ').flatMap((c) => liste<string>(proprietes(c).bind).map((b) => [b, c.pointeur] as const)));
+  const tous = ((f.chemins ?? []) as { chemin: string; label: string }[]);
+  const libres = tous.filter((x) => !ou.has(x.chemin) && !x.chemin.includes('.')).map((x) => ({ ...x, requis: requis.has(x.chemin) }));
+  return { libres: [...libres.filter((x) => x.requis), ...libres.filter((x) => !x.requis)], poses: tous.filter((x) => ou.has(x.chemin)).map((x) => ({ ...x, pointeur: ou.get(x.chemin)! })) };
 }
 
 // ---- Vues d'une liste (docs/conception-vues-et-ouverture.md) ----------------------------------------------------------
