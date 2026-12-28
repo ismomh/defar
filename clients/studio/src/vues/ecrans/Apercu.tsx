@@ -6,7 +6,7 @@ import { horlogeEnClair, majuscule, phraseMasques, phraseVoientAussi } from '../
 import { appeler } from '../../api/client';
 import type { Element } from '../../api/types';
 import { Alerte, pluriel, Replie, Silhouette } from '../../atelier/base';
-import { ChampChoix } from '../../atelier/champs';
+import { ChampChoix, Interrupteur } from '../../atelier/champs';
 import { PlaceDuRendu, Rendu } from '../../metier/Rendu';
 import { LienElement } from '../../metier/Liens';
 import type { Apercu as Donnees, EcranApercu } from './commun';
@@ -74,12 +74,13 @@ export function Historique({ h, persona, qui, source = MODELE }: { h: NonNullabl
   );
 }
 
-interface Props { ecran: Element; titre: string; requete: { data?: Donnees; error: unknown; isPending: boolean; isFetching?: boolean }; choisirPersonne: (id: string) => void; choisi?: string | null; choisissables?: Set<string>; choisir?: (p: string) => void; pied?: ReactNode; bref?: boolean }
-export function Apercu({ titre, requete, choisirPersonne, choisi, choisissables, choisir, bref }: Props) {
+interface Props { ecran: Element; titre: string; requete: { data?: Donnees; error: unknown; isPending: boolean; isFetching?: boolean }; choisirPersonne: (id: string) => void; choisi?: string | null; choisissables?: Set<string>; choisir?: (p: string) => void; pied?: ReactNode; bref?: boolean; choisirDossier?: (page: string) => void }
+export function Apercu({ titre, requete, choisirPersonne, choisi, choisissables, choisir, bref, choisirDossier }: Props) {
+  const [telephone, setTelephone] = useState(false);
   const { data: a, error, isPending } = requete;
   if (error && !a) return <Alerte ton="erreur" titre="L'écran ne peut pas être montré"><p>{(error as Error).message}</p></Alerte>;
   if (isPending || !a) return <div className="apercu" data-attente=""><Silhouette annonce="L'écran se prépare avec le jeu d'essai…" /><PlaceDuRendu titre={titre} /></div>;
-  const rendre = (html: string) => <Rendu html={html} titre={titre} {...(choisir ? { choisi, choisissables, choisir } : {})} />;
+  const rendre = (html: string) => <Rendu html={html} titre={titre} telephone={telephone} {...(choisir ? { choisi, choisissables, choisir } : {})} />;
   const brut = a.sansDonnees?.rendu ? <>{rendre(a.sansDonnees.rendu)}<p className="aide">Montré sans données, tel qu'il est écrit.</p><Conditions conditions={a.sansDonnees.conditions} /></> : null;
   if (a.indisponible) return <><Alerte ton="attention" titre="Pas d'aperçu avec le jeu d'essai"><p>{majuscule(a.indisponible)}.</p></Alerte>{brut}</>;
   const personne = a.personas.find((p) => p.id === a.persona);
@@ -89,7 +90,11 @@ export function Apercu({ titre, requete, choisirPersonne, choisi, choisissables,
   const masques = e ? phraseMasques(e.masques) : '';
   return (
     <div className="apercu" aria-busy={requete.isFetching || undefined}>
-      <ChoixPersonne personnes={a.personas} valeur={a.persona} changer={choisirPersonne} />
+      <div className="apercu-choix">
+        <ChoixPersonne personnes={a.personas} valeur={a.persona} changer={choisirPersonne} />
+        {choisirDossier && e?.dossiers && e.dossiers.length > 1 && <ChampChoix label="Dossier montré" valeur={e.fichier ?? null} options={e.dossiers.map((d) => ({ valeur: d.page, libelle: d.label }))} changer={choisirDossier} />}
+        {!bref && e && <Interrupteur label="Sur un téléphone" valeur={telephone} changer={setTelephone} />}
+      </div>
       {!bref && <DetailPersonne p={a.personne} />}
       {e ? (
         <>

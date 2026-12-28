@@ -121,16 +121,93 @@ function table(entetes, lignes, { vide = 'Aucune ligne', legende = '' } = {}) {
   return `<div class="w-table">${legende ? `<p class="w-legende">${legende}</p>` : ''}<table>${tete}<tbody>${corps}</tbody></table></div>`;
 }
 
+const COLONNES = new Set([1, 2, 3, 4]);
+
+const nombreEnClair = (v) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(v);
+const court = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+/**
+ * Dessin d'un graphique (barres, courbe ou secteurs) en SVG, ou null s'il n'a pas de valeurs. Une esquisse fidèle à sa
+ * forme : l'application le dessine avec ses couleurs, ses axes et ses infobulles (clients/web/src/rendu/graphique.ts).
+ */
+function dessinDuGraphique(c) {
+  const lignes = (Array.isArray(c.content) ? c.content : []).filter(Array.isArray).map(([nom, ...v]) => ({ nom: entreeDeListe(texteDeHtml(nom)).texte, valeurs: v.map((x) => Number(x) || 0) }));
+  if (!lignes.length) return null;
+  const series = liste(c.series).map((s) => s.texte);
+  const n = Math.max(1, ...lignes.map((l) => l.valeurs.length));
+  const teinte = (i) => `w-serie-${(i % 6) + 1}`;
+  const L = 640;
+  const nommer = (l, i) => `${l.nom}${series[i] ? `, ${series[i]}` : ''} : ${nombreEnClair(l.valeurs[i] ?? 0)}`;
+  const texteSvg = (x, y, t, ancre = 'middle') => `<text x="${x}" y="${y}" text-anchor="${ancre}">${echapper(t)}</text>`;
+  const arrondi = (x) => Math.round(x * 10) / 10;
+  let corps;
+  let H;
+  let legende = series;
+  const total = (l) => l.valeurs.reduce((a, b) => a + Math.max(0, b), 0);
+  if (c.kind === 'pie') {
+    const somme = lignes.reduce((a, l) => a + Math.max(0, l.valeurs[0]), 0);
+    if (!somme) return null;
+    H = 200;
+    let angle = 0;
+    const R = 70;
+    const tour = 2 * Math.PI * R;
+    corps = lignes.map((l, i) => {
+      const part = (Math.max(0, l.valeurs[0]) / somme) * tour;
+      const arc = `<circle class="${teinte(i)}" r="${R}" cx="${L / 2}" cy="100" fill="none" stroke-width="34" stroke-dasharray="${arrondi(part)} ${arrondi(tour - part)}" stroke-dashoffset="${arrondi(-angle)}" transform="rotate(-90 ${L / 2} 100)"><title>${echapper(nommer(l, 0))}</title></circle>`;
+      angle += part;
+      return arc;
+    }).join('') + texteSvg(L / 2, 105, nombreEnClair(somme));
+    legende = lignes.map((l) => `${l.nom} : ${nombreEnClair(l.valeurs[0])}`);
+  } else {
+    const max = Math.max(1e-9, ...lignes.flatMap((l) => (c.stacked ? [total(l)] : l.valeurs)));
+    if (c.horizontal && c.kind !== 'line') {
+      const pas = c.stacked ? 28 : Math.max(28, 12 * n + 12);
+      H = lignes.length * pas + 8;
+      const large = (v) => arrondi((Math.max(0, v) / max) * (L - 250));
+      corps = lignes.map((l, k) => {
+        const y = 4 + k * pas;
+        let x = 180;
+        const e = c.stacked ? pas - 12 : (pas - 12) / n;
+        const barres = l.valeurs.map((v, i) => { const w = large(v); const r = `<rect class="${teinte(i)}" x="${x}" y="${arrondi(y + 6 + (c.stacked ? 0 : i * e))}" width="${w}" height="${arrondi(e)}"><title>${echapper(nommer(l, i))}</title></rect>`; if (c.stacked) x += w; return r; }).join('');
+        const bout = c.stacked ? x : 180 + large(Math.max(...l.valeurs));
+        return texteSvg(172, y + pas / 2 + 4, court(l.nom, 26), 'end') + barres + (n === 1 || c.stacked ? texteSvg(bout + 6, y + pas / 2 + 4, nombreEnClair(total(l)), 'start') : '');
+      }).join('');
+    } else {
+      H = Math.min(420, Math.max(120, Number(c.height) || 220));
+      const bas = H - 24;
+      const haut = (v) => arrondi((Math.max(0, v) / max) * (bas - 22));
+      const pas = L / lignes.length;
+      const noms = lignes.map((l, k) => texteSvg(arrondi(pas * (k + 0.5)), H - 6, court(l.nom, Math.max(4, Math.floor(pas / 7.5))))).join('');
+      const sol = `<line class="w-axe" x1="0" x2="${L}" y1="${bas}" y2="${bas}"/>`;
+      if (c.kind === 'line') {
+        const points = (i) => lignes.map((l, k) => [arrondi(pas * (k + 0.5)), bas - haut(l.valeurs[i] ?? 0)]);
+        corps = sol + noms + Array.from({ length: n }, (_, i) => `<polyline class="${teinte(i)} w-courbe" points="${points(i).map((p) => p.join(',')).join(' ')}"/>${points(i).map(([x, y], k) => `<circle class="${teinte(i)}" cx="${x}" cy="${y}" r="3.5"><title>${echapper(nommer(lignes[k], i))}</title></circle>${n === 1 ? texteSvg(x, y - 8, nombreEnClair(lignes[k].valeurs[0])) : ''}`).join('')}`).join('');
+      } else {
+        const place = Math.min(pas * 0.7, 72 * (c.stacked ? 1 : n));
+        const e = c.stacked ? place : place / n;
+        corps = sol + noms + lignes.map((l, k) => {
+          const x = pas * (k + 0.5) - place / 2;
+          let y = bas;
+          const barres = l.valeurs.map((v, i) => { const h = haut(v); if (c.stacked) y -= h; return `<rect class="${teinte(i)}" x="${arrondi(x + (c.stacked ? 0 : i * e))}" y="${arrondi(c.stacked ? y : bas - h)}" width="${arrondi(Math.max(1, e - 1))}" height="${h}"><title>${echapper(nommer(l, i))}</title></rect>`; }).join('');
+          return barres + (n === 1 || c.stacked ? texteSvg(arrondi(pas * (k + 0.5)), arrondi((c.stacked ? y : bas - haut(l.valeurs[0])) - 6), nombreEnClair(total(l))) : '');
+        }).join('');
+      }
+    }
+  }
+  const puces = legende.length > 1 || c.kind === 'pie' ? `<ul class="w-legendes">${legende.map((t, i) => `<li><span class="w-puce ${teinte(i)}" aria-hidden="true"></span>${echapper(t)}</li>`).join('')}</ul>` : '';
+  return `<div class="w-graphique">${c.label ? `<p class="w-legende">${attr(c.label)}</p>` : ''}<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="${attr(c.label ?? 'Graphique')}">${corps}</svg>${puces}</div>`;
+}
+
 const COMPOSANTS = {
   heading: (c) => `<div class="w-titre"><div><p class="w-titre-texte">${attr(c.title)}</p>${c.subtitle ? `<p class="w-sous-titre">${attr(c.subtitle)}</p>` : ''}</div>${c.content ? `<div class="w-actions">${contenu(c)}</div>` : ''}</div>`,
   card: (c) => `<section class="w-carte">${c.title || c.subtitle || c.slots?.actions ? `<div class="w-carte-tete"><div>${c.title ? `<p class="w-carte-titre">${attr(c.title)}</p>` : ''}${c.subtitle ? `<p class="w-sous-titre">${attr(c.subtitle)}</p>` : ''}</div>${actions(c)}</div>` : ''}<div class="w-pile">${contenu(c)}</div>${c.slots?.footer ? `<div class="w-actions">${rendreStatique(c.slots.footer)}</div>` : ''}</section>`,
-  columns: (c) => `<div class="w-colonnes">${contenu(c)}</div>`,
+  columns: (c) => `<div class="w-colonnes${COLONNES.has(Number(c.cols)) ? ` est-en-${Number(c.cols)}` : ''}">${contenu(c)}</div>`,
   col: (c) => `<div class="w-pile">${c.title ? `<p class="w-carte-titre">${attr(c.title)}</p>` : ''}${contenu(c)}</div>`,
   row: (c) => `<div class="w-rangee">${contenu(c)}</div>`,
   set: (c) => `<div class="w-pile">${contenu(c)}</div>`,
   input: (c) => champ(c, c.value === undefined ? '' : String(c.value), { zone: Number(c.rows) > 1 }),
   select: (c) => champ(c, liste(c.options).find((o) => o.marque)?.texte ?? (c.value ? String(c.value) : ''), { signe: '▾' }),
   radio: (c) => `<div class="w-champ" role="group"${c.label ? ` aria-label="${attr(c.label)}"` : ''}>${c.label ? `<span class="w-libelle">${attr(c.label)}</span>` : ''}<div class="w-options${c.inline ? ' est-en-ligne' : ''}">${liste(c.options).map((o) => `<span class="w-option"><span class="w-rond${o.marque ? ' est-coche' : ''}" aria-hidden="true"></span>${echapper(o.texte)}${o.marque ? '<span class="w-masque"> (choisi)</span>' : ''}</span>`).join('')}</div></div>`,
+  segmented: (c) => `<div class="w-champ" role="group"${c.label ? ` aria-label="${attr(c.label)}"` : ''}>${c.label ? `<span class="w-libelle">${attr(c.label)}</span>` : ''}<div class="w-segments">${liste(c.items).map((o) => `<span class="w-segment${o.marque ? ' est-coche' : ''}">${echapper(o.texte)}${o.marque ? '<span class="w-masque"> (choisi)</span>' : ''}</span>`).join('')}</div></div>`,
   checkbox: (c) => `<span class="w-option"><span class="w-case${c.checked ? ' est-coche' : ''}" aria-hidden="true"></span>${attr(c.label)}<span class="w-masque">${c.checked ? ' (coché)' : ' (non coché)'}</span></span>`,
   switch: (c) => `<span class="w-option"><span class="w-interrupteur${c.checked ? ' est-coche' : ''}" aria-hidden="true"></span>${attr(c.label)}<span class="w-masque">${c.checked ? ' (activé)' : ' (désactivé)'}</span></span>`,
   button: (c) => `<span class="w-bouton${c.primary ? ' est-principal' : c.danger ? ' est-danger' : c.ghost ? ' est-discret' : ''}">${texte(typeof c.content === 'string' ? c.content : '') || attr(c.label)}</span>`,
@@ -205,8 +282,10 @@ const COMPOSANTS = {
   // Fenêtres fermées : invisibles pour l'utilisateur tant qu'il ne les ouvre pas, donc absentes ici (comme dans wf).
   modal: (c) => (c.closed ? '' : `<section class="w-carte">${c.title ? `<div class="w-carte-tete"><p class="w-carte-titre">${attr(c.title)}</p></div>` : ''}<div class="w-pile">${contenu(c)}</div>${actions(c)}</section>`),
   drawer: (c) => (c.closed ? '' : `<section class="w-carte">${c.title ? `<div class="w-carte-tete"><p class="w-carte-titre">${attr(c.title)}</p></div>` : ''}<div class="w-pile">${contenu(c)}</div>${actions(c)}</section>`),
-  // Graphique : ses valeurs en tableau (pas de dessin sans script).
+  // Graphique : dessiné dans le studio, comme dans l'application ; ses valeurs en tableau dans une page exportée.
   chart: (c) => {
+    const dessin = reperes ? dessinDuGraphique(c) : null;
+    if (dessin) return dessin;
     const series = liste(c.series).map((s) => echapper(s.texte));
     const lignes = (Array.isArray(c.content) ? c.content : typeof c.content === 'string' ? c.content.split('\n').filter((l) => l.trim()) : [])
       .map((l) => ({ cellules: cellules(l).map((x) => cellule(x).html) }));

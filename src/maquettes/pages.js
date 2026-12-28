@@ -180,6 +180,15 @@ export function pagesDuPersona(p) {
     return { ...defauts, _nouveau: true, _allowed: { update: true, delete: false, transitions: permis?.transitions ?? [] } };
   };
 
+  /** Comment désigner le dossier montré (aperçu du studio) : son nom et son état, ou null pour une page sans dossier. */
+  const nomDuDossier = (ecran, enr, designation) => {
+    if (!designation || ecran.template === 'wizard') return null;
+    if (enr._nouveau) return 'Nouveau, encore vide';
+    const etat = meta.workflows.find((w) => w.entity === ecran.entity)?.stateField;
+    const membre = etat && meta.entities[ecran.entity]?.members[etat];
+    return membre && enr[etat] !== undefined ? `${designation} · ${format.valeur(enr[etat], membre)}` : designation;
+  };
+
   // ---- Production d'une page d'écran.
   const produire = (ref, { fichier, enr = null, selection = null }) => {
     const ecran = ecrans[ref];
@@ -237,7 +246,7 @@ export function pagesDuPersona(p) {
       contenu,
       notes,
       ecran: ref,
-      ...(ctx.etiquettes ? { legende: ctx.legende, masques: ctx.masques } : {}),
+      ...(ctx.etiquettes ? { legende: ctx.legende, masques: ctx.masques, dossier: nomDuDossier(ecran, enr, designation) } : {}),
       menu: entree && fichier === `${base(ref)}.html` ? { label: entree.label, icon: entree.icon, groupe: entree.groupe } : null,
     });
   };

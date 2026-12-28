@@ -677,7 +677,7 @@ export function verifierScenarios(v, m) {
           const ecran = v.ecrans(m)?.get(etape.screen);
           if (v.ecrans(m) && !ecran) {
             v.erreur('ecran-introuvable', fichier, pointeur(...cheminEtape, 'screen'), `l'écran « ${etape.screen} » n'existe dans aucune fonctionnalité du module`);
-          } else if (ecran && etape.view !== undefined && !vueDeLEcran(ecran.document.content, etape.view)) {
+          } else if (ecran?.document && etape.view !== undefined && !vueDeLEcran(ecran.document.content, etape.view)) {
             v.erreur('vue-introuvable', fichier, pointeur(...cheminEtape, 'view'), `aucune liste de l'écran « ${etape.screen} » ne déclare la vue « ${etape.view} » (views)`);
           }
         }

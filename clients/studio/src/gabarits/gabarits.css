@@ -121,11 +121,18 @@
 .rendu { display: block; width: 100%; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--bg); }
 .apercu { display: grid; gap: var(--space-3); align-content: start; }
 .apercu > .champ { max-width: 420px; }
+.apercu-choix { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.apercu-choix > .champ { flex: 1 1 200px; max-width: 420px; }
+.apercu-choix > .est-interrupteur { flex: 0 0 auto; min-height: var(--size-control); display: flex; align-items: center; }
+.rendu.est-telephone { width: 390px; max-width: 100%; margin-inline: auto; }
 .apercu[aria-busy] .rendu, .creation-rendu[aria-busy] .rendu { opacity: 0.6; }
 .ecran-et-plan { display: grid; gap: var(--space-5); }
 .ecran-et-plan > div { min-width: 0; }
 @container (min-width: 760px) { .ecran-et-plan { grid-template-columns: minmax(0, 1fr) clamp(280px, 34%, 380px); align-items: start; } }
 .ecran-plan { display: grid; gap: var(--space-4); align-content: start; }
+/* Régler un bloc : ses réglages restent sous les yeux, à côté du rendu, sans descendre la page. */
+.ecran-plan.est-en-reglage .plan-lignes { max-height: min(40dvh, 420px); }
+@container (min-width: 760px) { .ecran-plan { position: sticky; top: 56px; max-height: calc(100dvh - 72px); overflow: auto; } }
 .plan { display: grid; gap: var(--space-2); }
 .plan h4, .reglages h4 { font: var(--type-body-strong); overflow-wrap: anywhere; }
 .plan-lignes { position: relative; max-height: 420px; overflow: auto; border: 1px solid var(--hairline); border-radius: var(--radius-lg); padding: 4px; }

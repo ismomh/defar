@@ -15,7 +15,7 @@ describe('ajouter à un écran', () => {
     expect(options.at(-1)!.detail).toBe('Déjà à l\'écran');
   });
   it('rien n\'est choisi quand il en manque plusieurs', () => expect(champsAAjouter(ecran(['a', 'b'], [])).seul).toBeNull());
-  it('un premier onglet, pas de tableau sans lignes', () => expect(sortesDAjout(ecran(['a'], [])).map((x) => x.valeur)).toEqual(['champ', 'section', 'onglet']));
+  it('un premier onglet, pas de tableau sans lignes', () => expect(sortesDAjout(ecran(['a'], [])).map((x) => x.valeur)).toEqual(['champ', 'section', 'onglet', 'message', 'chiffre', 'graphique', 'repartition', 'liste']));
 });
 
 describe('règles par phrase', () => {

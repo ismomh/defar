@@ -500,6 +500,7 @@ function composantLie(nom, corps, ctx) {
   const def = ctx.registre.composants[`wf-${nom}`]?.attributs ?? [];
   if (def.includes('label') && corps.label === undefined) ajouts.label = membres[0].label;
   if (['radio', 'select'].includes(nom)) ajouts.options = optionsDe(ctx, m, valeur, { lectureSeule: false });
+  else if (nom === 'segmented') ajouts.items = optionsDe(ctx, m, valeur, { lectureSeule: false });
   else if (['checkbox', 'switch'].includes(nom)) ajouts.checked = valeur ? true : undefined;
   else if (nom === 'avatar') ajouts.name = t || undefined;
   else if (def.includes('value')) ajouts.value = (['integer', 'decimal'].includes(m.type) && typeof valeur === 'number') ? String(valeur) : t || undefined;

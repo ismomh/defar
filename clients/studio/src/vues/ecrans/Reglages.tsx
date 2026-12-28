@@ -6,13 +6,14 @@ import { Case, ChampChoix, ChampTexte, type Option } from '../../atelier/champs'
 import { confirmer, Formulaire, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
 import { useState } from 'react';
 import {
-  blocDe, deplacerDUnCran, composantsDe, elementEcran, libelleDe, natureDe, NOM_DU_LIBELLE, optionsAffichage, OUVERTURES, peutOuvrir, planDeLEcran, proprietes, raisonAbsent, rangements, sujetDe, surComposant, surVues, typeDe, VUES_MAX,
+  blocDe, deplacerDUnCran, composantsDe, elementEcran, libelleDe, natureDe, NOM_DU_LIBELLE, optionsAffichage, OUVERTURES, peutOuvrir, planDeLEcran, proprietes, raisonAbsent, rangements, sujetDe, surComposant, surVues, trouver, typeDe, VUES_MAX,
   type AvecChoix, type Composant, type Geste, type GesteVue, type VueDeListe,
 } from '../../metier/ecrans';
 import { LienCreerRegle } from '../../metier/LienCreerRegle';
 import { LienElement } from '../../metier/Liens';
 import { avecActuel } from '../../metier/cycles';
-import { choisir, useSchemaEcrans } from './commun';
+import { colonnageDe, copierBloc, peutSeCopier, reglagesDe, surColonnage, type Reglage } from '../../metier/reglages-ecran';
+import { choisir, useReglagesEcran, useSchemaEcrans } from './commun';
 import { useGeste } from './Plan';
 
 const liste = <T,>(x: T | T[] | undefined | null): T[] => (x === undefined || x === null ? [] : Array.isArray(x) ? x : [x]);
@@ -31,7 +32,7 @@ function Colonnes({ f, c }: { f: Fiche; c: Composant }) {
   const restants = local ? (f.chemins ?? []).filter((x: any) => !chemins.includes(x.chemin)) : [];
   return (
     <section className="reglage-liste" aria-labelledby="titre-colonnes">
-      <h5 id="titre-colonnes">Colonnes</h5>
+      <h5 id="titre-colonnes">{typeDe(c) === 'list' ? 'Ce que montre chaque ligne' : 'Colonnes'}</h5>
       <ul className="lignes">{chemins.map((x, i) => {
         const nom = c.colonnes?.[i] ?? x;
         return (
@@ -114,6 +115,15 @@ export function useEcransAOuvrir(f: Fiche, garder?: unknown): Option[] {
   return avecActuel([...autres.filter((n) => n.entite === f.entite), ...autres.filter((n) => n.entite !== f.entite)].map((n) => ({ valeur: n.nom, libelle: n.label, detail: n.fonctionnaliteLabel })), garder, String(garder ?? ''));
 }
 
+/** Réglages propres au composant : ce que montre un tableau, ce que compte un graphique, comment se présente un champ. */
+function Propres({ f, c, reglages }: { f: Fiche; c: Composant; reglages: Reglage[] }) {
+  const type = typeDe(c)!;
+  return <>{reglages.map((r) => (
+    <Propriete key={r.cle} label={r.label} type={r.type} valeur={r.valeur} options={r.options} vide={r.vide} ajouter={r.ajouter} aide={r.aide} requis={r.requis}
+      op={(v) => (x) => { const e = r.ecrire(v); return 'erreur' in e ? e : surComposant(x ?? f, c.pointeur, type, { geste: 'reglage', ...e }); }} />
+  ))}</>;
+}
+
 export function Reglages({ f, c, vus }: { f: Fiche; c: Composant; vus: Set<string> | null }) {
   const fermee = useLecture();
   const { occupe, envoyer } = useGeste(f);
@@ -132,6 +142,15 @@ export function Reglages({ f, c, vus }: { f: Fiche; c: Composant; vus: Set<strin
   };
   let suivi: string | null | undefined;
   const places = rangements(f, c);
+  const { data: donnees } = useReglagesEcran(element);
+  const propres = reglagesDe(f, c, donnees);
+  const colonnage = ['section', 'onglet', 'etape'].includes(nature) ? colonnageDe(f, c, natureDe) : null;
+  const { saisir } = useSaisie(element);
+  const copier = async () => {
+    let vers: AvecChoix['choisir'];
+    const r = await saisir((x) => { const a = trouver(x ?? f, c.pointeur); const g = a ? copierBloc(x ?? f, a) : { erreur: 'ce bloc a changé de place' }; vers = (g as AvecChoix).choisir; return g; });
+    if (r && vers) choisir(f, vers);
+  };
   const requis = c.cleLibelle === 'content' || ['onglet', 'etape'].includes(nature);
   const enfants = (planDeLEcran(tous) as any[]).filter((x) => x.c && x.pointeur.startsWith(`${c.pointeur}/`)).length;
   const objet = objetDe(f);
@@ -149,18 +168,21 @@ export function Reglages({ f, c, vus }: { f: Fiche; c: Composant; vus: Set<strin
       {c.cleLibelle && <Propriete label={NOM_DU_LIBELLE[c.cleLibelle] ?? 'Libellé'} valeur={p[c.cleLibelle]} requis={requis} invite={c.libelleDomaine} aide={c.libelleDomaine ? 'Vide : le libellé de l\'objet.' : undefined} op={op((valeur) => ({ geste: 'libelle', valeur }))} />}
       {places.length > 1 && <Propriete label="Rangé dans" type="choix" valeur={blocDe(tous, c.pointeur)} options={places} op={op((valeur) => ({ geste: 'ranger', valeur }), true)} apres={() => { if (suivi !== undefined) choisir(f, suivi); }} />}
       {peutOuvrir(c) && (ecrans.length > 0 || p.screen) && <Propriete label="Ouvre l'écran" type="choix" valeur={p.screen ?? null} vide="Aucun" options={ecrans} op={op((valeur) => ({ geste: 'ecran', valeur }))} />}
-      {type === 'table' && c.colonnes && <Colonnes f={f} c={c} />}
+      <Propres f={f} c={c} reglages={propres} />
+      {colonnage && <Propriete label="Champs rangés sur" type="choix" valeur={Math.min(3, colonnage.valeur)} options={[1, 2, 3].map((n) => ({ valeur: n, libelle: n > 1 ? `${n} colonnes` : 'Une colonne' }))} aide="Toujours une seule sur un téléphone." op={(n) => (x) => { const a = trouver(x ?? f, c.pointeur); return a ? surColonnage(x ?? f, a, n, natureDe) : { erreur: 'ce bloc a changé de place' }; }} />}
+      {['table', 'list'].includes(type) && c.colonnes && <Colonnes f={f} c={c} />}
       {c.liste && <Vues f={f} c={c} />}
       {(f.rolesModule ?? []).length > 0 && nature !== 'etape' && <Propriete label="Visible pour" type="etiquettes" valeur={liste(p.roles)} vide="Tous ceux qui ouvrent l'écran" ajouter="Réserver à un rôle…" options={f.rolesModule.map((r: any) => ({ valeur: r.nom, libelle: r.label }))} op={op((valeur) => ({ geste: 'roles', valeur }))} />}
       {p.transition && p.when === undefined
         ? <Ligne label="Affiché"><p>À qui peut agir, dans l'état voulu : c'est un bouton du cycle de vie.</p></Ligne>
         : <><Propriete label="Affiché" type="choix" vide="Toujours" valeur={p.when ?? null} options={avecActuel(optionsAffichage(f), p.when, typeof p.when === 'string' ? `Règle : ${p.when}` : 'Condition écrite par l\'assistant')} op={op((valeur) => ({ geste: 'when', valeur }))} />
           <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={f.entiteLocale} element={element} sujet={`la condition de ${sujet}`} suite={(r, x) => surComposant(x ?? f, c.pointeur, type, { geste: 'when', valeur: r.nom }) as any} /></>}
-      {nature === 'autre' && <p className="aide">Son contenu ne se modifie pas ici : il est gardé tel quel quand ce bloc se déplace.</p>}
+      {nature === 'autre' && !propres.length && <p className="aide">Son contenu ne se modifie pas ici : il est gardé tel quel quand ce bloc se déplace.</p>}
       {membre && objet && <p className="aide"><LienElement element={{ sorte: 'membre', module: objet.module, entite: objet.nom, nom: membre.split('.')[0]! }}>Changer ce champ dans l'objet</LienElement> · <a href={adresseDe({ sorte: 'droits', module: objet.module } as any)!}>Qui voit ce champ</a></p>}
       {!fermee && <div className="gestes">
         {deplacerDUnCran(tous, c.pointeur, 'monter') && <Bouton petit icone="haut" isDisabled={occupe} onPress={() => void envoyer(c, { geste: 'monter' })}>Monter</Bouton>}
         {deplacerDUnCran(tous, c.pointeur, 'descendre') && <Bouton petit icone="bas" isDisabled={occupe} onPress={() => void envoyer(c, { geste: 'descendre' })}>Descendre</Bouton>}
+        {peutSeCopier(f, c, natureDe) && <Bouton petit icone="copier" isDisabled={occupe} onPress={() => void copier()}>Dupliquer</Bouton>}
         <Bouton petit variante="danger" icone="corbeille" onPress={retirer}>Retirer…</Bouton>
       </div>}
     </section>

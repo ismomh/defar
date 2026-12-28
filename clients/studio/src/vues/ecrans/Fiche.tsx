@@ -1,20 +1,20 @@
 // Fiche d'un écran : son rendu et son plan côte à côte, comment on y arrive, qui y a droit, ce qui s'en sert, ses
 // réglages ; et le panneau qui la résume ailleurs, depuis le parcours ou une autre page.
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { adresseDe } from '../../../../../src/studio/adresses.js';
 import { useFiche, useIndex } from '../../api/requetes';
 import type { Element, Fiche as TypeFiche } from '../../api/types';
-import { Bouton, LienBouton, Ligne, LigneAjouter, pluriel, Replie, type Action } from '../../atelier/base';
-import { confirmer, Propriete, useLecture } from '../../atelier/saisie';
+import { Alerte, Bouton, LienBouton, Ligne, LigneAjouter, pluriel, Replie, type Action } from '../../atelier/base';
+import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
 import { Panneau } from '../../cadre/Panneau';
 import { aller, useRoute } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
-import { composantsDe, elementEcran, lusDansLEnTete, MODELES, PARTIES_EN_TETE, planDeLEcran, surEnTete, trouver } from '../../metier/ecrans';
+import { ajouter, composantsDe, elementEcran, lusDansLEnTete, MODELES, PARTIES_EN_TETE, planDeLEcran, surEnTete, trouver } from '../../metier/ecrans';
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { noeudsDuRendu } from '../../metier/Rendu';
 import { Apercu } from './Apercu';
-import { choisi, choisir, elementDuSchema, entreesDe, fenetre, useApercu, useSchemaEcrans } from './commun';
+import { choisi, choisir, elementDuSchema, entreesDe, fenetre, useApercu, useReglagesEcran, useSchemaEcrans } from './commun';
 import { creerUnEcran } from './Fenetres';
 import { Plan } from './Plan';
 import { Reglages } from './Reglages';
@@ -36,7 +36,8 @@ const objetDe = (f: TypeFiche): Element | null => { if (!f.entite) return null; 
 function Contenu({ f }: { f: TypeFiche }) {
   const element = elementEcran(f);
   const [persona, poserPersonne] = usePersonne();
-  const requete = useApercu(element, persona);
+  const [dossier, setDossier] = useState<string | null>(null);
+  const requete = useApercu(element, persona, dossier);
   const c = useMagasin(choisi);
   const actuel = c?.ecran === `${f.module}:${f.nom}` ? trouver(f, c.pointeur) : null;
   const html = requete.data?.ecrans?.[0]?.rendu;
@@ -45,10 +46,36 @@ function Contenu({ f }: { f: TypeFiche }) {
   return (
     <Partie id="contenu" titre="Contenu">
       <div className="ecran-et-plan">
-        <div className="ecran-rendu"><Apercu ecran={element} titre={f.label!} requete={requete} choisirPersonne={poserPersonne} choisi={actuel?.pointeur ?? null} choisissables={choisissables} choisir={(p) => choisir(f, p)} /></div>
-        <div className="ecran-plan"><Plan f={f} actuel={actuel} vus={vus} />{actuel && <Reglages key={actuel.pointeur} f={f} c={actuel} vus={vus} />}</div>
+        <div className="ecran-rendu"><Apercu ecran={element} titre={f.label!} requete={requete} choisirPersonne={poserPersonne} choisirDossier={setDossier} choisi={actuel?.pointeur ?? null} choisissables={choisissables} choisir={(p) => choisir(f, p)} /></div>
+        <div className={`ecran-plan${actuel ? ' est-en-reglage' : ''}`}><ASavoir f={f} /><Plan f={f} actuel={actuel} vus={vus} />{actuel && <Reglages key={actuel.pointeur} f={f} c={actuel} vus={vus} />}</div>
       </div>
     </Partie>
+  );
+}
+
+/** Ce qui empêcherait l'écran de servir, dit là où on le compose, avec de quoi le corriger d'un geste. */
+function ASavoir({ f }: { f: TypeFiche }) {
+  const element = elementEcran(f);
+  const fermee = useLecture();
+  const { data } = useReglagesEcran(element);
+  const { occupe, saisir } = useSaisie(element);
+  const remarques = data?.remarques ?? [];
+  if (!remarques.length) return null;
+  const champs = (membres: string[]) => membres.filter((m) => (f.chemins ?? []).some((x: any) => x.chemin === m));
+  return (
+    <Alerte ton="attention" titre="À corriger sur cet écran">
+      <ul className="lignes">{remarques.map((r) => {
+        const manquants = champs(r.membres ?? []);
+        const enregistrer = r.code === 'sans-enregistrement' ? (f.ajouts?.boutons ?? []).findIndex((b: any) => b.button?.operation === 'save') : -1;
+        const vide = { chemins: [] as string[], libelle: '', titre: '', rang: 0, objet: null };
+        return (
+          <li key={r.code}>{r.message}
+            {!fermee && manquants.length > 0 && <div className="gestes"><Bouton petit icone="plus" isDisabled={occupe} onPress={() => void saisir((x) => ajouter(x ?? f, null, { ...vide, sorte: 'champ', chemins: manquants }))}>{manquants.length > 1 ? 'Ajouter ces champs' : 'Ajouter ce champ'}</Bouton></div>}
+            {!fermee && enregistrer >= 0 && <div className="gestes"><Bouton petit icone="plus" isDisabled={occupe} onPress={() => void saisir((x) => ajouter(x ?? f, null, { ...vide, sorte: 'bouton', rang: enregistrer }))}>Ajouter « Enregistrer »</Bouton></div>}
+          </li>
+        );
+      })}</ul>
+    </Alerte>
   );
 }
 
@@ -122,7 +149,7 @@ export function FicheEcran({ element }: { element: Element }) {
           titre={<Propriete seul type="titre" label="Titre de l'écran" valeur={f.titreEcrit ?? f.label} requis op={op((title) => ({ title }))} />}
           phrase={<><Propriete seul type="zone" label="Description" valeur={f.description} invite="Dire à quoi sert cet écran" op={op((description) => ({ description }))} /><p className="aide">Dans la fonctionnalité <a href={`#/modele/regles/${f.module}/${f.fonctionnalite}`}>{f.fonctionnaliteLabel ?? f.fonctionnalite}</a>{objet && <>, sur l'objet <LienElement element={objet}>{nomObjet(objet)}</LienElement></>}.</p></>}
           principale={<LienBouton href={`#/modele/ecrans/${f.module}?vue=schema`} icone="schema">Voir le parcours</LienBouton>}
-          actions={[...assistant(element, `Écran ${f.label}`), { libelle: 'Créer un autre écran ici', icone: 'plus', faire: () => creerUnEcran(f.module, f.fonctionnalite) }, supprimer(f)]}>
+          actions={[...assistant(element, `Écran ${f.label}`), { libelle: 'Créer un autre écran ici', icone: 'plus', faire: () => creerUnEcran(f.module, f.fonctionnalite) }, { libelle: 'Dupliquer…', icone: 'copier', faire: () => fenetre.poser({ sorte: 'dupliquer', ecran: elementEcran(f) }) }, supprimer(f)]}>
           <Contenu f={f} />
           <Parcours f={f} />
           <Droits f={f} />
@@ -131,7 +158,7 @@ export function FicheEcran({ element }: { element: Element }) {
             <EnTeteDeFiche f={f} />
             <Replie titre="Mise en page et nom technique" niveau={4} resume={pluriel(composantsDe(f).length, 'composant')}>
               <Ligne label="Nom technique"><p><code>{f.nom}</code></p></Ligne>
-              <Ligne label="Mise en page fine"><p>Colonnes et largeurs se règlent dans l'éditeur de wf. Exportez les écrans avec <code>npm run ecrans-wf -- &lt;projet&gt; --catalogue … --sortie …</code>, puis reprenez-les avec <code>--importer &lt;app.json&gt;</code> : la reprise est contrôlée comme une saisie.</p></Ligne>
+              <Ligne label="Mise en page fine"><p>Les colonnes d'une section se règlent dans le plan de l'écran. Pour une largeur particulière, l'éditeur de wf reste possible sur votre poste : exportez les écrans avec <code>npm run ecrans-wf -- &lt;projet&gt; --catalogue … --sortie …</code>, puis reprenez-les avec <code>--importer &lt;app.json&gt;</code> : la reprise est contrôlée comme une saisie.</p></Ligne>
             </Replie>
           </Partie>
         </Fiche>

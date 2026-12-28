@@ -82,7 +82,8 @@ test('ajouter une section, un onglet, un champ, un bouton', async ({ page, studi
   await d.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(plan(page).locator('[aria-current="true"]')).toContainText('Suivi');
   await plan(page).getByRole('button', { name: 'Ajouter à l\'écran' }).click();
-  await choisir(page, d, 'Champ de l\'objet', 'Statut');
+  const champ = d.getByRole('combobox', { name: 'Choisir un champ : Champs de l\'objet' });
+  if (!await d.getByRole('row', { name: 'Statut' }).count()) { await champ.click(); await page.getByRole('option', { name: 'Statut' }).click(); }
   await verifier(page, 'ajouter à l\'écran');
   await d.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(plan(page).locator('[aria-current="true"]')).toContainText('Statut');
@@ -125,4 +126,39 @@ test('les maquettes à montrer', async ({ page, studio }) => {
   await studio.ouvrir(page, LISTE);
   await page.getByRole('button', { name: 'Maquettes à montrer' }).click();
   await expect(page.getByRole('link', { name: 'Ouvrir les maquettes' })).toHaveAttribute('href', /\/m\//, { timeout: 20000 });
+});
+
+test('régler un bouton et un tableau jusqu\'au bout, dupliquer un bloc', async ({ page, studio }) => {
+  await studio.ouvrir(page, LISTE);
+  await plan(page).getByRole('button', { name: /Tableau/ }).first().click();
+  const r = reglages(page);
+  const lignes = async () => plan(page).locator('.plan-ligne').count();
+  const avant = await lignes();
+  await r.getByRole('textbox', { name: 'Quand il n\'y a rien' }).fill('Aucune salle réservée');
+  await r.getByRole('textbox', { name: 'Quand il n\'y a rien' }).press('Enter');
+  await expect.poll(async () => JSON.stringify(await studio.api(api('reservation-list')))).toMatch(/Aucune salle réservée/);
+  await verifier(page, 'réglages complets d\'un tableau');
+  await r.getByRole('button', { name: 'Dupliquer', exact: true }).click();
+  await expect.poll(lignes).toBeGreaterThan(avant);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).first().click();
+  await expect.poll(lignes).toBe(avant);
+});
+
+test('montrer un autre dossier, sur un téléphone, puis dupliquer l\'écran', async ({ page, studio }) => {
+  await studio.ouvrir(page, FICHE);
+  await expect(rendu(page).locator('[data-noeud]').first()).toBeVisible();
+  const choix = page.getByRole('button', { name: /Dossier montré$/ });
+  const depart = await choix.textContent();
+  await choix.click();
+  await page.getByRole('option', { selected: false }).last().click();
+  await expect(choix).not.toHaveText(depart!);
+  await page.locator('label', { hasText: 'Sur un téléphone' }).click();
+  await expect.poll(async () => (await page.locator('.ecran-rendu iframe.rendu').boundingBox())!.width).toBeLessThanOrEqual(392);
+  await page.getByRole('button', { name: /^Actions/ }).click();
+  await page.getByRole('menuitem', { name: 'Dupliquer…' }).click();
+  const d = page.getByRole('dialog', { name: /Dupliquer/ });
+  await verifier(page, 'dupliquer un écran');
+  await d.getByRole('button', { name: 'Dupliquer', exact: true }).click();
+  await expect(page).toHaveURL(/reservation-copie/);
+  await expect(page.getByRole('heading', { name: /(copie)/ }).first()).toBeVisible();
 });

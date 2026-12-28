@@ -11,7 +11,12 @@ const NATURES = { card: 'section', section: 'section', accordion: 'section', tab
 const RECOIVENT = new Set(['section', 'onglet', 'etape']);
 
 export const typeDe = (c) => (c?.attendu && typeof c.attendu === 'object' ? Object.keys(c.attendu)[0] : null);
-export const natureDe = (c) => NATURES[typeDe(c)] ?? 'autre';
+/** Un champ lié montré autrement (choix en boutons, case à cocher, interrupteur…) reste un champ pour l'analyste. */
+const PRESENTATIONS = new Set(['input', 'select', 'radio', 'segmented', 'checkbox', 'switch']);
+export const natureDe = (c) => {
+  const type = typeDe(c);
+  return NATURES[type] ?? (PRESENTATIONS.has(type) && typeof c.attendu[type]?.bind === 'string' ? 'champ' : 'autre');
+};
 export const recoit = (c) => RECOIVENT.has(natureDe(c));
 
 /** Conteneur, emplacement et rang d'un composant, tirés de son pointeur (« /content/1/card/slots/footer/0 »). */
@@ -160,7 +165,7 @@ const NOUVEAU = '/nouveau/0';
  */
 export function placerNouveau(composants, composant, choisi) {
   const type = Object.keys(composant)[0];
-  const tous = [...composants, { pointeur: NOUVEAU, attendu: { [type]: {} } }];
+  const tous = [...composants, { pointeur: NOUVEAU, attendu: { [type]: { bind: composant[type]?.bind } } }];
   const nature = natureDe(tous.at(-1));
   const poser = (cible, ou) => placer(tous, NOUVEAU, cible, ou);
   const lignes = planDeLEcran(composants).filter((l) => l.c);
@@ -182,6 +187,12 @@ export function placerNouveau(composants, composant, choisi) {
     const p = bloc || dernier(['section']) || dernier(['onglet', 'etape']) || '';
     return poser(p, p && natureDe(composants.find((c) => c.pointeur === p)) === 'section' ? 'apres' : 'fin');
   }
+  // Un indicateur rejoint les autres, dans leur rangée ; un graphique suit la ligne choisie, sinon il va à la fin.
+  if (type === 'kpi') {
+    const p = (typeDe(ici?.c) === 'kpi' ? ici : lignes.filter((l) => typeDe(l.c) === 'kpi').at(-1))?.pointeur;
+    if (p) return poser(p, 'apres');
+  }
+  if (nature === 'autre') return ici && !recoit(ici.c) && !['bouton', 'champ'].includes(ici.nature) ? poser(ici.pointeur, 'apres') : poser(ici && recoit(ici.c) ? ici.pointeur : '', 'fin');
   if (ici && ici.nature === nature) return poser(ici.pointeur, 'apres');
   return poser((ici && (recoit(ici.c) ? ici.pointeur : blocDe(composants, ici.pointeur))) || dernier(['section', 'onglet', 'etape']) || '', 'fin');
 }
