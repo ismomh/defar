@@ -1,0 +1,326 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Maquette UX-GO : générer depuis un objet</title><meta name="claude:search" content="Maquette interactive du studio defar : depuis un objet, générer au choix son cycle de vie, ses écrans, son entrée de menu et ses droits ; bibliothèque de modèles de cycle de vie de l'organisation et du projet."><meta name="viewport" content="width=device-width"><style>/* Jetons du système de design defar Atelier. Fichier généré par « npm run jetons » depuis
+   docs/design/systeme-atelier/tokens.json : ne pas le modifier à la main. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-sidebar: #f6f6f8;
+  --surface-detail: #fbfbfd;
+  --surface-muted: #f7f7f9;
+  --surface-control: #ebebef;
+  --surface-active: #e3e3e8;
+  --ink: #1d1d1f;
+  --ink-secondary: #6e6e73;
+  --ink-tertiary: #3a3a3c;
+  --ink-faint: #aeaeb2;
+  --hairline: #e5e5ea;
+  --hairline-soft: #f0f0f2;
+  --control-border: #d2d2d7;
+  --field-border: #86868b;
+  --accent: #0071e3;
+  --accent-ink: #0058b0;
+  --accent-soft: #eaf2fd;
+  --on-accent: #ffffff;
+  --primary: #1d1d1f;
+  --on-primary: #ffffff;
+  --link: #0066cc;
+  --added: #1e7a3a;
+  --added-soft: #f1f8f3;
+  --changed: #9a5200;
+  --changed-soft: #fff6e8;
+  --changed-ink: #5c3a00;
+  --assumption: #5b3fb0;
+  --removed: #b3261e;
+  --status-ok: #34a853;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+  --shadow-segment: 0 1px 2px rgba(0,0,0,0.12);
+  --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --size-header: 52px;
+  --size-control: 32px;
+  --size-sidebar: 216px;
+  --size-sidebar-collapsed: 60px;
+  --size-column: 400px;
+  --size-icon: 18px;
+  --font-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-title-page: 600 26px/31px var(--font-sans);
+  --tracking-title-page: -0.02em;
+  --type-title-item: 600 19px/25px var(--font-sans);
+  --tracking-title-item: -0.015em;
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/19px var(--font-sans);
+  --type-body-strong: 500 13px/19px var(--font-sans);
+  --type-caption: 400 12px/17px var(--font-sans);
+  --type-label: 600 11px/14px var(--font-sans);
+  --type-figure: 600 24px/28px var(--font-sans);
+  --tracking-figure: -0.02em;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface-sidebar: #232326;
+    --surface-detail: #18181a;
+    --surface-muted: #2a2a2d;
+    --surface-control: #323235;
+    --surface-active: #3a3a3d;
+    --ink: #f5f5f7;
+    --ink-secondary: #a1a1a6;
+    --ink-tertiary: #d1d1d6;
+    --ink-faint: #636366;
+    --hairline: #38383a;
+    --hairline-soft: #2c2c2e;
+    --control-border: #48484a;
+    --field-border: #7c7c80;
+    --accent: #0a6fd8;
+    --accent-ink: #64a8ff;
+    --accent-soft: #1b2a3d;
+    --on-accent: #ffffff;
+    --primary: #f5f5f7;
+    --on-primary: #1d1d1f;
+    --link: #64a8ff;
+    --added: #4cc774;
+    --added-soft: #17281c;
+    --changed: #f0a64a;
+    --changed-soft: #33240f;
+    --changed-ink: #ffd59a;
+    --assumption: #b9a2ff;
+    --removed: #ff6b61;
+    --status-ok: #34c759;
+    --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-sidebar: #f6f6f8;
+  --surface-detail: #fbfbfd;
+  --surface-muted: #f7f7f9;
+  --surface-control: #ebebef;
+  --surface-active: #e3e3e8;
+  --ink: #1d1d1f;
+  --ink-secondary: #6e6e73;
+  --ink-tertiary: #3a3a3c;
+  --ink-faint: #aeaeb2;
+  --hairline: #e5e5ea;
+  --hairline-soft: #f0f0f2;
+  --control-border: #d2d2d7;
+  --field-border: #86868b;
+  --accent: #0071e3;
+  --accent-ink: #0058b0;
+  --accent-soft: #eaf2fd;
+  --on-accent: #ffffff;
+  --primary: #1d1d1f;
+  --on-primary: #ffffff;
+  --link: #0066cc;
+  --added: #1e7a3a;
+  --added-soft: #f1f8f3;
+  --changed: #9a5200;
+  --changed-soft: #fff6e8;
+  --changed-ink: #5c3a00;
+  --assumption: #5b3fb0;
+  --removed: #b3261e;
+  --status-ok: #34a853;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+  --shadow-segment: 0 1px 2px rgba(0,0,0,0.12);
+  --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --size-header: 52px;
+  --size-control: 32px;
+  --size-sidebar: 216px;
+  --size-sidebar-collapsed: 60px;
+  --size-column: 400px;
+  --size-icon: 18px;
+  --font-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-title-page: 600 26px/31px var(--font-sans);
+  --tracking-title-page: -0.02em;
+  --type-title-item: 600 19px/25px var(--font-sans);
+  --tracking-title-item: -0.015em;
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/19px var(--font-sans);
+  --type-body-strong: 500 13px/19px var(--font-sans);
+  --type-caption: 400 12px/17px var(--font-sans);
+  --type-label: 600 11px/14px var(--font-sans);
+  --type-figure: 600 24px/28px var(--font-sans);
+  --tracking-figure: -0.02em;}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface-sidebar: #232326;
+    --surface-detail: #18181a;
+    --surface-muted: #2a2a2d;
+    --surface-control: #323235;
+    --surface-active: #3a3a3d;
+    --ink: #f5f5f7;
+    --ink-secondary: #a1a1a6;
+    --ink-tertiary: #d1d1d6;
+    --ink-faint: #636366;
+    --hairline: #38383a;
+    --hairline-soft: #2c2c2e;
+    --control-border: #48484a;
+    --field-border: #7c7c80;
+    --accent: #0a6fd8;
+    --accent-ink: #64a8ff;
+    --accent-soft: #1b2a3d;
+    --on-accent: #ffffff;
+    --primary: #f5f5f7;
+    --on-primary: #1d1d1f;
+    --link: #64a8ff;
+    --added: #4cc774;
+    --added-soft: #17281c;
+    --changed: #f0a64a;
+    --changed-soft: #33240f;
+    --changed-ink: #ffd59a;
+    --assumption: #b9a2ff;
+    --removed: #ff6b61;
+    --status-ok: #34c759;
+    --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }</style><style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:var(--type-body);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}h1,h2,h3,p,ul,fieldset,legend{margin:0;padding:0;border:0}ul{list-style:none}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.reglette{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 20px;background:var(--surface-muted);border-bottom:1px solid var(--hairline)}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--surface-control);border-radius:var(--radius-lg);padding:2px}
+.seg button{padding:6px 12px;border-radius:var(--radius-md);color:var(--ink-tertiary)}.seg [aria-pressed=true]{background:var(--bg);box-shadow:var(--shadow-segment);font:var(--type-body-strong);color:var(--ink)}
+.aide{color:var(--ink-secondary);font:var(--type-caption)}
+.haut{height:52px;border-bottom:1px solid var(--hairline);display:flex;align-items:center;justify-content:space-between;padding:0 20px;font:var(--type-body-strong)}
+.cadre{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:760px}
+.menu{background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:12px 8px}.menu p{font:var(--type-label);color:var(--ink-secondary);padding:14px 10px 6px}
+.menu button{display:flex;gap:10px;align-items:center;width:100%;height:33px;padding:0 10px;border-radius:var(--radius-md)}.menu [aria-current]{background:var(--surface-active);font:var(--type-body-strong)}
+.page{padding:24px 32px 40px;position:relative}.tete{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start}
+h1{font:var(--type-title-page);letter-spacing:var(--tracking-title-page)}h2{font:var(--type-heading)}h3{font:var(--type-body-strong)}
+.b{display:inline-flex;gap:8px;align-items:center;min-height:32px;border:1px solid var(--control-border);border-radius:var(--radius-md);padding:0 12px;font:var(--type-body-strong);background:var(--bg)}
+.b:hover{background:var(--surface-muted)}.b.p{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}.b[disabled]{opacity:.45;cursor:default}.l{color:var(--link)}.gestes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.marque{font:var(--type-label);border-radius:99px;padding:2px 8px;background:var(--surface-control);color:var(--ink-tertiary);white-space:nowrap}.marque.proj{background:var(--accent-soft);color:var(--accent-ink)}
+.invite{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--accent-soft);border-radius:var(--radius-xl);padding:14px 16px;margin:20px 0}
+table{border-collapse:collapse;width:100%}th{font:var(--type-label);color:var(--ink-secondary);text-align:left}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--hairline-soft)}
+.gen{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);min-height:720px}
+.choix{padding:24px 24px 0 32px;display:grid;gap:26px;align-content:start}.vue{background:var(--surface-detail);border-left:1px solid var(--hairline);padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.partie{display:grid;gap:10px}.partie>header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.modeles{display:grid;gap:6px}.mod{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:9px 12px;cursor:pointer}
+.mod:hover{background:var(--surface-muted)}.mod:has(:checked){border-color:var(--accent);background:var(--accent-soft)}.mod .aide{grid-column:2/-1}
+input[type=radio],input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.champ{display:grid;gap:4px}.champ>span{font:var(--type-body-strong)}.champ input,.champ select,.champ textarea,.li input[type=text]{height:32px;border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);padding:0 10px;width:100%}.champ textarea{height:60px;padding:7px 10px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.li{display:grid;grid-template-columns:18px 104px minmax(0,1fr);gap:4px 10px;align-items:center;min-height:36px}.li .aide{grid-column:2/-1}.li.non{color:var(--ink-secondary)}
+.pied{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--hairline);padding:14px 0;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.dessin{display:grid;place-items:center;min-height:300px}.dedans{position:sticky;top:20px;display:grid;gap:14px}.dessin svg{width:100%;max-width:820px;height:auto}
+.etat rect{fill:var(--bg);stroke:var(--field-border)}.etat.dep rect{fill:var(--surface-control)}.etat text{font:600 13px var(--font-sans);fill:var(--ink);text-anchor:middle}.etat .s{font:400 11px var(--font-sans);fill:var(--ink-secondary)}
+.tr path{fill:none;stroke:var(--field-border);stroke-width:1.4}.tr text{font:400 12px var(--font-sans);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--surface-detail);stroke-width:6px}.carte .tr text,.carte .tr .q{stroke:var(--bg)}.tr .q{font-size:11px;fill:var(--ink-secondary)}
+.ecran{background:var(--bg);border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:20px;display:grid;gap:16px;box-shadow:var(--shadow-window)}.ecran .f{border:1px solid var(--hairline);border-radius:6px;padding:7px 10px;min-height:33px}.ecran .bleu{background:var(--accent);color:var(--on-accent);border-radius:6px;padding:6px 12px;font:var(--type-body-strong)}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jours{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--hairline);border:1px solid var(--hairline)}.jours div{background:var(--bg);min-height:52px;padding:4px;font:var(--type-caption)}.jours b{display:block;background:var(--accent-soft);color:var(--accent-ink);font:var(--type-label);padding:2px 4px;border-radius:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.barre{display:grid;grid-template-columns:90px 1fr 24px;gap:10px;align-items:center}.barre i{height:16px;background:var(--accent);border-radius:3px}
+.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:12px}.carte{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:14px 16px;display:grid;gap:8px;align-content:start}.carte svg:not(.i){width:100%;height:110px}
+.groupe{margin-top:28px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.voile{position:fixed;inset:0;background:rgba(0,0,0,.28);display:grid;place-items:center;padding:16px;z-index:5}.fen{background:var(--bg);border-radius:var(--radius-2xl);box-shadow:var(--shadow-window);width:min(520px,100%);max-height:92vh;overflow:auto;padding:22px;display:grid;gap:16px}
+.fait li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--hairline-soft);align-items:center}.ok{color:var(--added)}
+.mot{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary);color:var(--on-primary);border-radius:var(--radius-lg);padding:10px 16px;z-index:9;max-width:92vw}
+@media(max-width:1000px){.gen{grid-template-columns:1fr}.vue{border-left:0;border-top:1px solid var(--hairline)}.choix{padding:20px 16px 0}}
+@media(max-width:720px){.cadre{grid-template-columns:1fr}.menu{display:none}.page{padding:20px 16px}.reglette{padding:10px 16px}.li{grid-template-columns:18px 90px minmax(0,1fr)}.dessin{overflow-x:auto;place-items:center start}.dessin svg{min-width:560px}.b,.seg button{min-height:40px}}
+</style></head><body>
+<nav class="reglette" aria-label="Situations de la maquette"><strong>Maquette UX-GO</strong><span class="seg" id="reg"></span><span class="aide">Données fictives. Les choix répondent.</span></nav>
+<div class="haut"><span>Gestion du parc automobile</span><span class="b">Essayer</span></div>
+<div class="cadre"><nav class="menu" id="menu" aria-label="Menu du studio"></nav><main id="main"></main></div><div id="sur"></div>
+<script>{
+const $=q=>document.querySelector(q),esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const P={objets:'M8 1.8 14 5v6l-6 3.2L2 11V5zM2 5l6 3 6-3M8 8v6',cycles:'M2.5 2.5h4v4h-4zM9.5 9.5h4v4h-4zM4.500 6.500v5h5',ecrans:'M2 3h12v8H2zM6 14h4M8 11v3',droits:'M8 1.800 13 4v4c0 3-2 5-5 6.200C5 13 3 11 3 8V4z',fonc:'M2 4h4l1.500 1.500H14V13H2z',besoin:'M3 13l1-3 7-7 2 2-7 7z',plus:'M8 3v10M3 8h10',ok:'M3 8.500 6.500 12 13 4.500',baguette:'M3 13 10 6M11.500 2v3M10 3.500h3M13 8v2M12 9h2',voiture:'M2 10V7.500L3.500 4h9L14 7.500V12h-2v-1.500H4V12H2zM2 7.500h12',menu:'M3 4h10M3 8h10M3 12h10'};
+const ic=n=>`<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+// Un modèle : états [nom, colonne, rangée, fin], passages [bouton, de, vers, qui, circuit], rôles à attribuer.
+const M=[
+{id:'simple',ou:'org',nom:'Validation simple',dit:'Une personne demande, une autre décide.',r:['Demandeur','Valideur'],e:[['Brouillon',0,.5],['Soumise',1,.5],['Validée',2,0,1],['Refusée',2,1,1]],t:[['Soumettre',0,1,0],['Valider',1,2,1],['Refuser',1,3,1]],plus:['Motif du refus']},
+{id:'double',ou:'org',nom:'Validation à deux niveaux',dit:'Le responsable vise, puis la direction approuve.',r:['Demandeur','Responsable','Direction'],e:[['Brouillon',0,.5],['Soumise',1,.5],['Validée',2,0,1],['Refusée',2,1,1]],t:[['Soumettre',0,1,0],['Valider',1,2,1,2],['Refuser',1,3,1]],plus:['Motif du refus']},
+{id:'traite',ou:'org',nom:'Traitement d\'une demande',dit:'Sans validation : on prend en charge, puis on clôt.',r:['Demandeur','Agent traitant'],e:[['Reçue',0,0],['En cours',1,0],['Traitée',2,0],['Close',3,0,1]],t:[['Prendre en charge',0,1,1],['Terminer',1,2,1],['Clore',2,3,0]],plus:[]},
+{id:'publi',ou:'org',nom:'Publication',dit:'Un document se rédige, se relit, puis se publie.',r:['Rédacteur','Relecteur'],e:[['Brouillon',0,0],['En relecture',1,0],['Publié',2,0],['Archivé',3,0,1]],t:[['Faire relire',0,1,0],['Publier',1,2,1],['Archiver',2,3,1]],plus:[]},
+{id:'pret',ou:'proj',nom:'Prêt de matériel',dit:'Accordé, remis, puis rendu. Tiré du cycle « Prêt d\'équipement ».',r:['Demandeur','Gestionnaire'],e:[['Demandé',0,.5],['Accordé',1,0],['Remis',2,0],['Rendu',3,0,1],['Refusé',1,1,1]],t:[['Accorder',0,1,1],['Remettre',1,2,1],['Rendre',2,3,1],['Refuser',0,4,1]],plus:['Motif du refus']}];
+const ROLES=['Agent','Gestionnaire du parc','Chef de service','Directeur'];
+const PROPOSE={Demandeur:'Agent',Valideur:'Gestionnaire du parc',Responsable:'Chef de service',Direction:'Directeur','Agent traitant':'Gestionnaire du parc','Rédacteur':'Agent','Relecteur':'Chef de service',Gestionnaire:'Gestionnaire du parc'};
+const E=[['liste','Liste','Demandes de véhicule','Retrouver, filtrer, ouvrir une demande.'],['fiche','Fiche','Demande de véhicule','Saisir et consulter ; porte les boutons du cycle.'],['traiter','À traiter','Demandes à décider','Ce qui attend une décision, l\'un après l\'autre.'],['bord','Tableau de bord','Suivi des demandes','Combien, et dans quel état.'],['cal','Calendrier','Départs prévus','D\'après « Date de départ » et « Date de retour ».']];
+const VUES=[['objet','1. L\'objet'],['generer','2. Générer'],['fait','3. Résultat'],['modeles','4. Modèles de cycle'],['garder','5. Garder un cycle']];
+let S={v:'generer',m:'double',roles:{},ecrans:{liste:1,fiche:1,traiter:1},titres:{},menu:1,libelle:'Demandes de véhicule',groupe:'Parc',droits:1,ap:'cycle',tous:0,admin:1,supp:0,portee:'proj'};
+const mod=()=>M.find(x=>x.id===S.m);
+const titre=k=>S.titres[k]??E.find(x=>x[0]===k)[2];
+const role=r=>S.roles[r]??PROPOSE[r];
+const possible=k=>k!=='traiter'||S.m!=='aucun';
+const pris=()=>E.filter(x=>S.ecrans[x[0]]&&possible(x[0]));
+function dessin(m,petit){const W=petit?150:210,H=petit?74:104,l=petit?104:122,h=petit?38:44,x=c=>12+c*W,y=r=>24+r*H,cols=Math.max(...m.e.map(a=>a[1])),rg=Math.max(...m.e.map(a=>a[2]));
+ const w=x(cols)+l+12,ht=y(rg)+h+20;
+ return `<svg viewBox="0 0 ${w} ${ht}" role="img" aria-label="${esc(m.nom+' : '+m.t.map(t=>`${t[0]}, de ${m.e[t[1]][0]} à ${m.e[t[2]][0]}`).join(' ; '))}">`+m.t.map(t=>{const a=m.e[t[1]],b=m.e[t[2]],x1=x(a[1])+l,y1=y(a[2])+h/2,x2=x(b[1]),y2=y(b[2])+h/2,k=(x1+x2)/2;
+  return `<g class="tr"><path d="M${x1} ${y1}C${k} ${y1} ${k} ${y2} ${x2} ${y2}"/><path d="M${x2-7} ${y2-4}L${x2} ${y2}L${x2-7} ${y2+4}"/>${petit&&!t[4]?'':`<text x="${k}" y="${(y1+y2)/2-(y2<y1?12:y2>y1?-10:9)}">${petit?'2 visas':esc(t[0])+(t[4]?' · 2 visas':'')}</text>`}</g>`}).join('')
+ +m.e.map((a,i)=>`<g class="etat ${i?'':'dep'}">${a[3]?`<rect x="${x(a[1])-3}" y="${y(a[2])-3}" width="${l+6}" height="${h+6}" rx="${h/2+3}"/>`:''}<rect x="${x(a[1])}" y="${y(a[2])}" width="${l}" height="${h}" rx="${h/2}"/><text x="${x(a[1])+l/2}" y="${y(a[2])+h/2+(petit||(i&&!a[3])?4:0)}">${esc(a[0])}</text>${!petit&&(!i||a[3])?`<text class="s" x="${x(a[1])+l/2}" y="${y(a[2])+h/2+14}">${i?'Fin':'Départ'}</text>`:''}</g>`).join('')+'</svg>'}
+const marque=m=>`<span class="marque ${m.ou==='proj'?'proj':''}">${m.ou==='org'?'Organisation':'Ce projet'}</span>`;
+const etats=()=>S.m==='aucun'?null:mod().e.map(x=>x[0]);
+const L=[['Mission à Thiès','14 janv. 2027','Awa Diop'],['Livraison des archives','18 janv. 2027','Moussa Fall'],['Visite de l\'agence Nord','21 janv. 2027','Khady Sarr'],['Séminaire annuel','2 févr. 2027','Ibrahima Sow']];
+function rendu(k){const e=etats(),t=esc(titre(k));
+ if(k==='liste')return `<div class="ecran"><div class="tete"><h2>${t}</h2><span class="bleu">Ajouter</span></div><table><thead><tr><th>Objet</th><th>Départ</th>${e?`<th>${esc(mod().r[0])}</th><th>État</th>`:''}</tr></thead><tbody>${L.map((r,i)=>`<tr>${r.slice(0,e?3:2).map(c=>`<td>${esc(c)}</td>`).join('')}${e?`<td><span class="marque">${esc(e[(i+1)%e.length])}</span></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+ const champs=[['Objet','Mission à Thiès'],['Destination','Thiès'],['Date de départ','14/01/2027'],['Date de retour','15/01/2027'],['Passagers','3'],...(e?[[mod().r[0],'Awa Diop']]:[]),...(e&&mod().plus.length?[[mod().plus[0],'']]:[])];
+ const fiche=(b)=>`<div class="grille">${champs.map(c=>`<div class="champ"><span>${esc(c[0])}</span><div class="f">${esc(c[1])}</div></div>`).join('')}</div><div class="gestes" style="justify-content:flex-end">${b.map((x,i)=>i?`<span class="b">${esc(x)}</span>`:`<span class="bleu">${esc(x)}</span>`).join('')}</div>`;
+ if(k==='fiche')return `<div class="ecran"><div class="tete"><h2>${t}</h2>${e?`<span class="marque">${esc(e[0])}</span>`:''}</div>${fiche(e?[mod().t[0][0],'Enregistrer']:['Enregistrer'])}</div>`;
+ if(k==='traiter'){const q=mod().id==='traite'||mod().id==='pret'?0:1;return `<div class="ecran"><h2>${t}</h2><p class="aide">${esc(e[q])} : 2</p><div class="grille" style="grid-template-columns:2fr 3fr;align-items:start"><table><tbody>${L.slice(0,2).map((r,i)=>`<tr><td ${i?'':'style="font-weight:600"'}>${esc(r[0])}<br><span class="aide">${esc(r[2])}</span></td></tr>`).join('')}</tbody></table><div>${fiche(mod().t.filter(x=>x[1]===q).map(x=>x[0]))}</div></div></div>`}
+ if(k==='bord'){const g=e??['Janvier','Février','Mars'];return `<div class="ecran"><h2>${t}</h2><div><span style="font:var(--type-figure)">12</span> demandes de véhicule</div><h3>${e?'Par état':'Par mois de départ'}</h3>${g.map((x,i)=>`<div class="barre"><span>${esc(x)}</span><i style="width:${[25,40,90,15,30][i]}%"></i><span>${[2,3,5,1,1][i]}</span></div>`).join('')}</div>`}
+ return `<div class="ecran"><h2>${t}</h2><div class="jours">${Array.from({length:14},(_,i)=>`<div>${i+11}${({3:1,4:1,7:2,10:3})[i]?`<b>${esc(L[({3:1,4:1,7:2,10:3})[i]-1][0])}</b>`:''}</div>`).join('')}</div></div>`}
+function objet(){return `<div class="page"><p class="aide">Objet · Parc</p><div class="tete"><h1>Demande de véhicule</h1><div class="gestes"><button class="b" data-v="generer">${ic('baguette')}Générer…</button><span class="b">Voir dans le schéma</span><span class="b">Actions</span></div></div><p style="margin-top:12px">Un agent demande un véhicule pour un déplacement.</p>
+ <div class="invite"><div><h3>Cet objet n'a encore ni écran, ni cycle de vie</h3><p class="aide">Générez-les d'un coup, ou faites-les un par un quand vous voudrez.</p></div><div class="gestes"><button class="b p" data-v="generer">Générer…</button><button class="b" data-dit="Ce rappel ne reviendra plus pour cet objet. « Générer… » reste en haut de la fiche.">Pas maintenant</button></div></div>
+ <h2 style="margin:24px 0 8px">Attributs <span class="aide">5</span></h2><table><thead><tr><th>Attribut</th><th>Type</th><th>Obligatoire</th></tr></thead><tbody>${[['Objet','Texte','Oui'],['Destination','Texte','Oui'],['Date de départ','Date','Oui'],['Date de retour','Date','Oui'],['Passagers','Nombre entier','']].map(r=>`<tr><td><b style="font-weight:500">${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>
+ <p class="aide" style="margin-top:16px">« Générer… » est aussi proposé dans le schéma (clic droit sur l'objet) et juste après la création d'un objet.</p></div>`}
+function generer(){const a=S.m==='aucun',vis=S.tous?M:M.filter(m=>['simple','double','pret'].includes(m.id)||m.id===S.m),ps=pris(),ap=[...(a?[]:[['cycle','Cycle de vie']]),...ps.map(e=>[e[0],e[1]])];
+ if(!ap.some(x=>x[0]===S.ap))S.ap=ap[0]?.[0]??'';
+ const n=[!a&&'1 cycle de vie',ps.length&&`${ps.length} écran${ps.length>1?'s':''}`,S.menu&&ps.length&&'1 entrée de menu',S.droits&&'les droits'].filter(Boolean);
+ return `<div class="gen"><div class="choix"><div><p class="aide">Objet · Parc</p><h1>Générer pour « Demande de véhicule »</h1><p class="aide" style="margin-top:6px">Tout est facultatif : décochez ce que vous ne voulez pas.</p></div>
+ <section class="partie"><header><h2>Cycle de vie</h2><button class="l" data-tous>${S.tous?'Moins de modèles':`Tous les modèles (${M.length})`}</button></header><div class="modeles" role="radiogroup" aria-label="Cycle de vie">
+ ${vis.map(m=>`<label class="mod"><input type="radio" name="m" value="${m.id}" ${S.m===m.id?'checked':''}><b style="font-weight:500">${esc(m.nom)}</b>${marque(m)}<span class="aide">${esc(m.dit)}</span></label>`).join('')}
+ <label class="mod"><input type="radio" name="m" value="aucun" ${a?'checked':''}><b style="font-weight:500">Aucun</b><span></span><span class="aide">Une fiche se crée et se modifie, sans étapes.</span></label></div>
+ ${a?'':`<h3 style="margin-top:6px">Qui tient chaque rôle du modèle</h3><div class="deux">${mod().r.map(r=>`<label class="champ"><span>${esc(r)}</span><select data-role="${esc(r)}">${ROLES.map(x=>`<option ${role(r)===x?'selected':''}>${x}</option>`).join('')}<option ${role(r)==='n'?'selected':''} value="n">Nouveau rôle « ${esc(r)} »</option></select></label>`).join('')}</div><p class="aide">Ajoute à l'objet : « ${[mod().r[0],'État',...mod().plus].map(esc).join(' », « ')} ».</p>`}</section>
+ <section class="partie"><h2>Écrans</h2><div>${E.map(e=>{const ok=possible(e[0]),c=ok&&S.ecrans[e[0]];return `<div class="li ${ok?'':'non'}"><input type="checkbox" id="e-${e[0]}" data-e="${e[0]}" ${c?'checked':''} ${ok?'':'disabled'}><label for="e-${e[0]}">${e[1]}</label>${c?`<input type="text" id="t-${e[0]}" data-t="${e[0]}" aria-label="Titre de l'écran ${e[1]}" value="${esc(titre(e[0]))}">`:`<span class="aide" style="grid-column:3">${ok?e[3]:'Demande un cycle de vie.'}</span>`}</div>`}).join('')}</div></section>
+ <section class="partie"><div class="li" style="grid-template-columns:18px 1fr"><input type="checkbox" id="men" data-c="menu" ${S.menu?'checked':''}><label for="men"><h2>Menu</h2></label></div>${S.menu?`<div class="deux"><label class="champ"><span>Libellé</span><input id="lib" data-x="libelle" value="${esc(S.libelle)}"></label><label class="champ"><span>Groupe</span><select data-x="groupe">${['Parc','Mes demandes','Nouveau groupe…'].map(g=>`<option ${S.groupe===g?'selected':''}>${g}</option>`).join('')}</select></label></div><div class="gestes">${ic('voiture')}<button class="l" data-dit="Le sélecteur d'icônes est dessiné dans l'autre travail en cours ; il s'ouvrira ici.">Changer l'icône</button></div>`:''}</section>
+ <section class="partie"><div class="li" style="grid-template-columns:18px 1fr"><input type="checkbox" id="dro" data-c="droits" ${S.droits?'checked':''}><label for="dro"><h2>Droits</h2></label></div>${S.droits?`<table><tbody>${(a?['Demandeur']:mod().r).map((r,i)=>`<tr><td><b style="font-weight:500">${esc(role(r)==='n'?r:role(r))}</b></td><td>${i?'Voit toutes les demandes'+(a?' et les modifie':', fait avancer celles qui l\'attendent'):(a?'Crée, voit et modifie les demandes':'Crée des demandes, voit et modifie les siennes')}</td></tr>`).join('')}</tbody></table><p class="aide">Se règlent ensuite sur la page Droits.</p>`:'<p class="aide">Sans droits, personne ne verra ces écrans tant que vous ne les aurez pas donnés.</p>'}</section>
+ <div class="pied"><span class="aide">${n.length?`Sera créé : ${n.join(', ')}.`:'Rien de coché.'}</span><span class="gestes"><button class="b" data-v="objet">Annuler</button><button class="b p" data-v="fait" ${n.length?'':'disabled'}>Générer</button></span></div></div>
+ <div class="vue"><div class="dedans"><div class="gestes" style="justify-content:space-between"><span class="seg" role="group" aria-label="Aperçu">${ap.map(x=>`<button data-ap="${x[0]}" aria-pressed="${S.ap===x[0]}">${x[1]}</button>`).join('')}</span><span class="aide">Aperçu, rien n'est encore écrit</span></div>
+ ${!ap.length?'<div class="dessin"><p class="aide">Cochez un cycle ou un écran pour le voir ici.</p></div>':S.ap==='cycle'?`<div class="dessin">${dessin(mod())}</div><table><thead><tr><th>Bouton</th><th>Qui</th></tr></thead><tbody>${mod().t.map(t=>`<tr><td>${esc(t[0])}</td><td>${[t[3],t[4]].filter(x=>x!==undefined).map(x=>esc(role(mod().r[x])==='n'?mod().r[x]:role(mod().r[x]))).join(', puis ')}</td></tr>`).join('')}</tbody></table><p class="aide">Ce cycle est une copie : il se modifie librement, et changer le modèle plus tard n'y touche pas.</p>`:rendu(S.ap)}</div></div></div>`}
+function fait(){const a=S.m==='aucun',x=[...(a?[]:[['cycles',`Cycle de vie, d'après « ${mod().nom} »`,'Ouvrir le schéma']]),...pris().map(e=>['ecrans',`${e[1]} « ${titre(e[0])} »`,'Ouvrir l\'écran']),...(S.menu&&pris().length?[['menu',`Entrée de menu « ${S.libelle} » dans « ${S.groupe} »`,'Voir le menu']]:[]),...(S.droits?[['droits','Droits donnés','Voir les droits']]:[])];
+ return `<div class="page" style="max-width:820px"><p class="aide">Objet · Parc</p><h1>« Demande de véhicule » est prête à essayer</h1><p style="margin:10px 0 18px">Tout a été écrit en une seule fois dans le brouillon. « Annuler la saisie » défait l'ensemble d'un coup.</p><ul class="fait">${x.map(l=>`<li><span>${ic(l[0])}</span><span>${esc(l[1])}</span><span class="l">${l[2]}</span></li>`).join('')}</ul><div class="gestes" style="margin-top:20px"><button class="b p" data-dit="L'application d'essai s'ouvrirait sur la liste des demandes.">Essayer</button><button class="b" data-v="objet">Revenir à l'objet</button><button class="b" data-v="generer">Annuler la saisie</button></div></div>`}
+function modeles(){const g=(ou,t,d)=>`<div class="groupe"><h2>${t}</h2><span class="aide">${d}</span></div><div class="cartes">${M.filter(m=>m.ou===ou).map(m=>`<article class="carte">${dessin(m,1)}<div class="tete"><h3>${esc(m.nom)}</h3></div><p class="aide">${esc(m.dit)}</p><div class="gestes"><button class="b" data-dit="On choisit l'objet, puis « Générer » s'ouvre avec ce modèle déjà choisi.">Utiliser</button>${ou==='proj'||S.admin?`<button class="l" data-dit="Nom, description, remplacer par un cycle du projet, ${ou==='proj'?'proposer à l\'organisation':'masquer'}, supprimer.">Gérer</button>`:''}</div></article>`).join('')}</div>`;
+ return `<div class="page"><div class="tete"><h1>Cycles de vie</h1><div class="gestes"><span class="seg"><span class="b" style="border:0;background:none">Schéma</span><span class="b" style="border:0;background:none">Liste</span><button aria-pressed="true">Modèles</button></span><button class="b p" data-v="garder">${ic('plus')}Nouveau modèle</button></div></div>
+ ${g('proj','Ce projet','Visibles dans ce projet seulement.')}${g('org','Organisation','Proposés dans tous les projets. Tenus par les administrateurs du studio.')}
+ <label class="gestes" style="margin-top:24px"><input type="checkbox" data-c="admin" ${S.admin?'checked':''}><span class="aide">Vu par un administrateur du studio (décochez pour voir ce que voit un analyste)</span></label></div>`}
+function garder(){return `<div class="voile"><form class="fen" role="dialog" aria-modal="true" aria-label="Garder ce cycle comme modèle"><h2 style="font:var(--type-title-item)">Garder ce cycle comme modèle</h2><div class="carte">${dessin(M[4],1)}<p class="aide">Cycle « Prêt d'équipement »</p></div>
+ <label class="champ"><span>Nom du modèle</span><input id="nm" value="Prêt de matériel"></label><label class="champ"><span>À quoi il sert</span><textarea id="dm">Accordé, remis, puis rendu.</textarea></label>
+ <fieldset class="partie"><legend style="font:var(--type-body-strong);margin-bottom:6px">Où le proposer</legend><label class="gestes"><input type="radio" name="p" ${S.portee==='proj'?'checked':''} value="proj">Dans ce projet</label><label class="gestes"><input type="radio" name="p" value="org" ${S.portee==='org'?'checked':''} ${S.admin?'':'disabled'}>Dans toute l'organisation${S.admin?'':' <span class="aide">(administrateurs du studio)</span>'}</label></fieldset>
+ <div class="aide"><p>Repris : états, boutons, étapes d'approbation, champs exigés. Les rôles deviennent « Demandeur » et « Gestionnaire », à attribuer à chaque emploi.</p><p style="margin-top:6px">Laissés de côté, car propres à ce projet : 1 condition (« matériel disponible ») et 1 notification.</p></div>
+ <div class="gestes" style="justify-content:flex-end"><button type="button" class="b" data-v="modeles">Annuler</button><button type="button" class="b p" data-v="modeles" data-dit="Modèle gardé.">Garder</button></div></form></div>`}
+let minut;const dire=t=>{clearTimeout(minut);let d=$('.mot');if(!d){d=document.createElement('div');d.className='mot';d.role='status';document.body.append(d)}d.textContent=t;minut=setTimeout(()=>d.remove(),4500)};
+function dessiner(){const a=document.activeElement?.id;
+ $('#reg').innerHTML=VUES.map(v=>`<button data-v="${v[0]}" aria-pressed="${S.v===v[0]}">${v[1]}</button>`).join('');
+ const page=S.v==='modeles'||S.v==='garder'?'cycles':'objets';
+ $('#menu').innerHTML=`<button>${ic('besoin')}Besoin</button><p>Décrire</p>`+[['objets','Objets gérés','objet'],['fonc','Fonctionnalités'],['cycles','Cycles de vie','modeles'],['ecrans','Écrans'],['droits','Droits']].map(x=>`<button ${x[2]?`data-v="${x[2]}"`:''} ${page===x[0]?'aria-current="page"':''}>${ic(x[0])}${x[1]}</button>`).join('');
+ $('#main').innerHTML=({objet,generer,fait,modeles,garder:modeles})[S.v]();$('#sur').innerHTML=S.v==='garder'?garder():'';if(a)document.getElementById(a)?.focus({preventScroll:true})}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.v){S.v=d.v;dessiner();scrollTo(0,0)}if('tous' in d){S.tous=!S.tous;dessiner()}if(d.ap){S.ap=d.ap;dessiner()}if(d.dit)dire(d.dit)});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.name==='m'){S.m=t.value;S.ap='cycle'}else if(t.name==='p'){S.portee=t.value;return}else if(d.role)S.roles[d.role]=t.value;else if(d.e){S.ecrans[d.e]=t.checked;if(t.checked)S.ap=d.e}else if(d.t)S.titres[d.t]=t.value;else if(d.c)S[d.c]=t.checked;else if(d.x)S[d.x]=t.value;else return;const y=scrollY;const q=t.name==='m'?`[name=m][value=${t.value}]`:null;dessiner();if(q)$(q)?.focus({preventScroll:true});scrollTo(0,y)});
+document.addEventListener('submit',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.v==='garder'){S.v='modeles';dessiner()}});
+const h=window.claude?.hot;h?.snapshot?.(()=>S);const go=d=>{if(d?.v)S={...S,...d};dessiner()};h?.ready?h.ready(go):go(h?.data);
+}</script></body></html>
