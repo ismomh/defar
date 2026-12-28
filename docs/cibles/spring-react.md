@@ -773,6 +773,17 @@ données par `donnees()` (comptage, recherche) sans filtre de droits. Réactions
 `DonneesEnEcriture` : création, modification, suppression et transition au nom du système, validées comme
 toute écriture et faites dans la transaction de la partie.
 
+**Contrôles qui lisent d'autres enregistrements.** Une partie appelée pendant la validation d'une écriture
+(règle, contrainte, calcul qu'elles lisent) attend son tour avant sa première lecture par `donnees()` : un verrou
+consultatif de transaction, un seul pour l'application, tenu jusqu'à la fin de l'écriture
+(`Magasin.attendreSonTourDeControle`). Sans lui, deux écritures simultanées ne se voient pas et passent toutes les
+deux : jusqu'au 28 décembre 2026, deux réservations du même créneau envoyées au même instant étaient acceptées
+16 fois sur 30. Les écritures dont aucun contrôle ne lit d'autres enregistrements ne prennent pas ce verrou. Restent
+hors de cette protection une donnée lue par un contrôle mais changée par une écriture qui n'en déclenche aucun (un
+jour férié ajouté au même instant), une lecture par une relation de l'enregistrement, et la condition d'une
+transition, jugée avant l'écriture. Une reprise de données dont les contrôles lisent d'autres enregistrements fait
+attendre les autres jusqu'à la fin du lot. Test : `ControlesSimultanesTest`.
+
 Sans implémentation, l'appel échoue (`500`, `not-implemented`). En mode essai seulement, il n'échoue pas :
 l'absence est consignée (`GET /api/essai/non-implementes`) et le comportement par défaut de l'usage
 s'applique, comme dans le moteur de référence :

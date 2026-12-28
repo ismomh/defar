@@ -248,6 +248,22 @@ public final class Magasin {
         }
     }
 
+    /**
+     * Attend son tour pour juger un enregistrement d'après d'autres enregistrements : un seul contrôle de cette sorte
+     * à la fois pour l'application, toutes instances confondues, jusqu'à la fin de la transaction (verrou consultatif).
+     * Sans lui, deux écritures simultanées ne se voient pas l'une l'autre et passent toutes les deux un contrôle qu'elles
+     * violent ensemble. Un seul verrou pour tous ces contrôles : ils lisent souvent les mêmes données depuis des entités
+     * différentes, et deux verrous pris dans un ordre différent s'interbloqueraient. Ce qui a été lu avant l'attente est oublié.
+     */
+    public void attendreSonTourDeControle() {
+        Unite ouverte = uniteExigee();
+        String cle = "(hashtext('defar-controles'), hashtext(current_schema()))";
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_xact_lock" + cle, Boolean.class))) {
+            jdbc.query("SELECT pg_advisory_xact_lock" + cle, ligne -> null);
+            ouverte.oublier();
+        }
+    }
+
     /** Résultat d'un calcul, gardé jusqu'à la prochaine écriture de la transaction (ou recalculé hors transaction). */
     @SuppressWarnings("unchecked")
     public <T> T memoriser(Object cle, Supplier<T> calcul) {

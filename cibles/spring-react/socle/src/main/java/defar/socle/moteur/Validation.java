@@ -194,11 +194,13 @@ final class Validation {
         Set<String> change = changements(entite, avant, apres);
         change.addAll(ecrites);
         Controle controle = new Controle(entite, avant, change, apres, session, auteur, exemptions, parLaListe);
-        entite.membres().values().forEach(controle::membre);
-        controle.organisation();
-        entite.contraintes().forEach(controle::contrainte);
-        entite.validations().forEach(controle::regle);
-        return controle.erreurs;
+        return moteur.enControle(() -> {
+            entite.membres().values().forEach(controle::membre);
+            controle.organisation();
+            entite.contraintes().forEach(controle::contrainte);
+            entite.validations().forEach(controle::regle);
+            return controle.erreurs;
+        });
     }
 
     /** Contrôle d'un enregistrement : porte ce qui a changé et les erreurs trouvées. */
