@@ -9,20 +9,19 @@ const cache = (champs) => Object.entries(champs).map(([nom, v]) => `<input type=
 const FICTIF = 'Contenu fictif ou public seulement : ce que l\'agent lit part chez son fournisseur.';
 
 /** Projets à cocher, puis ce que l'agent peut y faire ; `prefixe` distingue deux formulaires d'une même page. */
-function champsDAcces({ projets, choisis, ecrire, prefixe = '' }) {
+function champsDAcces({ projets, choisis, suivants = false, ecrire, prefixe = '' }) {
   const possibles = projets.filter((p) => p.permis);
   const autres = projets.length - possibles.length;
   const choix = (nom, valeur, coche, titre, texte, type = 'radio') => `<label class="choix"><input type="${type}" name="${nom}" value="${echapper(valeur)}"${coche ? ' checked' : ''}><span><span class="fort">${echapper(titre)}</span>${texte ? `<span class="det">${echapper(texte)}</span>` : ''}</span></label>`;
   const role = { lecteur: 'Vous y êtes lecteur : l\'agent lira seulement', concepteur: '', responsable: '' };
-  return `<fieldset aria-describedby="${prefixe}projets-aide"><legend>Projets ouverts à cet agent</legend><div class="boite">${possibles.map((p) => choix('projet', p.id, choisis.includes(p.id), p.libelle, p.archive ? 'Archivé : l\'agent lira seulement' : role[p.droit], 'checkbox')).join('')}</div>${autres ? `<p class="det" id="${prefixe}projets-aide">${autres > 1 ? `${autres} autres projets ne sont pas montrés` : 'Un autre projet n\'est pas montré'} : son responsable doit d'abord vous autoriser, page « Membres ».</p>` : ''}</fieldset>
+  return `<fieldset aria-describedby="${prefixe}projets-aide"><legend>Projets ouverts à cet agent</legend><div class="boite">${possibles.map((p) => choix('projet', p.id, choisis.includes(p.id), p.libelle, p.archive ? 'Archivé : l\'agent lira seulement' : role[p.droit], 'checkbox')).join('')}${choix('suivants', '1', suivants, 'Mes prochains projets', 'Ceux que vous créerez, et ceux qu\'il créera à votre demande avec « Lire et proposer ».', 'checkbox')}</div>${autres ? `<p class="det" id="${prefixe}projets-aide">${autres > 1 ? `${autres} autres projets ne sont pas montrés` : 'Un autre projet n\'est pas montré'} : son responsable doit d'abord vous autoriser, page « Membres ».</p>` : ''}</fieldset>
 <fieldset><legend>Ce qu'il peut faire</legend><div class="boite">${choix('droit', 'proposer', ecrire, 'Lire et proposer', 'Il prépare des changements. Rien ne change tant qu\'une personne ne les a pas acceptés dans le studio.')}${choix('droit', 'lire', !ecrire, 'Lire seulement', 'Il répond à vos questions sur le modèle.')}</div></fieldset>`;
 }
-const aucunProjet = '<p class="note est-neutre">Aucun projet ne peut être ouvert à un agent pour l\'instant. Créez un projet, ou demandez au responsable d\'un projet de vous autoriser, page « Membres ».</p>';
 
 /** L'agent se présente : la personne choisit ses projets et accepte, ou refuse. */
-export function pageAutoriser({ personne, motDePasse, nom, hote, demande, projets, projetsChoisis = null, ecrire, erreur = null }) {
+export function pageAutoriser({ personne, motDePasse, nom, hote, demande, projets, projetsChoisis = null, suivants = null, ecrire, erreur = null }) {
   const possibles = projets.filter((p) => p.permis);
-  // Un seul projet : le choix est déjà fait. Plusieurs : la personne les coche elle-même.
+  // Un seul choix possible : il est déjà fait. Plusieurs projets : la personne les coche elle-même.
   const choisis = projetsChoisis ?? (possibles.length === 1 ? [possibles[0].id] : []);
   const refuser = '<button type="submit" class="b" name="geste" value="refuser">Refuser</button>';
   return pageConnectee({ titre: `Connecter ${nom}`, personne, motDePasse, corps: `<main class="etroite agents">
@@ -30,9 +29,9 @@ export function pageAutoriser({ personne, motDePasse, nom, hote, demande, projet
 ${hote === 'votre poste' || hote.startsWith('l\'application') ? '<p class="note est-neutre">Continuez seulement si vous venez de lancer cette connexion vous-même, sur cet appareil.</p>' : ''}
 ${erreur ? `<p class="note" role="alert">${echapper(erreur)}</p>` : ''}
 <form method="post" action="/oauth/autoriser" novalidate>${cache({ demande })}
-${possibles.length ? `${champsDAcces({ projets, choisis, ecrire })}
+${champsDAcces({ projets, choisis, suivants: suivants ?? !possibles.length, ecrire })}
 <p class="det">${FICTIF} Il ne peut ni accepter, ni publier, ni gérer les membres. Vous pouvez le retirer à tout moment, dans « Agents connectés ».</p>
-<div class="gestes"><button type="submit" class="b est-accent" name="geste" value="autoriser">Autoriser</button>${refuser}</div>` : `${aucunProjet}<div class="gestes">${refuser}</div>`}</form></main>` });
+<div class="gestes"><button type="submit" class="b est-accent" name="geste" value="autoriser">Autoriser</button>${refuser}</div></form></main>` });
 }
 
 /** Retour chez l'agent : d'elle-même quand le navigateur le permet, sinon par le bouton. */
@@ -53,6 +52,7 @@ ${etapes('ChatGPT', ['Dans les réglages des applications et connecteurs, active
 ${etapes('Un autre agent', ['S\'il sait se connecter à un serveur MCP distant, l\'adresse suffit.', 'S\'il demande une clé, créez-la plus bas.'])}</section>`;
 }
 
+const OUVERTS = (a, noms) => [...noms, ...(a.suivants ? [noms.length ? 'vos prochains projets' : 'Vos prochains projets'] : [])].join(', ') || 'Aucun, l\'agent ne voit rien';
 const DROIT = (a) => (a.ecrire ? 'Lit et propose' : 'Lit seulement');
 function liste(acces, projets) {
   if (!acces.length) return '<p class="det">Aucun agent connecté.</p>';
@@ -60,7 +60,7 @@ function liste(acces, projets) {
   const cellule = (titre, contenu) => `<td data-titre="${titre}">${contenu}</td>`;
   const usage = (a) => `${a.vu ? `Le ${jour(a.vu)}` : 'Jamais'}${a.sorte === 'cle' ? `<span class="cap">Clé valable jusqu'au ${jour(a.expire)}</span>` : ''}`;
   return `<table class="tab adm adm-agents"><thead><tr><th scope="col">Agent</th><th scope="col">Projets</th><th scope="col">Dernier usage</th><th scope="col"><span class="vh">Action</span></th></tr></thead>
-<tbody>${acces.map((a) => { const noms = a.projets.map(nomDe).filter(Boolean); return `<tr><th scope="row"><span class="fort">${echapper(a.nom)}</span><span class="det">${a.sorte === 'cle' ? 'Par une clé' : echapper(`Par ${a.hote}`)}</span></th>${cellule('Projets', `${echapper(noms.join(', ') || 'Aucun, l\'agent ne voit rien')}<span class="cap">${DROIT(a)}</span>`)}${cellule('Dernier usage', usage(a))}<td><div class="gestes"><a class="b" id="m-${a.id}" href="/agents?modifier=${a.id}" aria-label="${echapper(`Changer les accès de ${a.nom}`)}">Changer</a><a class="b" id="r-${a.id}" href="/agents?retirer=${a.id}" aria-label="${echapper(`Retirer ${a.nom}`)}">Retirer</a></div></td></tr>`; }).join('\n')}</tbody></table>`;
+<tbody>${acces.map((a) => { const noms = a.projets.map(nomDe).filter(Boolean); return `<tr><th scope="row"><span class="fort">${echapper(a.nom)}</span><span class="det">${a.sorte === 'cle' ? 'Par une clé' : echapper(`Par ${a.hote}`)}</span></th>${cellule('Projets', `${echapper(OUVERTS(a, noms))}<span class="cap">${DROIT(a)}</span>`)}${cellule('Dernier usage', usage(a))}<td><div class="gestes"><a class="b" id="m-${a.id}" href="/agents?modifier=${a.id}" aria-label="${echapper(`Changer les accès de ${a.nom}`)}">Changer</a><a class="b" id="r-${a.id}" href="/agents?retirer=${a.id}" aria-label="${echapper(`Retirer ${a.nom}`)}">Retirer</a></div></td></tr>`; }).join('\n')}</tbody></table>`;
 }
 
 function confirmerRetrait(a) {
@@ -69,7 +69,7 @@ function confirmerRetrait(a) {
 }
 function changer(a, projets) {
   return `<section class="boite confirmation est-large" aria-labelledby="mod-titre"><h2 id="mod-titre">${echapper(`Ce que peut faire ${a.nom}`)}</h2>${a.erreur ? `<p class="faute" role="alert">${echapper(a.erreur)}</p>` : ''}
-<form method="post" action="/agents" class="acces" novalidate>${cache({ geste: 'modifier', acces: a.id })}${champsDAcces({ projets, choisis: a.projets, ecrire: a.ecrire, prefixe: 'mod-' })}<div class="gestes"><button type="submit" class="b est-fort">Enregistrer</button><a class="b est-nu" data-annuler href="/agents#m-${a.id}">Annuler</a></div></form></section>`;
+<form method="post" action="/agents" class="acces" novalidate>${cache({ geste: 'modifier', acces: a.id })}${champsDAcces({ projets, choisis: a.projets, suivants: a.suivants, ecrire: a.ecrire, prefixe: 'mod-' })}<div class="gestes"><button type="submit" class="b est-fort">Enregistrer</button><a class="b est-nu" data-annuler href="/agents#m-${a.id}">Annuler</a></div></form></section>`;
 }
 function carteDeLaCle({ nom, cle, jusqua }) {
   return `<section class="boite confirmation est-large" aria-labelledby="cle-titre"><h2 id="cle-titre" tabindex="-1" autofocus>${echapper(`Clé pour ${nom}`)}</h2><p>Copiez-la maintenant : elle ne sera plus jamais affichée. Rangez-la dans les réglages de cet agent, et nulle part ailleurs.</p>
@@ -77,10 +77,9 @@ ${copiable('cle', 'Clé de l\'agent', cle)}
 <p class="det">Elle vaut jusqu'au ${jour(jusqua)}. L'agent l'envoie dans l'en-tête <code>Authorization: Bearer …</code></p><div><a class="b" href="/agents">J'ai rangé la clé</a></div></section>`;
 }
 function creerCle(projets, saisie) {
-  if (!projets.some((p) => p.permis)) return aucunProjet;
   const s = saisie ?? { nom: '', projets: [], ecrire: true };
   return `<details class="archives"${saisie ? ' open' : ''}><summary>Mon agent demande une clé</summary><form method="post" action="/agents" class="acces" novalidate>${cache({ geste: 'cle' })}<p class="det">Une clé donne le même accès sans page de connexion. Préférez l'adresse seule quand l'agent le permet.</p>${s.erreur ? `<p class="faute" role="alert">${echapper(s.erreur)}</p>` : ''}
-<div class="champ"><label for="nom">Nom de l'agent</label><input id="nom" name="nom" maxlength="60" autocomplete="off" value="${echapper(s.nom)}"${s.erreur && !s.nom ? ' aria-invalid="true" autofocus' : ''}></div>${champsDAcces({ projets, choisis: s.projets, ecrire: s.ecrire, prefixe: 'cle-' })}<div class="gestes"><button type="submit" class="b">Créer la clé</button></div></form></details>`;
+<div class="champ"><label for="nom">Nom de l'agent</label><input id="nom" name="nom" maxlength="60" autocomplete="off" value="${echapper(s.nom)}"${s.erreur && !s.nom ? ' aria-invalid="true" autofocus' : ''}></div>${champsDAcces({ projets, choisis: s.projets, suivants: s.suivants, ecrire: s.ecrire, prefixe: 'cle-' })}<div class="gestes"><button type="submit" class="b">Créer la clé</button></div></form></details>`;
 }
 
 /** Page « Agents connectés » : `modifier`, `retirer`, `cle` ou `saisie` ouvrent une carte ou un formulaire. */

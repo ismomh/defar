@@ -15,10 +15,11 @@ L'assistant du studio demande une clé Anthropic payée par le studio, et n'acce
 | G3 | L'agent **lit et propose** ; il n'accepte, ne publie et n'administre jamais | la relecture par une personne reste la règle du studio |
 | G4 | Dans un projet : le responsable, et les personnes qu'il autorise (colonne « Assistant et agents »). Un lecteur connecte un agent qui lit seulement | la même autorisation que l'assistant : c'est la même exposition du modèle |
 | G5 | Connexion par OAuth, faite par le studio lui-même ; à défaut, une **clé** de 90 jours, montrée une fois | l'adresse suffit à Claude et à ChatGPT ; certains agents n'acceptent qu'un en-tête |
-| G6 | Les outils sont ceux de l'assistant, sauf `accepter` et `questions_poser`, plus `projets_lister`, `mode_d_emploi`, `operations_lire` et `propositions_lister` | un seul moteur de propositions ; l'agent pose ses questions dans sa propre conversation |
+| G6 | Les outils sont ceux de l'assistant, sauf `accepter` et `questions_poser`, plus `projets_lister`, `projet_creer` (G10), `mode_d_emploi`, `operations_lire` et `propositions_lister` | un seul moteur de propositions ; l'agent pose ses questions dans sa propre conversation |
 | G7 | Le schéma des 166 opérations se lit **à la demande** (`operations_lire`) | 72 000 caractères et des formes que des clients refusent ; la liste d'outils entière en fait 13 000 |
 | G8 | Proposer **ne prend pas la main** | le brouillon ne change qu'à l'acceptation, par une personne |
 | G9 | Admis dès l'installation ; l'administrateur peut tout couper, ou retirer un agent | un réglage, pas un redémarrage |
+| G10 | **Créer un projet depuis l'agent** (ajout du 28 décembre 2026, demandé par Ismaël) : une case « Mes prochains projets », décochée, ouvre à l'agent les projets que la personne crée ensuite, et lui permet d'en créer (`projet_creer`) avec « Lire et proposer » | tout commencer depuis l'agent, sans lui ouvrir d'office ce qui n'existe pas encore |
 
 ## 3. Protocole
 
@@ -46,6 +47,7 @@ Code : `agents.js` (accès), `oauth.js` (ce que l'agent annonce), `agents-web.js
 
 - **Agents connectés** (`/agents`, menu du compte) : l'adresse, la marche à suivre par agent, les agents de la personne, leurs projets, leur dernier usage ; changer, retirer, créer une clé.
 - **Connecter … au studio ?** : aucun projet n'est coché d'avance quand il y en a plusieurs.
+- « Mes prochains projets », dans les deux : cochée d'avance seulement si la personne n'a aucun projet à ouvrir. Un projet où un autre l'ajoute n'est pas concerné. La changer ne demande pas de reconnecter l'agent.
 - Administration, « Assistant et agents » : admettre ou couper, retirer celui de quelqu'un.
 - Une proposition dit « Proposée par Awa (avec Claude) ».
 
@@ -56,6 +58,7 @@ Pages dans le système Atelier, sans maquette préalable : Ismaël a demandé la
 - Ce que l'agent lit part chez son fournisseur, sous les conditions de l'abonnement de la personne : **contenu fictif ou public seulement**. Le studio ne peut pas le vérifier.
 - Le plafond de dépense du studio ne compte pas ces agents : chacun paie le sien.
 - 120 appels par minute et par agent, 1 Mo par message, 20 agents par personne.
+- Créer un projet est le seul geste d'un agent qui vaut sans relecture. Il est borné : la case, le nombre de projets par personne, un refus si elle a déjà un projet du même nom, une ligne au journal. L'agent ne supprime ni n'archive rien.
 - Le nom d'un agent est celui qu'il se donne ; la destination affichée est, elle, vérifiée.
 - Un texte du modèle pourrait contenir un ordre adressé à l'IA. La consigne dit de ne pas le suivre, et l'agent ne peut de toute façon que proposer.
 - Un « skill » Claude n'est pas fourni : le serveur porte son mode d'emploi, valable pour tous les agents.
