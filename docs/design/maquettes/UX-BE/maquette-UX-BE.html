@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Maquette UX-BE : le besoin</title><meta name="claude:search" content="Maquette interactive de la page « Besoin » du studio defar : le texte d'origine face à ses exigences, une matrice de couverture par fonctionnalité, et en option des thèmes, priorités et exemples."><meta name="viewport" content="width=device-width"><style>/* Jetons du système de design defar Atelier. Fichier généré par « npm run jetons » depuis
+   docs/design/systeme-atelier/tokens.json : ne pas le modifier à la main. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-sidebar: #f6f6f8;
+  --surface-detail: #fbfbfd;
+  --surface-muted: #f7f7f9;
+  --surface-control: #ebebef;
+  --surface-active: #e3e3e8;
+  --ink: #1d1d1f;
+  --ink-secondary: #6e6e73;
+  --ink-tertiary: #3a3a3c;
+  --ink-faint: #aeaeb2;
+  --hairline: #e5e5ea;
+  --hairline-soft: #f0f0f2;
+  --control-border: #d2d2d7;
+  --field-border: #86868b;
+  --accent: #0071e3;
+  --accent-ink: #0058b0;
+  --accent-soft: #eaf2fd;
+  --on-accent: #ffffff;
+  --primary: #1d1d1f;
+  --on-primary: #ffffff;
+  --link: #0066cc;
+  --added: #1e7a3a;
+  --added-soft: #f1f8f3;
+  --changed: #9a5200;
+  --changed-soft: #fff6e8;
+  --changed-ink: #5c3a00;
+  --assumption: #5b3fb0;
+  --removed: #b3261e;
+  --status-ok: #34a853;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+  --shadow-segment: 0 1px 2px rgba(0,0,0,0.12);
+  --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --size-header: 52px;
+  --size-control: 32px;
+  --size-sidebar: 216px;
+  --size-sidebar-collapsed: 60px;
+  --size-column: 400px;
+  --size-icon: 18px;
+  --font-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-title-page: 600 26px/31px var(--font-sans);
+  --tracking-title-page: -0.02em;
+  --type-title-item: 600 19px/25px var(--font-sans);
+  --tracking-title-item: -0.015em;
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/19px var(--font-sans);
+  --type-body-strong: 500 13px/19px var(--font-sans);
+  --type-caption: 400 12px/17px var(--font-sans);
+  --type-label: 600 11px/14px var(--font-sans);
+  --type-figure: 600 24px/28px var(--font-sans);
+  --tracking-figure: -0.02em;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface-sidebar: #232326;
+    --surface-detail: #18181a;
+    --surface-muted: #2a2a2d;
+    --surface-control: #323235;
+    --surface-active: #3a3a3d;
+    --ink: #f5f5f7;
+    --ink-secondary: #a1a1a6;
+    --ink-tertiary: #d1d1d6;
+    --ink-faint: #636366;
+    --hairline: #38383a;
+    --hairline-soft: #2c2c2e;
+    --control-border: #48484a;
+    --field-border: #7c7c80;
+    --accent: #0a6fd8;
+    --accent-ink: #64a8ff;
+    --accent-soft: #1b2a3d;
+    --on-accent: #ffffff;
+    --primary: #f5f5f7;
+    --on-primary: #1d1d1f;
+    --link: #64a8ff;
+    --added: #4cc774;
+    --added-soft: #17281c;
+    --changed: #f0a64a;
+    --changed-soft: #33240f;
+    --changed-ink: #ffd59a;
+    --assumption: #b9a2ff;
+    --removed: #ff6b61;
+    --status-ok: #34c759;
+    --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-sidebar: #f6f6f8;
+  --surface-detail: #fbfbfd;
+  --surface-muted: #f7f7f9;
+  --surface-control: #ebebef;
+  --surface-active: #e3e3e8;
+  --ink: #1d1d1f;
+  --ink-secondary: #6e6e73;
+  --ink-tertiary: #3a3a3c;
+  --ink-faint: #aeaeb2;
+  --hairline: #e5e5ea;
+  --hairline-soft: #f0f0f2;
+  --control-border: #d2d2d7;
+  --field-border: #86868b;
+  --accent: #0071e3;
+  --accent-ink: #0058b0;
+  --accent-soft: #eaf2fd;
+  --on-accent: #ffffff;
+  --primary: #1d1d1f;
+  --on-primary: #ffffff;
+  --link: #0066cc;
+  --added: #1e7a3a;
+  --added-soft: #f1f8f3;
+  --changed: #9a5200;
+  --changed-soft: #fff6e8;
+  --changed-ink: #5c3a00;
+  --assumption: #5b3fb0;
+  --removed: #b3261e;
+  --status-ok: #34a853;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+  --shadow-segment: 0 1px 2px rgba(0,0,0,0.12);
+  --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --size-header: 52px;
+  --size-control: 32px;
+  --size-sidebar: 216px;
+  --size-sidebar-collapsed: 60px;
+  --size-column: 400px;
+  --size-icon: 18px;
+  --font-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-title-page: 600 26px/31px var(--font-sans);
+  --tracking-title-page: -0.02em;
+  --type-title-item: 600 19px/25px var(--font-sans);
+  --tracking-title-item: -0.015em;
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/19px var(--font-sans);
+  --type-body-strong: 500 13px/19px var(--font-sans);
+  --type-caption: 400 12px/17px var(--font-sans);
+  --type-label: 600 11px/14px var(--font-sans);
+  --type-figure: 600 24px/28px var(--font-sans);
+  --tracking-figure: -0.02em;}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface-sidebar: #232326;
+    --surface-detail: #18181a;
+    --surface-muted: #2a2a2d;
+    --surface-control: #323235;
+    --surface-active: #3a3a3d;
+    --ink: #f5f5f7;
+    --ink-secondary: #a1a1a6;
+    --ink-tertiary: #d1d1d6;
+    --ink-faint: #636366;
+    --hairline: #38383a;
+    --hairline-soft: #2c2c2e;
+    --control-border: #48484a;
+    --field-border: #7c7c80;
+    --accent: #0a6fd8;
+    --accent-ink: #64a8ff;
+    --accent-soft: #1b2a3d;
+    --on-accent: #ffffff;
+    --primary: #f5f5f7;
+    --on-primary: #1d1d1f;
+    --link: #64a8ff;
+    --added: #4cc774;
+    --added-soft: #17281c;
+    --changed: #f0a64a;
+    --changed-soft: #33240f;
+    --changed-ink: #ffd59a;
+    --assumption: #b9a2ff;
+    --removed: #ff6b61;
+    --status-ok: #34c759;
+    --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }</style><style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:var(--type-body);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;text-align:left;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+.reglette{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 24px;background:var(--surface-sidebar);border-bottom:1px solid var(--hairline)}
+.reglette p{color:var(--ink-secondary)}.seg{display:inline-flex;flex-wrap:wrap;background:var(--surface-control);border-radius:var(--radius-lg);padding:2px}
+.seg button{padding:6px 12px;border-radius:var(--radius-md)}.seg [aria-pressed=true]{background:var(--bg);box-shadow:var(--shadow-segment);font:var(--type-body-strong)}
+main{padding:20px 24px 48px}.tete{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;margin-bottom:16px}
+h1{font:var(--type-title-page);letter-spacing:var(--tracking-title-page)}h2{font:var(--type-title-item)}h3{font:var(--type-heading);margin-bottom:6px}
+.aide{color:var(--ink-secondary);font:var(--type-caption)}.b{display:inline-block;border:1px solid var(--control-border);border-radius:var(--radius-lg);padding:6px 12px;font:var(--type-body-strong);background:var(--bg)}
+.b.p{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}.l{color:var(--link);font:var(--type-body-strong)}
+.trois{display:grid;grid-template-columns:minmax(260px,5fr) minmax(250px,5fr) minmax(300px,6fr);gap:0;border:1px solid var(--hairline);border-radius:var(--radius-xl);overflow:clip;min-height:620px}
+.trois>section{padding:20px}.trois>section+section{border-left:1px solid var(--hairline)}.texte{font:400 16px/28px var(--font-sans);user-select:text}
+.ph{cursor:pointer;border-radius:4px;padding:2px 1px;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-bottom:2px solid var(--added)}
+.ph.rien{border-bottom:2px dashed var(--changed);background:var(--changed-soft)}.ph.rouge{border-color:var(--removed)}.ph.vise{background:var(--accent-soft)}
+.lst button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;width:100%;padding:9px 8px;border-radius:var(--radius-md);align-items:start}
+.lst button:hover{background:var(--surface-muted)}.lst [aria-current]{background:var(--surface-control)}.lst .vise{background:var(--accent-soft)}.n{color:var(--ink-secondary)}
+.m{font:var(--type-label);border-radius:99px;padding:3px 8px;white-space:nowrap;background:var(--surface-control)}.m.v{color:var(--added);background:var(--added-soft)}.m.r{color:var(--removed);background:var(--surface-control)}.m.o{color:var(--changed-ink);background:var(--changed-soft)}
+.fiche{display:grid;gap:18px;align-content:start;background:var(--surface-detail)}.fiche li{padding:6px 0;border-bottom:1px solid var(--hairline-soft);display:flex;gap:8px;justify-content:space-between}
+.fiche li{align-items:flex-start}.fiche .gr{font:400 17px/25px var(--font-sans)}.gestes{display:flex;flex-wrap:wrap;gap:8px}.legende{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:20px;color:var(--ink-secondary);font:var(--type-caption)}
+.legende i{display:inline-block;width:18px;border-bottom:2px solid var(--added);vertical-align:middle;margin-right:6px}
+.scroll{overflow-x:auto;border:1px solid var(--hairline);border-radius:var(--radius-xl)}table{border-collapse:collapse;width:100%;min-width:820px}th,td{padding:8px 12px;border-bottom:1px solid var(--hairline-soft);text-align:left;vertical-align:middle}
+thead th{font:var(--type-body-strong);background:var(--surface-sidebar)}tbody th{font:var(--type-body);width:42%;position:sticky;left:0;background:var(--bg)}td.c{padding:4px}
+td.c button{width:100%;min-height:36px;border-radius:var(--radius-md);padding:4px 10px}td.c .v{background:var(--added-soft);color:var(--added)}td.c .r{color:var(--removed);border:1px solid var(--removed)}td.c .o{background:var(--changed-soft);color:var(--changed-ink)}td.c .x{color:var(--ink-faint)}td.c button:hover{outline:1px solid var(--field-border)}
+.note{padding:12px 16px;background:var(--changed-soft);color:var(--changed-ink);border-radius:var(--radius-lg);margin-bottom:16px}.theme{margin-bottom:24px}.deux{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);gap:24px}
+label{display:grid;gap:4px;font:var(--type-body-strong)}select,textarea,input{border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);padding:7px 10px;width:100%;font:var(--type-body)}
+.bulle{position:fixed;z-index:9;background:var(--primary);color:var(--on-primary);padding:8px 12px;border-radius:var(--radius-lg);box-shadow:var(--shadow-window)}.bulle[hidden]{display:none}
+.dit{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--primary);color:var(--on-primary);padding:10px 16px;border-radius:var(--radius-lg);max-width:90vw}.dit:empty{display:none}
+@media(max-width:1000px){.trois,.deux{grid-template-columns:minmax(0,1fr)}.trois>section+section{border-left:0;border-top:1px solid var(--hairline)}main{padding:16px}tbody th{width:44vw}}
+@media(pointer:coarse){.seg button,.b,.lst button{min-height:44px}select,input,textarea{font-size:16px}}
+</style></head><body>
+<div class="reglette"><div class="seg" role="group" aria-label="Situation"><button data-s="lire">Lire et couvrir</button><button data-s="matrice">Matrice</button><button data-s="preparer">Thèmes, priorités, exemples</button></div><p id="quoi"></p></div>
+<main id="page"></main><button class="bulle" id="bulle" hidden>En faire une exigence</button><div class="dit" role="status" id="dit"></div>
+<script>{
+const D={"F":{"gerer-soldes":"Gérer les soldes","saisir-demandes":"Saisir ses demandes","tableau-de-bord":"Tableau de bord des absences","valider-demandes":"Valider les demandes"},"P":["Une direction veut gérer les demandes de congés de ses agents. ","Un agent saisit une demande (type : congé annuel, maladie, exceptionnel ; dates de début et de fin ; motif facultatif). ","Le nombre de jours ouvrés est calculé. ","Le solde de congé annuel de l'agent ne peut pas devenir négatif. ","Le chef de service valide ou refuse (motif obligatoire en cas de refus) ; ","au-delà de 10 jours, la DRH valide aussi. ","Une demande validée peut être annulée par l'agent avant son début. ","Les agents voient leurs demandes ; ","le chef de service voit celles de son service ; ","la DRH voit tout et tient les soldes. ","Un tableau de bord montre les absences du mois par service."],"lien":[["E1","E10"],["E1","E2","E3","E10"],["E4"],["E5"],["E6","E7"],["E8"],["E9","E10"],["E10"],["E11"],["E12","E13"],["E14"]],"ex":[{"id":"E1","t":"Un agent saisit une demande de congé.","note":null,"v":"couverte","el":["Objet « Demande de congé »","Fonctionnalité « Saisir ses demandes »","Écran « Demande de congé »","Rôle « Demandeur »"],"sc":[{"l":"Awa saisit une demande de congé annuel, la soumet, son chef de service la valide","ok":true,"h":false,"f":"saisir-demandes"}],"f":["saisir-demandes"],"h":[{"id":"H3","t":"Le chef de service et la DRH posent aussi leurs propres congés."},{"id":"H9","t":"Seule une demande en brouillon est modifiable."}]},{"id":"E2","t":"Une demande a un type : congé annuel, maladie ou exceptionnel.","note":null,"v":"couverte","el":["Liste de valeurs « Type de congé »","Objet « Demande de congé », champ « Type de congé »"],"sc":[{"l":"Awa saisit une demande de congé annuel, la soumet, son chef de service la valide","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Une demande de congé annuel qui ferait passer le solde sous zéro est refusée","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Solde : demandes en attente, refusées, annulées, en brouillon, à cheval sur deux années, année sans solde","ok":true,"h":true,"f":"saisir-demandes"}],"f":[],"h":[]},{"id":"E3","t":"Une demande a une date de début et une date de fin, et un motif facultatif.","note":null,"v":"couverte","el":["Objet « Demande de congé », champ « Date de début »","Objet « Demande de congé », champ « Date de fin »","Objet « Demande de congé », champ « Motif »"],"sc":[{"l":"Awa saisit une demande de congé annuel, la soumet, son chef de service la valide","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Une demande dont la fin précède le début est refusée","ok":true,"h":false,"f":"saisir-demandes"}],"f":[],"h":[]},{"id":"E4","t":"Le nombre de jours ouvrés est calculé.","note":null,"v":"couverte","el":["Objet « Demande de congé », champ « Jours ouvrés »","Objet « Jour férié »"],"sc":[{"l":"Awa saisit une demande de congé annuel, la soumet, son chef de service la valide","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Les jours ouvrés excluent les samedis, dimanches et jours fériés","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Jours ouvrés : fin d'année, férié un samedi, férié en semaine, férié ajouté après coup","ok":true,"h":true,"f":"saisir-demandes"}],"f":[],"h":[{"id":"H16","t":"Les jours fériés sont une liste tenue par la DRH (ajout au besoin, nécessaire au calcul des jours ouvrés)."}]},{"id":"E5","t":"Le solde de congé annuel de l'agent ne peut pas devenir négatif.","note":"Deux opérations peuvent casser l'invariant : une demande (règle soldeSuffisant, refaite à chaque transition) et une baisse des droits par la DRH (contrainte « solde ≥ 0 » sur SoldeConge, ajoutée à la relecture critique).","v":"couverte","el":["Règle « Solde de congé annuel suffisant »","Objet « Solde de congé annuel »","Objet « Solde de congé annuel », champ « Solde restant »","Objet « Solde de congé annuel », champ « Jours pris »"],"sc":[{"l":"Une demande de congé annuel qui ferait passer le solde sous zéro est refusée","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Solde : demandes en attente, refusées, annulées, en brouillon, à cheval sur deux années, année sans solde","ok":true,"h":true,"f":"saisir-demandes"},{"l":"La DRH tient les soldes ; un agent consulte le sien sans le modifier","ok":true,"h":false,"f":"gerer-soldes"},{"l":"Le solde est contrôlé de nouveau quand le chef valide, et la DRH refuse avec motif à son étape","ok":true,"h":false,"f":"valider-demandes"}],"f":["saisir-demandes"],"h":[{"id":"H11","t":"Un solde par agent et par année civile, en jours ouvrés entiers."},{"id":"H12","t":"Le contrôle du solde compte aussi les demandes soumises."},{"id":"H13","t":"Une demande compte sur l'année de sa date de début."},{"id":"H14","t":"Les congés maladie et exceptionnels ne sont pas décomptés du solde."},{"id":"H15","t":"Un agent sans solde pour l'année n'a aucun droit."}]},{"id":"E6","t":"Le chef de service valide ou refuse la demande.","note":null,"v":"couverte","el":["Fonctionnalité « Saisir ses demandes »","Fonctionnalité « Valider les demandes »","Règle « Chef de service de l'agent »","Règle « Demandes qui attendent ma décision »","Écran « Demandes à valider »","Rôle « Chef de service »"],"sc":[{"l":"Awa saisit une demande de congé annuel, la soumet, son chef de service la valide","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Chaque demande va au chef de service de l'agent ; celle d'un chef va à son supérieur","ok":true,"h":false,"f":"valider-demandes"},{"l":"Le chef de service ou la DRH refuse une demande en motivant son refus","ok":true,"h":false,"f":"valider-demandes"},{"l":"Chaque valideur retrouve les demandes qui attendent sa décision","ok":true,"h":false,"f":"valider-demandes"},{"l":"Un chef de service ne décide que pour les agents dont il est le chef","ok":true,"h":false,"f":"valider-demandes"}],"f":["saisir-demandes","valider-demandes"],"h":[{"id":"H2","t":"Ibrahima Sow, directeur général, est le chef des chefs de service."},{"id":"H6","t":"La DRH peut refuser une demande à toute étape, même une demande courte qui attend le chef de service."},{"id":"H7","t":"Une étape sans valideur est passée : directeur général sans supérieur, DRH qui ne valide pas sa propre demande."},{"id":"H8","t":"Un refus est définitif."}]},{"id":"E7","t":"Le motif est obligatoire en cas de refus.","note":null,"v":"couverte","el":["Objet « Demande de congé », champ « Motif du refus »"],"sc":[{"l":"Le chef de service ou la DRH refuse une demande en motivant son refus","ok":true,"h":false,"f":"valider-demandes"},{"l":"Le solde est contrôlé de nouveau quand le chef valide, et la DRH refuse avec motif à son étape","ok":true,"h":false,"f":"valider-demandes"}],"f":[],"h":[]},{"id":"E8","t":"Au-delà de 10 jours, la DRH valide aussi.","note":null,"v":"couverte","el":["Règle « Demande de plus de N jours ouvrés »","Rôle « DRH »","Paramètre « Jours ouvrés au-delà desquels la DRH valide »"],"sc":[{"l":"Au-delà de 10 jours ouvrés, la DRH valide après le chef de service","ok":true,"h":false,"f":"valider-demandes"},{"l":"La DRH ne valide pas sa propre demande de plus de 10 jours : l'étape DRH est passée","ok":true,"h":false,"f":"valider-demandes"},{"l":"La DRH abaisse le seuil à 8 jours ouvrés : une demande de 9 jours passe désormais par elle","ok":true,"h":false,"f":"valider-demandes"}],"f":["valider-demandes"],"h":[{"id":"H1","t":"La DRH est Khady Sarr (A010), cheffe d'un service des ressources humaines rattaché à la direction générale, déclarés dans le jeu d'essai du projet (trial.json) : les données de rh-socle ne comptent aucun agent de DRH."},{"id":"H5","t":"La DRH intervient au-delà de 10 jours ouvrés (strictement), quel que soit le type de congé."},{"id":"H6","t":"La DRH peut refuser une demande à toute étape, même une demande courte qui attend le chef de service."},{"id":"H7","t":"Une étape sans valideur est passée : directeur général sans supérieur, DRH qui ne valide pas sa propre demande."},{"id":"H23","t":"Le seuil livré est de 10 jours ouvrés ; la DRH peut le régler de 1 à 60 jours ouvrés. La valeur est lue quand le chef de service valide : une demande soumise avant un changement le suit, une demande déjà validée par le chef de service n'est pas reprise."}]},{"id":"E9","t":"Une demande validée peut être annulée par l'agent avant son début.","note":null,"v":"couverte","el":["Règle « Demande pas encore commencée »"],"sc":[{"l":"L'agent annule une demande validée tant qu'elle n'a pas commencé","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Solde : demandes en attente, refusées, annulées, en brouillon, à cheval sur deux années, année sans solde","ok":true,"h":true,"f":"saisir-demandes"}],"f":["saisir-demandes"],"h":[{"id":"H10","t":"L'annulation est possible jusqu'à la veille du premier jour du congé."}]},{"id":"E10","t":"Les agents voient leurs demandes.","note":null,"v":"couverte","el":["Règle « Mes demandes »","Écran « Mes demandes de congé »"],"sc":[{"l":"L'agent voit ses demandes, le chef de service celles de son service, la DRH toutes","ok":true,"h":false,"f":"valider-demandes"}],"f":["saisir-demandes"],"h":[]},{"id":"E11","t":"Le chef de service voit les demandes de son service.","note":null,"v":"couverte","el":["Règle « Demandes de mon service »","Écran « Demandes du service »","Règle « sameStructureAs »"],"sc":[{"l":"L'agent voit ses demandes, le chef de service celles de son service, la DRH toutes","ok":true,"h":false,"f":"valider-demandes"},{"l":"Un chef de service ne décide que pour les agents dont il est le chef","ok":true,"h":false,"f":"valider-demandes"}],"f":["valider-demandes"],"h":[]},{"id":"E12","t":"La DRH voit toutes les demandes.","note":null,"v":"couverte","el":["Rôle « DRH »"],"sc":[{"l":"L'agent voit ses demandes, le chef de service celles de son service, la DRH toutes","ok":true,"h":false,"f":"valider-demandes"}],"f":[],"h":[{"id":"H1","t":"La DRH est Khady Sarr (A010), cheffe d'un service des ressources humaines rattaché à la direction générale, déclarés dans le jeu d'essai du projet (trial.json) : les données de rh-socle ne comptent aucun agent de DRH."},{"id":"H4","t":"La DRH lit le fichier des agents."}]},{"id":"E13","t":"La DRH tient les soldes.","note":null,"v":"couverte","el":["Fonctionnalité « Gérer les soldes »","Objet « Solde de congé annuel »","Écran « Soldes de congé annuel »","Écran « Solde de congé annuel »"],"sc":[{"l":"La DRH tient les soldes ; un agent consulte le sien sans le modifier","ok":true,"h":false,"f":"gerer-soldes"}],"f":["gerer-soldes"],"h":[{"id":"H1","t":"La DRH est Khady Sarr (A010), cheffe d'un service des ressources humaines rattaché à la direction générale, déclarés dans le jeu d'essai du projet (trial.json) : les données de rh-socle ne comptent aucun agent de DRH."},{"id":"H11","t":"Un solde par agent et par année civile, en jours ouvrés entiers."}]},{"id":"E14","t":"Un tableau de bord montre les absences du mois par service.","note":null,"v":"couverte","el":["Fonctionnalité « Tableau de bord des absences »","Écran « Absences du mois »","Règle « Absences du mois en cours »","Règle « Demandes validées »"],"sc":[{"l":"Le tableau de bord montre les absences validées du mois, par service selon le périmètre","ok":true,"h":false,"f":"tableau-de-bord"},{"l":"Absences du mois : premier et dernier jour du mois, demandes annulées ou en attente, changement de mois","ok":true,"h":true,"f":"tableau-de-bord"},{"l":"Le tableau de bord compte les absences du mois par service, selon le périmètre de chacun","ok":true,"h":false,"f":"tableau-de-bord"},{"l":"Le tableau de bord compte les demandes par état, dans l'ordre du cycle de vie","ok":true,"h":false,"f":"tableau-de-bord"},{"l":"Le tableau de bord additionne les jours validés par type de congé et par année","ok":true,"h":false,"f":"tableau-de-bord"},{"l":"Agrégats : demande à cheval sur deux mois, demande refusée, groupe vide, groupes tronqués","ok":true,"h":true,"f":"tableau-de-bord"}],"f":["tableau-de-bord"],"h":[{"id":"H17","t":"Dans le tableau de bord, seules les demandes validées comptent."},{"id":"H18","t":"Dans le tableau de bord, le chef de service voit son service et la DRH voit tout."},{"id":"H19","t":"Les jours ouvrés du tableau de bord sont ceux des demandes qui touchent le mois, comptés en entier : une demande à cheval sur deux mois compte tous ses jours ouvrés dans chacun des deux mois, sans répartition."}]},{"id":"E15","t":"Un calendrier montre, agent par agent, les absences soumises ou validées, pour voir les chevauchements avant de valider.","note":null,"v":"couverte","el":["Écran « Calendrier des absences »","Règle « Absences soumises ou validées »"],"sc":[{"l":"Le calendrier des absences montre, agent par agent, les demandes soumises ou validées qui touchent le mois, dans le périmètre de chacun","ok":true,"h":false,"f":"tableau-de-bord"},{"l":"Calendrier des absences : la date de fin d'une absence est incluse","ok":true,"h":true,"f":"tableau-de-bord"}],"f":["tableau-de-bord"],"h":[]},{"id":"E16","t":"Chaque nuit, une demande restée en brouillon dont la date de début est passée est classée sans suite ; personne ne la classe à la main.","note":"Ajout du 8 décembre 2026, hors du besoin initial : exemple de traitement planifié de la conception des primitives (docs/conception-primitives.md, section 9.1). Le traitement (élément job saisir-demandes/classement) et la transition système « classer » ne sont pas des références d'exigence ; ils sont cités par la règle, l'événement et l'abonnement.","v":"couverte","el":["Règle « Brouillons dont la date de début est passée »","Événement « Demande périmée »","Réaction « Classer sans suite un brouillon périmé »"],"sc":[{"l":"Chaque nuit à 02:00, les brouillons dont la date de début est passée sont classés sans suite ; les nuits manquées comptent pour une","ok":true,"h":false,"f":"saisir-demandes"},{"l":"Classement de nuit : brouillon qui commence le jour du passage, passage de minuit, échéance manquée, nuits fusionnées ; une demande validée le jour même de son début est déclarée","ok":true,"h":true,"f":"saisir-demandes"}],"f":["saisir-demandes"],"h":[{"id":"H20","t":"Un brouillon classé sans suite passe à l'état Annulée, sans état nouveau : il ne compte dans aucun calcul (solde, tableau de bord, calendrier)."},{"id":"H21","t":"Le classement passe chaque nuit à 02:00, heure de Dakar ; une demande qui commence le jour même n'est pas encore périmée."}]},{"id":"E17","t":"Une demande validée est déclarée au SIRH de la direction ; la référence qu'il rend est rangée sur la demande. Si le SIRH est indisponible, la déclaration est reprise plus tard.","note":"Ajout du 8 décembre 2026, hors du besoin initial : exemple d'appel sortant de la conception des primitives (section 9.2). Le service (élément service valider-demandes/sirh) et son contrat réduit ne sont pas des références d'exigence.","v":"couverte","el":["Événement « Demande validée »","Réaction « Déclarer l'absence au SIRH »","Événement « Absence déclarée au SIRH »","Réaction « Ranger la référence du SIRH sur la demande »","Point d'accès « Ranger la référence du SIRH »","Objet « Demande de congé », champ « Référence SIRH »"],"sc":[{"l":"Une demande validée est déclarée au SIRH ; la référence rendue est rangée sur la demande","ok":true,"h":false,"f":"valider-demandes"},{"l":"Le SIRH est indisponible, puis ne répond pas à temps ; la déclaration est reprise une minute, puis cinq minutes plus tard, et acceptée","ok":true,"h":false,"f":"valider-demandes"},{"l":"Rien n'est déclaré au SIRH tant que la demande n'est pas validée : refus de valider, refus de la demande, annulation","ok":true,"h":false,"f":"valider-demandes"}],"f":["valider-demandes"],"h":[{"id":"H22","t":"La déclaration est reprise cinq fois (après 1 min, 5 min, 15 min, 1 h et 4 h), soit environ cinq heures, avant que la DRH soit prévenue ; la demande reste validée même si la déclaration échoue."}]},{"id":"E18","t":"Si le SIRH refuse la déclaration ou reste indisponible, la DRH est prévenue.","note":"Ajout du 8 décembre 2026 (section 9.3 de la conception des primitives).","v":"couverte","el":["Événement « Déclaration au SIRH échouée »","Réaction « Prévenir la DRH d'une déclaration échouée »"],"sc":[{"l":"Le SIRH reste indisponible : après six tentatives (environ cinq heures), la DRH est prévenue ; la demande reste validée","ok":true,"h":false,"f":"valider-demandes"},{"l":"Le SIRH refuse la déclaration (422) : pas de reprise, la DRH est prévenue","ok":true,"h":false,"f":"valider-demandes"}],"f":["valider-demandes"],"h":[{"id":"H22","t":"La déclaration est reprise cinq fois (après 1 min, 5 min, 15 min, 1 h et 4 h), soit environ cinq heures, avant que la DRH soit prévenue ; la demande reste validée même si la déclaration échoue."}]},{"id":"E19","t":"La DRH change en service, sans nouvelle livraison, le seuil au-delà duquel elle valide ; personne d'autre ne le peut.","note":"Ajout du 8 décembre 2026, hors du besoin initial : démonstrateur des paramètres applicatifs (docs/conception-parametres.md, section 13). Les textes qui écrivent « 10 jours ouvrés » (description du rôle DRH, écran de la demande) ne suivent pas la valeur en service ; le bon de livraison les relève.","v":"couverte","el":["Paramètre « Jours ouvrés au-delà desquels la DRH valide »","Rôle « DRH »"],"sc":[{"l":"La DRH abaisse le seuil à 8 jours ouvrés : une demande de 9 jours passe désormais par elle","ok":true,"h":false,"f":"valider-demandes"},{"l":"Seule la DRH change le seuil de validation : un agent et un chef de service sont refusés","ok":true,"h":false,"f":"valider-demandes"}],"f":[],"h":[{"id":"H23","t":"Le seuil livré est de 10 jours ouvrés ; la DRH peut le régler de 1 à 60 jours ouvrés. La valeur est lue quand le chef de service valide : une demande soumise avant un changement le suit, une demande déjà validée par le chef de service n'est pas reprise."}]}]};
+const {F,P,lien,ex}=D,$=(s,r=document)=>r.querySelector(s),h=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+// Retouches de la maquette : le vrai exemple est entièrement couvert.
+P.push(' Un agent imprime son solde en fin d\'année.');lien.push([]);
+const E=id=>ex.find(x=>x.id===id);E('E16').sc=[];E('E16').v='non couverte';E('E18').sc[0].ok=false;E('E18').v='en échec';E('E8').sc[0].ok=false;E('E8').v='en échec';
+const TH={'Demander un congé':['E1','E2','E3','E4','E5','E9','E10','E16'],'Décider':['E6','E7','E8','E11','E12'],'Suivre les absences':['E13','E14','E15','E19'],'Échanger avec le SIRH':['E17','E18']};
+const PR={E15:'Souhaitable',E16:'Souhaitable',E19:'Plus tard'},EXM={E8:'Awa demande 12 jours ouvrés. Son chef valide : la demande attend encore la DRH.',E5:'Awa a 3 jours de solde et en demande 5 : l\'application refuse.'};
+let s=location.hash.slice(1)||'lire',sel='E8',vise=null;if(!['lire','matrice','preparer'].includes(s))s='lire';
+const Q={lire:'Le texte d\'origine à gauche : ce qu\'aucune exigence ne reprend saute aux yeux. Sélectionnez des mots pour en faire une exigence.',matrice:'Chaque exigence face aux fonctionnalités : une ligne vide n\'est pas faite, une case sans scénario n\'est pas prouvée.',preparer:'En option : il faudrait ajouter trois renseignements au format du besoin.'};
+const marque=x=>`<span class="m ${x.v==='couverte'?'v':x.v==='en échec'?'r':'o'}">${{couverte:'Couverte','en échec':'En échec'}[x.v]||'Non couverte'}</span>`;
+const ligne=x=>`<li><button data-e="${x.id}" ${x.id===sel?'aria-current="true"':''} class="${vise!==null&&lien[vise].includes(x.id)?'vise':''}"><span class="n">${x.id}</span><span>${h(x.t)}</span>${marque(x)}</button></li>`;
+const etat=i=>!lien[i].length?'rien':lien[i].some(k=>E(k).v!=='couverte')?'rouge':'';
+const fiche=x=>`<div><p class="aide">Exigence ${x.id}</p><p class="gr">${h(x.t)}</p></div><div>${marque(x)} <span class="aide">${lien.some(l=>l.includes(x.id))?'Dite dans le texte d\'origine':'Pas dans le texte d\'origine : ajoutée depuis'}</span></div>
+<div><h3>Réalisée par</h3><ul>${x.el.map(t=>`<li>${h(t)}</li>`).join('')||'<li class="aide">Rien encore</li>'}</ul></div>
+<div><h3>Vérifiée par</h3><ul>${x.sc.map(c=>`<li><span>${h(c.l)}</span><span class="m ${c.ok?'v':'r'}">${c.ok?'vert':'rouge'}</span></li>`).join('')||'<li class="aide">Aucun scénario ne le montre</li>'}</ul></div>
+${x.h.length?`<div><h3>Suppose que</h3><ul>${x.h.slice(0,3).map(y=>`<li><span><span class="n">${y.id}</span> ${h(y.t)}</span></li>`).join('')}</ul>${x.h.length>3?`<p class="aide">et ${x.h.length-3} autres</p>`:''}</div>`:''}
+<div class="gestes"><button class="b p" data-d="La fenêtre « Relier » s'ouvre, avec ses suggestions">Relier…</button><button class="b" data-d="Le formulaire de scénario s'ouvre, déjà relié à ${x.id}">Écrire un scénario…</button></div>`;
+const V={
+lire:()=>{const sans=P.filter((_,i)=>!lien[i].length).length,hors=ex.filter(x=>!lien.flat().includes(x.id)).length;return `<div class="tete"><div><h1>Besoin</h1><p class="aide">${sans} phrase du texte sans exigence, ${hors} exigences ajoutées depuis.</p></div><div class="gestes"><button class="b" data-d="La fenêtre « Découper un texte » s'ouvre">Ajouter un texte…</button><button class="b p" data-d="Les 36 scénarios sont joués">Tout jouer</button></div></div>
+<div class="trois"><section aria-label="Texte du besoin"><h3>Ce qui a été demandé</h3><p class="texte" id="texte">${P.map((p,i)=>`<span class="ph ${etat(i)} ${vise===i||lien[i].includes(sel)&&vise===null?'vise':''}" tabindex="0" role="button" data-p="${i}">${h(p.trim())}</span> `).join('')}</p>
+<div class="legende"><span><i></i>Tenue</span><span><i style="border-color:var(--removed)"></i>À revoir</span><span><i style="border-color:var(--changed);border-bottom-style:dashed"></i>Aucune exigence ne la reprend</span></div></section>
+<section aria-label="Exigences"><h3>${vise===null?'Exigences':'De cette phrase'}</h3>${vise!==null?`<p><button class="l" data-tout>Toutes les exigences</button></p>`:''}<ul class="lst">${(vise===null?ex:ex.filter(x=>lien[vise].includes(x.id))).map(ligne).join('')}</ul>${vise!==null&&!lien[vise].length?`<p>Aucune exigence ne reprend cette phrase.</p><p style="margin-top:12px"><button class="b p" data-cree="${vise}">En faire une exigence</button></p>`:''}</section>
+<section class="fiche" aria-label="Exigence choisie">${fiche(E(sel))}</section></div>`},
+matrice:()=>{const f=Object.keys(F);return `<div class="tete"><div><h1>Besoin</h1><p class="aide">Une case dit combien de scénarios de cette fonctionnalité vérifient l'exigence. Un clic les ouvre.</p></div></div><div class="scroll"><table><thead><tr><th>Exigence</th>${f.map(k=>`<th>${h(F[k])}</th>`).join('')}<th>État</th></tr></thead><tbody>${ex.map(x=>`<tr><th scope="row"><span class="n">${x.id}</span> ${h(x.t)}</th>${f.map(k=>{const c=x.sc.filter(y=>y.f===k),r=c.filter(y=>!y.ok).length,fait=x.f.includes(k);const [cl,t]=r?['r',`${r} rouge${r>1?'s':''} sur ${c.length}`]:c.length?['v',`${c.length} vert${c.length>1?'s':''}`]:fait?['o','Fait, sans preuve']:['x','·'];return `<td class="c"><button class="${cl}" data-e="${x.id}" data-va="lire" aria-label="${x.id}, ${h(F[k])} : ${t==='·'?'rien':t}">${t}</button></td>`}).join('')}<td>${marque(x)}</td></tr>`).join('')}</tbody></table></div>`},
+preparer:()=>{const x=E(sel);return `<div class="tete"><div><h1>Besoin</h1></div></div><p class="note">Cette partie change le format du besoin : trois renseignements facultatifs par exigence, repris par le bon de livraison et le dossier à imprimer. Les projets existants restent valables tels quels.</p><div class="deux"><div>${Object.entries(TH).map(([t,l])=>`<section class="theme"><h3>${h(t)} <span class="aide">${l.filter(i=>E(i).v==='couverte').length} sur ${l.length} couvertes</span></h3><ul class="lst">${l.map(i=>ligne(E(i)).replace('</span><span class="m',`</span><span class="m`)).join('')}</ul></section>`).join('')}</div><section class="fiche" style="background:none"><div><p class="aide">Exigence ${x.id}</p><p class="gr">${h(x.t)}</p></div><label>Thème<select id="th">${Object.keys(TH).map(t=>`<option ${TH[t].includes(x.id)?'selected':''}>${h(t)}</option>`).join('')}</select></label><label>Priorité<select id="pr">${['Indispensable','Souhaitable','Plus tard'].map(t=>`<option ${(PR[x.id]||'Indispensable')===t?'selected':''}>${t}</option>`).join('')}</select></label><label>Exemple qui la prouverait<textarea id="exm" rows="3" placeholder="Quelqu'un fait quelque chose : l'application répond.">${h(EXM[x.id]||'')}</textarea></label><div class="gestes"><button class="b p" data-d="Le scénario s'ouvre avec cet exemple pour titre">Écrire ce scénario…</button></div><p class="aide">Une exigence « Plus tard » ne compte plus comme un manque au bon de livraison : elle y est listée à part.</p></section></div>`}};
+const dessine=()=>{document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));$('#quoi').textContent=Q[s];$('#page').innerHTML=V[s]()};
+let tm;const dire=t=>{$('#dit').textContent=t+' (maquette).';clearTimeout(tm);tm=setTimeout(()=>$('#dit').textContent='',2600)};
+const creer=(t,i)=>{const id='E'+(ex.length+1);t=t.trim().replace(/[;,]$/,'');ex.push({id,t:t[0].toUpperCase()+t.slice(1),v:'non couverte',el:[],sc:[],f:[],h:[]});TH['Demander un congé'].push(id);if(i!==undefined)lien[i].push(id);sel=id;vise=null;dessine();dire(`Exigence ${id} ajoutée`)};
+document.addEventListener('click',ev=>{const t=ev.target.closest('button,[data-p]');if(!t)return;const d=t.dataset;
+if(d.s){s=d.s;history.replaceState(null,'','#'+s);dessine()}else if(d.e){sel=d.e;if(d.va){s=d.va;vise=null}dessine()}else if(d.p!==undefined){if(!getSelection().isCollapsed)return;vise=+d.p;if(lien[vise][0])sel=lien[vise][0];dessine()}else if('tout'in d){vise=null;dessine()}else if(d.cree!==undefined)creer(P[+d.cree],+d.cree);else if(d.d)dire(d.d)});
+document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.dataset.p!==undefined){ev.preventDefault();ev.target.click()}});
+document.addEventListener('change',ev=>{const i=ev.target.id;if(i==='pr')PR[sel]=ev.target.value;if(i==='exm')EXM[sel]=ev.target.value;if(i==='th'){for(const k in TH)TH[k]=TH[k].filter(x=>x!==sel);TH[ev.target.value].push(sel);dessine()}});
+let choisi='',ou;document.addEventListener('selectionchange',()=>{const g=getSelection(),b=$('#bulle');const z=$('#texte');if(g.isCollapsed||!z||!z.contains(g.anchorNode)||String(g).trim().length<8){b.hidden=true;return}choisi=String(g);ou=g.anchorNode.parentElement.dataset.p;const r=g.getRangeAt(0).getBoundingClientRect();b.style.left=Math.max(8,Math.min(innerWidth-200,r.left))+'px';b.style.top=Math.min(innerHeight-50,r.bottom+8)+'px';b.hidden=false});
+$('#bulle').addEventListener('pointerdown',ev=>{ev.preventDefault();$('#bulle').hidden=true;getSelection().removeAllRanges();creer(choisi,ou===undefined?undefined:+ou)});
+dessine()}</script></body></html>

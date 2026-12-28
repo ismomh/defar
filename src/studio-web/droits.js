@@ -23,6 +23,9 @@ export const PHRASES_DE_LIVRAISON = { preparer: 'Version préparée', rouvrir: '
  */
 export const ROUTES = [
   ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|saisies|besoin)$/, 'lire'],
+  // Aides de la page « Besoin » ; un document Word y est lu en mémoire, rien d'écrit.
+  ['GET', /^\/api\/besoin\/(suggestions|ecarts)$/, 'lire'],
+  ['POST', /^\/api\/besoin\/lire$/, 'lire'],
   ['GET', /^\/api\/moteur$/, 'lire', { adapter: 'moteur' }],
   ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu|scenarios|effets))?$/, 'lire'],
   ['GET', /^\/api\/automatismes\/(creation|format|essai)$/, 'lire'],

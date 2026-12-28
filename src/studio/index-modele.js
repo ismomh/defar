@@ -3,10 +3,12 @@
 // son nom, son libellé et une empreinte courte, sans adresse (elle se calcule, src/studio/adresses.js) ; les
 // compteurs du menu s'en déduisent. La recherche parcourt en plus les membres, les transitions et les règles.
 // Tout vient des fichiers du modèle : rien n'est inventé, le jeu d'essai et les scénarios ne sont pas lus.
+export { normaliser } from './mots.js';
 import { resumerProjet } from '../assistant/outils.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteCourte, empreinteDocument } from '../empreintes.js';
 import { adresseDe } from './adresses.js';
+import { normaliser } from './mots.js';
 import { numerosDuModule } from './fiche-automatisme.js';
 import { resoudre } from '../references.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
@@ -194,13 +196,11 @@ export function compteursParModule(elements) {
 export const SORTES_RECHERCHE = [
   ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
   ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'], ['numero', 'Numéros automatiques'], ['reaction', 'Réactions aux événements'],
-  ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['scenario', 'Scénarios'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
+  ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['scenario', 'Scénarios'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['exigence', 'Exigences'], ['hypothese', 'Hypothèses'], ['membre', 'Attributs et relations'],
 ];
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */
 export const PAR_SORTE = 6;
 
-/** Texte comparé : minuscules, sans accents ni espaces superflus. */
-export const normaliser = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
  * Entités du catalogue que vise une relation d'une entité du projet (rh-socle:Agent), dans l'ordre où les relations
@@ -231,7 +231,7 @@ export function entitesDuCatalogue(espace, elements) {
  * les entités du catalogue que vise une relation d'une entité du projet (rh-socle:Agent), qui ont une fiche en
  * lecture et une adresse (`catalogue: true`).
  */
-function candidats(espace, elements) {
+export function candidats(espace, elements) {
   const lire = (f) => espace.fichiers.get(f);
   const libelleFct = new Map(elements.filter((e) => e.sorte === 'fonctionnalite').map((e) => [`${e.module}|${e.nom}`, e.label]));
   const liste = elements.map(({ sorte, module, fonctionnalite, nom, label }) => ({ sorte, module, fonctionnalite, nom, label, ...(sorte === 'cycle' && libelleFct.has(`${module}|${fonctionnalite}`) ? { fonctionnaliteLabel: libelleFct.get(`${module}|${fonctionnalite}`) } : {}) }));
@@ -242,7 +242,7 @@ function candidats(espace, elements) {
     } else if (e.sorte === 'entite') {
       const def = lire(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
       for (const cle of ['attributes', 'relations']) {
-        for (const [nom, d] of Object.entries(def?.[cle] ?? {})) liste.push({ sorte: 'membre', module: e.module, entite: e.nom, entiteLabel: e.label, nom, label: d?.label ?? nom });
+        for (const [nom, d] of Object.entries(def?.[cle] ?? {})) liste.push({ sorte: 'membre', module: e.module, entite: e.nom, entiteLabel: e.label, nom, label: d?.label ?? nom, ...(cle === 'relations' ? { relation: true } : {}) });
       }
     } else if (e.sorte === 'cycle') {
       const w = lire(`modules/${e.module}/features/${e.fonctionnalite}/${e.nom}.json`);
@@ -251,6 +251,10 @@ function candidats(espace, elements) {
       for (const [nom, r] of Object.entries(lire(`modules/${e.module}/features/${e.nom}/rules.json`)?.rules ?? {})) liste.push({ sorte: 'regle', module: e.module, fonctionnalite: e.nom, fonctionnaliteLabel: e.label, nom, label: r?.label ?? nom });
     }
   }
+  // Le besoin se cherche par ses mots ; le numéro sert de nom.
+  const doc = lire('requirements.json');
+  const phrases = (l, sorte) => (l ?? []).filter((x) => typeof x?.id === 'string' && typeof x.text === 'string').map((x) => ({ sorte, nom: x.id, label: x.text }));
+  liste.push(...phrases(doc?.requirements, 'exigence'), ...phrases(doc?.assumptions, 'hypothese'));
   return [...liste, ...scenariosDuModele(espace), ...entitesDuCatalogue(espace, elements).map((x) => ({ sorte: 'entite', ...x, catalogue: true }))];
 }
 
@@ -291,10 +295,11 @@ export function chercher(espace, elements, q, { limite = 50, parSorte = PAR_SORT
   const ordre = SORTES_RECHERCHE.map(([s]) => s).filter((s) => parGroupe.has(s));
   const exact = (s) => parGroupe.get(s).some((x) => x.r === 0);
   const groupesRanges = [...ordre.filter(exact), ...ordre.filter((s) => !exact(s))];
-  // Les plus proches de chaque sorte, puis au plus `limite` en tout (on retire les moins proches).
+  // Les plus proches de chaque sorte, puis au plus `limite` en tout : on retire les moins proches, jamais une sorte entière.
   let gardes = groupesRanges.flatMap((s) => parGroupe.get(s).slice(0, quota));
   if (gardes.length > limite) {
-    const retenus = new Set([...gardes].sort((a, b) => (a.r - b.r) || (a.i - b.i)).slice(0, limite));
+    const premiers = new Set(groupesRanges.map((g) => parGroupe.get(g)[0]));
+    const retenus = new Set([...gardes].sort((a, b) => (premiers.has(b) - premiers.has(a)) || (a.r - b.r) || (a.i - b.i)).slice(0, limite));
     gardes = gardes.filter((x) => retenus.has(x));
   }
   const resultats = gardes.map(({ c }) => ({ ...c, adresse: adresseDe(c) }));

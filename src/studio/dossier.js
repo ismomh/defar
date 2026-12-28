@@ -184,12 +184,14 @@ export function dossierDeLApplication(espace, { modele = null } = {}) {
   const cycles = cyclesDuProjet(espace, L, modele);
   const droits = droitsDuProjet(espace, lire, L, ids);
   const regles = modules.flatMap((m) => m.objets.flatMap((o) => reglesDeLObjet(espace, L, m.module, o.id.split(':')[1], o.label)));
-  const decisions = liste(espace.fichiers.get('requirements.json')?.assumptions).filter((h) => h.status === 'toConfirm').map((h) => h.text);
+  const doc = espace.fichiers.get('requirements.json');
+  const besoin = { enonce: doc?.statement ?? null, exigences: liste(doc?.requirements).map(({ id, text }) => ({ id, texte: text })) };
+  const decisions = liste(doc?.assumptions).filter((h) => h.status === 'toConfirm').map((h) => h.text);
   const comptes = { objets: ids.size, circuits: cycles.reduce((n, c) => n + c.circuits.length, 0), roles: droits.roles.length };
   const parts = [[comptes.objets, 'objet'], [comptes.circuits, 'circuit d\'approbation', 'circuits d\'approbation'], [comptes.roles, 'rôle']].filter(([n]) => n).map(([n, ...mots]) => pluriel(n, ...mots));
   return {
     application: { label: app.label ?? app.name ?? 'Application', version: app.version ?? null, description: app.description ?? null },
     chapeau: parts.length ? `L'application compte ${enListe(parts)}.` : 'L\'application ne contient encore rien.',
-    comptes, modules, cycles, droits, regles, decisions,
+    comptes, besoin, modules, cycles, droits, regles, decisions,
   };
 }

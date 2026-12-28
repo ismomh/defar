@@ -32,7 +32,7 @@ const decoderXstring = (t) => t.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String
  * Parcours d'un document XML : appelle surOuverture(nom, attributs, autoFermant), surFermeture(nom) et surTexte(texte).
  * Les préfixes d'espace de noms sont retirés des noms d'éléments ; ceux des attributs sont gardés (r:id).
  */
-function parcourirXml(xml, { surOuverture = () => {}, surFermeture = () => {}, surTexte = () => {} }) {
+export function parcourirXml(xml, { surOuverture = () => {}, surFermeture = () => {}, surTexte = () => {} }) {
   const n = xml.length;
   let i = 0;
   while (i < n) {

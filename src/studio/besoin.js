@@ -52,7 +52,7 @@ export async function jouerLesScenarios(espace, { scenario, detail = false } = {
 }
 
 /** Libellé lisible d'un élément « module:entities.X.attributes.y » (repli : la référence brute). */
-function libelleElement(espace, reference) {
+export function libelleElement(espace, reference) {
   const i = reference.indexOf(':');
   const module = reference.slice(0, i);
   const chemin = reference.slice(i + 1).split('.');
@@ -77,10 +77,16 @@ function libelleElement(espace, reference) {
     const regle = fichiers.map(([f, doc]) => (f.endsWith('rules.json') ? doc?.rules?.[nom] : null)).find(Boolean);
     return `Règle « ${libelle(regle?.label) ?? nom} »`;
   }
+  if (sorte === 'settings') return `Paramètre « ${libelle(espace.fichiers.get(`${prefixe}settings.json`)?.settings?.[nom]?.label) ?? nom} »`;
+  if (sorte === 'documents') return `Document « ${libelle(espace.fichiers.get(`${prefixe}documents.json`)?.documents?.[nom]?.label) ?? nom} »`;
+  if (sorte === 'events') return `Événement « ${libelle(espace.fichiers.get(`${prefixe}events.json`)?.events?.[nom]?.label) ?? nom} »`;
+  const dans = (fichier, cle) => fichiers.flatMap(([f, doc]) => (f.endsWith(`/${fichier}.json`) ? doc?.[cle] ?? [] : [])).find((x) => x?.id === nom);
+  if (sorte === 'subscriptions') return `Réaction « ${libelle(dans('subscriptions', 'subscriptions')?.label) ?? nom} »`;
+  if (sorte === 'api') return `Point d'accès « ${libelle(dans('feature', 'api')?.label) ?? nom} »`;
   return reference;
 }
 
-const SORTES_CITEES = { entities: 'entite', enums: 'enumeration', roles: 'role', features: 'fonctionnalite', settings: 'parametre', screens: 'ecran', rules: 'regle', events: 'evenement', subscriptions: 'reaction' };
+const SORTES_CITEES = { entities: 'entite', enums: 'enumeration', roles: 'role', features: 'fonctionnalite', settings: 'parametre', screens: 'ecran', rules: 'regle', events: 'evenement', subscriptions: 'reaction', documents: 'document' };
 /** Élément qui a une fiche derrière une référence du besoin, ou null (référence d'une autre sorte, élément retiré). */
 function elementCite(espace, reference) {
   const i = reference.indexOf(':');
@@ -114,17 +120,18 @@ export function etatDuBesoin(espace, jeu = null) {
   const resultat = (id) => (jeu?.resultats.has(id) ? jeu.resultats.get(id) : null);
   const decrire = ({ id, ok }) => ({ id, label: connus.get(id)?.label ?? id, fonctionnalite: connus.get(id)?.fonctionnalite ?? null, holdout: connus.get(id)?.holdout ?? false, existe: connus.has(id), ok });
   const scenarios = (refs) => (refs ?? []).map((id) => decrire({ id, ok: resultat(id)?.ok ?? null }));
+  const elements = (refs) => (refs ?? []).map((r) => ({ reference: r, libelle: libelleElement(espace, r), element: elementCite(espace, r) }));
   const exigences = (doc?.requirements ?? []).map((e) => {
     // Même calcul que le bon de livraison (src/tracabilite.js) ; « non jouée » tant que rien n'a été joué
     // sur le modèle actuel.
     const couverture = couvertureExigence(e.verifiedBy, (id) => resultat(id)?.ok ?? null);
     const liste = couverture.scenarios.map(decrire);
     const verdict = liste.length && !jeu ? 'non jouée' : couverture.verdict;
-    return { id: e.id, texte: e.text, note: e.note ?? null, elements: (e.realizedBy ?? []).map((r) => ({ reference: r, libelle: libelleElement(espace, r), element: elementCite(espace, r) })), scenarios: liste, verdict };
+    return { id: e.id, texte: e.text, note: e.note ?? null, elements: elements(e.realizedBy), scenarios: liste, verdict };
   });
   const hypotheses = (doc?.assumptions ?? []).map((h) => ({
     id: h.id, texte: h.text, origine: ORIGINES[h.origin] ?? h.origin, statut: STATUTS[h.status] ?? h.status, confirmee: h.status === 'confirmed', rejetee: h.status === 'rejected', motif: h.rejectionReason ?? null,
-    exigences: h.requirements ?? [], scenarios: scenarios(h.verifiedBy),
+    exigences: h.requirements ?? [], elements: elements(h.realizedBy), scenarios: scenarios(h.verifiedBy),
   }));
   return {
     present: Boolean(doc),

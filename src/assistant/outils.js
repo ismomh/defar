@@ -161,8 +161,13 @@ const PARAMETRES = {
   modifierVersionCatalogue: { dependance: texte('Module du catalogue déclaré par le projet (ex. rh-socle)'), version: texte('Nouvelle contrainte de version (ex. ^1.5), écrite dans app.json et le dependsOn de chaque module local qui la porte') },
   ajouterExigence: { identifiant: texte('Numéro de l\'exigence (ex. E12), libre parmi les exigences et hypothèses'), texte: texte('La phrase du besoin'), note: texte('Précision de l\'analyste'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les exigences (défaut : à la fin)' } },
   modifierExigence: { identifiant: texte('Numéro de l\'exigence'), changements: objet('text, note ; null retire la note') },
-  lierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément qui la réalise, « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)'), scenario: texte('Ou scénario qui la vérifie, « module:identifiant »') },
-  delierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément à délier'), scenario: texte('Ou scénario à délier') },
+  supprimerExigence: { identifiant: NOM },
+  deplacerExigence: { identifiant: NOM, position: { type: 'integer', minimum: 0 } },
+  modifierEnonce: { texte: { type: ['string', 'null'], description: 'Le besoin, tel que le métier l\'a écrit' } },
+  modifierHypothese: { identifiant: NOM, changements: objet('text (à confirmer seulement), requirements (exigences précisées)') },
+  supprimerHypothese: { identifiant: texte('Hypothèse à confirmer') },
+  lierExigence: { identifiant: texte('Numéro de l\'exigence ou de l\'hypothèse'), element: texte('Élément qui la réalise, « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)'), scenario: texte('Ou scénario qui la vérifie, « module:identifiant »') },
+  delierExigence: { identifiant: NOM, element: texte('Élément à délier'), scenario: texte('Ou scénario à délier') },
   ajouterHypothese: { identifiant: texte('Numéro de l\'hypothèse (ex. H4), libre parmi les exigences et hypothèses'), texte: texte('L\'hypothèse, en une phrase ; elle naît « à confirmer »'), origine: { type: 'string', enum: ['assistant', 'analyst'], description: 'Qui la prend : l\'assistant écrit toujours assistant' } },
   // Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11).
   nommerEtape: { module: MODULE, fonctionnalite: texte('Fonctionnalité du cycle'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape dans le circuit (0 = première)' }, libelle: texte('Libellé attendu de l\'étape à ce rang (désignation gardée)'), nom: { type: ['string', 'null'], description: 'Nom de l\'étape (minuscules, tirets), cité par un document « circuit.nom » ; null le retire' } },
@@ -265,6 +270,7 @@ const OBLIGATOIRES = {
   modifierFonctionnalite: ['module', 'fonctionnalite', 'changements'], supprimerEcran: ['module', 'ecran'], supprimerRegle: ['module', 'regle'],
   modifierVersionCatalogue: ['dependance', 'version'],
   ajouterExigence: ['identifiant', 'texte'], modifierExigence: ['identifiant', 'changements'], lierExigence: ['identifiant'], delierExigence: ['identifiant'], ajouterHypothese: ['identifiant', 'texte'],
+  supprimerExigence: ['identifiant'], deplacerExigence: ['identifiant', 'position'], modifierEnonce: ['texte'], modifierHypothese: ['identifiant', 'changements'], supprimerHypothese: ['identifiant'],
   nommerEtape: ['module', 'fonctionnalite', 'circuit', 'position', 'libelle', 'nom'],
   ajouterDocument: ['module', 'document', 'label', 'entite', 'gabarit'], modifierDocument: ['module', 'document', 'changements'], supprimerDocument: ['module', 'document'],
   lierChampDeDocument: ['module', 'document', 'champ', 'source'], delierChampDeDocument: ['module', 'document', 'champ'], laisserChampVide: ['module', 'document', 'champ'],
@@ -349,7 +355,7 @@ function alleger(s) {
 }
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json']);
-const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese']);
+const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese', 'supprimerExigence', 'deplacerExigence', 'modifierEnonce', 'modifierHypothese', 'supprimerHypothese']);
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'supprimerPersona', 'definirHorloge']);
 const OPERATIONS_ENREGISTREMENT = new Set(['ajouterEnregistrement', 'modifierEnregistrement', 'supprimerEnregistrement']);
@@ -480,7 +486,7 @@ const OPERATIONS_SCENARIO = new Set(OPERATIONS_SUR_UN_SCENARIO);
 
 const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre', 'decloisonnerEntite',
   // Liste fermée de l'édition directe (section 8) : les retraits.
-  'retirerContrainte', 'supprimerEnumeration', 'supprimerEtat', 'supprimerCycle', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence',
+  'retirerContrainte', 'supprimerEnumeration', 'supprimerEtat', 'supprimerCycle', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence', 'supprimerExigence', 'supprimerHypothese',
   // Documents et ressources (docs/conception-documents.md, section 11).
   'supprimerDocument', 'delierChampDeDocument', 'retirerLignesRepetees', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
   // Gestion des remplacements retirée à un rôle.
@@ -959,6 +965,8 @@ export function operationDansElement(op, element, espace = null) {
     const objetDuJeu = espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity ?? op.entite;
     return op.module === element.module && objetDuJeu === element.nom;
   }
+  // Un scénario écrit pour une exigence lui est relié dans le même geste.
+  if (s === 'fonctionnalite' && op.op === 'lierExigence') return typeof op.scenario === 'string' && op.scenario.startsWith(`${element.module}:`);
   if (s === 'fonctionnalite' && op.op === 'ajouterGroupeMenu') {
     // L'entrée naît souvent du même geste (suite d'ajouterEntreeMenu) : elle n'est pas encore dans l'espace.
     return !op.depuis && Array.isArray(op.entrees) && op.entrees.length > 0 && op.entrees.every((e) => String(e).startsWith(`${element.module}:`));

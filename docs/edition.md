@@ -134,8 +134,13 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierVersionCatalogue` | `dependance` (module du catalogue déclaré), `version` — écrite dans `modules.catalog` d'`app.json` et dans le `dependsOn` de chaque module local qui porte une version pour ce module (le journal garde `modules`) |
 | `ajouterExigence` | `identifiant` (`E12`), `texte`, `note`, `position` — crée `requirements.json` au besoin |
 | `modifierExigence` | `identifiant`, `changements` (`text`, `note`) |
-| `lierExigence`, `delierExigence` | `identifiant`, `element` (`module:sorte.nom`, `realizedBy`) ou `scenario` (`module:id`, `verifiedBy`) |
+| `supprimerExigence` | `identifiant` — ce qui la réalise et ses scénarios restent ; les hypothèses qui la précisaient ne la citent plus (le journal garde `hypotheses`) |
+| `deplacerExigence` | `identifiant`, `position` — l'ordre du besoin ; le numéro ne change pas |
+| `modifierEnonce` | `texte`, ou `null` pour le retirer — le texte du besoin (`statement`) |
+| `lierExigence`, `delierExigence` | `identifiant` (exigence ou hypothèse), `element` (`module:sorte.nom`, `realizedBy`) ou `scenario` (`module:id`, `verifiedBy`) |
 | `ajouterHypothese` | `identifiant` (`H4`), `texte`, `origine` (`analyst` par défaut, `assistant`) — toujours « à confirmer » |
+| `modifierHypothese` | `identifiant`, `changements` (`text`, `requirements`) — le texte d'une hypothèse tranchée ne change plus (`hypothese-tranchee`) : une décision porte sur les mots qu'on a lus |
+| `supprimerHypothese` | `identifiant` — à confirmer seulement ; une hypothèse tranchée reste, pour mémoire |
 | `confirmerHypothese` | `identifiant` (`H1`) — passe l'hypothèse de `requirements.json` à `confirmed` ; refusée si elle l'est déjà |
 | `rejeterHypothese` | `identifiant`, `motif` (facultatif) — passe l'hypothèse au statut `rejected` et garde le motif dans `rejectionReason` (l'hypothèse reste dans le besoin, pour mémoire) ; refusée pour une hypothèse confirmée ou déjà rejetée. `confirmerHypothese` accepte une hypothèse rejetée (l'analyste revient sur sa décision). Ces deux opérations sont réservées à l'analyste (page « Besoin » du studio) : l'assistant ne peut pas les proposer |
 | `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart). `ajouter` et `remplacer` n'écrivent pas `elementTypes` d'un `module.json` (chemin sous `/elementTypes`, ou fichier entier dont les types changent) : ils désignent du code exécuté par l'outillage, réservé aux modules du catalogue. Les trois n'écrivent pas `activations` d'`app.json` et n'ajoutent pas à `modules.catalog` un module porteur d'un bloc `activation` (voir « Capacités ») |
@@ -187,7 +192,7 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `modifierRoleApplication`, `supprimerRoleApplication` | `role-applicatif-inconnu`, `role-inconnu` (rôle de module à inclure), `role-non-inclus` |
 | `modifierFonctionnalite`, `supprimerEcran`, `supprimerRegle` | `fonctionnalite-inconnue`, `ecran-inconnu`, `regle-inconnue`, `propriete-reservee` |
 | `modifierVersionCatalogue` | `module-inconnu` (absent de `modules.catalog`), `version-obligatoire`, `version-non-satisfaite`, `parametres-invalides` (version inchangée) |
-| `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese` | `identifiant-pris`, `exigence-inconnue`, `reference-inconnue`, `deja-lie`, `lien-inconnu`, `parametres-invalides` |
+| `ajouterExigence`, `modifierExigence`, `supprimerExigence`, `deplacerExigence`, `modifierEnonce`, `lierExigence`, `delierExigence`, `ajouterHypothese`, `modifierHypothese`, `supprimerHypothese` | `position-invalide`, `hypothese-tranchee`, `identifiant-pris`, `exigence-inconnue`, `reference-inconnue`, `deja-lie`, `lien-inconnu`, `parametres-invalides` |
 | `ajouterComposant`, `retirerComposant`, `deplacerComposant`, `modifierComposant` | `ecran-inconnu`, `position-perimee` (composant ou conteneur attendu) |
 | `modifierEnregistrement`, `supprimerEnregistrement`, `supprimerPersona` | `jeu-inconnu`, `position-perimee`, `parametres-invalides` (plus aucune valeur), `persona-inconnu`, `dernier-persona` (le jeu d'essai porte encore des données) |
 | `modifierEntreeMenu`, `supprimerEntreeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` | `entree-menu-inconnue`, `ecran-inconnu`, `groupe-inconnu`, `groupe-existant`, `parametres-invalides` |
@@ -564,7 +569,7 @@ Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément 
 | Paramètre | `modifierParametre`, `supprimerParametre` |
 | Règle | `ajouterRegle` (aussi depuis un champ de condition), `modifierRegle`, `supprimerRegle` |
 | Écran | `modifierEcran`, `ajouterComposant`, `modifierComposant`, `deplacerComposant`, `retirerComposant` (avec le composant attendu), `supprimerEcran` |
-| Besoin | `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese` (confirmer et rejeter gardent leurs routes) |
+| Besoin | `ajouterExigence`, `modifierExigence`, `supprimerExigence`, `deplacerExigence`, `modifierEnonce`, `lierExigence`, `delierExigence`, `ajouterHypothese`, `modifierHypothese`, `supprimerHypothese` (confirmer et rejeter gardent leurs routes) |
 | Document (étape 7 du chantier des documents) | `modifierDocument`, `lierChampDeDocument`, `delierChampDeDocument`, `laisserChampVide`, `autoriserDocument`, `retirerAutorisationDeDocument`, `produireALaCloture`, `retirerProductionALaCloture`, `supprimerDocument` ; depuis la vue « Documents » d'un module, `deposerGabarit` et `ajouterDocument` (l'approbation garde sa route) |
 
 Aucune surface n'envoie les opérations génériques, ni celles de la création du projet et des éléments exportés (`creerApplication`, `exporter`), du cloisonnement d'une entité (`cloisonnerEntite`, `decloisonnerEntite`), des écrans nouveaux (`ajouterEcran`, faits dans l'éditeur de wf), des scénarios, des événements, abonnements, notifications, API et simulations, ni les opérations des types d'éléments (`job.planifier`…, la fiche d'un automatisme garde « Proposer un changement ») : l'assistant les propose, et l'analyste en décide dans la revue.

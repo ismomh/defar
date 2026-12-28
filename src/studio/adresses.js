@@ -70,6 +70,9 @@ export function adresseDe(e) {
     case 'reprise': return `#/modele/reprises/${seg(module)}/${seg(nom)}`;
     // Scénario (docs/conception-ecrans-scenarios.md, section 6.1).
     case 'scenario': return fonctionnalite ? `#/modele/scenarios/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
+    // Exigence ou hypothèse : sur la page « Besoin », dépliée.
+    case 'exigence': return `#/besoin?exigence=${seg(nom)}`;
+    case 'hypothese': return `#/besoin?hypothese=${seg(nom)}`;
     case 'structure': return `#/modele/structures/${seg(nom)}`;
     case 'automatisme': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
     case 'numero': return `#/modele/automatismes/${seg(module)}/${NUMERO}/${seg(e.entite)}/${seg(nom)}`;

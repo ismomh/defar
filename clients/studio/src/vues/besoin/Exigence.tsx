@@ -1,73 +1,80 @@
-// Une exigence : son texte, ce qui la réalise, ce qui la vérifie ; relier et délier d'un geste.
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { appeler } from '../../api/client';
-import type { Element } from '../../api/types';
-import { Bouton, BoutonIcone, LigneAjouter, Marque, pluriel, sansAccents } from '../../atelier/base';
-import { ChampTexte } from '../../atelier/champs';
-import { Fenetre, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
-import { elementDuScenario, etatCite, libelleCite, referenceDe, SORTES_LIABLES, VERDICTS, type Exigence, type ScenarioCite } from '../../metier/besoin';
-import { LienElement, useLibelleModule } from '../../metier/Liens';
+// Une exigence : son texte, ce qui la réalise, ce qui la vérifie ; ses gestes dans un seul menu.
+import { useEffect, useRef, useState } from 'react';
+import { LigneAjouter, Marque, MenuActions, pluriel } from '../../atelier/base';
+import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
+import { aller } from '../../cadre/route';
+import { demandes, sansElement, VERDICTS, type Exigence, type Hypothese, type ScenarioCite } from '../../metier/besoin';
+import { adresseNouveau } from '../../metier/scenarios';
+import { BESOIN, Traces, useConfier } from './commun';
+import { ChoisirFonctionnalite, Relier, useFonctionnalites } from './Relier';
 
-export const BESOIN: Element = { sorte: 'besoin' };
+export interface Rang { position: number; total: number }
 
-export const EtatCite = ({ s }: { s: ScenarioCite }) => { const etat = etatCite(s); return <small className={etat === 'rouge' || etat === 'introuvable' ? 'est-rouge' : etat === 'vert' ? 'est-vert' : undefined}>{[etat, s.holdout && 'tenu à l\'écart'].filter(Boolean).join(', ')}</small>; };
-export const LienScenario = ({ s }: { s: ScenarioCite }) => { const e = elementDuScenario(s); return e ? <LienElement element={e}>{s.label}</LienElement> : <>{s.label}</>; };
+interface Montree { e: Exigence; scenarios: ScenarioCite[]; hypotheses?: Hypothese[]; /** Sa place dans le besoin, quand la liste suit cet ordre. */ rang?: Rang }
 
-export function LigneExigence({ e, scenarios, ouvrir = false }: { e: Exigence; scenarios: ScenarioCite[]; ouvrir?: boolean }) {
-  const [ouverte, setOuverte] = useState(ouvrir || e.verdict === 'non couverte' || e.verdict === 'en échec');
+/** Ce qu'on peut faire d'une exigence, et les fenêtres que cela ouvre : les mêmes gestes partout où elle se montre. */
+export function useGestesExigence({ e, scenarios, hypotheses = [], rang }: Montree) {
   const fermee = useLecture();
-  const { occupe, saisir } = useSaisie(BESOIN);
-  const [relier, setRelier] = useState(false);
-  const op = (changements: Record<string, unknown>) => ({ op: 'modifierExigence', identifiant: e.id, changements });
-  const delier = (quoi: Record<string, string>) => void saisir({ op: 'delierExigence', identifiant: e.id, ...quoi });
-  const retirer = (nom: string, quoi: Record<string, string>) => !fermee && <BoutonIcone petit nom={`Délier ${nom} de ${e.id}`} icone="fermer" isDisabled={occupe} onPress={() => delier(quoi)} />;
-  return (
-    <li className="exigence" aria-label={`Exigence ${e.id}`} data-exigence={e.id}>
-      <div className="exigence-tete">
-        <span className="exigence-id">{e.id}</span>
-        <Propriete seul type="zone" label={`Texte de ${e.id}`} valeur={e.texte} requis op={(text) => op({ text })} />
-        <Marque ton={VERDICTS[e.verdict].ton}>{VERDICTS[e.verdict].libelle}</Marque>
-      </div>
-      <details className="traces" open={ouverte} onToggle={(ev) => setOuverte(ev.currentTarget.open)}>
-        <summary>{e.elements.length ? `Réalisée par ${pluriel(e.elements.length, 'élément')}` : 'Rien ne la réalise encore'}, {e.scenarios.length ? `vérifiée par ${pluriel(e.scenarios.length, 'scénario')}` : 'aucun scénario ne la vérifie'}{e.note && ' · note'}</summary>
-        {ouverte && (
-          <><dl>
-            {e.elements.length > 0 && <div><dt>Réalisée par</dt><dd><ul>{e.elements.map((x) => { const libelle = libelleCite(x.libelle); return <li key={x.reference}>{x.element ? <LienElement element={x.element}>{libelle}</LienElement> : libelle}{retirer(libelle, { element: x.reference })}</li>; })}</ul></dd></div>}
-            {e.scenarios.length > 0 && <div><dt>Vérifiée par</dt><dd><ul>{e.scenarios.map((s) => <li key={s.id}><LienScenario s={s} /> <EtatCite s={s} />{retirer(s.label, { scenario: s.id })}</li>)}</ul></dd></div>}
-            <div><dt>Note</dt><dd><Propriete seul label={`Note de ${e.id}`} valeur={e.note} invite="Ajouter une note" op={(note) => op({ note })} /></dd></div>
-          </dl>
-          {!fermee && <LigneAjouter faire={() => setRelier(true)}>Relier<span className="sr"> l'exigence {e.id}</span>…</LigneAjouter>}</>
-        )}
-      </details>
-      {relier && <Relier e={e} scenarios={scenarios} fermer={() => setRelier(false)} />}
-    </li>
-  );
+  const { saisir } = useSaisie(BESOIN);
+  const [fenetre, setFenetre] = useState<'relier' | 'scenario' | null>(null);
+  const { citees, toutes } = useFonctionnalites(e);
+  const confier = useConfier();
+  const deplacer = (position: number) => void saisir({ op: 'deplacerExigence', identifiant: e.id, position });
+  const ecrire = () => { const f = citees.length === 1 ? citees[0] : toutes.length === 1 ? toutes[0] : null; if (f) aller(adresseNouveau(f.module, f.nom, null, e.id)); else setFenetre('scenario'); };
+  const precisent = hypotheses.filter((h) => h.exigences.includes(e.id));
+  const supprimer = () => void confirmer({
+    titre: `Supprimer l'exigence ${e.id} ?`, element: BESOIN, op: { op: 'supprimerExigence', identifiant: e.id }, sansUtilise: true, sansResumes: true,
+    note: <><p>{e.texte}</p>{(e.elements.length > 0 || e.scenarios.length > 0) && <p>Ce qui la réalise et ses scénarios restent dans le projet : seul le lien avec le besoin disparaît.</p>}{precisent.length > 0 && <p>{precisent.map((h) => h.id).join(', ')} {precisent.length > 1 ? 'ne la citeront plus' : 'ne la citera plus'}.</p>}</>,
+  });
+  const cible = { sorte: 'exigence', nom: e.id };
+  const actions = fermee ? [] : [
+    { libelle: 'Relier…', icone: 'schema' as const, faire: () => setFenetre('relier') },
+    toutes.length > 0 && { libelle: 'Écrire un scénario…', icone: 'scenarios' as const, faire: ecrire },
+    ...(sansElement(e) ? confier('Réaliser', demandes.realiser(e), cible) : e.scenarios.length ? [] : confier('Vérifier', demandes.verifier(e), cible)),
+    rang && { libelle: 'Monter', icone: 'deplacer' as const, empeche: rang.position === 0 ? 'Elle est déjà la première' : null, faire: () => deplacer(rang.position - 1) },
+    rang && { libelle: 'Descendre', icone: 'deplacer' as const, empeche: rang.position === rang.total - 1 ? 'Elle est déjà la dernière' : null, faire: () => deplacer(rang.position + 1) },
+    { libelle: 'Supprimer…', icone: 'corbeille' as const, danger: true, faire: supprimer },
+  ];
+  const fenetres = <>{fenetre === 'relier' && <Relier e={e} scenarios={scenarios} fermer={() => setFenetre(null)} />}{fenetre === 'scenario' && <ChoisirFonctionnalite e={e} fermer={() => setFenetre(null)} />}</>;
+  return { fermee, actions, precisent, fenetres, relier: () => setFenetre('relier'), ecrire: toutes.length > 0 ? ecrire : null };
 }
 
-/** Une seule recherche pour ce qui réalise et ce qui vérifie ; la fenêtre reste ouverte pour en relier plusieurs. */
-function Relier({ e, scenarios, fermer }: { e: Exigence; scenarios: ScenarioCite[]; fermer: () => void }) {
-  const [texte, setTexte] = useState('');
-  const [demande, setDemande] = useState('');
-  const module = useLibelleModule();
-  const { occupe, saisir } = useSaisie(BESOIN);
-  useEffect(() => { const h = window.setTimeout(() => setDemande(texte.trim()), 150); return () => window.clearTimeout(h); }, [texte]);
-  const { data, error } = useQuery({ queryKey: ['recherche', demande], queryFn: () => appeler<any>('GET', `/api/modele/recherche?q=${encodeURIComponent(demande)}`), enabled: Boolean(demande), placeholderData: (avant: any) => (demande ? avant : undefined) });
-  const elements: (Element & { label?: string; ref: string })[] = demande ? (data?.resultats ?? []).map((x: Element) => ({ ...x, ref: referenceDe(x) })).filter((x: any) => x.ref && !e.elements.some((y) => y.reference === x.ref)).slice(0, 12) : [];
-  const mots = sansAccents(demande).split(' ');
-  const libres = scenarios.filter((s) => !e.scenarios.some((x) => x.id === s.id) && mots.every((m) => sansAccents(s.label).includes(m))).slice(0, 12);
-  const lier = (quoi: Record<string, string>) => void saisir({ op: 'lierExigence', identifiant: e.id, ...quoi });
-  const ligne = (cle: string, nom: string, detail: string, quoi: Record<string, string>) => <li key={cle}><span>{nom} <small>{detail}</small></span><Bouton petit isDisabled={occupe} onPress={() => lier(quoi)}>Relier<span className="sr"> {nom}</span></Bouton></li>;
+const opDe = (e: Exigence) => (changements: Record<string, unknown>) => ({ op: 'modifierExigence', identifiant: e.id, changements });
+export const TexteExigence = ({ e }: { e: Exigence }) => <Propriete seul type="zone" label={`Texte de ${e.id}`} valeur={e.texte} requis op={(text) => opDe(e)({ text })} />;
+export const EtatExigence = ({ e }: { e: Exigence }) => (
+  <span className="exigence-etat">
+    <Marque ton={VERDICTS[e.verdict].ton}>{VERDICTS[e.verdict].libelle}</Marque>
+    {e.verdict !== 'non couverte' && sansElement(e) && <Marque ton="modifie">Rien ne la réalise</Marque>}
+  </span>
+);
+/** Ce qui la réalise, ce qui la vérifie, ce qu'elle suppose, sa note. */
+export const DetailExigence = ({ e, precisent }: { e: Exigence; precisent: Hypothese[] }) => (
+  <dl>
+    <Traces e={e} />
+    {precisent.length > 0 && <div><dt>Suppose que</dt><dd><ul>{precisent.map((h) => <li key={h.id}><a href={`#/besoin?hypothese=${h.id}`}>{h.id}</a> {h.texte} <small className={h.rejetee ? 'est-rouge' : h.confirmee ? 'est-vert' : undefined}>{h.statut}</small></li>)}</ul></dd></div>}
+    <div><dt>Note</dt><dd><Propriete seul label={`Note de ${e.id}`} valeur={e.note} invite="Ajouter une note" op={(note) => opDe(e)({ note })} /></dd></div>
+  </dl>
+);
+
+export function LigneExigence({ ouvrir = false, visee = false, ...montree }: Montree & { ouvrir?: boolean; /** Désignée par l'adresse : montrée et ouverte. */ visee?: boolean }) {
+  const { e } = montree;
+  const [ouverte, setOuverte] = useState(ouvrir || visee || e.verdict === 'non couverte' || e.verdict === 'en échec');
+  const { fermee, actions, precisent, fenetres, relier } = useGestesExigence(montree);
+  const ligne = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (visee) { setOuverte(true); ligne.current?.scrollIntoView({ block: 'center' }); ligne.current?.focus({ preventScroll: true }); } }, [visee]);
   return (
-    <Fenetre titre={`Relier l'exigence ${e.id}`} fermer={fermer} large>
-      <div className="relier">
-        <p>{e.texte}</p>
-        <ChampTexte label="Chercher ce qui la réalise ou la vérifie" valeur={texte} invite="Un objet, un écran, une règle, un scénario…" changer={setTexte} />
-        {elements.length > 0 && <section aria-label="Éléments du modèle"><h3>Ce qui la réalise</h3><ul className="lignes lignes-gestes">{elements.map((x) => ligne(x.ref, x.label ?? x.nom!, `${SORTES_LIABLES[x.sorte]} · ${module(x.module)}`, { element: x.ref }))}</ul></section>}
-        {libres.length > 0 && <section aria-label="Scénarios"><h3>Ce qui la vérifie</h3><ul className="lignes lignes-gestes">{libres.map((s) => ligne(s.id, s.label, `Scénario${s.holdout ? ' tenu à l\'écart' : ''}`, { scenario: s.id }))}</ul></section>}
-        <p className="aide" role="status">{error ? (error as Error).message : !demande ? 'Écrivez un nom pour trouver un objet, une liste, une règle, un rôle, un écran, une fonctionnalité ou un paramètre.' : data && !elements.length && !libres.length ? `Rien à relier pour « ${demande} ».` : ''}</p>
-        <div className="gestes"><Bouton variante="principal" onPress={fermer}>Terminé</Bouton></div>
+    <li ref={ligne} className={`exigence${visee ? ' est-visee' : ''}`} tabIndex={-1} aria-label={`Exigence ${e.id}`} data-exigence={e.id}>
+      <div className="exigence-tete">
+        <span className="exigence-id">{e.id}</span>
+        <TexteExigence e={e} />
+        <EtatExigence e={e} />
+        {actions.length > 0 && <MenuActions compact sujet={`Exigence ${e.id}`} actions={actions} />}
       </div>
-    </Fenetre>
+      <details className="traces" open={ouverte} onToggle={(ev) => setOuverte(ev.currentTarget.open)}>
+        <summary>{e.elements.length ? `Réalisée par ${pluriel(e.elements.length, 'élément')}` : 'Rien ne la réalise encore'}, {e.scenarios.length ? `vérifiée par ${pluriel(e.scenarios.length, 'scénario')}` : 'aucun scénario ne la vérifie'}{precisent.length > 0 && `, ${pluriel(precisent.length, 'hypothèse')}`}{e.note && ' · note'}</summary>
+        {ouverte && <><DetailExigence e={e} precisent={precisent} />{!fermee && <LigneAjouter faire={relier}>Relier<span className="sr"> l'exigence {e.id}</span>…</LigneAjouter>}</>}
+      </details>
+      {fenetres}
+    </li>
   );
 }

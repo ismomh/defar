@@ -37,13 +37,18 @@ export function useActionAssistant(): (e: Element, libelle: string) => Action | 
 }
 
 /** Copie une demande prête à coller dans l'agent de la personne ; à défaut de presse-papiers, la montre. */
-async function copierPourMonAgent(w: ProjetWeb, e: Element, libelle: string) {
+async function copierPourMonAgent(w: ProjetWeb, e: Element, libelle: string, demande = '') {
   const adresse = adresseDe(designation(e));
-  const texte = demandePourAgent({ projet: w.libelle, id: w.id, libelle, adresse: adresse ? `${location.origin}/p/${w.id}/${adresse}` : `${location.origin}/p/${w.id}/` });
+  const texte = demandePourAgent({ projet: w.libelle, id: w.id, libelle, adresse: adresse ? `${location.origin}/p/${w.id}/${adresse}` : `${location.origin}/p/${w.id}/`, demande });
   try {
     await navigator.clipboard.writeText(texte);
     message.poser({ ton: 'succes', titre: 'Demande copiée', texte: 'Collez-la dans votre agent, puis dites ce que vous voulez. Sa proposition arrivera dans « Changements », et c\'est vous qui déciderez.' });
   } catch { message.poser({ ton: 'attention', titre: 'La copie n\'est pas permise ici', texte: 'Sélectionnez la demande ci-dessous et copiez-la vous-même.', detail: { titre: 'Demande à copier', texte } }); }
+}
+/** Copier une demande déjà rédigée pour l'agent de la personne ; null si elle n'en a pas connecté. */
+export function useCopieAgent(): ((e: Element, demande: string) => void) | null {
+  const w = useWeb();
+  return w?.agent === 'connecte' ? (e, demande) => void copierPourMonAgent(w, e, 'Besoin', demande) : null;
 }
 /** Les aides offertes sur un élément : l'assistant du studio, et l'agent que la personne a connecté (ou peut connecter). */
 export function useActionsAide(): (e: Element, libelle: string) => Action[] {

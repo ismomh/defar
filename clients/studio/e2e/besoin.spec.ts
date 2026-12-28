@@ -4,10 +4,12 @@ test.use({ projet: 'conges', aPart: 'besoin' });
 test.describe.configure({ mode: 'serial' });
 
 const besoin = (studio: any) => studio.api('/api/besoin');
+/** La liste, quelle que soit la présentation d'accueil. */
+const enListe = async (page: any, studio: any) => { await studio.ouvrir(page, '#/besoin'); await page.getByRole('radio', { name: 'Liste' }).click(); };
 const exigence = (page: any, id: string) => page.getByRole('listitem', { name: `Exigence ${id}`, exact: true });
 
 test('ce qui réalise et vérifie une exigence se lit et s\'ouvre', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   const e1 = exigence(page, 'E1');
   await e1.getByText('Réalisée par 4 éléments, vérifiée par 1 scénario').click();
   await expect(e1.getByRole('link', { name: 'Objet « Demande de congé »' })).toBeVisible();
@@ -17,7 +19,7 @@ test('ce qui réalise et vérifie une exigence se lit et s\'ouvre', async ({ pag
 });
 
 test('ajouter, modifier, relier et délier une exigence', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/besoin');
+  await enListe(page, studio);
   await page.getByRole('button', { name: 'Ajouter une exigence' }).first().click();
   const f = page.getByRole('dialog', { name: 'Ajouter une exigence' });
   await f.getByRole('textbox', { name: /^Exigence/ }).fill('Un agent imprime son solde');
@@ -66,7 +68,7 @@ test('les hypothèses se tranchent à la suite, au clavier', async ({ page, stud
   await page.keyboard.press('Enter');
   await expect(h('H3')).toBeFocused();
   expect((await besoin(studio)).hypotheses.find((x: any) => x.id === 'H2')).toMatchObject({ rejetee: true, motif: 'Ce cas n\'existe pas' });
-  await page.getByText('Déjà tranchées').click();
+  // Rejetée alors que l'application l'applique encore : elle reste sous les yeux, sans rien déplier.
   await page.getByRole('button', { name: 'Confirmer malgré tout H2' }).click();
   await expect.poll(async () => (await besoin(studio)).hypotheses.find((x: any) => x.id === 'H2').confirmee).toBe(true);
   await page.getByRole('button', { name: 'Ajouter une hypothèse…' }).click();
