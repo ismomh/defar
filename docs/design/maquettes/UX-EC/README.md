@@ -1,6 +1,6 @@
 # UX-EC : l'atelier des écrans
 
-Maquette du 28 décembre 2026, demandée par Ismaël (« au niveau écrans, […] une analyse détaillée et allons le plus loin possible »). **À valider par Ismaël avant tout code.** `maquette-UX-EC.html` répond aux gestes ; la réglette du haut montre six situations. Les images de la galerie sont les vrais rendus de `examples/suivi-achats` ; « Évaluation interne » est retirée de la fiche « Fournisseur » pour avoir un champ à glisser.
+Maquette du 28 décembre 2026, demandée par Ismaël (« au niveau écrans, […] une analyse détaillée et allons le plus loin possible »). **À valider par Ismaël avant tout code** : <https://claude.ai/artifact/CBUdVZLGSrQ8BAyHjaM3LD>. `maquette-UX-EC.html` répond aux gestes ; la réglette du haut montre six situations. Les images de la galerie sont les vrais rendus de `examples/suivi-achats` ; « Évaluation interne » est retirée de la fiche « Fournisseur » pour avoir un champ à glisser.
 
 ## Déjà fait sans changer la page
 
