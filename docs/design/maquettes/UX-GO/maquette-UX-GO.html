@@ -267,7 +267,7 @@ const titre=k=>S.titres[k]??E.find(x=>x[0]===k)[2];
 const role=r=>S.roles[r]??PROPOSE[r];
 const possible=k=>k!=='traiter'||S.m!=='aucun';
 const pris=()=>E.filter(x=>S.ecrans[x[0]]&&possible(x[0]));
-function dessin(m,petit){const W=petit?150:210,H=petit?74:104,l=petit?104:122,h=petit?38:44,x=c=>12+c*W,y=r=>24+r*H,cols=Math.max(...m.e.map(a=>a[1])),rg=Math.max(...m.e.map(a=>a[2]));
+function dessin(m,petit){const W=petit?(m.t.some(t=>t[4])?170:150):m.t.some(t=>t[4])?250:210,H=petit?74:104,l=petit?104:122,h=petit?38:44,x=c=>12+c*W,y=r=>24+r*H,cols=Math.max(...m.e.map(a=>a[1])),rg=Math.max(...m.e.map(a=>a[2]));
  const w=x(cols)+l+12,ht=y(rg)+h+20;
  return `<svg viewBox="0 0 ${w} ${ht}" role="img" aria-label="${esc(m.nom+' : '+m.t.map(t=>`${t[0]}, de ${m.e[t[1]][0]} à ${m.e[t[2]][0]}`).join(' ; '))}">`+m.t.map(t=>{const a=m.e[t[1]],b=m.e[t[2]],x1=x(a[1])+l,y1=y(a[2])+h/2,x2=x(b[1]),y2=y(b[2])+h/2,k=(x1+x2)/2;
   return `<g class="tr"><path d="M${x1} ${y1}C${k} ${y1} ${k} ${y2} ${x2} ${y2}"/><path d="M${x2-7} ${y2-4}L${x2} ${y2}L${x2-7} ${y2+4}"/>${petit&&!t[4]?'':`<text x="${k}" y="${(y1+y2)/2-(y2<y1?12:y2>y1?-10:9)}">${petit?'2 visas':esc(t[0])+(t[4]?' · 2 visas':'')}</text>`}</g>`}).join('')
