@@ -20,6 +20,9 @@ public class ErreurEvaluation extends RuntimeException implements ErreurCodee {
     /** Opérateur {@code setting} : paramètre applicatif absent du contexte d'évaluation. */
     public static final String PARAMETRE_APPLICATIF_INCONNU = "parametre-applicatif-inconnu";
 
+    /** Opérateur {@code measure} : le contexte ne fournit pas les enregistrements à mesurer. */
+    public static final String MESURE_SANS_DONNEES = "mesure-sans-donnees";
+
     private static final long serialVersionUID = 1L;
 
     private final String code;

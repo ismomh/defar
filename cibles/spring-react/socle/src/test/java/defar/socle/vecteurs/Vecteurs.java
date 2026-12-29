@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import defar.socle.expressions.Contexte;
+import defar.socle.expressions.Enregistrements;
 import defar.socle.expressions.Temps;
 import defar.socle.expressions.Utilisateur;
 import defar.socle.json.Json;
@@ -54,7 +55,18 @@ public final class Vecteurs {
         return new Contexte(donnees, (Map<String, Object>) vecteur.get("params"), horloge, fuseau,
                 utilisateur == null ? null
                         : new Utilisateur((Map<String, Object>) utilisateur.get("enregistrement"), (List<String>) utilisateur.get("roles")),
-                null, null, (Map<String, Object>) decrit.get("parametresApplicatifs"));
+                null, null, (Map<String, Object>) decrit.get("parametresApplicatifs"))
+                .avecEnregistrements(enregistrements((Map<String, Object>) decrit.get("enregistrements")));
+    }
+
+    /** Enregistrements que décrit un vecteur de {@code mesures.json} (entité → liste) ; sans eux, « measure » échoue. */
+    private static Enregistrements enregistrements(Map<String, Object> decrits) {
+        return decrits == null ? null : (entite, condition, contexte) -> {
+            if (!(decrits.get(entite) instanceof List<?> lignes)) {
+                throw new IllegalArgumentException("entité inconnue : " + entite);
+            }
+            return lignes;
+        };
     }
 
     /**

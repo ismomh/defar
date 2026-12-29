@@ -2,22 +2,28 @@ package defar.socle.expressions;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import defar.socle.json.Json;
 import defar.socle.json.Nombres;
@@ -457,9 +463,8 @@ public final class Evaluateur {
     }
 
     private static Object appelerPlateforme(Appel a) {
-        int arite = Operateurs.PLATEFORME.get(a.op);
-        if (a.n() != arite) {
-            throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, messageArite(a.op, arite, a.n()));
+        if (a.n() < Operateurs.PLATEFORME.get(a.op) || a.n() > Operateurs.ariteMax(a.op)) {
+            throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, messageArite(a.op, Operateurs.ariteEnClair(a.op), a.n()));
         }
         List<Object> v = a.valeurs();
         Utilisateur utilisateur = a.env.utilisateur();
@@ -491,9 +496,210 @@ public final class Evaluateur {
                     throw refuser(a, "le nom d'un rôle du module", v.get(0));
                 }
                 return utilisateur != null && utilisateur.roles().contains(role);
+            case "workingDays":
+                return joursOuvres(a, v.get(0), v.get(1), v.size() > 2 ? v.get(2) : null);
+            case "startOf", "endOf", "datePart":
+                return periode(a, v.get(0), v.get(1));
+            case "unique":
+                return sansDoublon(a, v.get(0));
+            case "normalize":
+                return normaliser(a, v.get(0));
             default:
                 throw new IllegalStateException("opérateur de la plateforme sans implémentation : " + a.op);
         }
+    }
+
+    // ---------------------------------------------------------------- dates, doublons, écritures d'un texte
+
+    /** Jours du lundi au vendredi entre deux jours, bornes comprises, moins les jours fériés ; null sans début ni fin, ou si la fin précède. */
+    private static Object joursOuvres(Appel a, Object debut, Object fin, Object feries) {
+        if (feries != null && !(feries instanceof List)) {
+            throw refuser(a, "une liste de jours fériés en troisième", feries);
+        }
+        Set<LocalDate> exclus = new HashSet<>();
+        if (feries != null) {
+            for (Object ferie : (List<?>) feries) {
+                if (ferie != null) {
+                    exclus.add(jourDe(a, ferie));
+                }
+            }
+        }
+        if (debut == null || fin == null) {
+            return null;
+        }
+        LocalDate de = jourDe(a, debut);
+        LocalDate jusqua = jourDe(a, fin);
+        if (jusqua.isBefore(de)) {
+            return null;
+        }
+        long feriesOuvres = exclus.stream().filter(j -> !j.isBefore(de) && !j.isAfter(jusqua) && j.getDayOfWeek().getValue() < 6).count();
+        return BigDecimal.valueOf(semaineJusqua(jusqua) - semaineJusqua(de.minusDays(1)) - feriesOuvres);
+    }
+
+    /** Jours du lundi au vendredi depuis le lundi 29 décembre 1969, ce jour compris (négatif avant). */
+    private static long semaineJusqua(LocalDate jour) {
+        long lundi = jour.toEpochDay() + 3;
+        long semaines = Math.floorDiv(lundi, 7L);
+        return semaines * 5 + Math.min(lundi - semaines * 7 + 1, 5);
+    }
+
+    /** « startOf », « endOf » et « datePart » : l'année ou le mois d'une date. */
+    private static Object periode(Appel a, Object unite, Object date) {
+        if (date == null) {
+            return null;
+        }
+        boolean annee = "year".equals(unite);
+        if (!annee && !"month".equals(unite)) {
+            throw refuser(a, "« year » ou « month » en premier", unite);
+        }
+        LocalDate jour = jourDe(a, date);
+        return switch (a.op) {
+            case "startOf" -> Temps.ecrireDate(annee ? jour.withDayOfYear(1) : jour.withDayOfMonth(1));
+            case "endOf" -> Temps.ecrireDate(annee ? jour.with(TemporalAdjusters.lastDayOfYear()) : jour.with(TemporalAdjusters.lastDayOfMonth()));
+            default -> BigDecimal.valueOf(annee ? jour.getYear() : jour.getMonthValue());
+        };
+    }
+
+    /** « unique » : aucune valeur ne revient deux fois ; une valeur vide ne compte pas. */
+    private static boolean sansDoublon(Appel a, Object valeurs) {
+        if (valeurs == null) {
+            return true;
+        }
+        if (!(valeurs instanceof List<?> liste)) {
+            throw refuser(a, "une liste", valeurs);
+        }
+        Set<List<Object>> vues = new HashSet<>();
+        boolean sansDoublon = true;
+        for (Object v : liste) {
+            if (v != null && !"".equals(v)) {
+                sansDoublon &= vues.add(cleDEgalite(a, v));
+            }
+        }
+        return sansDoublon;
+    }
+
+    /** Ce qui rend deux valeurs égales au sens des expressions ({@link Valeurs#egal}) : leur sorte et leur valeur. */
+    private static List<Object> cleDEgalite(Appel a, Object v) {
+        if (v instanceof List || v instanceof Map) {
+            Object id = Valeurs.identifiant(v);
+            if (id == null) {
+                throw refuser(a, "une liste de valeurs simples ou d'enregistrements", v);
+            }
+            return List.of("texte", id instanceof String ? id : Nombres.ecrire(Nombres.decimal(id)));
+        }
+        BigDecimal nombre = Nombres.decimal(v);
+        if (nombre != null) {
+            return List.of("nombre", nombre.signum() == 0 ? BigDecimal.ZERO : nombre.stripTrailingZeros());
+        }
+        if (v instanceof String) {
+            Instant instant = Temps.lireInstant(v, a.env.fuseau());
+            if (instant != null) {
+                return List.of("instant", instant);
+            }
+            LocalTime heure = Temps.lireHeure(v);
+            if (heure != null) {
+                return List.of("heure", heure);
+            }
+        }
+        return List.of("texte", v);
+    }
+
+    /** Marques d'accent, et espaces de toutes sortes écrits en clair (« \\s » n'a pas le même sens dans tous les langages). */
+    private static final Pattern ACCENTS = Pattern.compile("\\p{Mn}+");
+    private static final Pattern ESPACES = Pattern.compile(
+            "[\\t\\n\\x0B\\f\\r \\x{85}\\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+");
+
+    /** « normalize » : un texte sans majuscules, sans accents et sans espaces en trop. */
+    private static Object normaliser(Appel a, Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (!(v instanceof String texte)) {
+            throw refuser(a, "un texte", v);
+        }
+        String nu = ACCENTS.matcher(Normalizer.normalize(texte.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("");
+        String reduit = ESPACES.matcher(nu).replaceAll(" ");
+        int debut = reduit.startsWith(" ") ? 1 : 0;
+        int fin = reduit.endsWith(" ") ? reduit.length() - 1 : reduit.length();
+        return debut > fin ? "" : reduit.substring(debut, fin);
+    }
+
+    // ---------------------------------------------------------------- mesures d'autres enregistrements
+
+    /** Opérateur « self » : un champ de l'enregistrement où la mesure en cours est écrite (jamais un paramètre). */
+    private static Object lireSoi(Appel a) {
+        if (a.env.soi() == null || a.n() != 1 || !(a.args.get(0) instanceof String nom) || nom.isEmpty()) {
+            throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, Operateurs.MESSAGE_SOI);
+        }
+        return suivre(a.env.soi().donnees(), nom);
+    }
+
+    private static Object suivre(Object depart, String chemin) {
+        Object v = depart;
+        for (String segment : chemin.split("\\.", -1)) {
+            v = Valeurs.membre(v, segment);
+            if (v == null) {
+                break;
+            }
+        }
+        return v;
+    }
+
+    /**
+     * Opérateur « measure » : nombre, somme, plus petite ou plus grande valeur, ou liste, prises dans les
+     * enregistrements d'une entité qui remplissent une condition. Une valeur vide ne compte pas ; une liste est rendue
+     * en ordre croissant.
+     */
+    private static Object mesurer(Appel a) {
+        Operateurs.Mesure mesure = Operateurs.lireMesure(a.brut);
+        if (mesure == null) {
+            throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, Operateurs.MESSAGE_MESURE);
+        }
+        Enregistrements source = a.env.enregistrements();
+        if (source == null) {
+            throw a.erreur(ErreurEvaluation.MESURE_SANS_DONNEES, "« " + mesure.entite() + " » ne peut pas être mesuré : le contexte ne fournit pas de fonction « enregistrements »");
+        }
+        Object condition = a.n() < 3 ? Boolean.TRUE : a.args.get(2);
+        Contexte env = a.env.avecSoi(a.donnees);
+        if (mesure.fonction().equals("count")) {
+            Long nombre = source.compter(mesure.entite(), condition, env);
+            if (nombre != null) {
+                return BigDecimal.valueOf(nombre);
+            }
+        }
+        List<Object> lignes = new ArrayList<>();
+        for (Object ligne : source.lire(mesure.entite(), condition, env)) {
+            if (Valeurs.estVrai(valeur(condition, ligne, env, a.cheminArg(2)))) {
+                lignes.add(ligne);
+            }
+        }
+        if (mesure.fonction().equals("count")) {
+            return BigDecimal.valueOf(lignes.size());
+        }
+        List<Object> valeurs = new ArrayList<>();
+        for (Object ligne : lignes) {
+            Object v = suivre(ligne, mesure.champ());
+            if (v != null) {
+                valeurs.add(v);
+            }
+        }
+        if (mesure.fonction().equals("sum")) {
+            return nombres(a, valeurs).stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+        valeurs.sort((x, y) -> {
+            if (x instanceof Boolean p && y instanceof Boolean q) {
+                return p.compareTo(q);
+            }
+            Integer ordre = Valeurs.comparer(x, y, a.env.fuseau());
+            if (ordre == null) {
+                throw a.erreur(ErreurEvaluation.TYPE_OPERANDE, "« measure » compare des valeurs de même nature, pas " + Valeurs.decrire(x) + " et " + Valeurs.decrire(y));
+            }
+            return ordre;
+        });
+        if (mesure.fonction().equals("list")) {
+            return valeurs;
+        }
+        return valeurs.isEmpty() ? null : valeurs.get(mesure.fonction().equals("min") ? 0 : valeurs.size() - 1);
     }
 
     /** Opérateur « rule » : les paramètres sont évalués ici, la règle par le registre du contexte. */
@@ -570,6 +776,12 @@ public final class Evaluateur {
         }
         if (op.equals(Operateurs.PARAMETRE)) {
             return lireParametre(a);
+        }
+        if (op.equals(Operateurs.MESURE)) {
+            return mesurer(a);
+        }
+        if (op.equals(Operateurs.SOI)) {
+            return lireSoi(a);
         }
         if (Operateurs.PLATEFORME.containsKey(op)) {
             return appelerPlateforme(a);
