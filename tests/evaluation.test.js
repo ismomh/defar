@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluer, estVrai, operateursNonTraduisibles, ErreurEvaluation } from '../src/evaluation.js';
 import {
-  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME as op, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, parcourirExpression,
+  OPERATEURS_STANDARD, OPERATEURS_PLATEFORME as op, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, OPERATEUR_MESURE, OPERATEUR_SOI, parcourirExpression,
   lireDate, lireInstant, lireHeure, dateDansFuseau, verifierFuseau, fuseauDuServeur,
 } from '../src/operateurs.js';
 import { pointeur } from '../src/anomalies.js';
@@ -12,6 +12,7 @@ const lireVecteurs = (nom) => JSON.parse(readFileSync(new URL(`./vecteurs/${nom}
 const EXPRESSIONS = lireVecteurs('expressions.json');
 const FILTRES = lireVecteurs('filtres.json');
 const PARAMETRES = lireVecteurs('parametres.json');
+const MESURES = lireVecteurs('mesures.json');
 
 /** Registre de règles d'un vecteur (regles : nom → expression, évaluée avec les paramètres de l'appel). */
 const registreDe = (regles) => (regles ? (ref, params, ctx) => {
@@ -121,6 +122,37 @@ describe('vecteurs de conformité : paramètres applicatifs (tests/vecteurs/para
   });
 });
 
+describe('vecteurs de conformité : mesures, dates et textes (tests/vecteurs/mesures.json)', () => {
+  /** Contexte d'un vecteur : ses enregistrements (objet → liste) deviennent la fonction que demande « measure ». */
+  const contexteDe = ({ enregistrements, ...contexte } = {}) => ({ ...contexte, ...(enregistrements ? { enregistrements: (objet) => enregistrements[objet] } : {}) });
+  for (const v of MESURES.expressions) {
+    test(v.nom, () => {
+      const contexte = { ...contexteDe(v.contexte), donnees: geler(v.donnees), params: v.params };
+      if (v.erreur) erreurDe(v.expr, contexte);
+      else assert.deepStrictEqual(evaluer(geler(v.expr), contexte), v.attendu);
+    });
+  }
+  for (const f of MESURES.filtres) {
+    test(`filtre — ${f.nom}`, () => {
+      assert.deepEqual(operateursNonTraduisibles(f.filtre), []);
+      const retenus = f.enregistrements.filter((e) => estVrai(evaluer(f.filtre, { ...f.contexte, donnees: e }))).map((e) => e.id);
+      assert.deepStrictEqual(retenus, f.attendus);
+    });
+  }
+  test('tenue : noms uniques, un attendu ou une erreur, les huit mots couverts', () => {
+    const noms = [...MESURES.expressions, ...MESURES.filtres].map((v) => v.nom);
+    assert.deepEqual(noms.filter((nom, i) => noms.indexOf(nom) !== i), []);
+    for (const v of MESURES.expressions) assert.notEqual('attendu' in v, 'erreur' in v, v.nom);
+    for (const mot of [OPERATEUR_MESURE, OPERATEUR_SOI, 'workingDays', 'startOf', 'endOf', 'datePart', 'unique', 'normalize']) {
+      assert.ok(MESURES.expressions.some((v) => operateursDe(v.expr).has(mot)), mot);
+    }
+  });
+  test('sans accès aux enregistrements, une mesure échoue (mesure-sans-donnees)', () => {
+    assert.equal(erreurDe({ measure: ['count', 'budget:Engagement'] }, {}).code, 'mesure-sans-donnees');
+    assert.throws(() => evaluer(1, { enregistrements: [] }), (e) => e.code === 'contexte-invalide');
+  });
+});
+
 describe('tenue des fichiers de vecteurs', () => {
   const CHAMPS_EXPRESSION = new Set(['nom', 'expr', 'donnees', 'params', 'contexte', 'attendu', 'erreur']);
   const CHAMPS_FILTRE = new Set(['nom', 'filtre', 'enregistrements', 'contexte', 'attendus']);
@@ -177,6 +209,8 @@ describe('tenue des fichiers de vecteurs', () => {
     for (const f of FILTRES) operateursDe(f.filtre, employes);
     // setting a son propre fichier (parametres.json), que les cibles rejouent avec la capacité settings/1.
     for (const v of PARAMETRES.expressions) operateursDe(v.expr, employes);
+    // De même les mots de la capacité expressions/2 (mesures.json).
+    for (const v of MESURES.expressions) operateursDe(v.expr, employes);
     const attendus = [...OPERATEURS_STANDARD, ...Object.keys(op), OPERATEUR_REGLE, OPERATEUR_PARAMETRE];
     assert.deepEqual(attendus.filter((o) => !employes.has(o)), []);
   });
@@ -654,7 +688,7 @@ describe('operateursNonTraduisibles', () => {
   });
 
   test('tous les opérateurs hors de la liste sont signalés', () => {
-    const traduisibles = new Set(['var', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'and', 'or', '!', '!!', 'today', 'now', 'currentUser', 'hasRole', 'rule']);
+    const traduisibles = new Set(['var', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'and', 'or', '!', '!!', 'today', 'now', 'currentUser', 'hasRole', 'rule', 'startOf', 'endOf', 'datePart']);
     for (const nom of [...OPERATEURS_STANDARD, ...Object.keys(op)]) {
       if (nom === 'var' || nom === 'in' || nom === 'hasRole') continue; // formes contrôlées plus bas
       const hors = operateursNonTraduisibles({ [nom]: [] });
@@ -667,6 +701,11 @@ describe('operateursNonTraduisibles', () => {
     assert.deepEqual(operateursNonTraduisibles({ '==': [{ var: ['participants', 0] }, 0] }), [{ op: 'var', chemin: ['==', 0] }]);
     assert.deepEqual(operateursNonTraduisibles({ '!!': [{ var: '' }] }), [{ op: 'var', chemin: ['!!', 0] }]);
     assert.deepEqual(operateursNonTraduisibles({ var: { var: 'champ' } }), [{ op: 'var', chemin: [] }]);
+    // startOf, endOf, datePart : calculés avant la requête, donc sans rien lire de l'enregistrement.
+    for (const mot of ['startOf', 'endOf', 'datePart']) {
+      assert.deepEqual(operateursNonTraduisibles({ '==': [{ var: 'jour' }, { [mot]: ['month', { today: [] }] }] }), [], mot);
+      assert.deepEqual(operateursNonTraduisibles({ '==': [{ [mot]: ['month', { var: 'jour' }] }, 1] }), [{ op: mot, chemin: ['==', 0] }], mot);
+    }
     // in : ni liste littérale ni variable à droite ; liste dont un élément dépend de l'enregistrement.
     assert.deepEqual(operateursNonTraduisibles({ in: ['x', { cat: ['a', 'b'] }] }), [{ op: 'in', chemin: [] }, { op: 'cat', chemin: ['in', 1] }]);
     assert.deepEqual(operateursNonTraduisibles({ in: [{ var: 'statut' }, [{ var: 'ancienStatut' }, 'VALIDEE']] }), [{ op: 'in', chemin: [] }]);

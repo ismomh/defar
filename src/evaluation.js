@@ -7,6 +7,7 @@
 // Aucune dépendance ni accès au disque : le module tourne aussi dans un navigateur.
 import {
   OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, MESSAGE_REGLE, MESSAGE_PARAMETRE, parcourirExpression,
+  OPERATEUR_MESURE, OPERATEUR_SOI, MESSAGE_MESURE, MESSAGE_SOI, lireMesure, ariteEnClair,
   lireDate, lireInstant, lireHeure, verifierFuseau,
 } from './operateurs.js';
 
@@ -16,7 +17,7 @@ import {
  * parcourirExpression (pointeur(...chemin) donne le pointeur JSON de l'objet { opérateur: … }).
  * `code` est stable : operateur-inconnu, arite-operateur, type-operande, variable-invalide, depassement,
  * regle-sans-registre, regle-en-echec (ou le code de l'erreur levée par le registre des règles, ex.
- * not-implemented), parametre-applicatif-inconnu, contexte-invalide.
+ * not-implemented), parametre-applicatif-inconnu, mesure-sans-donnees, contexte-invalide.
  */
 export class ErreurEvaluation extends Error {
   constructor(message, { code = 'evaluation', chemin = [], cause } = {}) {
@@ -416,7 +417,7 @@ const messageArite = (op, attendu, obtenu) => `« ${op} » attend ${attendu} arg
 
 /** Opérateur de la plateforme : son implémentation de référence reçoit les arguments puis les valeurs du contexte qu'elle déclare. */
 function appelerPlateforme(a, def) {
-  if (a.n !== def.arite) a.erreur('arite-operateur', messageArite(a.op, def.arite, a.n));
+  if (a.n < def.arite || a.n > (def.ariteMax ?? def.arite)) a.erreur('arite-operateur', messageArite(a.op, ariteEnClair(def), a.n));
   const valeurs = a.valeurs();
   try {
     return def.implementation(...valeurs, ...def.contexte.map((cle) => a.env[cle])) ?? null;
@@ -456,6 +457,41 @@ function lireParametre(a) {
   return valeurs[nom] ?? null;
 }
 
+/** Opérateur « self » : un champ de l'enregistrement où la mesure en cours est écrite (jamais un paramètre). */
+function lireSoi(a) {
+  const nom = a.n === 1 ? a.args[0] : undefined;
+  if (!a.env.soi || typeof nom !== 'string' || nom === '') a.erreur('arite-operateur', MESSAGE_SOI);
+  let v = a.env.soi.donnees;
+  for (const segment of nom.split('.')) {
+    v = membre(v, segment);
+    if (v === null) break;
+  }
+  return v;
+}
+
+/**
+ * Opérateur « measure » : nombre, somme, plus petite ou plus grande valeur, ou liste, prises dans les enregistrements
+ * d'un objet qui remplissent une condition. Les valeurs vides ne comptent pas ; une liste est rendue en ordre croissant.
+ */
+function mesurer(a) {
+  const mesure = lireMesure(a.args);
+  if (!mesure) a.erreur('arite-operateur', MESSAGE_MESURE);
+  if (!a.env.enregistrements) a.erreur('mesure-sans-donnees', `« ${mesure.entite} » ne peut pas être mesuré : le contexte ne fournit pas de fonction « enregistrements »`);
+  const env = { ...a.env, soi: { donnees: a.donnees } };
+  const lignes = a.env.enregistrements(mesure.entite)
+    .filter((ligne) => a.n < 3 || estVrai(valeur(a.args[2], ligne, env, a.cheminArg(2))));
+  if (mesure.fonction === 'count') return lignes.length;
+  const valeurs = lignes.map((ligne) => mesure.champ.split('.').reduce((v, segment) => membre(v, segment), ligne)).filter((v) => v !== null);
+  if (mesure.fonction === 'sum') return calculer(a, valeurs, (d) => d.reduce(ajouter, ZERO));
+  const ranger = (x, y) => {
+    if (typeof x === 'boolean' && typeof y === 'boolean') return Number(x) - Number(y);
+    return comparer(x, y, a.env.fuseau) ?? a.erreur('type-operande', `« measure » compare des valeurs de même nature, pas ${decrire(x)} et ${decrire(y)}`);
+  };
+  valeurs.sort(ranger);
+  if (mesure.fonction === 'list') return valeurs;
+  return (mesure.fonction === 'min' ? valeurs[0] : valeurs.at(-1)) ?? null;
+}
+
 /** Valeur d'une expression sur des données. */
 function valeur(expr, donnees, env, chemin) {
   if (Array.isArray(expr)) return expr.map((e, i) => valeur(e, donnees, env, [...chemin, i]));
@@ -464,6 +500,8 @@ function valeur(expr, donnees, env, chemin) {
   const a = new Appel(op, expr[op], donnees, env, chemin);
   if (op === OPERATEUR_REGLE) return appelerRegle(a);
   if (op === OPERATEUR_PARAMETRE) return lireParametre(a);
+  if (op === OPERATEUR_MESURE) return mesurer(a);
+  if (op === OPERATEUR_SOI) return lireSoi(a);
   if (Object.hasOwn(OPERATEURS_PLATEFORME, op)) return appelerPlateforme(a, OPERATEURS_PLATEFORME[op]);
   if (!Object.hasOwn(OPERATEURS, op)) a.erreur('operateur-inconnu', messageInconnu(op));
   const def = OPERATEURS[op];
@@ -484,7 +522,7 @@ function verifier(expr) {
     if (type === 'operateur-inconnu') throw new ErreurEvaluation(messageInconnu(details.op), { code: 'operateur-inconnu', chemin });
     if (type === 'arite') {
       const messages = { [OPERATEUR_REGLE]: MESSAGE_REGLE, [OPERATEUR_PARAMETRE]: MESSAGE_PARAMETRE };
-      const message = messages[details.op] ?? messageArite(details.op, details.attendu, details.obtenu);
+      const message = messages[details.op] ?? ([OPERATEUR_MESURE, OPERATEUR_SOI].includes(details.op) ? details.message : null) ?? messageArite(details.op, details.attendu, details.obtenu);
       throw new ErreurEvaluation(message, { code: 'arite-operateur', chemin });
     }
   });
@@ -497,12 +535,13 @@ function environnement(contexte) {
   if (contexte !== undefined && contexte !== null && !estObjet(contexte)) {
     invalide('le contexte d\'évaluation est un objet { donnees, params, horloge, fuseau, utilisateur, regles, parametresApplicatifs }');
   }
-  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal, parametresApplicatifs } = contexte ?? {};
+  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal, parametresApplicatifs, enregistrements } = contexte ?? {};
   if (params !== undefined && params !== null && !estObjet(params)) invalide('les paramètres (params) sont un objet { nom: valeur }');
   if (parametresApplicatifs !== undefined && parametresApplicatifs !== null && !estObjet(parametresApplicatifs)) {
     invalide('les paramètres applicatifs (parametresApplicatifs) sont un objet { "module:nom": valeur }');
   }
   if (regles !== undefined && regles !== null && typeof regles !== 'function') invalide('« regles » est une fonction (ref, params, contexte) => valeur');
+  if (enregistrements !== undefined && enregistrements !== null && typeof enregistrements !== 'function') invalide('« enregistrements » est une fonction (objet) => liste');
   if (utilisateur !== undefined && utilisateur !== null && !estObjet(utilisateur)) invalide('l\'utilisateur est un objet { enregistrement, roles }');
   if ((utilisateur?.roles ?? null) !== null && !Array.isArray(utilisateur.roles)) invalide('les rôles de l\'utilisateur (roles) sont une liste de noms de rôles du module');
   try {
@@ -523,6 +562,8 @@ function environnement(contexte) {
     regles: regles ?? null,
     journal: typeof journal === 'function' ? journal : null,
     parametresApplicatifs: parametresApplicatifs ?? null,
+    enregistrements: enregistrements ?? null,
+    soi: null,
   };
 }
 
@@ -540,7 +581,9 @@ function environnement(contexte) {
  *                 courantes) ; elle rend en général evaluer(expr de la règle, { ...contexte, params }) ;
  *   journal     : fonction (valeur) appelée par l'opérateur « log » (facultatif) ;
  *   parametresApplicatifs : valeurs courantes des paramètres applicatifs, { "module:nom": valeur }, lues par
- *                 l'opérateur « setting » (facultatif ; un nom absent est une erreur).
+ *                 l'opérateur « setting » (facultatif ; un nom absent est une erreur) ;
+ *   enregistrements : fonction (objet, « module:Entité ») => enregistrements vivants, lus sans filtre de droits, que
+ *                 parcourt l'opérateur « measure » (facultatif ; sans elle, « measure » échoue).
  * }
  *
  * Rend une valeur JSON ; lève une ErreurEvaluation si l'expression ne peut pas être évaluée. Ni
@@ -556,11 +599,18 @@ export function evaluer(expr, contexte = {}) {
 
 const TRADUISIBLES = new Set([
   'var', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'and', 'or', '!', '!!',
-  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE,
+  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE, 'startOf', 'endOf', 'datePart',
 ]);
 /** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre est lié avant la requête). */
 const CONSTANTS = new Set(['today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE]);
-const estConstante = (e) => (Array.isArray(e) ? e.every(estConstante) : !estOperation(e) || CONSTANTS.has(Object.keys(e)[0]));
+/** Dates calculées avant la requête, si ce qu'elles lisent l'est aussi (« le début du mois en cours »). */
+const DATES_CONSTANTES = new Set(['startOf', 'endOf', 'datePart']);
+const estConstante = (e) => {
+  if (Array.isArray(e)) return e.every(estConstante);
+  if (!estOperation(e)) return true;
+  const [op] = Object.keys(e);
+  return CONSTANTS.has(op) || (DATES_CONSTANTES.has(op) && estConstante(e[op]));
+};
 const estVariable = (e) => estOperation(e) && Object.hasOwn(e, 'var');
 
 /** La forme de l'appel reste-t-elle dans le sous-ensemble ? (analyse syntaxique seule) */
@@ -573,6 +623,7 @@ function formeTraduisible(op, args) {
   if (op === 'hasRole') return typeof args[0] === 'string';
   // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
   if (op === OPERATEUR_PARAMETRE) return args.length === 1 && typeof args[0] === 'string' && args[0] !== '';
+  if (DATES_CONSTANTES.has(op)) return estConstante(args);
   return true;
 }
 
@@ -596,7 +647,7 @@ export function operateursNonTraduisibles(expr) {
     const brut = e[op];
     const args = Array.isArray(brut) ? brut : [brut];
     if (!TRADUISIBLES.has(op) || !formeTraduisible(op, args)) hors.push({ op, chemin });
-    if (op === 'var' || op === OPERATEUR_PARAMETRE) return;
+    if (op === 'var' || op === OPERATEUR_PARAMETRE || op === OPERATEUR_MESURE || DATES_CONSTANTES.has(op)) return;
     if (op === OPERATEUR_REGLE) {
       // Les paramètres sont des expressions du filtre ; l'objet qui les porte n'est pas une opération.
       if (estObjet(args[1])) for (const [nom, valeurParam] of Object.entries(args[1])) visiter(valeurParam, [...chemin, op, 1, nom]);

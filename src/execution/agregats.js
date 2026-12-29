@@ -26,6 +26,9 @@ function variablesDe(expr, vues = new Set()) {
       if (op === 'var') {
         const nom = Array.isArray(args) ? args[0] : args;
         if (typeof nom === 'string' && nom !== '') vues.add(nom.split('.')[0]);
+      } else if (op === 'measure') {
+        // Une mesure lit d'autres enregistrements : ce qui la change n'est pas connu ici.
+        vues.add(TOUT);
       } else {
         if (op === 'rule') vues.add(TOUT);
         variablesDe(args, vues);

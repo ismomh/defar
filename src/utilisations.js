@@ -203,10 +203,16 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
           case 'expression':
           case 'expression-regles':
             parcourirExpression(v, (type, _chemin, details) => {
-              if (type === 'variable' && d.genre === 'expression') chemin(details.nom, entite);
+              const mesuree = type === 'variable-mesuree' ? details.entite : details.mesuree;
+              const lieu = mesuree ? resoudre(mesuree, moduleFichier) : d.genre === 'expression' ? entite : null;
+              if (type === 'mesure') {
+                const lue = resoudre(details.entite, moduleFichier);
+                noter({ sorte: 'entite', module: lue.module, nom: lue.nom });
+                if (details.champ) chemin(details.champ, lue);
+              } else if (type === 'variable' || type === 'variable-mesuree') { if (lieu) chemin(details.nom, lieu); }
               else if (type === 'regle') {
                 noter(regleCible(details.ref, moduleFichier));
-                if (d.genre === 'expression') for (const nom of champsDe(details.ref, moduleFichier)) membre(entite, details.params?.[nom]);
+                if (lieu) for (const nom of champsDe(details.ref, moduleFichier)) membre(lieu, details.params?.[nom]);
               } else if (type === 'parametre' && typeof details.ref === 'string') {
                 const r = resoudre(details.ref, moduleFichier);
                 noter({ sorte: 'parametre', module: r.module, nom: r.nom });

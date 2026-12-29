@@ -20,6 +20,10 @@ export const OPERATEURS_DE_LISTE = new Set(['map', 'reduce', 'filter', 'all', 'n
 /** Messages des deux opérateurs dont l'argument est un nom écrit en clair (validateur et évaluateur). */
 export const MESSAGE_REGLE = '« rule » attend le nom d\'une règle et, éventuellement, un objet de paramètres';
 export const MESSAGE_PARAMETRE = '« setting » attend le nom d\'un paramètre applicatif, écrit en clair (« seuilValidationDrh » ou « conges:seuilValidationDrh »)';
+/** « measure » et « self » (docs/expressions.md, « Mesurer d'autres enregistrements »). */
+export const MESSAGE_MESURE = '« measure » attend une mesure (« count », « sum:montant », « min:… », « max:… » ou « list:… »), le nom d\'un objet et, éventuellement, une condition';
+export const MESSAGE_MESURE_IMBRIQUEE = '« measure » ne s\'écrit pas dans la condition d\'une autre mesure';
+export const MESSAGE_SOI = '« self » attend le nom d\'un champ, écrit en clair, et ne s\'écrit que dans la condition de « measure »';
 /** Ce qui a été écrit à la place : la valeur seule, ou le nombre d'arguments. */
 const ecrireArguments = (liste) => (liste.length === 1 ? JSON.stringify(liste[0]) ?? String(liste[0]) : `${liste.length} arguments`);
 
@@ -169,9 +173,44 @@ function jourDe(op, valeur, fuseau) {
 
 const estVide = (valeur) => valeur === null || valeur === undefined;
 
+/** Date « AAAA-MM-JJ » d'un numéro de jour. */
+const ecrireJour = (jour) => dateDansFuseau(jour * MS_PAR_JOUR, 'UTC');
+
+/** Unités de startOf, endOf et datePart : l'année et le mois (année, mois 1 à 12) d'un jour. */
+const UNITES = new Set(['year', 'month']);
+function periodeDe(op, unite, valeur, fuseau) {
+  if (!UNITES.has(unite)) refuser(op, '« year » ou « month » en premier', unite);
+  const d = new Date(jourDe(op, valeur, fuseau) * MS_PAR_JOUR);
+  return { annee: d.getUTCFullYear(), mois: d.getUTCMonth() + 1 };
+}
+
+/** Jours du lundi au vendredi entre le 1er janvier 1970 (un jeudi, jour 0) et ce jour, bornes comprises (négatif avant). */
+function semaineJusqua(jour) {
+  const lundi = jour + 3; // jours depuis le lundi 29 décembre 1969
+  const semaines = Math.floor(lundi / 7);
+  return semaines * 5 + Math.min(lundi - semaines * 7 + 1, 5);
+}
+const estOuvrable = (jour) => (((jour + 3) % 7) + 7) % 7 < 5;
+
+/** Espaces de toutes sortes, écrits en clair : « \s » n'a pas le même sens dans tous les langages. */
+const ESPACES = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+/g;
+
+/** Ce qui rend deux valeurs égales au sens des expressions (égalité sans conversion ; un enregistrement par son identifiant). */
+function cleDEgalite(op, valeur, fuseau) {
+  if (typeof valeur === 'object') {
+    if (Array.isArray(valeur) || !Object.hasOwn(valeur, 'id') || (typeof valeur.id !== 'string' && typeof valeur.id !== 'number')) refuser(op, 'une liste de valeurs simples ou d\'enregistrements', valeur);
+    return `string:${valeur.id}`;
+  }
+  if (typeof valeur !== 'string') return `${typeof valeur}:${valeur}`;
+  const instant = lireInstant(valeur, fuseau);
+  if (instant !== null) return `instant:${instant}`;
+  const heure = lireHeure(valeur);
+  return heure !== null ? `heure:${heure}` : `string:${valeur}`;
+}
+
 /**
  * Bibliothèque fermée des opérateurs de la plateforme. Pour chacun :
- *  - arite : nombre d'arguments dans une expression ;
+ *  - arite : nombre d'arguments dans une expression ; ariteMax, s'il en admet davantage ;
  *  - description ;
  *  - contexte : valeurs du contexte d'évaluation dont il dépend (horloge, fuseau, utilisateur), passées
  *    à l'implémentation après les arguments, dans cet ordre ;
@@ -209,6 +248,75 @@ export const OPERATEURS_PLATEFORME = {
     description: 'Instant courant, au format ISO 8601, en UTC.',
     implementation: (maintenant = new Date()) => new Date(instantDe('now', maintenant, 'UTC')).toISOString(),
   },
+  workingDays: {
+    arite: 2,
+    ariteMax: 3,
+    contexte: ['fuseau'],
+    description: "Nombre de jours ouvrés (du lundi au vendredi) de la première date à la seconde, les deux comprises, moins les jours fériés donnés en troisième ; null si l'une des deux vaut null ou si la seconde précède la première.",
+    implementation: (...args) => {
+      // Le fuseau vient après les arguments écrits, qui sont deux ou trois.
+      const [debut, fin, feries] = args.length > 3 ? args : [args[0], args[1], null];
+      const fuseau = (args.length > 3 ? args[3] : args[2]) ?? fuseauDuServeur();
+      if (!estVide(feries) && !Array.isArray(feries)) refuser('workingDays', 'une liste de jours fériés en troisième', feries);
+      const exclus = new Set((feries ?? []).filter((f) => !estVide(f)).map((f) => jourDe('workingDays', f, fuseau)));
+      if (estVide(debut) || estVide(fin)) return null;
+      const [de, a] = [jourDe('workingDays', debut, fuseau), jourDe('workingDays', fin, fuseau)];
+      if (a < de) return null;
+      return semaineJusqua(a) - semaineJusqua(de - 1) - [...exclus].filter((j) => j >= de && j <= a && estOuvrable(j)).length;
+    },
+  },
+  startOf: {
+    arite: 2,
+    contexte: ['fuseau'],
+    description: 'Premier jour de l\'année (« year ») ou du mois (« month ») d\'une date ; null si elle vaut null.',
+    implementation: (unite, date, fuseau = fuseauDuServeur()) => {
+      if (estVide(date)) return null;
+      const { annee, mois } = periodeDe('startOf', unite, date, fuseau);
+      return ecrireJour(numeroDeJour(annee, unite === 'year' ? 1 : mois, 1));
+    },
+  },
+  endOf: {
+    arite: 2,
+    contexte: ['fuseau'],
+    description: 'Dernier jour de l\'année (« year ») ou du mois (« month ») d\'une date ; null si elle vaut null.',
+    implementation: (unite, date, fuseau = fuseauDuServeur()) => {
+      if (estVide(date)) return null;
+      const { annee, mois } = periodeDe('endOf', unite, date, fuseau);
+      if (unite === 'year' || mois === 12) return ecrireJour(numeroDeJour(annee, 12, 31));
+      return ecrireJour(numeroDeJour(annee, mois + 1, 1) - 1);
+    },
+  },
+  datePart: {
+    arite: 2,
+    contexte: ['fuseau'],
+    description: 'Année (« year ») ou mois, de 1 à 12 (« month »), d\'une date ; null si elle vaut null.',
+    implementation: (unite, date, fuseau = fuseauDuServeur()) => {
+      if (estVide(date)) return null;
+      const { annee, mois } = periodeDe('datePart', unite, date, fuseau);
+      return unite === 'year' ? annee : mois;
+    },
+  },
+  unique: {
+    arite: 1,
+    contexte: ['fuseau'],
+    description: 'Vrai si aucune valeur ne revient deux fois dans une liste ; les valeurs vides ne comptent pas.',
+    implementation: (liste, fuseau = fuseauDuServeur()) => {
+      if (estVide(liste)) return true;
+      if (!Array.isArray(liste)) refuser('unique', 'une liste', liste);
+      const cles = liste.filter((v) => !estVide(v) && v !== '').map((v) => cleDEgalite('unique', v, fuseau));
+      return new Set(cles).size === cles.length;
+    },
+  },
+  normalize: {
+    arite: 1,
+    contexte: [],
+    description: 'Texte sans majuscules, sans accents et sans espaces en trop, pour comparer deux écritures ; null si le texte vaut null.',
+    implementation: (texte) => {
+      if (estVide(texte)) return null;
+      if (typeof texte !== 'string') refuser('normalize', 'un texte', texte);
+      return texte.toLowerCase().normalize('NFD').replace(/\p{Mn}+/gu, '').replace(ESPACES, ' ').replace(/^ | $/g, '');
+    },
+  },
   currentUser: {
     arite: 0,
     contexte: ['utilisateur'],
@@ -226,6 +334,9 @@ export const OPERATEURS_PLATEFORME = {
   },
 };
 
+/** Nombre d'arguments d'un opérateur de la plateforme, pour un message (« 2 », « 2 ou 3 »). */
+export const ariteEnClair = ({ arite, ariteMax }) => (ariteMax === undefined ? arite : `${arite} ou ${ariteMax}`);
+
 /**
  * Opérateur spécial « rule » : appelle une règle nommée (rules.json, plateforme ou dépendance).
  * { "rule": "capaciteMax" } ou { "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }.
@@ -242,22 +353,58 @@ export const OPERATEUR_REGLE = 'rule';
  */
 export const OPERATEUR_PARAMETRE = 'setting';
 
+/**
+ * Opérateurs spéciaux « measure » et « self » : ce que valent, ensemble, les enregistrements d'un objet.
+ * { "measure": ["sum:montant", "budget:Engagement", { "==": [{ "var": "ligne" }, { "self": "ligne" }] }] } :
+ * « var » y lit l'enregistrement mesuré, « self » celui où la mesure est écrite. L'évaluateur demande les
+ * enregistrements à la fonction « enregistrements » de son contexte. Le nom de l'objet et le champ mesuré
+ * sont écrits en clair, pour que l'outillage les valide et les renomme.
+ */
+export const OPERATEUR_MESURE = 'measure';
+export const OPERATEUR_SOI = 'self';
+const RE_MESURE = /^(?:(count)|(sum|min|max|list):([A-Za-z_][\w.]*))$/;
+
+/** Mesure écrite : { fonction, champ (null pour count), entite, condition (undefined si toutes) } ; null si elle est mal formée. */
+export function lireMesure(args) {
+  if (!Array.isArray(args) || args.length < 2 || args.length > 3 || typeof args[0] !== 'string' || typeof args[1] !== 'string' || args[1] === '') return null;
+  const m = RE_MESURE.exec(args[0]);
+  return m ? { fonction: m[1] ?? m[2], champ: m[3] ?? null, entite: args[1], condition: args[2] } : null;
+}
+
+/** Capacité d'exécution d'un modèle qui emploie l'un des mots ajoutés (docs/modele-resolu.md) : un socle qui les ignore refuse de démarrer. */
+export const CAPACITE_DES_MOTS = 'expressions/2';
+const MOTS = new Set([OPERATEUR_MESURE, OPERATEUR_SOI, 'workingDays', 'startOf', 'endOf', 'datePart', 'unique', 'normalize']);
+
+/** Mots de la capacité expressions/2 employés par les expressions d'une valeur JSON (un modèle, une rubrique), triés. */
+export function motsEmployes(valeur, vus = new Set()) {
+  if (Array.isArray(valeur)) valeur.forEach((v) => motsEmployes(v, vus));
+  else if (valeur !== null && typeof valeur === 'object') {
+    const cles = Object.keys(valeur);
+    // Une opération a pour arguments une liste ou une autre opération : une propriété du modèle de même nom n'en est pas une.
+    if (cles.length === 1 && MOTS.has(cles[0]) && (cles[0] === OPERATEUR_SOI || (valeur[cles[0]] !== null && typeof valeur[cles[0]] === 'object'))) vus.add(cles[0]);
+    cles.forEach((c) => motsEmployes(valeur[c], vus));
+  }
+  return [...vus].sort();
+}
+
 const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
 
 /**
  * Parcourt une expression JSON Logic et signale :
  *  - les opérateurs inconnus ou appelés avec une mauvaise arité ;
  *  - chaque variable lue hors d'un opérateur de liste (pour vérifier qu'elle existe).
- * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle' | 'parametre' | 'role'
+ * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle' | 'parametre' | 'role' | 'mesure' | 'variable-mesuree'
  * (appel d'une règle nommée : details = { ref, params } ; chemin = celui de l'objet { rule: … } ; lecture d'un
  * paramètre applicatif : details = { ref }, le nom tel qu'écrit, « nom » ou « module:nom », chemin = celui de
  * l'objet { setting: … } ; rôle écrit en clair dans hasRole : details = { ref }, chemin = celui de l'objet
- * { hasRole: … }).
+ * { hasRole: … } ; mesure d'un objet : details = lireMesure(…), chemin = celui de l'objet { measure: … } ; variable lue
+ * sur l'enregistrement mesuré : details = { nom, entite }). Dans la condition d'une mesure, « self » est signalé comme une
+ * 'variable' (details.soi vrai), et un appel de règle porte details.mesuree, l'objet mesuré.
  * Le chemin est une liste de segments relative à la racine de l'expression.
  */
-export function parcourirExpression(expr, signaler, chemin = [], dansListe = false) {
+export function parcourirExpression(expr, signaler, chemin = [], dansListe = false, mesure = null) {
   if (Array.isArray(expr)) {
-    expr.forEach((e, i) => parcourirExpression(e, signaler, [...chemin, i], dansListe));
+    expr.forEach((e, i) => parcourirExpression(e, signaler, [...chemin, i], dansListe, mesure));
     return;
   }
   if (expr === null || typeof expr !== 'object') return;
@@ -269,7 +416,24 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
 
   if (op === 'var') {
     const nom = argumentsDe(args)[0];
-    if (!dansListe && typeof nom === 'string' && nom !== '') signaler('variable', cheminArgs, { nom });
+    if (!dansListe && typeof nom === 'string' && nom !== '') signaler(...(mesure ? ['variable-mesuree', cheminArgs, { nom, entite: mesure.entite }] : ['variable', cheminArgs, { nom }]));
+    return;
+  }
+  if (op === OPERATEUR_SOI) {
+    const liste = argumentsDe(args);
+    if (!mesure || liste.length !== 1 || typeof liste[0] !== 'string' || liste[0] === '') {
+      signaler('arite', chemin, { op, attendu: '1 nom de champ, dans la condition de « measure »', obtenu: liste.length, message: MESSAGE_SOI });
+    } else if (!mesure.dansListe) signaler('variable', cheminArgs, { nom: liste[0], soi: true });
+    return;
+  }
+  if (op === OPERATEUR_MESURE) {
+    const lue = lireMesure(args);
+    if (!lue || mesure) {
+      signaler('arite', chemin, { op, attendu: '1 mesure, 1 objet et, éventuellement, 1 condition', obtenu: argumentsDe(args).length, message: mesure ? MESSAGE_MESURE_IMBRIQUEE : MESSAGE_MESURE });
+      return;
+    }
+    signaler('mesure', chemin, lue);
+    if (args.length === 3) parcourirExpression(args[2], signaler, [...cheminArgs, 2], false, { entite: lue.entite, dansListe });
     return;
   }
   if (op === OPERATEUR_REGLE) {
@@ -278,8 +442,8 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
       signaler('arite', chemin, { op, attendu: '1 nom de règle et, éventuellement, un objet de paramètres', obtenu: argumentsDe(args).length, message: `${MESSAGE_REGLE}, pas ${ecrireArguments(argumentsDe(args))}` });
       return;
     }
-    signaler('regle', chemin, { ref, params: params ?? {} });
-    for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe);
+    signaler('regle', chemin, { ref, params: params ?? {}, ...(mesure ? { mesuree: mesure.entite } : {}) });
+    for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe, mesure);
     return;
   }
   if (op === OPERATEUR_PARAMETRE) {
@@ -296,15 +460,15 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
     signaler('operateur-inconnu', chemin, { op });
   } else if (plateforme) {
     const n = args === null || (Array.isArray(args) && args.length === 0) ? 0 : argumentsDe(args).length;
-    if (n !== plateforme.arite) signaler('arite', chemin, { op, attendu: plateforme.arite, obtenu: n });
+    if (n < plateforme.arite || n > (plateforme.ariteMax ?? plateforme.arite)) signaler('arite', chemin, { op, attendu: ariteEnClair(plateforme), obtenu: n });
     // hasRole : le rôle du module écrit en clair, que le renommage d'un rôle réécrit.
     else if (op === 'hasRole' && typeof argumentsDe(args)[0] === 'string') signaler('role', chemin, { ref: argumentsDe(args)[0] });
   }
   if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
     // Le premier argument (la liste) se lit dans le contexte courant, les suivants sur chaque élément.
-    parcourirExpression(args[0], signaler, [...cheminArgs, 0], dansListe);
-    args.slice(1).forEach((a, i) => parcourirExpression(a, signaler, [...cheminArgs, i + 1], true));
+    parcourirExpression(args[0], signaler, [...cheminArgs, 0], dansListe, mesure);
+    args.slice(1).forEach((a, i) => parcourirExpression(a, signaler, [...cheminArgs, i + 1], true, mesure));
     return;
   }
-  parcourirExpression(args, signaler, cheminArgs, dansListe);
+  parcourirExpression(args, signaler, cheminArgs, dansListe, mesure);
 }

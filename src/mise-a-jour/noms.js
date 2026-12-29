@@ -1,6 +1,7 @@
 // Noms d'une application d'une version à la suivante (docs/conception-mise-a-jour.md, M5) : suit chaque élément du modèle
 // de départ à travers les renommages, et réécrit ses définitions avec les noms d'aujourd'hui. Fonctions pures, partagées
 // par le plan (./plan.js) et par les circuits gardés de la version précédente (./circuits.js).
+import { lireMesure } from '../operateurs.js';
 
 /**
  * Suit chaque élément du modèle de départ à travers les renommages, dans l'ordre : une chaîne (A → B → C), un nom
@@ -146,18 +147,25 @@ export function traducteur(livre, renommages = []) {
   }
 
   /** Expression de l'ancien modèle avec les noms d'aujourd'hui : un renommage n'est pas un changement de règle. */
-  function traduire(valeur, entite) {
+  function traduire(valeur, entite, soi = null) {
     if (Array.isArray(valeur)) {
       // Un code comparé à un champ (« statut == SOUMISE », « statut dans […] ») suit son renommage.
       const liste = valeur.map((v) => listeDe(entite, v)).find(Boolean);
-      const code = (v) => (liste && typeof v === 'string' ? codeDe(liste, v) : traduire(v, entite));
+      const code = (v) => (liste && typeof v === 'string' ? codeDe(liste, v) : traduire(v, entite, soi));
       return valeur.map((v) => (liste && Array.isArray(v) ? v.map(code) : code(v)));
     }
     if (!valeur || typeof valeur !== 'object') return valeur;
     return Object.fromEntries(Object.entries(valeur).map(([cle, v]) => {
       if (cle === 'var' && typeof v === 'string') return [cle, suivreChemin(entite, v.split('.')).join('.')];
       if (cle === 'setting' && typeof v === 'string') return [cle, suivi.parametres.get(v) ?? v];
-      return [cle, traduire(v, entite)];
+      if (cle === 'self' && soi && typeof v === 'string') return [cle, suivreChemin(soi, v.split('.')).join('.')];
+      const mesure = cle === 'measure' ? lireMesure(v) : null;
+      if (mesure) {
+        // Condition d'une mesure : « var » y lit l'objet mesuré, « self » l'enregistrement où elle est écrite.
+        const champ = mesure.champ ? `${mesure.fonction}:${suivreChemin(mesure.entite, mesure.champ.split('.')).join('.')}` : v[0];
+        return [cle, [champ, entiteDe(mesure.entite), ...v.slice(2).map((x) => traduire(x, mesure.entite, entite))]];
+      }
+      return [cle, traduire(v, entite, soi)];
     }));
   }
 

@@ -7,6 +7,7 @@ import { tableauAExporter } from './tableaux-exportes.js';
 import { chargerProjet } from './projet.js';
 import { pointeur } from './anomalies.js';
 import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
+import { verifierMesure, verifierVariableMesuree, verifierUnites, verifierCyclesDeMesures, estIdentifiant } from './validateur-mesures.js';
 import { respecte, compatibles } from './versions.js';
 import { readFileSync } from 'node:fs';
 import { iconeConnue } from './icones/index.js';
@@ -137,6 +138,7 @@ class Verification {
       verifierNumerotation(this, m);
       verifierParametres(this, m);
       verifierFiltres(this, m);
+      verifierCyclesDeMesures(this, m);
       this.verifierEcrans(m);
       verifierDonnees(this, m);
       verifierScenarios(this, m);
@@ -525,12 +527,21 @@ class Verification {
    */
   verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false, filtreDeRole = false } = {}) {
     verifierOperateursDeSession(this, this.courant, expr, fichier, base);
+    verifierUnites(this, expr, fichier, base);
     parcourirExpression(expr, (type, chemin, details) => {
       const ptr = pointeur(...base, ...chemin);
       if (type === 'regle') {
         this.verifierAppelRegle(this.courant, details.ref, fichier, ptr, {
-          usages: USAGES_EXPRESSION, params: details.params, entite: nomEntite,
+          usages: USAGES_EXPRESSION, params: details.params, entite: details.mesuree?.replace(`${this.courant.nom}:`, '') ?? nomEntite,
         });
+        return;
+      }
+      if (type === 'mesure') {
+        if (this.courant) verifierMesure(this, this.courant, details, fichier, ptr);
+        return;
+      }
+      if (type === 'variable-mesuree') {
+        if (this.courant) verifierVariableMesuree(this, this.courant, details, fichier, ptr, params);
         return;
       }
       if (type === 'parametre') {
@@ -546,11 +557,14 @@ class Verification {
         this.erreur('arite-operateur', fichier, ptr, details.message ?? `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
       } else if (type === 'variable' && !variablesInconnues) {
         const racine = details.nom.split('.')[0];
-        if (!params.includes(racine) && !(entite && this.membre(entite, racine))) {
+        if (details.soi && entite && estIdentifiant(details.nom)) return;
+        // « self » ne lit que l'enregistrement, jamais un paramètre de la règle.
+        const parametre = !details.soi && params.includes(racine);
+        if (!parametre && !(entite && this.membre(entite, racine))) {
           this.erreur('reference-inconnue', fichier, ptr, entite
             ? `la variable « ${details.nom} » ne correspond à aucun attribut ni relation de « ${nomEntite} »${params.length ? ` ni à un paramètre (${params.join(', ')})` : ''}`
             : `la variable « ${details.nom} » ne correspond à aucun ${nature}${params.length ? ` (${params.join(', ')})` : ''}`);
-        } else if (entite && !params.includes(racine) && details.nom.includes('.') && this.courant) {
+        } else if (entite && !parametre && details.nom.includes('.') && this.courant) {
           // Variable qui traverse des relations (salle.capacite) : chaque étape doit exister.
           const probleme = this.problemeDeChemin(this.courant, entite, nomEntite, details.nom);
           if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (variable « ${details.nom} »)`);
