@@ -9,7 +9,7 @@ import { Bouton, date, Marque, pluriel } from '../../atelier/base';
 import { ChampEtiquettes } from '../../atelier/champs';
 import { Fenetre, phraseDeLecture } from '../../atelier/saisie';
 import { creerMagasin, useMagasin } from '../../magasin';
-import { apresRecalcul, enClair, type Decisions } from '../../metier/revue';
+import { apresRecalcul, apresRetouche, enClair, type Decisions } from '../../metier/revue';
 import { Une } from '../anomalies/index';
 
 /** Une page de décision montre l'état du moment : elle relit à l'ouverture et n'affiche rien avant la réponse. */
@@ -31,20 +31,27 @@ export function useRetardee<T>(valeur: T, ms = 300): T {
 
 // ---- Choix de la revue -------------------------------------------------------------------------------------------
 
-interface Choix { decisions: Decisions; /** Date du dernier recalcul dont les lignes changées ont perdu leur choix. */ recalcul: string | null }
-const RIEN: Choix = { decisions: {}, recalcul: null };
+interface Choix { decisions: Decisions; /** Date du dernier recalcul dont les lignes changées ont perdu leur choix. */ recalcul: string | null; /** Rang de la version relue : une retouche le fait avancer. */ revision: number }
+const rienDe = (p: any): Choix => ({ decisions: {}, recalcul: null, revision: p?.revisions?.length ?? 0 });
 const choix = creerMagasin<Record<string, Choix>>({});
-export const poserDecisions = (id: string, f: (d: Decisions) => Decisions) => choix.poser((c) => ({ ...c, [id]: { ...(c[id] ?? RIEN), decisions: f((c[id] ?? RIEN).decisions) } }));
+export const poserDecisions = (p: any, decisions: Decisions) => choix.poser((c) => ({ ...c, [p.id]: { ...(c[p.id] ?? rienDe(p)), decisions } }));
 export const oublierDecisions = (id: string) => choix.poser(({ [id]: _, ...reste }) => reste);
-/** Choix faits sur cette proposition. Un recalcul, d'ici ou d'ailleurs, retire ceux des lignes qu'il a changées. */
+/** Choix faits sur cette proposition. Un recalcul ou une retouche, d'ici ou d'ailleurs, retire ceux des lignes changées. */
 export function useDecisions(p: any | undefined): Decisions {
-  const c = useMagasin(choix)[p?.id ?? ''] ?? RIEN;
+  const c = useMagasin(choix)[p?.id ?? ''] ?? rienDe(p);
+  const revision = p?.revisions?.length ?? 0;
+  // Les rangs d'avant ne valent que d'une version à la suivante : au-delà, on relit tout.
+  const retouchee = revision !== c.revision;
+  const gardes = !retouchee ? c.decisions : revision === c.revision + 1 ? apresRetouche(c.decisions, p.lignes) : {};
   const dernier = p?.recalculs?.at(-1);
   const aRevoir = dernier && dernier.date !== c.recalcul;
-  const decisions = aRevoir ? apresRecalcul(c.decisions, dernier.lignes.map((l: any) => l.indice ?? l)) : c.decisions;
-  useEffect(() => { if (aRevoir) choix.poser((tous) => ({ ...tous, [p.id]: { decisions, recalcul: dernier.date } })); });
+  const decisions = aRevoir ? apresRecalcul(gardes, dernier.lignes.map((l: any) => l.indice ?? l)) : gardes;
+  useEffect(() => { if (aRevoir || retouchee) choix.poser((tous) => ({ ...tous, [p.id]: { decisions, recalcul: dernier?.date ?? null, revision } })); });
   return decisions;
 }
+
+/** Proposition qu'on vient d'ajouter au brouillon : la page « Changements » dit quoi en faire ensuite. */
+export const derniereAjoutee = creerMagasin<{ id: string; demande: string; brouillon: boolean; valide: boolean } | null>(null);
 
 // ---- Un changement ------------------------------------------------------------------------------------------------
 

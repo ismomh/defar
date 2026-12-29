@@ -28,9 +28,11 @@ defar fabrique des applications de gestion interne à partir d'un modèle en JSO
 2. Lisez au grain de la demande : projet_resume (avec « module »), puis element_lire pour un élément, puis projet_lire pour un fichier entier. catalogue_resume et reference_lire au besoin : docs/metamodele.md décrit le modèle, les projets d'exemple sont à imiter.
 3. operations_lire donne la liste des opérations, puis la forme exacte de celles que vous nommez. Lisez-la avant de proposer : une opération mal formée est refusée avec sa raison.
 4. proposer envoie une ou plusieurs opérations, chacune avec son « pourquoi », tiré de la demande. Marquez hypothese: true tout ce que la demande ne dit pas. Déclarez un périmètre fidèle à la demande.
+   Ajoutez resume, une ou deux phrases sur ce que cela change pour les gens, et blocs, les opérations qui vont ensemble sous un titre court : la personne décide bloc par bloc. Ce qui touche un droit, supprime ou suppose lui est posé en question, à part.
 5. Si la réponse montre des anomalies introduites, envoyez une nouvelle proposition complète, puis retirez l'ancienne (refuser).
 6. scenarios_jouer avec « proposition » vérifie un comportement avant que personne n'accepte. Ajoutez un scénario (ajouterScenario) quand la demande décrit un cas vérifiable.
-7. Donnez le lien de la proposition à la personne : elle garde ou écarte chaque ligne dans le studio. propositions_lister dit ensuite ce qu'elle a décidé.
+7. Donnez le lien de la proposition à la personne : elle décide dans le studio. propositions_lister dit ensuite ce qu'elle a décidé, et sous « retouches » ce qu'elle veut voir corrigé.
+8. Pour une retouche, renvoyez la proposition complète corrigée, avec remplace: "p3". Elle garde son numéro, et le studio montre ce qui a changé. Ne touchez qu'à ce qui est demandé.
 
 Une question se pose dans votre conversation, par un cas concret : « Donnez un exemple de demande refusée. » Continuez avec l'hypothèse la plus prudente.
 
@@ -66,7 +68,7 @@ const propres = (session, catalogue) => [
     name: 'propositions_lister', title: 'Suivre les propositions', annotations: LIRE,
     description: 'Propositions du projet, les plus récentes d\'abord : demande, statut (en attente, acceptée, refusée, périmée), auteur et, une fois acceptée, nombre de lignes gardées. Sert à savoir ce que la personne a décidé dans le studio.',
     inputSchema: { type: 'object', properties: {} },
-    executer: () => { session.actualiser(); return { propositions: session.propositions().slice(0, 30).map((p) => ({ id: p.id, demande: p.demande, statut: p.statut, date: p.date, lignes: p.lignes, ...(p.decision?.indices ? { gardees: p.decision.indices.length } : {}), ...(p.acteur ? { par: p.acteur.nom } : {}), ...(p.peremption ? { raison: p.peremption } : {}), ...(p.retenue ? { attend: p.retenue } : {}), ...(p.decision?.office ? { appliqueeDOffice: true } : {}) })) }; },
+    executer: () => { session.actualiser(); return { propositions: session.propositions().slice(0, 30).map((p) => ({ id: p.id, demande: p.demande, statut: p.statut, date: p.date, lignes: p.lignes, ...(p.decision?.indices ? { gardees: p.decision.indices.length } : {}), ...(p.acteur ? { par: p.acteur.nom } : {}), ...(p.peremption ? { raison: p.peremption } : {}), ...(p.retenue ? { attend: p.retenue } : {}), ...(p.retouches ? { retouches: p.retouches } : {}), ...(p.decision?.office ? { appliqueeDOffice: true } : {}) })) }; },
   },
 ];
 
@@ -88,6 +90,7 @@ export function creerOutilsAgent(session, { ecrire = true, office = null, catalo
     if (o.name === 'refuser') return { ...commun, description: 'Retire une proposition en attente que vous avez faite, par exemple celle qu\'une nouvelle proposition complète remplace. Elle reste visible dans le studio.', inputSchema: o.inputSchema, executer: (e) => { exigerSienne(e); return o.executer(e); } };
     if (o.name === 'annuler') return { ...commun, inputSchema: o.inputSchema, executer: (e) => { exigerSienne(e); return o.executer(e); } };
     if (o.name !== 'proposer') return { ...commun, inputSchema: o.inputSchema };
+    commun.executer = (e) => { if (e?.remplace) exigerSienne({ id: e.remplace }); return o.executer(e); };
     // Des clients n'admettent pas la forme du schéma complet des opérations : elles se lisent à la demande.
     return {
       ...commun,

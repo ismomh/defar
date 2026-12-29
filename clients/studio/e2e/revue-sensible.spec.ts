@@ -1,5 +1,5 @@
 // Changements sensibles : l'avant et l'après, l'effet sur le jeu d'essai, les scénarios qui cassent et leur cause.
-// Et le parcours 4 mesuré avant la refonte (docs/design/refonte-studio/mesures-depart.md) : 6 clics au plus.
+// Et le parcours 4 mesuré avant la refonte (docs/design/refonte-studio/mesures-depart.md) : 5 clics au plus, un de moins depuis que l'ordinaire est inclus d'avance.
 import { expect, test, verifier } from './outils';
 
 test.use({ projet: 'epreuve-cloisonnement', aPart: 'revue-sensible' });
@@ -18,21 +18,20 @@ test('un scénario qui casse mène au choix qui en est la cause', async ({ page,
   const portee = page.locator('#ligne-1');
   await expect(portee).toContainText(/Avant.*Sa structure.*Après.*Toutes les structures.*Pourquoi c'est signalé/s);
   await expect(portee).toContainText('Inès Robert de 4 à 6');
-  await page.getByRole('button', { name: 'Tout garder' }).click();
-  await expect(page.getByText('Il reste 3 choix à faire')).toBeVisible();
+  await expect(page.getByText('Il reste 3 questions sans réponse')).toBeVisible();
   const effet = page.getByRole('region', { name: 'Effet' });
   await effet.getByRole('radio', { name: /^Scénarios/ }).click();
   await expect(effet.getByRole('heading', { name: 'Ne passent plus' })).toBeVisible();
   await verifier(page, 'revue sensible');
   await effet.getByRole('button', { name: /^À cause de/ }).first().click();
   await expect(portee).toBeFocused();
-  for (const i of [1, 2, 3]) await page.locator(`#ligne-${i}`).getByRole('radio', { name: 'Garder' }).click();
+  for (const i of [1, 2, 3]) await page.locator(`#ligne-${i}`).getByRole('radio', { name: /^Oui/ }).click();
   // Un scénario rouge n'empêche pas le brouillon, et la page dit ce qu'il en coûtera.
   await expect(page.locator('.decision-barre')).toContainText('Le bon de livraison restera non conforme');
   await expect(page.getByRole('button', { name: 'Ajouter au brouillon' })).not.toHaveAttribute('aria-disabled', 'true');
-  await portee.getByRole('radio', { name: 'Écarter' }).click();
+  await portee.getByRole('radio', { name: /^Non/ }).click();
   await expect(effet.getByText(/^(\d+) réussis sur \1$/)).toBeVisible();
-  await expect(page.locator('.decision-barre')).toContainText('3 lignes gardées sur 4');
+  await expect(page.locator('.decision-barre')).toContainText('3 changements inclus sur 4');
   await studio.api(`/api/propositions/${id}/refuser`, {});
 });
 
@@ -44,9 +43,9 @@ for (const largeur of [1360, 390]) test(`parcours 4 : la proposition d'un agent,
   await studio.ouvrir(page, '#/');
   // L'accueil y mène : c'est la prochaine étape.
   await clic(page.getByRole('region', { name: 'Prochaine étape' }).locator(`a[href="#/propositions/${id}"]`));
-  for (const [i, choix] of [[0, 'Garder'], [1, 'Écarter'], [2, 'Garder']] as const) await clic(page.locator(`#ligne-${i}`).getByRole('radio', { name: choix }));
+  for (const [i, choix] of [[1, /^Non/], [2, /^Oui/]] as const) await clic(page.locator(`#ligne-${i}`).getByRole('radio', { name: choix }));
   await clic(page.getByRole('button', { name: 'Ajouter au brouillon' }));
-  await expect(page.getByText(/^Acceptée le/)).toBeVisible();
+  await expect(page.getByText(/est dans le brouillon$/)).toBeVisible();
   console.log(`parcours 4, ${largeur} px : ${clics} clics`);
-  expect(clics).toBeLessThanOrEqual(6);
+  expect(clics).toBeLessThanOrEqual(5);
 });

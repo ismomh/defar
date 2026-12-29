@@ -21,7 +21,7 @@ export interface Source { cle: readonly unknown[]; base: string; indices?: strin
 const adresse = (s: Source, quoi: string, plus: Record<string, string> = {}) => `${s.base}/${quoi}?${new URLSearchParams({ ...(s.indices !== undefined ? { indices: s.indices } : {}), ...plus })}`;
 const requete = (s: Source, quoi: string, plus: Record<string, string> = {}) => ({ queryKey: [...s.cle, quoi, s.indices ?? '', plus], queryFn: () => appeler<any>('GET', adresse(s, quoi, plus)), placeholderData: (avant: any) => avant });
 export const useVues = (s: Source) => useQuery(requete(s, 'vues'));
-export const useApercuChangement = (s: Source, persona: string | null, enabled: boolean) => useQuery({ ...requete(s, 'apercu', persona ? { persona } : {}), enabled });
+export const useApercuChangement = (s: Source, persona: string | null, enabled: boolean, avant = false) => useQuery({ ...requete(s, 'apercu', { ...(persona ? { persona } : {}), ...(avant ? { moment: 'avant' } : {}) }), enabled });
 
 // ---- À l'écran ---------------------------------------------------------------------------------------------------
 
@@ -60,17 +60,23 @@ function Indirect({ e, ...p }: { e: any; a: any; qui: string; vues: any; source:
 }
 
 export function EffetEcrans({ source, vues, persona, choisirPersonne }: { source: Source; vues: any; persona: string | null; choisirPersonne: (id: string) => void }) {
-  const { data: a, error, isPending, isFetching } = useApercuChangement(source, persona, !source.vide);
+  // Avant et après, pour une proposition : la relecture d'un brouillon n'a que l'après.
+  const compare = source.indices !== undefined;
+  const [moment, setMoment] = useState<'avant' | 'apres'>('apres');
+  const { data: a, error, isPending, isFetching } = useApercuChangement(source, persona, !source.vide, moment === 'avant');
   if (source.vide) return <Vide titre="Vous écartez tous les changements"><p>Gardez au moins une ligne pour voir ce qu'elle change.</p></Vide>;
   if (error) return <Alerte ton="erreur" titre="Les écrans ne peuvent pas être montrés"><p>{(error as Error).message}</p></Alerte>;
   if (isPending || !a) return <Silhouette annonce="Les écrans se préparent avec le jeu d'essai…" />;
+  const choixDuMoment = compare && <Segmente label="Moment, à l'écran" valeur={moment} changer={setMoment} options={[{ valeur: 'avant', libelle: 'Avant' }, { valeur: 'apres', libelle: 'Après' }]} />;
+  if (moment === 'avant' && (a.indisponible || !a.touches)) return <>{choixDuMoment}<Vide titre="Rien à montrer avant ce changement"><p>Les écrans qu'il touche n'existaient pas encore.</p></Vide></>;
   if (a.indisponible) return <Alerte ton="attention" titre="Pas d'aperçu avec le jeu d'essai"><p>{majuscule(a.indisponible)}. Les schémas et le détail restent lisibles.</p></Alerte>;
   if (!a.touches) return <Vide titre="Aucun écran touché"><p>Ce changement ne modifie aucun écran, ni aucun élément qu'un écran affiche.</p></Vide>;
   const personne = a.personas.find((p: any) => p.id === a.persona);
   const qui = personne?.label ?? a.persona ?? '';
-  const commun = { a, qui, vues, source };
+  const commun = { a, qui, vues: moment === 'avant' ? null : vues, source };
   return (
     <div className="apercu" aria-busy={isFetching || undefined}>
+      {choixDuMoment}
       <ChampChoix label="Vu par" valeur={a.persona} options={a.personas.map((p: any) => ({ valeur: p.id, libelle: libellePersonne(p), detail: p.visibles ? pluriel(p.visibles, 'écran touché', 'écrans touchés') : 'Ne voit aucun écran touché' }))} changer={choisirPersonne} />
       <DetailPersonne p={a.personne} />
       <p className="aide">{a.vus ? `${qui} voit ${pluriel(a.vus, 'écran touché', 'écrans touchés')} sur ${a.touches}.` : `${qui} ne voit aucun des ${a.touches} écrans touchés : choisissez une autre personne.`}{a.caches?.length ? ` Ses droits ne lui ouvrent pas : ${listeBornee(a.caches, 8)}.` : ''}</p>

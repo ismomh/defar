@@ -209,6 +209,7 @@ Conception : [`conception-agents-mcp.md`](conception-agents-mcp.md) (DA-39). Une
 
 - **Qui peut :** le responsable d'un projet, et les membres qu'il autorise (« Membres », colonne « Assistant et agents »).
 - **Nouveau projet :** avec « Mes prochains projets » cochée (page « Agents connectés », « Changer »), un projet que la personne crée s'ouvre aussitôt à son agent, et l'agent peut en créer un à sa demande, vide ou depuis un modèle de départ. Sans la case, la personne coche chaque nouveau projet elle-même.
+- **Demander une retouche :** sur une partie d'une proposition, elle est notée dans le studio et copiée pour l'agent, qui renvoie une version corrigée sous le même numéro.
 - **Appliquer sans relire une à une :** avec « Lire, proposer et appliquer », les changements de l'agent vont aussitôt dans le brouillon, et il peut annuler les siens. Ce qui touche un droit, une règle ou un circuit, supprime, ou fait échouer un scénario attend toujours une personne ; publier aussi. Si une autre personne a la main, tout attend. Détail : [`conception-application-d-office.md`](conception-application-d-office.md).
 - **Agent sans page de connexion :** créer une clé sur la même page ; l'agent l'envoie dans `Authorization: Bearer <clé>`.
 - **Retirer :** la personne sur sa page, ou l'administrateur dans « Assistant et agents », où il peut aussi couper tous les agents. L'effet est immédiat. Perdre le droit sur un projet le ferme aussi à l'agent.

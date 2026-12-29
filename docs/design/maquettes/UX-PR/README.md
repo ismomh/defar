@@ -1,6 +1,6 @@
 # UX-PR : décider des changements
 
-Maquette du 29 décembre 2026, demandée par Ismaël (« j'aime bien l'idée de proposition du studio, mais je ne comprends pas très [bien] le fonctionnement […] analyse si ce n'est pas possible d'améliorer cela le plus possible »). **À valider.** Elle répond aux gestes ; la liste du haut montre six situations. `node construire.mjs <sortie.html>` la construit.
+Maquette du 29 décembre 2026, demandée par Ismaël (« j'aime bien l'idée de proposition du studio, mais je ne comprends pas très [bien] le fonctionnement […] analyse si ce n'est pas possible d'améliorer cela le plus possible »). **Validée par lui le même jour (« Tout coder ») et réalisée** (DA-48, [conception](../../../conception-decider-des-changements.md)). Elle répond aux gestes ; la liste du haut montre six situations. `node construire.mjs <sortie.html>` la construit.
 
 ## Constat, sur une proposition suivie de bout en bout
 

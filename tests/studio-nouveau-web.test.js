@@ -124,14 +124,14 @@ test('le studio et mon agent : le connecter, lui passer une demande, relire sa p
 
     // L'agent propose : la page l'apprend seule, et dit de qui cela vient.
     await page.getByRole('link', { name: /^Changements/ }).click();
-    await page.getByText('Aucune proposition', { exact: true }).waitFor();
+    await page.getByText('Demandez un changement avec vos mots').waitFor();
     const operations = [{ op: 'ajouterAttribut', module: 'reservations', entite: 'Salle', attribut: 'note', definition: { type: 'text', label: 'Note' }, pourquoi: 'la demande veut une note' }];
     const r = await fetch(`${origin}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${cle}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'proposer', arguments: { demande: 'Ajouter une note à une salle', perimetre: [{ module: 'reservations', entite: 'Salle' }], operations } } }) });
     assert.equal((await r.json()).result.isError ?? false, false);
-    const ligne = page.getByRole('row', { name: /Ajouter une note à une salle/ });
-    await ligne.getByText('Proposée par Awa Exemple (avec Agent maison)').waitFor();
-    await ligne.getByRole('link').click();
-    await page.getByText('Il reste 1 choix à faire').waitFor();
+    const ligne = page.getByRole('article', { name: /Ajouter une note à une salle/ });
+    await ligne.getByText(/Proposée par Awa Exemple \(avec Agent maison\)/).waitFor();
+    await ligne.getByRole('link', { name: /^Ajouter une note/ }).click();
+    await page.getByText('Prêt : 1 changement inclus').waitFor();
   } finally { await navigateur.close(); await banc.fermer(); }
 });
 

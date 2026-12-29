@@ -61,7 +61,7 @@ export const ROUTES = [
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],
   ['POST', /^\/api\/ressources$/, 'modifier'],
   ['POST', /^\/api\/propositions$/, 'modifier'],
-  ['POST', /^\/api\/propositions\/p\d+\/(refuser|recalculer|revue|retours|annotations|annuler)$/, 'modifier'],
+  ['POST', /^\/api\/propositions\/p\d+\/(refuser|recalculer|revue|retours|retouches|annotations|annuler)$/, 'modifier'],
   // Application d'office, sur demande : elle ouvre elle-même le brouillon, au nom de la proposition.
   ['POST', /^\/api\/propositions\/appliquer$/, 'modifier'],
   ['POST', /^\/api\/propositions\/p\d+\/accepter$/, 'modifier', { brouillon: true }],

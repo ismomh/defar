@@ -48,7 +48,6 @@ test('un tableau collé devient un objet, avec ses écrans', async ({ page, stud
   await page.getByRole('button', { name: 'Préparer la proposition' }).click();
   await expect(page).toHaveURL(/#\/propositions\/p\d+$/);
   await expect(page.getByText('Créer « Équipement » depuis un tableau').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Tout garder' }).click();
   await page.getByRole('button', { name: 'Ajouter au brouillon' }).click();
   await expect.poll(async () => { try { return Object.keys((await studio.api('/api/modele/element?sorte=entite&module=reservations&nom=Equipement')).definition.attributes); } catch { return null; } }).toEqual(['numeroDInventaire', 'designation', 'categorie', 'acheteLe', 'valeur', 'observations']);
 });

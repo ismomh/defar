@@ -38,6 +38,7 @@ import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
+import { composerRevue } from './blocs-revue.js';
 import { creerRejeu, effetsSurLeJeuDEssai } from './rejeu.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, galerieDesEcrans, modeleResolu, revueParEcran, vignetteDEcran } from './apercu.js';
 import { essaiDeLaReprise } from './fiche-reprise.js';
@@ -480,19 +481,31 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    */
   const rejeu = creerRejeu({ catalogue });
   const apercus = new Map();
-  async function apercuDe(id, indices, persona) {
+  /** Blocs, dépendances et questions d'une proposition à décider, gardés tant qu'elle et l'état ne changent pas. */
+  const revuesComposees = new Map();
+  function revueComposee(p) {
+    const espace = session.actualiser();
+    const cle = `${p.id}|${p.version}|${empreinteEspace(espace)}`;
+    if (!revuesComposees.has(cle)) {
+      revuesComposees.set(cle, composerRevue(espace, p));
+      if (revuesComposees.size > 8) revuesComposees.delete(revuesComposees.keys().next().value);
+    }
+    return revuesComposees.get(cle);
+  }
+
+  async function apercuDe(id, indices, persona, avant = false) {
     const p = session.proposition(id);
     if (p.statut !== 'en attente') return { indisponible: 'la proposition est décidée : l\'aperçu ne porte que sur une proposition en attente' };
     const espace = session.actualiser();
     const empreinte = empreinteEspace(espace);
-    const cle = JSON.stringify([empreinte, id, indices, persona]);
+    const cle = JSON.stringify([empreinte, p.version, id, indices, persona, avant]);
     if (apercus.has(cle)) return apercus.get(cle);
     const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
     let r;
     try {
       const { espace: apres } = appliquerOperations(espace, ops);
       // Écrans touchés indirectement : par l'index « où est utilisé » de l'état courant (gardé) et de l'état d'après.
-      r = await apercuUtilisateur(espace, apres, { catalogue, persona, index: { avant: utilisationsDe(espace, empreinte) } });
+      r = await apercuUtilisateur(espace, apres, { catalogue, persona, index: { avant: utilisationsDe(espace, empreinte) }, montrerAvant: avant });
     } catch (e) {
       r = { indisponible: `les lignes retenues ne s'appliquent pas à l'état courant (${e.message})` };
     }
@@ -1478,8 +1491,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       // Ouverture de la revue (conception-edition-directe.md, section 12) : une proposition en attente dont la base
       // n'est plus l'état courant est rejouée ; mêmes résumés, sa base est mise à jour, sinon elle est périmée.
       await session.rejouer(m[1]).catch((e) => { if (!(e instanceof ErreurEcriture)) throw e; });
-      return session.proposition(m[1]);
+      const p = session.proposition(m[1]);
+      return p.statut === 'en attente' ? { ...p, ...revueComposee(p) } : p;
     }
+    m = /^\/api\/propositions\/(p\d+)\/retouches$/.exec(chemin);
+    if (methode === 'POST' && m) return { retouches: await session.demanderRetouche(m[1], await lireCorps(req)) };
     m = /^\/api\/propositions\/(p\d+)\/recalculer$/.exec(chemin);
     if (methode === 'POST' && m) {
       await lireCorps(req);
@@ -1491,7 +1507,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     m = /^\/api\/propositions\/(p\d+)\/apercu$/.exec(chemin);
     if (methode === 'GET' && m) {
       session.proposition(m[1]);
-      return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
+      const { searchParams } = new URL(req.url, 'http://127.0.0.1');
+      return apercuDe(m[1], indicesDe(req), searchParams.get('persona') || null, searchParams.get('moment') === 'avant');
     }
     // Revue sensible (maquette UX-C) : scénarios rejoués sur les choix faits, effet de chaque ligne sur le jeu d'essai.
     m = /^\/api\/propositions\/(p\d+)\/(scenarios|effets)$/.exec(chemin);

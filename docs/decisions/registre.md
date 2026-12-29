@@ -549,6 +549,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté, sans changement : l'autorisation est donnée d'avance par la personne, son périmètre est explicite et tracé, et les modifications engageantes attendent sa relecture. G3 de DA-39 est amendée.
 - **Preuves attendues :** `tests/application-d-office.test.js`, `tests/studio-web-agents.test.js`, `clients/studio/e2e/office.spec.ts`.
 
+### DA-48 — Décider des changements : une page, des questions, des blocs, des retouches
+- **Statut :** **validée par Ismaël le 29 déc. 2026** (« Tout coder »), sur la maquette [UX-PR](../design/maquettes/UX-PR/README.md) ; réalisée ensuite. Décisions C1 à C8 de [`docs/conception-decider-des-changements.md`](../conception-decider-des-changements.md).
+- **Contexte :** le trajet d'une demande ne se voyait nulle part, chaque ligne demandait un choix, « Garder » une suppression supprimait, et on ne pouvait pas demander une correction.
+- **Options :** (a) en rester aux corrections de mots ; (b) la page unique, les questions et les blocs ; (c) avec aussi les retouches.
+- **Recommandation et raison :** (c), choix d'Ismaël : la retouche évite de tout redire pour un détail.
+- **Conséquences :** les changements ordinaires sont inclus d'avance, ce qui amende « rien n'est choisi d'avance » de la revue ; ce qui engage reste une question sans réponse d'avance. Trois champs facultatifs à l'outil `proposer`, deux routes de lecture et de demande. Ni le métamodèle, ni les opérations, ni les applications ne changent.
+- **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
+- **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

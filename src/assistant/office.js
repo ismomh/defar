@@ -18,6 +18,7 @@ export function raisonsDeRelire(p) {
   if (dit('suppression').length) raisons.push('elle supprime quelque chose');
   if (dit('hors périmètre').length) raisons.push('elle va au-delà de la demande');
   if (p.introduites.some((a) => a.gravite === 'erreur')) raisons.push('elle introduit une erreur dans le modèle');
+  if (p.revisions?.length) raisons.push('c\'est la retouche que vous avez demandée : dites si elle convient');
   if (p.annulations?.length) raisons.push('elle a déjà été annulée une fois');
   return raisons;
 }

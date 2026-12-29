@@ -377,16 +377,16 @@ describe('studio : choix liés faits ensemble', () => {
     assert.deepEqual(json(S.lignesLiees(chaine, 0, false)), [1, 3]);
   });
 
-  test('etatRevue : une ligne retenue sans son activation empêche d\'accepter, en nommant la capacité', () => {
-    const r = S.etatRevue(P, { 0: 'ecarter', 1: 'garder', 2: 'garder', 3: 'garder' });
-    assert.equal(r.pret, false);
-    assert.equal(r.raison, 'lignes liées');
-    assert.deepEqual(json(r.liensRompus), [0]);
-    assert.equal(r.libelle, 'Gardez aussi l\'activation de la capacité « Traitements planifiés », dont se servent des lignes gardées');
-    assert.equal(S.etatRevue(P, { 0: 'garder', 1: 'garder', 2: 'garder', 3: 'garder' }).pret, true);
-    assert.equal(S.etatRevue(P, { 0: 'ecarter', 1: 'garder', 2: 'ecarter', 3: 'garder' }).pret, true);
-    // Sans liens (proposition d'avant l'étape 6) : rien ne change.
-    assert.equal(S.etatRevue({ ...P, liens: undefined }, { 0: 'ecarter', 1: 'garder', 2: 'garder', 3: 'garder' }).pret, true);
+  test('etatRevue : une ligne part avec l\'activation dont elle se sert, et revient avec elle', () => {
+    const r = S.etatRevue(P, { 0: 'ecarter' });
+    assert.equal(r.pret, true);
+    assert.deepEqual(json(r.retenues), [1, 3]);
+    assert.deepEqual(json(r.ecarteesAvec), { 2: 0 });
+    assert.deepEqual(json(S.etatRevue(P, { 0: 'garder' }).retenues), [0, 1, 2, 3]);
+    // Reprendre la ligne repose la question de l'activation, à laquelle on avait répondu non.
+    assert.deepEqual(json(S.etatRevue(P, S.choisirLignes(P, { 0: 'ecarter' }, [2], 'garder')).enAttente), [0]);
+    // Sans liens (proposition d'avant l'étape 6) : rien ne la retient.
+    assert.deepEqual(json(S.etatRevue({ ...P, liens: undefined }, { 0: 'ecarter' }).retenues), [1, 2, 3]);
   });
 });
 

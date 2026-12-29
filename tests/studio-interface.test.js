@@ -34,54 +34,65 @@ const PROPOSITION = {
 };
 
 describe('revue : lignes à trancher', () => {
-  test('aucun choix d\'avance : tout reste à trancher, « Tout garder » ne touche pas les lignes signalées', () => {
+  test('l\'ordinaire est inclus d\'avance ; ce qui est à regarder de près est une question sans réponse', () => {
     const r = S.etatRevue(PROPOSITION);
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'à trancher');
     assert.deepEqual(json(r.points), [4, 5]);
-    assert.deepEqual(json(r.enAttente), [0, 1, 2, 3, 4, 5]);
-    assert.deepEqual(json(r.retenues), []);
-    assert.deepEqual(json(r.composees), [0, 1, 2, 3, 4, 5], 'sans choix, une ligne compte comme gardée dans ce qui se rejoue');
-    assert.equal(r.libelle, 'Il reste 6 choix à faire');
-    assert.equal(r.attente, '2 à trancher sur 2');
-    assert.deepEqual(json(S.toutGarder(PROPOSITION, { 1: 'ecarter' })), { 0: 'garder', 1: 'ecarter', 2: 'garder', 3: 'garder' });
+    assert.deepEqual(json(r.enAttente), [4, 5]);
+    assert.deepEqual(json(r.retenues), [0, 1, 2, 3]);
+    assert.deepEqual(json(r.composees), [0, 1, 2, 3, 4, 5], 'sans réponse, une question compte comme un oui dans ce qui se rejoue');
+    assert.equal(r.libelle, 'Il reste 2 questions sans réponse');
     assert.equal(S.aTrancher({ signalements: ['suppression'] }), true);
     assert.equal(S.aTrancher({ signalements: ['sensible'] }), true);
     assert.equal(S.aTrancher({ signalements: [] }), false);
   });
 
-  test('« Ajouter » reste inactif tant qu\'un choix manque', () => {
-    const d = S.toutGarder(PROPOSITION);
-    let r = S.etatRevue(PROPOSITION, { ...d, 4: 'garder' });
+  test('« Ajouter » reste inactif tant qu\'une question n\'a pas sa réponse', () => {
+    let r = S.etatRevue(PROPOSITION, { 4: 'garder' });
     assert.equal(r.pret, false);
-    assert.equal(r.libelle, 'Il reste 1 choix à faire');
-    assert.equal(r.attente, '1 à trancher sur 2');
-    r = S.etatRevue(PROPOSITION, { ...d, 4: 'garder', 5: 'ecarter' });
+    assert.equal(r.libelle, 'Il reste 1 question sans réponse');
+    r = S.etatRevue(PROPOSITION, { 4: 'garder', 5: 'ecarter' });
     assert.equal(r.pret, true);
     assert.equal(r.raison, null);
     assert.deepEqual(json(r.retenues), [0, 1, 2, 3, 4]);
-    assert.equal(r.libelle, '5 lignes gardées sur 6');
-    assert.equal(r.attente, 'Tout est tranché');
-    assert.equal(S.etatRevue(PROPOSITION, { ...d, 4: 'peut-être', 5: 'garder' }).raison, 'à trancher', 'une décision inconnue ne tranche rien');
+    assert.equal(r.libelle, 'Prêt : 5 changements inclus sur 6');
+    assert.equal(S.etatRevue(PROPOSITION, { 4: 'peut-être', 5: 'garder' }).raison, 'à trancher', 'une décision inconnue ne répond à rien');
   });
 
-  test('tout écarté : rien à accepter ; une ligne écartée avec une autre n\'attend plus de choix', () => {
+  test('tout écarté : rien à accepter ; une ligne écartée avec une autre n\'attend plus de réponse', () => {
     const tout = Object.fromEntries(PROPOSITION.lignes.map((l) => [l.indice, 'ecarter']));
     const r = S.etatRevue(PROPOSITION, tout);
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'rien retenu');
-    assert.equal(S.etatRevue(PROPOSITION, { ...tout, 2: 'garder' }).libelle, '1 ligne gardée sur 6');
-    const { 1: _, ...sans1 } = { ...tout, 2: 'garder' };
-    assert.equal(S.etatRevue(PROPOSITION, sans1).raison, 'à trancher');
-    assert.equal(S.etatRevue(PROPOSITION, sans1, [1]).pret, true);
-    assert.deepEqual(json(S.etatRevue(PROPOSITION, { ...sans1, 1: 'garder' }, [1]).retenues), [2], 'gardée, mais écartée avec celle dont elle dépend');
+    assert.equal(S.etatRevue(PROPOSITION, { ...tout, 2: 'garder' }).libelle, 'Prêt : 1 changement inclus sur 6');
+    const { 4: _, ...sans4 } = { ...tout, 2: 'garder' };
+    assert.equal(S.etatRevue(PROPOSITION, sans4).raison, 'à trancher');
+    assert.equal(S.etatRevue(PROPOSITION, sans4, [4]).pret, true);
+    assert.deepEqual(json(S.etatRevue(PROPOSITION, { ...sans4, 4: 'garder' }, [4]).retenues), [2], 'gardée, mais écartée avec celle dont elle dépend');
   });
 
-  test('sans ligne signalée : pas de compteur ; proposition décidée : jamais prête', () => {
+  test('dépendances : ce qui en dépend part et revient avec ; une réponse « non » n\'est jamais changée en « oui »', () => {
+    const p = { ...PROPOSITION, dependances: [{ ligne: 1, de: 0 }, { ligne: 2, de: 1 }, { ligne: 3, de: 4 }] };
+    let d = S.choisirLignes(p, { 4: 'garder', 5: 'garder' }, [0], 'ecarter');
+    let r = S.etatRevue(p, d);
+    assert.deepEqual(json(r.retenues), [3, 4, 5]);
+    assert.deepEqual(json(r.ecarteesAvec), { 1: 0, 2: 0 });
+    // Reprendre la dernière remet ce dont elle a besoin.
+    d = S.choisirLignes(p, d, [2], 'garder');
+    assert.deepEqual(json(S.etatRevue(p, d).retenues), [0, 1, 2, 3, 4, 5]);
+    // La ligne 3 a besoin d'une question à laquelle on a répondu non : reprise, elle la repose.
+    d = S.choisirLignes(p, { 4: 'ecarter', 5: 'garder' }, [3], 'garder');
+    r = S.etatRevue(p, d);
+    assert.deepEqual(json(r.enAttente), [4]);
+    assert.equal(r.pret, false);
+  });
+
+  test('sans question : prête d\'avance ; proposition décidée : jamais', () => {
     const p = { statut: 'en attente', lignes: [{ indice: 0, signalements: [] }, { indice: 1, signalements: [] }] };
-    assert.equal(S.etatRevue(p, S.toutGarder(p)).pret, true);
-    assert.equal(S.etatRevue(p).attente, '');
-    const r = S.etatRevue({ ...PROPOSITION, statut: 'acceptée' }, { ...S.toutGarder(PROPOSITION), 4: 'garder', 5: 'garder' });
+    assert.equal(S.etatRevue(p).pret, true);
+    assert.equal(S.etatRevue(p).libelle, 'Prêt : 2 changements inclus');
+    const r = S.etatRevue({ ...PROPOSITION, statut: 'acceptée' }, { 4: 'garder', 5: 'garder' });
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'décidée');
   });

@@ -837,6 +837,7 @@ export function verifierEntree(entree, table = null) {
   if (entree.perimetre !== undefined && (!Array.isArray(entree.perimetre) || entree.perimetre.some((p) => !p || (typeof p.module !== 'string' && p.application !== true)))) {
     throw new ErreurEdition('le périmètre doit être une liste d\'éléments { module, … } ou { application: true }');
   }
+  presentationLue(entree);
   if (!Array.isArray(entree.operations) || entree.operations.length === 0) throw new ErreurEdition('la proposition doit contenir au moins une opération');
   // Toutes les opérations sont contrôlées avant de refuser : chaque faute dite seule coûterait un aller-retour à l'IA.
   const erreurs = [];
@@ -858,6 +859,47 @@ export function verifierEntree(entree, table = null) {
   }
 }
 
+/** Longueurs admises de ce que l'IA écrit pour présenter sa proposition, et nombre de blocs. */
+const PRESENTATION = { resume: 400, titre: 100, effet: 300, blocs: 20 };
+/**
+ * Présentation facultative d'une proposition par l'IA : une phrase, et les blocs de lignes qui vont ensemble. Elle guide la
+ * lecture, sans rien décider : le studio garde ses résumés calculés, et sort des blocs ce qui demande une réponse.
+ */
+export function presentationLue({ resume, blocs, operations = [] }) {
+  const lire = (v, nom, max) => {
+    if (typeof v !== 'string' || !v.trim()) throw new ErreurEdition(`${nom} : un texte est attendu`);
+    if (v.trim().length > max) throw new ErreurEdition(`${nom} : ${max} caractères au plus`);
+    return v.trim();
+  };
+  if (blocs !== undefined && (!Array.isArray(blocs) || blocs.length > PRESENTATION.blocs)) throw new ErreurEdition(`blocs : une liste de ${PRESENTATION.blocs} blocs au plus est attendue`);
+  const vues = new Set();
+  const lus = (blocs ?? []).map((b, i) => {
+    const nom = `bloc ${i + 1}`;
+    const lignes = b?.lignes;
+    if (!Array.isArray(lignes) || !lignes.length || lignes.some((l) => !Number.isInteger(l) || l < 0 || l >= operations.length)) throw new ErreurEdition(`${nom} : lignes attend des rangs d'opérations, de 0 à ${operations.length - 1}`);
+    for (const l of lignes) { if (vues.has(l)) throw new ErreurEdition(`${nom} : l'opération ${l} est déjà dans un bloc`); vues.add(l); }
+    return { titre: lire(b.titre, `${nom}, titre`, PRESENTATION.titre), ...(b.effet ? { effet: lire(b.effet, `${nom}, effet`, PRESENTATION.effet) } : {}), lignes };
+  });
+  return { ...(resume ? { resume: lire(resume, 'resume', PRESENTATION.resume) } : {}), ...(lus.length ? { blocs: lus } : {}) };
+}
+
+/**
+ * Version relue d'une proposition : l'état sur lequel elle a été calculée et, retouchée, le rang de sa retouche. Une
+ * proposition remplacée sous les yeux de quelqu'un ne s'accepte donc jamais avec les choix faits sur la précédente.
+ */
+const versionDe = (p) => (p.empreinte ? `${p.empreinte}${p.revisions?.length ? `+${p.revisions.length}` : ''}` : null);
+
+/** Retouches demandées sur une proposition, au plus. */
+export const RETOUCHES_MAX = 20;
+/** Demande de retouche : { texte, bloc?, lignes? } (`bloc` : son titre, tel que montré). */
+function retoucheLue(p, { texte, bloc = null, lignes = [] } = {}) {
+  if (typeof texte !== 'string' || !texte.trim()) throw new ErreurEdition('dites ce qu\'il faut changer');
+  if (texte.trim().length > 1000) throw new ErreurEdition('la demande de retouche fait 1 000 caractères au plus');
+  if (bloc !== null && typeof bloc !== 'string') throw new ErreurEdition('retouche : le titre du bloc doit être un texte');
+  if (!Array.isArray(lignes) || lignes.some((i) => !Number.isInteger(i) || i < 0 || i >= p.operations.length)) throw new ErreurEdition('retouche : des numéros de ligne de la proposition sont attendus');
+  return { texte: texte.trim(), ...(bloc ? { bloc: bloc.slice(0, 300) } : {}), lignes };
+}
+
 /** Abrégé d'une proposition pour une liste : compteurs, sans les lignes. */
 function abreger(p) {
   const compter = (s) => p.lignes.filter((l) => l.signalements.includes(s)).length;
@@ -867,6 +909,12 @@ function abreger(p) {
     aTrancher: p.lignes.filter((l) => l.signalements.length).length,
     valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
     annulations: p.annulations?.length ?? 0,
+    // De quoi la reconnaître sans l'ouvrir : la phrase de l'IA, sinon ses premiers changements, et ce qu'elle fait en tout.
+    ...(p.resume ? { resume: p.resume } : {}),
+    premiers: p.lignes.slice(0, 2).map((l) => l.changements[0]?.resume).filter(Boolean),
+    natures: p.lignes.reduce((n, l) => { const k = l.changements[0]?.nature; return k ? { ...n, [k]: (n[k] ?? 0) + 1 } : n; }, {}),
+    ...(p.revisions?.length ? { revision: p.revisions.length + 1 } : {}),
+    ...(p.statut === 'en attente' && p.retouches?.some((r) => !r.faite) ? { retouches: p.retouches.filter((r) => !r.faite).map(({ texte, bloc }) => ({ texte, ...(bloc ? { bloc } : {}) })) } : {}),
     // Autorisée d'office, mais laissée à la relecture de l'analyste : pourquoi.
     ...(p.statut === 'en attente' && p.retenue ? { retenue: p.retenue.raisons } : {}),
     // Péremption calculée (section 12) : la raison courte, et « à revoir » pour une proposition d'avant les empreintes
@@ -898,6 +946,7 @@ export function nomCourt(texte, max = 80) {
  * Raison d'une péremption (section 12), complétée de sa phrase `texte` : fichiers écrits qui ont changé (par leur
  * lieu), ligne qui ne s'applique plus, lignes dont les résumés changent.
  */
+const resumesDe = (l) => (l.changements ?? []).map((c) => c.resume);
 const enListe = (v) => (v.length <= 1 ? v.join('') : `${v.slice(0, -1).join(', ')} et ${v.at(-1)}`);
 function avecTexte(raisons) {
   const parties = [];
@@ -1114,6 +1163,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const changes = fichiersPerimes(p.empreintesEcrites, fichiersDe(e));
     return changes.length ? { statut: 'périmée', peremption: avecTexte({ fichiers: lieuxDe(changes, e) }) } : { statut };
   }
+  /** Ce qu'une ligne garde d'une préparation à l'autre : changée par un recalcul, ou son rang avant une retouche. */
+  const repris = (l) => ({ ...(l.changee ? { changee: l.changee } : {}), ...(l.avant !== undefined ? { avant: l.avant } : {}) });
   // Ce que la revue relue garde d'une préparation : lignes, liens, état d'après, fichiers écrits, validité, anomalies.
   const calcule = (q) => ({ lignes: q.lignes, liens: q.liens, empreinteApres: q.empreinteApres, empreintesEcrites: q.empreintesEcrites, effets: q.effets, valide: q.valide, introduites: q.introduites, corrigees: q.corrigees });
   const changeesEntre = (p, q) => lignesChangees(p.lignes, q.lignes, { effetsAvant: p.effets, effetsApres: q.effets });
@@ -1155,7 +1206,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     }
     const marques = marquesDuRejeu(p, q);
     // Les lignes marquées par un recalcul (« changée depuis votre relecture ») le restent.
-    const lignes = q.lignes.map((l, i) => (p.lignes?.[i]?.changee ? { ...l, changee: p.lignes[i].changee } : l));
+    const lignes = q.lignes.map((l, i) => (p.lignes?.[i] ? { ...l, ...repris(p.lignes[i]) } : l));
     marquer(id, { ...calcule({ ...q, lignes }), empreinte: sur, rejeu: { date: new Date().toISOString(), ...(marques ? { marques } : {}) }, rejeuEchoue: undefined });
     return { identique: true, marques, preparation: q };
   }
@@ -1179,17 +1230,60 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
   // Opérations des types du catalogue : chargées dès l'ouverture (import du code), attendues avant tout usage.
   const types = chargerTableDesTypes(catalogue);
 
+  /** Proposition qu'une retouche remplace : encore à décider (périmée comprise). */
+  function aRemplacer(id) {
+    const p = trouver(id);
+    if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+    if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut} : elle ne se retouche plus, faites-en une nouvelle`);
+    return p;
+  }
+
   /**
-   * Prépare et enregistre une proposition. La préparation se fait hors du verrou (elle ne fait que lire) ; seul
+   * Remplace le contenu d'une proposition par sa version retouchée, sous le même numéro et la même demande. Chaque ligne
+   * dit d'où elle vient (`avant` : son rang dans la version précédente quand elle fait exactement la même chose, sinon
+   * null) : la page garde les choix faits sur celles-là, et montre les autres.
+   */
+  function remplacer(id, contenu, p) {
+    const poser = () => {
+      const ancienne = aRemplacer(id);
+      const libres = new Set(ancienne.lignes.keys());
+      const cleDe = (l, effet) => JSON.stringify([resumesDe(l), effet ?? null, l.signalements, l.sensibles ?? null]);
+      const cles = ancienne.lignes.map((l, i) => cleDe(l, ancienne.effets?.[i]));
+      const lignes = p.lignes.map((l, i) => {
+        const cle = cleDe(l, p.effets?.[i]);
+        const j = [...libres].find((k) => cles[k] === cle);
+        if (j !== undefined) libres.delete(j);
+        return { ...l, avant: j ?? null };
+      });
+      const date = contenu.date;
+      const revision = { date, retirees: [...libres].map((i) => resumesDe(ancienne.lignes[i])[0]).filter(Boolean) };
+      const { statut: _s, date: _d, demande: _t, ...neuf } = contenu;
+      marquer(id, {
+        resume: undefined, blocs: undefined, liens: undefined, ...neuf, lignes, revisions: [...(ancienne.revisions ?? []), revision],
+        retouches: (ancienne.retouches ?? []).map((r) => (r.faite ? r : { ...r, faite: date })),
+        rejeu: undefined, rejeuEchoue: undefined, recalculs: undefined, retenue: undefined,
+      });
+      return trouver(id);
+    };
+    return (registre ? sousVerrou(racine, verrou, poser) : Promise.resolve(poser())).then((posee) => {
+      const { empreinteApres: _a, empreintesEcrites: _b, effets: _c, ...rendu } = p;
+      return { id, ...rendu, revision: posee.revisions.length + 1, version: versionDe(posee) };
+    });
+  }
+
+  /**
+   * Prépare et enregistre une proposition ; avec `remplace`, la version retouchée d'une proposition à décider. La préparation se fait hors du verrou (elle ne fait que lire) ; seul
    * l'enregistrement au registre le prend. `preparee` : une préparation déjà faite sur l'espace courant.
    */
   async function proposerDedans(entree, { source: origine = source, preparee = null } = {}) {
     verifierEntree(entree, await chargerTableDesTypes(catalogue));
     if (!preparee) actualiser();
-    const p = preparee ?? await preparerProposition(espace, entree);
+    const remplacee = entree.remplace ? aRemplacer(entree.remplace) : null;
+    const p = { ...(preparee ?? await preparerProposition(espace, entree)), ...presentationLue(entree) };
     const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
     const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...champActeur(), ...(conversation ? { conversation } : {}), ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
     let id;
+    if (remplacee) return remplacer(remplacee.id, contenu, p);
     // Enregistrement sous le verrou, attendu sans bloquer (le studio sert d'autres requêtes pendant ce temps).
     if (registre) id = await sousVerrou(racine, verrou, () => registre.creer(contenu));
     else {
@@ -1215,7 +1309,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
     // Version relue (section 12) : l'empreinte de l'état sur lequel la revue montrée a été calculée. Une proposition
     // rejouée ou recalculée depuis (dans une autre page, par un autre processus) se relit avant d'être acceptée.
-    if (version !== null && version !== undefined && version !== p.empreinte) {
+    if (version !== null && version !== undefined && version !== versionDe(p)) {
+      if (Number(String(version).split('+')[1] ?? 0) !== (p.revisions?.length ?? 0)) throw new ErreurEdition(`la proposition ${id} a été retouchée depuis votre relecture : relisez la version ${(p.revisions?.length ?? 0) + 1}, puis acceptez de nouveau (rien n'est écrit)`, { code: 'proposition-retouchee' });
       throw new ErreurEdition(`la proposition ${id} a été rejouée ou recalculée depuis votre relecture : relisez-la, puis acceptez de nouveau (rien n'est écrit)`, { code: 'proposition-rejouee' });
     }
     if (indices !== null && (!Array.isArray(indices) || indices.some((i) => !Number.isInteger(i) || i < 0 || i >= p.operations.length))) {
@@ -1297,7 +1392,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const perdus = await scenariosPerdus(depart, apres);
     if (perdus.length) return attendre(perdus);
     try {
-      return { id, appliquee: true, raisons: [], hypotheses: hypothesesDe(p), ...await enSection(() => accepterDedans(id, null, { brouillon: true, version: p.empreinte, office: true })) };
+      return { id, appliquee: true, raisons: [], hypotheses: hypothesesDe(p), ...await enSection(() => accepterDedans(id, null, { brouillon: true, version: versionDe(p), office: true })) };
     } catch (e) {
       if (!(e instanceof ErreurEdition)) throw e;
       return attendre([e.message]);
@@ -1626,8 +1721,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     proposition(id) {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
-      const { empreinte, empreinteApres, empreintesEcrites: _ecrites, effets: _effets, rejeuEchoue: _echec, ...reste } = p;
-      return { ...reste, ...etatDe(p, actualiser()), version: empreinte ?? null };
+      const { empreinte: _empreinte, empreinteApres: _apres, empreintesEcrites: _ecrites, effets: _effets, rejeuEchoue: _echec, ...reste } = p;
+      return { ...reste, ...etatDe(p, actualiser()), version: versionDe(p) };
     },
     /**
      * Rejoue une proposition en attente sur l'état courant (ouverture de sa revue dans le studio) : voir rejouerDedans.
@@ -1660,7 +1755,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
         throw new ErreurEdition(`la ligne ${(e.indice ?? 0) + 1} ne s'applique plus à l'état actuel : ${e.message}`, { operation: e.operation, indice: e.indice, code: 'ligne-inapplicable' });
       }
       const changees = new Map(changeesEntre(p, q).map((c) => [c.indice, c]));
-      const lignes = q.lignes.map((l) => (changees.has(l.indice) ? { ...l, changee: { avant: changees.get(l.indice).avant, ...(changees.get(l.indice).effet ? { effet: true } : {}) } } : l));
+      const lignes = q.lignes.map((l) => ({ ...l, ...(p.lignes[l.indice]?.avant !== undefined ? { avant: p.lignes[l.indice].avant } : {}) })).map((l) => (changees.has(l.indice) ? { ...l, changee: { avant: changees.get(l.indice).avant, ...(changees.get(l.indice).effet ? { effet: true } : {}) } } : l));
       const recalcul = { date: new Date().toISOString(), lignes: [...changees.keys()] };
       marquer(id, { ...calcule({ ...q, lignes }), empreinte: sur, recalculs: [...(p.recalculs ?? []), recalcul], rejeu: undefined, rejeuEchoue: undefined });
       return recalcul;
@@ -1693,6 +1788,14 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const revue = { ...p.revue, retours: [...(p.revue.retours ?? []), { date, auteur, texte, ...champActeur() }] };
       marquer(id, { revue });
       return revue;
+    }),
+    /** Demande une retouche sur une partie d'une proposition à décider : celui qui l'a préparée la lit et la remplace. */
+    demanderRetouche: (id, demande) => enSection(() => {
+      const p = aRemplacer(id);
+      if ((p.retouches ?? []).filter((r) => !r.faite).length >= RETOUCHES_MAX) throw new ErreurEdition(`la proposition ${id} attend déjà ${RETOUCHES_MAX} retouches`);
+      const retouches = [...(p.retouches ?? []), { date: new Date().toISOString(), ...retoucheLue(p, demande), ...champActeur() }];
+      marquer(id, { retouches });
+      return retouches;
     }),
     /** Ajoute ou retire une note sur un schéma de la relecture (annotations.js), tant que la proposition se décide. */
     annoter: (id, demande) => enSection(() => {
