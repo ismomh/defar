@@ -1,0 +1,119 @@
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.cadre{flex:1;min-height:0;height:auto}
+.choix{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px 16px;background:#3a2f6b;color:#fff}
+.choix select{color:#1d1d1f;background:#fff;border:0;border-radius:6px;padding:6px 8px;max-width:100%;min-height:32px}
+.menu-m{background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:12px 8px;overflow:auto}
+.menu-m h2{font:var(--type-label);letter-spacing:0;color:var(--ink-secondary);padding:14px 10px 4px}
+.menu-m a{display:flex;gap:10px;align-items:center;min-height:32px;padding:0 10px;color:var(--ink);border-radius:var(--radius-md)}
+.menu-m a.ici{background:var(--surface-active)}.menu-m b{margin-left:auto;background:var(--accent);color:#fff;border-radius:99px;padding:0 6px;font:var(--type-label);line-height:18px}
+.cadre-contenu{overflow:auto}
+.page.est-large{max-width:1160px;gap:0}
+.sous{color:var(--ink-secondary);max-width:68ch}
+/* Trajet : où sont les changements */
+.trajet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:20px 0 24px;border:1px solid var(--hairline);border-radius:var(--radius-xl);overflow:hidden}
+.trajet li{padding:14px 18px;display:grid;gap:2px;position:relative}
+.trajet li+li{border-left:1px solid var(--hairline)}
+.trajet li+li::before{content:"";position:absolute;left:-7px;top:50%;width:12px;height:12px;background:inherit;background-color:var(--bg);border:1px solid var(--hairline);border-width:1px 1px 0 0;transform:translateY(-50%) rotate(45deg)}
+.trajet li.ici,.trajet li.ici+li::before{background-color:var(--accent-soft)}.trajet b{font:var(--type-heading)}.trajet .nb{font:var(--type-figure)}
+.deux{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:32px;align-items:start}
+.deux h2{font-size:17px}.titre{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;min-height:32px}
+.prop{padding:16px 0;border-top:1px solid var(--hairline);display:grid;gap:8px}
+.prop h3 button{font:inherit;text-align:left;color:var(--link)}.prop h3 button:hover{text-decoration:underline}
+.pcs{display:flex;flex-wrap:wrap;gap:6px}
+.br{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:16px;background:var(--surface-detail);display:grid;gap:12px}
+.br li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--hairline-soft)}.br li small{display:block}
+/* Relecture */
+.rel{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
+.bref{font:400 16px/25px var(--font-sans);max-width:62ch;margin-top:8px}
+.bloc{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:16px;display:grid;gap:10px;margin-top:12px}
+.bloc.non{background:var(--surface-muted)}.bloc.non h3{color:var(--ink-secondary)}
+.bloc header{display:flex;gap:12px;align-items:start;justify-content:space-between}
+.bloc.ask{border-color:var(--changed)}
+.reps{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.reps button{border:1px solid var(--field-border);border-radius:var(--radius-lg);padding:10px 12px;text-align:left;background:var(--bg)}
+.reps button:hover{background:var(--surface-muted)}.reps button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.reps b,.reps small{display:block}.reps b{font:var(--type-body-strong)}
+details.lg summary{cursor:pointer;color:var(--ink-secondary);font:var(--type-caption)}details.lg li{padding:5px 0 5px 14px;position:relative}details.lg li::before{content:"";position:absolute;left:0;top:12px;width:5px;height:5px;border-radius:50%;background:var(--ink-faint)}
+.vue{position:sticky;top:12px;display:grid;gap:10px}
+.apz{border:1px solid var(--hairline);border-radius:var(--radius-xl);background:#fff;color:#1D2939;padding:18px;display:grid;gap:12px;box-shadow:var(--shadow-window)}
+.apz header{display:flex;justify-content:space-between;align-items:center;gap:8px}.apz b{font-size:17px}
+.apz .st{background:#eef1f5;border-radius:99px;padding:2px 10px;font-size:12px}
+.apz .in{border:1px solid #cfd4dc;border-radius:6px;padding:7px 10px;min-height:34px}.apz label{font-size:12px;color:#475467;display:grid;gap:4px}
+.apz .neuf{outline:2px solid #1e7a3a;outline-offset:3px;border-radius:6px}
+.apz .bts{display:flex;gap:8px;flex-wrap:wrap}.apz .bt{border-radius:6px;padding:7px 12px;border:1px solid #cfd4dc;font-weight:500}.apz .bt.p{background:#1F4E79;border-color:#1F4E79;color:#fff}
+.barre-d{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--hairline);margin:24px calc(var(--space-6)*-1) calc(var(--space-6)*-1);padding:12px var(--space-6);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.barre-d span{flex:1;min-width:180px}
+.ret{display:grid;gap:8px;padding:12px;background:var(--surface-muted);border-radius:var(--radius-lg)}
+.att{display:flex;gap:10px;align-items:center}
+[hidden]{display:none!important}
+@media(max-width:900px){.menu-m{display:none}.deux,.rel{grid-template-columns:minmax(0,1fr)}.vue{position:static}.rel .vue{order:-1}}
+@media(max-width:560px){.trajet{grid-template-columns:minmax(0,1fr)}.trajet li{grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:10px 14px}.trajet .aide{grid-column:1/-1}.trajet li+li{border-left:0;border-top:1px solid var(--hairline)}.trajet li+li::before{display:none}.reps{grid-template-columns:minmax(0,1fr)}.barre-chercher span,.barre-chercher kbd{display:none}.barre-chercher{width:auto}.bouton,.reps button{min-height:40px}.barre-d .bouton{flex:1}}
+</style></head><body>
+<div class="choix"><label for="situation">Maquette UX-PR, contenu fictif. Situation :</label><select id="situation"></select></div>
+<div class="cadre">
+<header class="barre"><button class="barre-projet"><strong>Gestion des salles</strong></button><span class="barre-ressort"></span><button class="barre-chercher"><i data-i="chercher"></i><span>Chercher ou agir</span><kbd>/</kbd></button><button class="bouton est-simple"><i data-i="jouer" data-t="16"></i><span>Essayer</span></button></header>
+<nav class="cadre-menu menu-m" aria-label="Menu" id="menu"></nav>
+<main class="cadre-contenu"><div class="page est-large" id="page"></div></main>
+</div>
+<script>
+{
+/*ICONES*/
+const $=s=>document.querySelector(s), I=(n,t=18)=>`<svg class="icone" width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}" stroke-width="1.6"/></svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=I(e.dataset.i,+e.dataset.t||18));
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MENU=[['','accueil:Accueil','besoin:Besoin'],['Décrire','objets:Objets gérés','regles:Fonctionnalités','cycles:Cycles de vie','ecrans:Écrans','droits:Droits'],['Vérifier','scenarios:Scénarios','anomalies:Anomalies'],['Changer','assistant:Assistant','changements:Changements'],['Livrer','livraison:Livraison']];
+const P={
+ attente:{t:'Mettre une réservation en attente',de:'Proposée par votre agent, à 10 h 12',e:'Le gestionnaire pourra mettre une demande de côté et dire pourquoi.',c:['1 état','1 bouton','1 champ','1 suppression'],q:1},
+ etage:{t:'Ajouter l\'étage d\'une salle',de:'Proposée par votre agent, à 10 h 20',e:'La fiche d\'une salle demande aussi son étage.',c:['1 champ']},
+ places:{t:'Dire « Nombre de places »',de:'Proposée par votre agent, à 10 h 21',e:'Le libellé « Capacité » change partout où il s\'affiche.',c:['1 libellé']}};
+const SIT={liste:['Changements : tout sur une page',{}],relire:['Relire une proposition',{ouvre:'attente'}],retouche:['Demander une retouche',{ouvre:'attente',ret:'a'}],revenue:['La retouche est revenue',{ouvre:'attente',v2:1}],suite:['Après la décision',{br:['attente'],ann:'attente'}],vide:['Première fois, rien à décider',{vide:1}]};
+const DEF={ouvre:null,ret:null,v2:0,br:[],hors:[],ann:null,vide:0,oui:{a:true,b:true},photo:null,avant:0,envoi:0,pub:0,txt:'Le motif doit être obligatoire'};
+let e;
+const poser=x=>{e={...e,...x};dessiner()};
+const btn=(a,t,c='',i='',plus='')=>`<button class="bouton ${c}" data-a="${a}" ${plus}>${i?I(i,16):''}${t}</button>`;
+const marques=p=>`<div class="pcs">${p.c.map(x=>`<span class="marque ${/suppr/.test(x)?'est-retire':''}">${/suppr/.test(x)?x:'+ '+x}</span>`).join('').replace('+ 1 libellé','1 libellé modifié')}</div>`;
+function liste(){
+ const rest=e.vide?[]:Object.keys(P).filter(k=>!e.br.includes(k)&&!e.hors.includes(k)), simples=rest.filter(k=>!P[k].q);
+ const ann=e.ann?`<div class="alerte est-succes" role="status" style="margin-top:16px">${I('coche')}<div class="alerte-texte"><p class="alerte-titre">« ${P[e.ann].t} » est dans le brouillon</p><p>Personne d'autre ne voit encore ce changement : essayez-le, ou annulez.</p><div class="gestes">${btn('essai','Essayer','','jouer')}${btn('annuler:'+e.ann,'Annuler','','annuler')}${rest[0]?btn('ouvrir:'+rest[0],'Proposition suivante','est-principal'):''}</div></div></div>`:'';
+ const pas=[['À décider',rest.length,'Préparé par votre agent. Rien n\'est encore changé.'],['Dans le brouillon',e.br.length,'Vous l\'essayez. L\'application en service ne change pas.'],['Publié',e.pub,'La version de référence du projet.']];
+ const ici=rest.length?0:e.br.length?1:e.pub?2:0;
+ return `<h1>Changements</h1><p class="sous">Une demande devient une proposition. Vous décidez, vous essayez, vous publiez.</p>
+ <ol class="trajet">${pas.map(([t,n,d],i)=>`<li class="${i===ici?'ici':''}"><span class="nb">${n}</span><b>${t}</b><p class="aide">${d}</p></li>`).join('')}</ol>${ann}
+ <div class="deux" style="margin-top:24px"><section><div class="titre"><h2>À décider</h2>${simples.length>1?btn('simples',`Ajouter les ${simples.length} simples au brouillon`):''}</div>
+ ${rest.length?rest.map(k=>{const p=P[k];return `<article class="prop"><h3><button data-a="ouvrir:${k}">${p.t}</button></h3><p>${p.e}</p>${marques(p)}<p class="aide">${p.de}. ${p.q?'<b style="color:var(--changed)">1 question pour vous.</b>':'Rien de sensible.'}</p><div class="gestes">${p.q?btn('ouvrir:'+k,'Répondre et décider','est-principal'):btn('ajouter:'+k,'Ajouter au brouillon','est-principal')+btn('ouvrir:'+k,'Voir')}${btn('non:'+k,'Écarter','est-nu')}</div></article>`}).join('')
+ :`<div class="vide"><p class="vide-titre">${e.vide?'Demandez un changement avec vos mots':'Tout est décidé'}</p><div class="vide-texte"><p>${e.vide?'Par exemple : « Quand on rejette une réservation, on doit choisir un motif ». Votre agent prépare la proposition, elle arrive ici.':'Les prochaines propositions arriveront ici.'}</p></div>${e.vide?btn('rien','Demander à mon agent','est-principal','assistant'):''}</div>`}</section>
+ <aside class="br"><div class="titre" style="margin:0"><h2>Brouillon</h2>${e.br.length?'<span class="marque est-ajoute">Sans erreur</span>':''}</div>${e.br.length?`<ul>${e.br.map(k=>`<li><span>${P[k].t}<small>10 h 24, d'après votre agent</small></span><button class="bouton est-petit est-nu" data-a="annuler:${k}">Annuler<span class="sr"> ${P[k].t}</span></button></li>`).join('')}</ul><div class="gestes">${btn('publier','Publier…','est-principal')}${btn('essai','Essayer','','jouer')}</div>`:'<p class="aide">Vide. Ce que vous acceptez, et ce que vous changez vous-même sur une fiche, se rassemble ici avant d\'être publié.</p>'}</aside></div>`;
+}
+function app(){const n=!e.avant,a=e.oui.a&&n,b=e.oui.b&&n;return `<div class="apz"><header><b>Réservation</b><span class="st">Soumise</span></header><label>Objet<span class="in">Atelier budget</span></label><label>Salle<span class="in">Fromager</span></label>${b?`<label class="neuf">Motif de la mise en attente${e.v2?' *':''}<span class="in">${e.v2?'':'Budget à confirmer'}</span></label>`:''}<div class="bts"><span class="bt p">Valider</span><span class="bt">Rejeter</span>${a?'<span class="bt neuf">Mettre en attente</span>':''}</div></div>`}
+function relire(){
+ const k=e.ouvre,p=P[k],gros=k==='attente';
+ const bloc=(id,t,d,l)=>`<article class="bloc ${e.oui[id]?'':'non'}"><header><div><h3>${t}</h3><p>${d}</p></div><label class="case"><input type="checkbox" id="c-${id}" data-c="${id}" ${e.oui[id]?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)"> Inclure</label></header>${e.v2&&id==='b'?'<p><span class="marque est-modifie">Retouché</span> Le motif est devenu obligatoire, comme vous l\'avez demandé.</p>':''}<details class="lg"><summary>${l.length} changement${l.length>1?'s':''} qui vont ensemble</summary><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></details>${e.ret===id?(e.envoi?`<div class="ret"><p class="att">${I('coche')}Demande copiée. Collez-la à votre agent : la version retouchée arrivera ici, avec ce qui a changé.</p><div>${btn('revenue','Voir la suite (maquette)','est-petit')}</div></div>`:`<div class="ret"><label class="champ" for="txt"><span class="champ-label">Que faut-il changer ?</span><textarea class="champ-controle" id="txt">${esc(e.txt)}</textarea></label><div class="gestes">${btn('envoyer','Demander la retouche','est-principal est-petit')}${btn('ret:','Fermer','est-nu est-petit')}</div></div>`):`<div>${btn('ret:'+id,'Demander une retouche','est-nu est-petit','crayon')}</div>`}</article>`;
+ const inclus=gros?(e.oui.a?1:0)+(e.oui.b?1:0)+(e.photo==='oui'?1:0):e.oui.s!==false?1:0, manque=gros&&e.photo===null;
+ const blocs=gros?`<h2 style="font-size:17px;margin-top:22px">1 question pour vous</h2><article class="bloc ask"><h3>Faut-il supprimer la photo des salles ?</h3><p>Votre agent pense qu'elle ne sert plus. 3 salles du jeu d'essai en ont une ; elle disparaîtrait de la fiche.</p><div class="reps"><button data-a="photo:oui" aria-pressed="${e.photo==='oui'}"><b>Oui, la supprimer</b><small>La photo n'existe plus dans l'application</small></button><button data-a="photo:non" aria-pressed="${e.photo==='non'}"><b>Non, la garder</b><small>Rien ne change pour les salles</small></button></div></article>
+ <h2 style="font-size:17px;margin-top:26px">Ce qui serait ajouté</h2>${bloc('a','Mettre une demande de côté','Un bouton « Mettre en attente » sur une réservation soumise, réservé au gestionnaire.',['État « En attente » ajouté','Transition « Mettre en attente », de « Soumise » à « En attente »','Bouton ajouté sur la fiche de la réservation'])}${bloc('b','Dire pourquoi','Un motif, saisi par le gestionnaire et visible du demandeur.',['Attribut « Motif de la mise en attente » ajouté','Champ ajouté dans la fiche de la réservation'])}`
+ :`<h2 style="font-size:17px;margin-top:22px">Ce qui change</h2><article class="bloc"><h3>${p.t}</h3><p>${p.e}</p></article>`;
+ return `<div>${btn('fermer','Changements','est-nu','retour')}</div><h1 style="margin-top:8px">${p.t}</h1><p class="aide">${p.de}${e.v2?' · version 2, à 10 h 31':''}</p><p class="bref">${gros?'Le gestionnaire pourra mettre une réservation de côté et dire pourquoi. Les demandeurs verront ce motif. Les 23 scénarios passent toujours.':p.e+' Les 23 scénarios passent toujours.'}</p><p class="aide" style="margin-top:4px">Résumé écrit par votre agent ; les changements et les scénarios sont vérifiés par le studio.</p>
+ <div class="rel"><section>${blocs}</section><aside class="vue"><div class="titre" style="margin:0"><h2>À l'écran</h2><div class="segmente" role="group" aria-label="État montré"><button data-a="avant:1" ${e.avant?'data-selected':''} aria-pressed="${!!e.avant}">Avant</button><button data-a="avant:" ${e.avant?'':'data-selected'} aria-pressed="${!e.avant}">Après</button></div></div><p class="aide">Vu par Fatou Ndiaye, gestionnaire des salles</p>${gros?app():`<div class="apz"><header><b>Salle</b></header><label>Nom<span class="in">Fromager</span></label><label>${k==='places'&&!e.avant?'<span class="neuf">Nombre de places</span>':'Capacité'}<span class="in">12</span></label>${k==='etage'&&!e.avant?'<label class="neuf">Étage<span class="in">2</span></label>':''}</div>`}<p class="aide"><a href="#" data-a="rien">Schémas</a>, <a href="#" data-a="rien">scénarios</a>, <a href="#" data-a="rien">détail technique</a></p></aside></div>
+ <div class="barre-d"><span role="status">${manque?'Répondez à la question pour décider.':inclus?'Prêt : tout est décidé. Vous pourrez annuler.':'Rien n\'est inclus : écartez plutôt la proposition.'}</span>${btn('non:'+k,'Écarter','est-nu')}${btn('ajouter:'+k,'Ajouter au brouillon','est-principal','',manque||!inclus?'aria-disabled="true"':'')}</div>`;
+}
+function dessiner(){
+ const foc=document.activeElement?.dataset?.a;
+ const n=e.vide?0:3-e.br.length-e.hors.length;
+ $('#menu').innerHTML=MENU.map(([t,...l])=>(t?`<h2>${t}</h2>`:'')+l.map(x=>{const[i,m]=x.split(':');return`<a class="${i==='changements'?'ici':''}">${I(i)}${m}${i==='changements'&&n?`<b>${n}</b>`:''}</a>`}).join('')).join('');
+ $('#page').innerHTML=e.ouvre?relire():liste();
+ if(foc)document.querySelector(`[data-a="${foc}"]`)?.focus({preventScroll:true});
+}
+const haut=()=>{$('.cadre-contenu').scrollTop=0};
+document.addEventListener('click',v=>{const b=v.target.closest('[data-a]');if(!b)return;v.preventDefault();if(b.getAttribute('aria-disabled')==='true')return;const[a,x]=b.dataset.a.split(':');
+ ({ouvrir:()=>{poser({ouvre:x,ann:null,avant:0});haut()},fermer:()=>{poser({ouvre:null});haut()},ajouter:()=>{poser({ouvre:null,br:[...e.br,x],ann:x});haut()},simples:()=>poser({br:[...e.br,...Object.keys(P).filter(k=>!P[k].q&&!e.br.includes(k)&&!e.hors.includes(k))],ann:null}),
+ non:()=>{poser({ouvre:null,hors:[...e.hors,x],ann:null});haut()},annuler:()=>poser({br:e.br.filter(k=>k!==x),ann:null}),publier:()=>poser({pub:e.pub+e.br.length,hors:[...e.hors,...e.br],br:[],ann:null}),photo:()=>poser({photo:x}),avant:()=>poser({avant:+!!x}),ret:()=>poser({ret:x||null,envoi:0}),
+ envoyer:()=>poser({txt:$('#txt').value,envoi:1}),revenue:()=>poser({v2:1,ret:null,envoi:0})}[a]??(()=>{}))()});
+document.addEventListener('change',v=>{if(v.target.dataset.c)poser({oui:{...e.oui,[v.target.dataset.c]:v.target.checked}})});
+document.addEventListener('input',v=>{if(v.target.id==='txt')e.txt=v.target.value});
+$('#situation').innerHTML=Object.entries(SIT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('');
+const aller=k=>{e={...DEF,...SIT[k][1]};$('#situation').value=k;dessiner();haut();if(e.ret)$('#txt').scrollIntoView({block:'center'})};
+$('#situation').onchange=v=>{history.replaceState(null,'','#'+v.target.value);aller(v.target.value)};
+addEventListener('hashchange',()=>aller(SIT[location.hash.slice(1)]?location.hash.slice(1):'liste'));
+aller(SIT[location.hash.slice(1)]?location.hash.slice(1):'liste');
+}
+</script></body></html>
