@@ -54,6 +54,8 @@ ${[1, 0.55, 0.3, 0.8, 0.42, 0.2].map((o, i) => `rect.w-serie-${i + 1}, circle.w-
 .w-bouton.est-principal { background: var(--atelier-accent); border-color: var(--atelier-accent); color: var(--atelier-on-accent); }
 .w-bouton.est-danger { color: var(--atelier-removed); }
 .w-bouton.est-discret { border-color: transparent; }
+.w-icone { flex: none; vertical-align: -3px; overflow: visible; }
+.w-libelle > .w-icone, .w-liste-titre > .w-icone { margin-right: 6px; }
 .w-etiquette { display: block; margin-bottom: var(--atelier-space-1); font: var(--atelier-label); color: var(--atelier-ink-secondary); }
 .w-conditionne { display: flex; flex-direction: column; padding-left: var(--atelier-space-2); border-left: 2px dashed var(--atelier-control-border); }
 .w-pastille { display: inline-block; padding: 0 var(--atelier-space-2); border-radius: var(--atelier-radius-pill); font: var(--atelier-label); background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); }

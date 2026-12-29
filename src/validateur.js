@@ -9,6 +9,8 @@ import { pointeur } from './anomalies.js';
 import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
 import { respecte, compatibles } from './versions.js';
 import { readFileSync } from 'node:fs';
+import { iconeConnue } from './icones/index.js';
+import { defautDeLIcone, iconesDuContenu, PREFIXE_DU_PROJET } from './icones/dessin.js';
 import { ajvPartage, valider } from './schemas.js';
 import { validateurCharge, traducteurCharge } from './types.js';
 import { contexteDeTraduction, lecteurDAnnexes, messageDe, reecritures, traduireElement, versionDeLElement } from './primitives.js';
@@ -200,6 +202,7 @@ class Verification {
       });
     }
 
+    this.verifierIconesDuProjet();
     (app.menu ?? []).forEach((groupe, i) => {
       this.verifierIcone(groupe.icon, 'app.json', pointeur('menu', i, 'icon'));
       if (groupe.from) this.connu(groupe.from, pointeur('menu', i, 'from'));
@@ -1297,11 +1300,21 @@ class Verification {
     return ecrans;
   }
 
-  /** Icône (attribut icon d'une entrée de menu ou d'un composant) absente de la liste des icônes de wf. */
+  /** Icône (menu, composant, entrée d'une liste) absente de la bibliothèque et des icônes du projet (docs/icones.md). */
   verifierIcone(icone, fichier, chemin) {
-    if (typeof icone !== 'string' || !icone || !ICONES_WF.size || ICONES_WF.has(icone)) return;
-    this.avertissement('icone-inconnue', fichier, chemin,
-      `icône « ${icone} » inconnue de wf ${REGISTRE_WF.version} : elle s'affichera comme un carré en pointillés`);
+    if (typeof icone !== 'string' || !icone || ICONES_WF.has(icone) || iconeConnue(icone, this.projet.icons?.document?.icons)) return;
+    this.avertissement('icone-inconnue', fichier, chemin, icone.startsWith(PREFIXE_DU_PROJET)
+      ? `l'icône « ${icone} » n'est pas dans les icônes du projet (icons.json) : elle ne s'affichera pas`
+      : `l'icône « ${icone} » n'existe pas dans la bibliothèque : elle s'affichera comme un carré en pointillés`);
+  }
+
+  /** Icônes du projet (icons.json) : ce que le schéma ne sait pas mesurer, la taille et l'emboîtement d'un dessin. */
+  verifierIconesDuProjet() {
+    const { document, fichier } = this.projet.icons ?? {};
+    for (const [nom, icone] of Object.entries(document?.icons ?? {})) {
+      const defaut = defautDeLIcone(icone);
+      if (defaut) this.erreur('icone-invalide', fichier, pointeur('icons', nom), `l'icône « ${icone.label} » ${defaut}`);
+    }
   }
 
   verifierEcrans(m) {
@@ -1322,6 +1335,7 @@ class Verification {
         const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity, template: ecran.template, contenu: ecran.content };
         verifierIdsComposants(this, ecran.content, fichier);
         this.parcourirContenu(ecran.content, ['content'], contexte);
+        for (const { nom: icone, chemin } of iconesDuContenu(ecran.content)) this.verifierIcone(icone, fichier, pointeur(...chemin));
         verifierModeleEcran(this, ecran, fichier, contexte);
         verifierEnTete(this, m, ecran, fichier);
       }
@@ -1364,10 +1378,6 @@ class Verification {
         this.avertissement('attribut-inconnu', fichier, pointeur(...chemin, attribut),
           nom === 'field' ? `attribut « ${attribut} » non prévu pour field` : `attribut « ${attribut} » inconnu de ${nomWf} (wf ${REGISTRE_WF.version})`);
       }
-    }
-    if (wf) {
-      this.verifierIcone(corps.icon, fichier, pointeur(...chemin, 'icon'));
-      if (nomWf === 'wf-icon') this.verifierIcone(corps.name, fichier, pointeur(...chemin, 'name'));
     }
     if (wf && wf.slots.length) {
       for (const slot of Object.keys(corps.slots ?? {})) {

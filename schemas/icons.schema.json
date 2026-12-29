@@ -1,0 +1,657 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/icons/v1.json",
+  "title": "Icônes du projet",
+  "description": "Icônes propres au projet (fichier icons.json, à la racine), importées d'un dessin SVG par l'analyste (docs/icones.md). Le fichier SVG n'est jamais gardé : seules ses formes sont recopiées ici, dans une liste fermée de balises et d'attributs aux valeurs contrôlées. Ce schéma est la frontière de sécurité : aucun script, lien, style, image ni référence externe ne peut s'y écrire.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "icons": {
+      "description": "Nom de l'icône (« projet-… ») → son dessin.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^projet-[a-z0-9]+(-[a-z0-9]+)*$",
+        "maxLength": 80,
+        "message": "le nom d'une icône du projet s'écrit « projet-… », en minuscules et tirets"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/icone"
+      }
+    }
+  },
+  "required": [
+    "icons"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "icone": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Nom montré et cherché dans le studio.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownColors": {
+          "description": "Vrai : l'icône garde ses couleurs. Absent : elle prend celle du texte voisin (thème, bouton, sélection).",
+          "type": "boolean"
+        },
+        "viewBox": {
+          "description": "Cadre du dessin : « x y largeur hauteur ».",
+          "type": "string",
+          "pattern": "^-?\\d{1,7}(\\.\\d{1,3})? -?\\d{1,7}(\\.\\d{1,3})? \\d{1,7}(\\.\\d{1,3})? \\d{1,7}(\\.\\d{1,3})?$"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            }
+          },
+          "additionalProperties": false
+        },
+        "shapes": {
+          "description": "Formes, dans l'ordre du dessin : [balise, attributs] ; un groupe porte aussi ses formes.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": {
+            "$ref": "#/$defs/forme"
+          }
+        }
+      },
+      "required": [
+        "label",
+        "viewBox",
+        "shapes"
+      ],
+      "additionalProperties": false
+    },
+    "forme": {
+      "message": "une forme est l'une de path, rect, circle, ellipse, line, polyline, polygon ou g, avec ses seuls attributs de dessin",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/path"
+        },
+        {
+          "$ref": "#/$defs/rect"
+        },
+        {
+          "$ref": "#/$defs/circle"
+        },
+        {
+          "$ref": "#/$defs/ellipse"
+        },
+        {
+          "$ref": "#/$defs/line"
+        },
+        {
+          "$ref": "#/$defs/polyline"
+        },
+        {
+          "$ref": "#/$defs/polygon"
+        },
+        {
+          "$ref": "#/$defs/g"
+        }
+      ]
+    },
+    "path": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "path"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "d": {
+              "$ref": "#/$defs/trace"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "rect": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "rect"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/nombre"
+            },
+            "y": {
+              "$ref": "#/$defs/nombre"
+            },
+            "width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "height": {
+              "$ref": "#/$defs/nombre"
+            },
+            "rx": {
+              "$ref": "#/$defs/nombre"
+            },
+            "ry": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "circle": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "circle"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cx": {
+              "$ref": "#/$defs/nombre"
+            },
+            "cy": {
+              "$ref": "#/$defs/nombre"
+            },
+            "r": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "ellipse": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "ellipse"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cx": {
+              "$ref": "#/$defs/nombre"
+            },
+            "cy": {
+              "$ref": "#/$defs/nombre"
+            },
+            "rx": {
+              "$ref": "#/$defs/nombre"
+            },
+            "ry": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "line": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "line"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "x1": {
+              "$ref": "#/$defs/nombre"
+            },
+            "y1": {
+              "$ref": "#/$defs/nombre"
+            },
+            "x2": {
+              "$ref": "#/$defs/nombre"
+            },
+            "y2": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "polyline": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "polyline"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "points": {
+              "$ref": "#/$defs/points"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "polygon": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "polygon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "points": {
+              "$ref": "#/$defs/points"
+            },
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "g": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "g"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke": {
+              "$ref": "#/$defs/couleur"
+            },
+            "stroke-width": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-linecap": {
+              "$ref": "#/$defs/bout"
+            },
+            "stroke-linejoin": {
+              "$ref": "#/$defs/jointure"
+            },
+            "stroke-miterlimit": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "clip-rule": {
+              "$ref": "#/$defs/remplissage"
+            },
+            "opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "fill-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "stroke-opacity": {
+              "$ref": "#/$defs/nombre"
+            },
+            "transform": {
+              "$ref": "#/$defs/transformation"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": {
+            "$ref": "#/$defs/forme"
+          }
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3,
+      "items": false
+    },
+    "trace": {
+      "type": "string",
+      "pattern": "^[MmLlHhVvCcSsQqTtAaZzeE\\d\\s.,+-]+$"
+    },
+    "points": {
+      "type": "string",
+      "pattern": "^[eE\\d\\s.,+-]+$"
+    },
+    "couleur": {
+      "type": "string",
+      "pattern": "^(none|currentColor|#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[a-zA-Z]{3,20}|rgba?\\([\\d\\s.,%/]{1,40}\\))$"
+    },
+    "nombre": {
+      "type": "string",
+      "pattern": "^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d{1,3})?(px|%)?$"
+    },
+    "bout": {
+      "type": "string",
+      "pattern": "^(butt|round|square)$"
+    },
+    "jointure": {
+      "type": "string",
+      "pattern": "^(miter|round|bevel)$"
+    },
+    "remplissage": {
+      "type": "string",
+      "pattern": "^(nonzero|evenodd)$"
+    },
+    "transformation": {
+      "type": "string",
+      "pattern": "^((matrix|translate|scale|rotate|skewX|skewY)\\([eE\\d\\s.,+-]*\\)[\\s,]*)+$"
+    }
+  }
+}

@@ -20,6 +20,7 @@ import { libelleParDefaut } from '../resolution.js';
 import { cellule, echapper, elementDeListe, etiqueter, serialiser } from '../maquettes/html.js';
 import { AJOUTS_PLATEFORME, decomposer } from '../maquettes/ecran.js';
 import { avecReperes, reperer } from '../maquettes/reperes.js';
+import { dessinsDuProjet } from '../icones/index.js';
 import { rendreAvecReperes } from './wf-statique.js';
 import { ajouterConditions, lecteurEtiquettes } from './etiquettes.js';
 
@@ -264,7 +265,7 @@ function rendreEcran(espace, fichier, doc, marques, reperes = false) {
   const problemes = [];
   // Écrit une fois en balises wf pour relever ce que le registre ne connaît pas ; seul le HTML simple est rendu.
   serialiser(contenu, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
-  return { html: rendreAvecReperes(contenu), problemes, conditions };
+  return { html: rendreAvecReperes(contenu, { icones: dessinsDuProjet(espace) }), problemes, conditions };
 }
 
 /** Résumés des changements portant sur l'écran lui-même (titre, entité, rôles…). */

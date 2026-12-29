@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { lireThemes } from '../themes.js';
 import { extraireRessource } from '../ressources.js';
 import { join } from 'node:path';
+import { iconeConnue, iconesDuProjet, usagesDesIcones } from '../icones/index.js';
 import { libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
 import { resoudre } from '../references.js';
@@ -19,15 +20,18 @@ const catalogueDe = (espace) => (objet(espace.fichiers.get('app.json')).modules?
 /** Contrainte proposée pour la version disponible d'un module du catalogue (« 1.6.0 » → « ^1.6 »). */
 const contrainteDe = (version) => { const m = /^(\d+)\.(\d+)/.exec(version ?? ''); return m ? `^${m[1]}.${m[2]}` : null; };
 
-/** Entrées de menu proposées par les modules du projet, catalogue compris : [{ cle, label, module, moduleLabel, groupes }]. */
+/** Entrées de menu proposées par les modules du projet, catalogue compris : [{ cle, label, module, moduleLabel, groupes, icone, id, fonctionnalite, reglable }]. */
 export function entreesDeMenu(espace) {
   const lire = lecteurAvecCatalogue(espace);
   const L = libelles(lire);
   const menu = objet(espace.fichiers.get('app.json')).menu ?? [];
-  return [...locauxDe(espace), ...catalogueDe(espace).map((c) => c.name)].flatMap((module) => (lire(`modules/${module}/module.json`)?.features ?? [])
+  const locaux = locauxDe(espace);
+  return [...locaux, ...catalogueDe(espace).map((c) => c.name)].flatMap((module) => (lire(`modules/${module}/module.json`)?.features ?? [])
     .flatMap((f) => (lire(`modules/${module}/features/${f}/feature.json`)?.menu ?? []).map((e) => ({
       cle: `${module}:${e.id}`, label: e.label ?? e.id, module, moduleLabel: L.module(module),
       groupes: menu.filter((g) => g.from === module || g.items?.includes(`${module}:${e.id}`)).map((g) => g.group),
+      // Une entrée du catalogue se montre avec son icône ; elle ne se règle pas ici.
+      icone: e.icon ?? null, id: e.id, fonctionnalite: f, reglable: locaux.includes(module),
     }))));
 }
 
@@ -80,6 +84,16 @@ export function octetsDeLApparence(espace, quoi) {
   return r?.type ? { octets: r.octets, type: r.type } : null;
 }
 
+/** Icônes du projet avec leurs usages, et celles de la bibliothèque que l'application emploie déjà (docs/icones.md). */
+function iconesDeLaFiche(espace) {
+  const usages = usagesDesIcones(espace);
+  const duProjet = iconesDuProjet(espace);
+  return {
+    projet: Object.entries(duProjet).map(([nom, icone]) => ({ nom, ...icone, usages: usages.get(nom) ?? [] })),
+    utilisees: [...usages.keys()].filter((n) => iconeConnue(n, duProjet)),
+  };
+}
+
 /** Fiche de la page « Application » (app.json). Les capacités, elles, viennent de l'état du projet (GET /api/projet). */
 export function ficheDeLApplication(espace) {
   const app = objet(espace.fichiers.get('app.json'));
@@ -106,6 +120,7 @@ export function ficheDeLApplication(espace) {
     } : null,
     personnes: objetsDePersonnes(espace),
     apparence: { theme: app.designSystem?.theme ?? null, couleur: app.designSystem?.primaryColor ?? null, logo: ressourceCitee(espace, 'logo'), police: ressourceCitee(espace, 'font'), themes: themesDeLInstallation() },
+    icones: iconesDeLaFiche(espace),
     // Ce que dit un courriel : le texte de la notification (« full », par défaut) ou un simple avis (« notice »).
     courriels: app.email?.content ?? 'full',
   };

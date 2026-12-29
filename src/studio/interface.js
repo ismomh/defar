@@ -24,6 +24,7 @@ const OPERATIONS = {
   ajouterModule: 'Créer un module', ajouterDependance: 'Utiliser un autre module', activerCapacite: 'Activer une capacité', desactiverCapacite: 'Désactiver une capacité',
   ajouterEntreeMenu: 'Ajouter une entrée de menu', modifierEntreeMenu: 'Modifier une entrée de menu', supprimerEntreeMenu: 'Supprimer une entrée de menu',
   ajouterGroupeMenu: 'Ajouter au menu de l\'application', modifierGroupeMenu: 'Modifier un groupe du menu', supprimerGroupeMenu: 'Supprimer un groupe du menu',
+  ajouterIcone: 'Importer une icône', modifierIcone: 'Modifier une icône du projet', supprimerIcone: 'Supprimer une icône du projet',
   definirAuthentification: 'Définir qui se connecte', ajouterPersona: 'Ajouter une personne d\'essai', modifierPersona: 'Modifier une personne d\'essai', supprimerPersona: 'Supprimer une personne d\'essai',
   definirHorloge: 'Fixer la date du jeu d\'essai', ajouterEnregistrement: 'Ajouter un enregistrement d\'essai', modifierEnregistrement: 'Modifier un enregistrement d\'essai', supprimerEnregistrement: 'Supprimer un enregistrement d\'essai',
   'job.planifier': 'Planifier un traitement', 'job.modifierPlanification': 'Modifier un traitement planifié', 'service.modifierService': 'Modifier les réglages d\'un service',

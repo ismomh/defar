@@ -16,6 +16,8 @@ import { lireCatalogueDisponible } from './projet.js';
 import { respecte } from './versions.js';
 import { ErreurDepot, placerDepot } from './depots.js';
 import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
+import { defautDeLIcone, PREFIXE_DU_PROJET } from './icones/dessin.js';
+import { iconesDuProjet, usagesDesIcones } from './icones/index.js';
 import { analyserFormat } from './numerotation.js';
 import { dependanceRompue, nomCree, renommerDansLEtape } from './etapes-scenario.js';
 
@@ -524,7 +526,25 @@ function refuserActivationGenerique(espace, fichier, avant) {
 function refuserFichierReserve(fichier) {
   if (fichier === FICHIER_RENOMMAGES) echec('renames.json (trace des renommages) ne s\'écrit que par l\'opération renommer', 'renommages-reserves');
   if (fichier === FICHIER_SIGNOFFS) echec('signoffs.json (approbations des documents) ne s\'écrit que par approuverDocument, depuis le studio', 'approbation-reservee');
+  if (fichier === FICHIER_ICONES) echec('icons.json (icônes du projet) ne s\'écrit que par ajouterIcone, modifierIcone et supprimerIcone', 'icones-reservees');
 }
+
+/** Icône du projet par son nom, ou un refus. */
+function iconeDuProjet(espace, icone) {
+  const i = iconesDuProjet(espace)[icone];
+  if (!i) echec(`l'icône « ${icone} » n'est pas dans les icônes du projet`, 'icone-inconnue');
+  return i;
+}
+/** Pose une icône du projet, jugée par le schéma : ce qui n'est pas une forme connue n'entre pas (docs/icones.md). */
+function poserIcone(espace, nom, icone) {
+  const { valide, erreurs } = validerSchema(ajvPartage(), 'icons', { icons: { [nom]: icone } });
+  if (!valide) echec(`icône refusée : ${erreurs[0].message}`, 'icone-invalide');
+  const defaut = defautDeLIcone(icone);
+  if (defaut) echec(`cette icône ${defaut}`, 'icone-invalide');
+  if (!espace.fichiers.has(FICHIER_ICONES)) espace.fichiers.set(FICHIER_ICONES, { $schema: SCHEMA_ICONES, icons: {} });
+  espace.fichiers.get(FICHIER_ICONES).icons[nom] = icone;
+}
+const dessinRecu = (dessin) => { verifierObjet(dessin, 'le dessin', 'parametres-invalides'); const { viewBox, attrs, shapes, ...reste } = dessin; if (Object.keys(reste).length) echec(`le dessin porte viewBox, attrs et shapes, pas « ${Object.keys(reste)[0]} »`, 'parametres-invalides'); return structuredClone({ viewBox, ...(attrs ? { attrs } : {}), shapes }); };
 
 function avecGardeDesCapacites(espace, fichier, appliquer) {
   const avant = fichier === 'app.json' ? structuredClone(espace.fichiers.get('app.json')) : undefined;
@@ -872,6 +892,8 @@ const SCHEMA_SIGNOFFS = 'https://fabrique.local/schemas/signoffs/v1.json';
 const FICHIER_SIGNOFFS = 'signoffs.json';
 const SCHEMA_RENOMMAGES = 'https://fabrique.local/schemas/renames/v1.json';
 const FICHIER_RENOMMAGES = 'renames.json';
+const SCHEMA_ICONES = 'https://fabrique.local/schemas/icons/v1.json';
+const FICHIER_ICONES = 'icons.json';
 /** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
 const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', code: 'code', transition: 'transition', circuit: 'circuit', etape: 'step', fonctionnalite: 'feature' };
 /** Mots que `can` et `cannot` d'un scénario, et `closedBy` de l'historique, lisent comme des actions ordinaires. */
@@ -1903,6 +1925,25 @@ const OPERATIONS = {
     const g = groupeDeMenu(app, groupe);
     app.menu = app.menu.filter((x) => x !== g);
     if (!app.menu.length) delete app.menu;
+  },
+  // Icônes du projet (icons.json, docs/icones.md) : le dessin arrive déjà réduit à ses formes, et le schéma le rejuge.
+  ajouterIcone(espace, { icone, label, dessin, couleursPropres }) {
+    if (typeof icone !== 'string' || !icone.startsWith(PREFIXE_DU_PROJET)) echec(`le nom d'une icône du projet commence par « ${PREFIXE_DU_PROJET} »`, 'parametres-invalides');
+    if (Object.hasOwn(iconesDuProjet(espace), icone)) echec(`l'icône « ${icone} » existe déjà`, 'icone-existante');
+    poserIcone(espace, icone, { label, ...(couleursPropres ? { ownColors: true } : {}), ...dessinRecu(dessin) });
+  },
+  modifierIcone(espace, { icone, changements }) {
+    const { label, ownColors, ...dessin } = iconeDuProjet(espace, icone);
+    verifierChangements(changements, ['label', 'couleursPropres', 'dessin'], 'd\'une icône du projet');
+    const propres = changements.couleursPropres === undefined ? ownColors : changements.couleursPropres;
+    poserIcone(espace, icone, { label: changements.label === undefined ? label : changements.label, ...(propres ? { ownColors: true } : {}), ...(changements.dessin === undefined ? dessin : dessinRecu(changements.dessin)) });
+  },
+  supprimerIcone(espace, { icone }) {
+    const { label } = iconeDuProjet(espace, icone);
+    const usages = usagesDesIcones(espace).get(icone) ?? [];
+    if (usages.length) echec(`l'icône « ${label} » sert encore : ${usages.map((u) => `${{ groupe: 'groupe du menu', entree: 'menu', ecran: 'écran' }[u.sorte]} « ${u.label} »`).join(', ')}`, 'icone-utilisee');
+    delete espace.fichiers.get(FICHIER_ICONES).icons[icone];
+    if (!Object.keys(iconesDuProjet(espace)).length) espace.fichiers.delete(FICHIER_ICONES);
   },
   definirAuthentification(espace, { fournisseur, entite: entiteUtilisateurs, login, email, parametres }) {
     const app = manifeste(espace);

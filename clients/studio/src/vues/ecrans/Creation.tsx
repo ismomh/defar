@@ -12,7 +12,7 @@ import { useLecture } from '../../atelier/saisie';
 import { aller, noterEnCours } from '../../cadre/route';
 import { useLibelleModule } from '../../metier/Liens';
 import { MODELES } from '../../metier/ecrans';
-import { ICONES } from '../../metier/icones';
+import { ChoixIcone } from '../../metier/ChoixIcone';
 import { Rendu } from '../../metier/Rendu';
 import { Conditions } from './Apercu';
 import { adresseCreation } from './commun';
@@ -315,7 +315,7 @@ export default function Creation({ module, fonctionnalite }: { module: string; f
         {autres.length > 0 && <ChampEtiquettes label="Donner l'accès à" lecture={ferme} valeurs={d.roles ?? []} vide="Aucun autre rôle" ajouter="Ajouter un rôle…" options={autres.map((x) => ({ valeur: x.nom, libelle: x.label }))} aide="Toute la fonctionnalité leur est ouverte, pas seulement cet écran." changer={(roles) => p.changer({ roles })} />}
         <Replie titre="Autres réglages" ouvert={Boolean(refusDe('nom') ?? nomInvalide) || undefined}>
           <ChampChoix label="Fonctionnalité" lecture={ferme} valeur={p.cle} options={fonctionnalites} changer={(v: string) => { const [m, f] = v.split('/'); gardees.set(v, { ...d, choix: null, entite: undefined, menu: undefined }); noterEnCours('creation-ecran', null); aller(adresseCreation(m!, f!)); }} />
-          {menu && <><ChampTexte label="Libellé au menu" lecture={ferme} valeur={menu.libelle ?? ''} aide="Vide : le titre de l'écran." changer={(t) => poserMenu({ ...menu, libelle: t.trim() || undefined }, { frappe: true })} />{choix('Icône au menu', menu.icone, ICONES, (v) => poserMenu({ ...menu, icone: v ?? undefined }), 'Sans icône')}</>}
+          {menu && <><ChampTexte label="Libellé au menu" lecture={ferme} valeur={menu.libelle ?? ''} aide="Vide : le titre de l'écran." changer={(t) => poserMenu({ ...menu, libelle: t.trim() || undefined }, { frappe: true })} /><ChoixIcone label="Icône au menu" sujet={menu.libelle || d.titre || r.titre} lecture={ferme} valeur={menu.icone ?? null} changer={(v) => poserMenu({ ...menu, icone: v ?? undefined })} /></>}
           <ChampTexte label="Nom technique" lecture={ferme} valeur={d.nom ?? ''} invite={r.nom} erreur={nomInvalide ?? refusDe('nom')} aide="Vide : tiré du titre. Il ne se change plus ensuite." changer={(t) => p.changer({ nom: t.trim() || null }, { frappe: true })} />
         </Replie>
         <div className="creation-pied">

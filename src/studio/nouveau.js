@@ -12,7 +12,7 @@ const DOSSIER_NOUVEAU = 'nouveau/';
 const CLIENT = fileURLToPath(new URL('../../clients/studio/', import.meta.url));
 const CONSTRUIT = join(CLIENT, 'dist');
 /** Modules du studio que le client emporte : les changer le périme. */
-const PARTAGES = ['adresses.js', 'etape-scenario.js', 'interface.js', 'plan-ecran.js', 'wf-statique-css.js'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
+const PARTAGES = ['adresses.js', 'etape-scenario.js', 'interface.js', 'plan-ecran.js', 'wf-statique-css.js', '../icones/dessin.js', '../icones/lire-svg.js', '../icones/recherche.js', '../icones/tabler.json'].map((f) => fileURLToPath(new URL(f, import.meta.url)));
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 /** Chemin des fichiers, sous l'adresse du studio ou d'un projet. */

@@ -112,10 +112,13 @@ const PARAMETRES = {
   supprimerEntreeMenu: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée, retirée aussi des groupes') },
   modifierGroupeMenu: { groupe: texte('Groupe'), changements: objet('group, icon, items') },
   supprimerGroupeMenu: { groupe: texte('Groupe') },
+  ajouterIcone: { icone: texte('projet-…'), label: texte('Nom montré'), dessin: objet('viewBox, attrs, shapes (icons.schema.json)'), couleursPropres: { type: 'boolean' } },
+  modifierIcone: { icone: texte('projet-…'), changements: objet('label, couleursPropres, dessin') },
+  supprimerIcone: { icone: texte('projet-…, qui ne sert plus') },
   definirHorloge: { horloge: texte('Date et heure du jeu d\'essai (ex. 2027-01-04T08:00)') },
   ajouterNotification: { module: MODULE, notification: texte('Nom du modèle (kebab-case)'), definition: objet('Forme de notifications.json (label, entity, channels, subject, body, screen)') },
   ajouterEntreeMenu: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
-  ajouterGroupeMenu: { groupe: texte('Nom du groupe du menu de l\'application (ajoute des entrées s\'il existe)'), icone: texte('Icône wf'), depuis: texte('Module dont reprendre toutes les entrées'), entrees: { type: 'array', items: { type: 'string' }, description: 'Entrées choisies (module:entrée)' }, position: { type: 'integer', minimum: 0 } },
+  ajouterGroupeMenu: { groupe: texte('Nom du groupe du menu de l\'application (ajoute des entrées s\'il existe)'), icone: texte('Icône Tabler (truck-delivery)'), depuis: texte('Module dont reprendre toutes les entrées'), entrees: { type: 'array', items: { type: 'string' }, description: 'Entrées choisies (module:entrée)' }, position: { type: 'integer', minimum: 0 } },
   definirAuthentification: { fournisseur: { type: 'string', enum: ['keycloak', 'oidc', 'ldap', 'database'] }, entite: texte('Entité des utilisateurs, qualifiée (ex. rh-socle:Agent)'), login: texte('Attribut de connexion'), email: texte('Attribut d\'adresse e-mail'), parametres: objet('Paramètres du fournisseur') },
   ajouterEvenement: { module: MODULE, evenement: texte('Nom de l\'événement, au passé (PascalCase, ex. DemandeValidee)'), label: { type: 'string' }, description: { type: 'string' }, entite: texte('Entité du module concernée ; sans entité pour un événement de minuteur sans pourChaque'), charge: objet('Charge utile : { champ: { type, from?, required?, description? } } ; from = attribut de l\'entité recopié'), version: { type: 'integer', minimum: 1, description: 'Version de la charge utile (défaut 1)' }, externe: { type: 'boolean', description: 'Publié hors de l\'application' }, livraison: objet('Options de livraison (delivery)') },
   ajouterAbonnement: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte l\'abonnement (subscriptions.json)'), abonnement: texte('Identifiant (kebab-case, ex. declarer-absence-sirh)'), label: texte('Ce que fait l\'abonnement, à l\'infinitif (ex. Déclarer l\'absence au SIRH) : il compose la phrase lue par l\'analyste'), evenement: texte('Événement écouté : Nom, ou module:Nom pour celui d\'une dépendance'), quand: objet('Condition sur la charge utile (JSON Logic)'), reaction: objet('Une seule réaction : { notify: { to, template } }, { create: { entity, set } }, { callApi: "<api>" }, { transition: "<transition system>" }, { callService: { service, operation, with, onSuccess: { emit, payload }, onFailure: { emit } } } ou { toImplement: "…" }'), position: { type: 'integer', minimum: 0 } },
@@ -255,6 +258,7 @@ const OBLIGATOIRES = {
   supprimerPersona: ['persona'], modifierEnregistrement: ['position', 'attendu', 'changements'], supprimerEnregistrement: ['position', 'attendu'],
   modifierEntreeMenu: ['module', 'fonctionnalite', 'entree', 'changements'], supprimerEntreeMenu: ['module', 'fonctionnalite', 'entree'],
   modifierGroupeMenu: ['groupe', 'changements'], supprimerGroupeMenu: ['groupe'],
+  ajouterIcone: ['icone', 'label', 'dessin'], modifierIcone: ['icone', 'changements'], supprimerIcone: ['icone'],
   ajouterGroupeMenu: ['groupe'], definirAuthentification: ['fournisseur'],
   ajouterEvenement: ['module', 'evenement', 'label'], ajouterAbonnement: ['module', 'fonctionnalite', 'abonnement', 'evenement', 'reaction'],
   ajouterApi: ['module', 'fonctionnalite', 'api'], definirSimulation: ['module', 'service', 'operation', 'reponse'], migrerElements: ['module', 'type'],
@@ -354,12 +358,13 @@ function alleger(s) {
   return { ...reste, properties: proprietes, required: required.filter((k) => k !== 'pourquoi'), ...(anyOf ? { anyOf: anyOf.map(alleger) } : {}) };
 }
 
-const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json']);
+const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json', 'icons.json']);
 const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese', 'supprimerExigence', 'deplacerExigence', 'modifierEnonce', 'modifierHypothese', 'supprimerHypothese']);
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'supprimerPersona', 'definirHorloge']);
 const OPERATIONS_ENREGISTREMENT = new Set(['ajouterEnregistrement', 'modifierEnregistrement', 'supprimerEnregistrement']);
 const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
+const OPERATIONS_ICONE = new Set(['ajouterIcone', 'modifierIcone', 'supprimerIcone']);
 const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide', 'repeterLignes', 'lierColonneDeLignes', 'retirerLignesRepetees']);
 const OPERATIONS_REPRISE = new Set(['ajouterReprise', 'modifierReprise', 'supprimerReprise', 'lierColonne', 'delierColonne', 'definirCorrespondanceDeValeurs', 'fixerValeur', 'retirerValeurFixe', 'admettreEtat', 'retirerEtat', 'ouvrirCircuitsALaReprise', 'nePasOuvrirCircuitsALaReprise', 'exempterDeControle', 'leverExemption']);
 const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
@@ -418,6 +423,7 @@ export function cibleDe(op, espace = null) {
     const m = /^modules\/([^/]+)\//.exec(op.chemin ?? '');
     return m ? { module: m[1], fichier: 'ressources' } : { module: null, fichier: 'app.json' };
   }
+  if (OPERATIONS_ICONE.has(op.op)) return { module: null, fichier: 'icons.json' };
   // L'approbation d'un document : signoffs.json, hors de tout périmètre (l'analyste seul, depuis le studio).
   if (op.op === 'approuverDocument') return { module: null, fichier: 'signoffs.json' };
   if (['ajouterEvenement', 'modifierEvenement', 'supprimerEvenement'].includes(op.op)) return { module: op.module, fichier: 'events.json' };
@@ -494,7 +500,7 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   // Références séquentielles (étape 8).
   'retirerReferenceSequentielle', 'retirerAttributionDeReference',
   // Menu et jeu d'essai.
-  'supprimerEntreeMenu', 'supprimerGroupeMenu', 'supprimerPersona', 'supprimerEnregistrement',
+  'supprimerEntreeMenu', 'supprimerGroupeMenu', 'supprimerIcone', 'supprimerPersona', 'supprimerEnregistrement',
   // Scénarios (docs/conception-ecrans-scenarios.md, section 3.2).
   'supprimerScenario', 'retirerEtape', 'supprimerEvenement', 'supprimerAbonnement', 'supprimerNotification', 'supprimerAutomatisme']);
 /** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
@@ -956,7 +962,7 @@ export function operationDansElement(op, element, espace = null) {
   // ses seuls enregistrements.
   // Un logo ou une police retirés du thème le sont aussi du projet, dans le même geste.
   if (s === 'application' && op.op === 'retirerRessource') return String(op.chemin).startsWith('assets/');
-  if (s === 'application') return OPERATIONS_DE_L_APPLICATION.has(op.op);
+  if (s === 'application') return OPERATIONS_DE_L_APPLICATION.has(op.op) || OPERATIONS_ICONE.has(op.op);
   if (s === 'jeuEssai') return OPERATIONS_JEU_D_ESSAI.has(op.op);
   if (s === 'donnees') {
     if (!OPERATIONS_ENREGISTREMENT.has(op.op)) return false;

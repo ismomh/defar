@@ -13,13 +13,14 @@ import { lireRessources } from './ressources.js';
  * @param {{ catalogue?: string, fs?: object }} options catalogue : dossier du catalogue, un sous-dossier
  *   par module ; fs : système de fichiers (existsSync, readFileSync, readdirSync, statSync, lstatSync facultatif), par défaut
  *   le disque — l'espace de travail du studio en fournit un en mémoire (voir espace.js).
- * @returns {{ dossier, app, trial, requirements, signoffs, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, catalogueDisponible, anomalies: Anomalie[] }}
+ * @returns {{ dossier, app, trial, requirements, signoffs, icons, modules: Map<string, ModuleCharge>, catalogueFourni: boolean, catalogueDisponible, anomalies: Anomalie[] }}
  *   catalogueDisponible : descripteurs des modules présents dans le dossier du catalogue, déclarés ou non
  *   ({ nom → { version, label, activation (bloc activation ou null), elementTypes: [types] } }, vide sans
  *   catalogue) : ce qui est disponible pour le projet (capacités activables, docs/conception-capacites.md) ;
  *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent ;
  *   requirements : de même pour requirements.json (besoin et traçabilité) ;
  *   signoffs : de même pour signoffs.json (approbations des documents) ;
+ *   icons : de même pour icons.json (icônes propres au projet) ;
  *   ressources : Map chemin relatif → { octets, empreinte, type, format, taille } des fichiers non JSON du projet
  *   (src/ressources.js), contrôlés par le validateur (codes ressource-*).
  *
@@ -45,7 +46,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const ajv = ajvPartage();
   const anomalies = [];
   // lus : chaque fichier JSON lu, par son chemin affiché (index « où est utilisé » du validateur : spécimens lus hors du rendu).
-  const projet = { dossier, app: null, trial: null, requirements: null, signoffs: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies, ressources: new Map(), lus: new Map(), catalogue };
+  const projet = { dossier, app: null, trial: null, requirements: null, signoffs: null, icons: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies, ressources: new Map(), lus: new Map(), catalogue };
 
   const lire = (chemin, schema, affiche) => {
     let document;
@@ -93,6 +94,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   if (existsSync(cheminApprobations)) {
     const approbations = lire(cheminApprobations, 'signoffs', 'signoffs.json');
     projet.signoffs = { document: approbations.valide ? approbations.document : null, fichier: 'signoffs.json' };
+  }
+
+  // Icônes propres au projet (docs/icones.md) : facultatif.
+  const cheminIcones = join(dossier, 'icons.json');
+  if (existsSync(cheminIcones)) {
+    const icones = lire(cheminIcones, 'icons', 'icons.json');
+    projet.icons = { document: icones.valide ? icones.document : null, fichier: 'icons.json' };
   }
 
   // Renommages (docs/conception-mise-a-jour.md, M2) : lus par les cibles (src/fabrication/renommages.js) ; ici, leur seul format.

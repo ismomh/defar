@@ -777,6 +777,23 @@ const COMPARATEURS = {
       modification: (ref, a, b) => emettre({ nature: 'modification', chemin: pointeur('documents', ref), resume: `Nouvelle approbation du rendu du document ${D(ref)} par ${b.by}, ${sur(b)}.` }),
     });
   },
+  // Icônes du projet (icons.json, docs/icones.md).
+  icons(L, module, fichier, avant, apres, sortie) {
+    const emettre = (nature, nom, resume) => sortie({ bloc: 'projet', fichier, nature, chemin: pointeur('icons', nom), resume });
+    parCle(objet(avant.icons), objet(apres.icons), {
+      ajout: (nom, x) => emettre('ajout', nom, `Icône ${guillemets(x.label)} ajoutée au projet.`),
+      suppression: (nom, x) => emettre('suppression', nom, `Icône ${guillemets(x.label)} retirée du projet.`),
+      modification: (nom, a, b) => {
+        const dessin = ({ label: _l, ownColors: _c, ...d }) => d;
+        const phrases = [
+          ...(a.label === b.label ? [] : [`s'appelle désormais ${guillemets(b.label)}`]),
+          ...(Boolean(a.ownColors) === Boolean(b.ownColors) ? [] : [b.ownColors ? 'garde ses couleurs' : 'prend la couleur de l\'application']),
+          ...(egal(dessin(a), dessin(b)) ? [] : ['a un nouveau dessin']),
+        ];
+        emettre('modification', nom, `L'icône ${guillemets(a.label)} ${phrases.join(', ')}.`);
+      },
+    });
+  },
   // Trace des renommages (renames.json) : comparer n'appelle ce comparateur que pour une ligne retirée ou réécrite (une
   // ligne ajoutée ne se dit pas, le renommage lui-même est déjà résumé) : à la mise à jour, les données de l'élément ne suivraient plus son nom.
   renames(L, module, fichier, avant, apres, sortie) {
@@ -1401,7 +1418,8 @@ function phrasesManifeste(avant, apres) {
       const ajoutees = (g.items ?? []).filter((x) => !(a.items ?? []).includes(x));
       const retirees = (a.items ?? []).filter((x) => !(g.items ?? []).includes(x));
       const detail = [...(ajoutees.length ? [`${ajoutees.length > 1 ? 'entrées ajoutées' : 'entrée ajoutée'} ${liste(ajoutees)}`] : []),
-        ...(retirees.length ? [`${retirees.length > 1 ? 'entrées retirées' : 'entrée retirée'} ${liste(retirees)}`] : [])];
+        ...(retirees.length ? [`${retirees.length > 1 ? 'entrées retirées' : 'entrée retirée'} ${liste(retirees)}`] : []),
+        ...(a.icon === g.icon ? [] : [g.icon ? `icône ${guillemets(g.icon)}` : 'sans icône'])];
       phrases.push(`groupe du menu ${guillemets(nom)} modifié${detail.length ? ` (${detail.join(', ')})` : ''}`);
     }
   }

@@ -1,15 +1,19 @@
 // Onglet « Apparence » : logo, couleur, police et thème de l'organisation, avec ce que l'application montrera
 // (maquette UX-AP). Les couleurs de l'aperçu suivent le calcul des applications (src/studio/apercu-apparence.js).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { FileTrigger } from 'react-aria-components';
+import { Dialog, FileTrigger, Modal, ModalOverlay } from 'react-aria-components';
 import { COULEUR_PAR_DEFAUT, couleursDeLApercu, lisibleTelleQuelle } from '../../../../../src/studio/apercu-apparence.js';
 import { adresseApi, demander } from '../../api/client';
 import { useProjet } from '../../api/requetes';
 import type { Fiche as TypeFiche } from '../../api/types';
-import { Alerte, Bouton, Segmente } from '../../atelier/base';
+import { saisir } from '../../api/saisies';
+import { Alerte, Bouton, MenuActions, Segmente } from '../../atelier/base';
 import { Icone } from '../../atelier/Icone';
-import { Propriete, useLecture, useSaisie } from '../../atelier/saisie';
+import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
+import { themeApplique } from '../../metier/apparence';
 import { controler } from '../../metier/Depot';
+import { DessinDIcone, useIcones, type IconeDuProjet } from '../../metier/icones';
+import { ImportIcone } from '../../metier/ImportIcone';
 import { APPLICATION, deposerRessource, fenetre, retirerRessource, tailleLue } from './commun';
 
 const PALETTE = [[COULEUR_PAR_DEFAUT, 'Bleu nuit, par défaut'], ['#1D4ED8', 'Bleu'], ['#0F766E', 'Bleu canard'], ['#14532D', 'Vert'], ['#7A3E12', 'Brun'], ['#9A3412', 'Terre cuite'], ['#9F1239', 'Bordeaux'], ['#6B21A8', 'Violet'], ['#374151', 'Ardoise']] as const;
@@ -139,8 +143,6 @@ function Police({ f }: { f: TypeFiche }) {
   );
 }
 
-/** Thème que l'application aura : celui qu'elle nomme s'il existe, sinon celui par défaut de l'installation. */
-const themeApplique = (f: TypeFiche): any => { const { theme, themes } = f.apparence; return themes.liste.find((t: any) => t.nom === theme) ?? themes.liste.find((t: any) => t.nom === themes.defaut) ?? null; };
 
 function Theme({ f }: { f: TypeFiche }) {
   const { theme, themes } = f.apparence;
@@ -153,6 +155,33 @@ function Theme({ f }: { f: TypeFiche }) {
       <div className="app-theme"><Propriete seul label="Thème de l'organisation" type="choix" valeur={theme ?? null} vide={defaut ? `Celui par défaut : ${defaut}` : 'Aucun'} options={options} op={(v) => ({ op: 'modifierSystemeDeDesign', changements: { theme: v } })} /></div>
       <p className="aide">La liste vient de cette installation du studio. Le serveur de l'application doit porter le même thème.</p>
     </Reglage>
+  );
+}
+
+const USAGES: Record<string, string> = { groupe: 'groupe du menu', entree: 'menu', ecran: 'écran' };
+/** Dessins importés dans le projet : où ils servent, les remplacer, les retirer quand plus rien ne les emploie. */
+function IconesDuProjet() {
+  const icones = useIcones();
+  const fermee = useLecture();
+  const [importe, setImporte] = useState<{ remplace?: IconeDuProjet } | null>(null);
+  const fermer = () => setImporte(null);
+  return (
+    <section className="app-reglage" aria-label="Icônes du projet">
+      <div className="partie-tete"><div><h3>Icônes du projet</h3><p>Vos dessins SVG. Ils se choisissent partout où l'on choisit une icône.</p></div>{!fermee && <div className="gestes"><Bouton petit icone="image" onPress={() => setImporte({})}>Importer un SVG…</Bouton></div>}</div>
+      {icones.projet.length > 0 && <ul className="icones-projet">{icones.projet.map((i) => (
+        <li key={i.nom}>
+          <span className="icones-projet-cadre"><DessinDIcone icones={icones} nom={i.nom} taille={26} /></span>
+          <div><Propriete seul type="titre" label="Nom de l'icône" valeur={i.label} requis op={(label) => ({ op: 'modifierIcone', icone: i.nom, changements: { label } })} />
+            <p className="aide">{i.usages.length ? `Utilisée par ${i.usages.map((u) => `${USAGES[u.sorte]} « ${u.label} »`).join(', ')}` : 'Pas encore utilisée'}. {i.ownColors ? 'Garde ses couleurs.' : 'Prend la couleur de l\'application.'}</p></div>
+          {!fermee && <MenuActions compact sujet={i.label} actions={[
+            { libelle: 'Remplacer le dessin…', icone: 'image', faire: () => setImporte({ remplace: i }) },
+            { libelle: i.ownColors ? 'Prendre la couleur de l\'application' : 'Garder ses couleurs', faire: () => void saisir(APPLICATION, { op: 'modifierIcone', icone: i.nom, changements: { couleursPropres: !i.ownColors } }).catch(() => {}) },
+            { libelle: 'Supprimer…', icone: 'corbeille', danger: true, empeche: i.usages.length ? 'Encore utilisée : changez d\'abord ces icônes' : null, faire: () => void confirmer({ titre: `Supprimer l'icône « ${i.label} » ?`, element: APPLICATION, sansUtilise: true, op: { op: 'supprimerIcone', icone: i.nom } }) },
+          ]} />}
+        </li>
+      ))}</ul>}
+      {importe && <ModalOverlay isOpen onOpenChange={(v) => { if (!v) fermer(); }} className="voile est-icone"><Modal className="fenetre fenetre-icone"><Dialog className="fenetre-icone-contenu"><ImportIcone remplace={importe.remplace} fermer={fermer} fini={fermer} /></Dialog></Modal></ModalOverlay>}
+    </section>
   );
 }
 
@@ -190,7 +219,7 @@ export function Apparence({ f }: { f: TypeFiche }) {
   const couleur = essai ?? f.apparence.couleur;
   return (
     <div className="app-apparence">
-      <div><Logo f={f} adresse={logo} couleurs={couleursDeLApercu('clair', couleur, themeApplique(f))} /><Couleur f={f} essayer={setEssai} /><Police f={f} /><Theme f={f} /></div>
+      <div><Logo f={f} adresse={logo} couleurs={couleursDeLApercu('clair', couleur, themeApplique(f))} /><Couleur f={f} essayer={setEssai} /><Police f={f} /><Theme f={f} /><IconesDuProjet /></div>
       <Apercu f={f} logo={logo} police={police} couleur={couleur} />
     </div>
   );

@@ -6,6 +6,7 @@
 import { REGLES_PLATEFORME } from './regles.js';
 import { traducteurCharge } from './types.js';
 import { extensionDuTransport } from './ressources.js';
+import { dessinsDuModele } from './icones/index.js';
 import { champsDesRangees, cheminDuGabarit, inventaireDe, inventaireResolu } from './documents.js';
 import {
   qualifier, reecritures, contexteDeTraduction, traduireElement, versionDeLElement, empreinte, empreinteDesLectures,
@@ -561,6 +562,10 @@ export function resoudreProjet(projet) {
       : (groupe.items ?? []).map((id) => entrees.get(id)).filter(Boolean);
     if (items.length) modele.menu.push(sansVide({ group: groupe.group, icon: groupe.icon, items }));
   }
+
+  // Dessins des seules icônes que l'application montre (docs/icones.md) : elle n'emporte pas la bibliothèque.
+  const icones = dessinsDuModele(modele, projet.icons?.document?.icons);
+  if (Object.keys(icones).length) modele.icons = icones;
 
   const essai = jeuDEssai(projet, modele, { qualifierRegle, ressources });
   completerLesRemplacements(modele);

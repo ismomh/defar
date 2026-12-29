@@ -14,7 +14,7 @@
 // des vues calculées par la plateforme ou du moteur de référence.
 import { readFileSync } from 'node:fs';
 import { echapper } from '../maquettes/html.js';
-import { CSS_WF_STATIQUE, rendreStatique } from './wf-statique.js';
+import { CSS_WF_STATIQUE, rendreAvecIcones } from './wf-statique.js';
 // Règles d'interface du studio (module ES partagé avec la page du studio).
 import * as S from './interface.js';
 
@@ -102,7 +102,7 @@ function ecranRendu(e, { vuPar, aussi = [], composants = [] }) {
   <p class="r-petit">${echapper(`${e.page} · tel que le voit ${vuPar.label}${libelleRoles(vuPar)}`)}${aussi.length ? `<br>${echapper(`Le voient aussi : ${S.listeBornee(aussi, 8)}.`)}` : ''}</p>
   ${e.causes?.length ? `<p class="r-petit">${echapper(`Touché par : ${e.causes.join(' ; ')}.`)}</p>` : ''}
   ${e.neMontrePas ? `<p class="r-petit">${echapper(`Pour ${vuPar.label}, l'écran ne montre pas l'élément touché : il est dans des composants réservés à d'autres rôles.`)}</p>` : ''}
-  <div class="w-ecran">${rendreStatique(e.noeuds ?? [])}</div>
+  <div class="w-ecran">${rendreAvecIcones(e.noeuds ?? [], e.icones)}</div>
   ${legende(e.conditions)}
   ${masques ? `<p class="r-petit">${echapper(`${masques}.`)}</p>` : ''}
   ${e.sansEnregistrement ? `<p class="r-petit">${echapper(`Pour ${vuPar.label}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici.`)}</p>` : ''}
