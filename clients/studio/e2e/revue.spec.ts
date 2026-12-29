@@ -67,9 +67,9 @@ test('garder une partie : aucun choix d\'avance, l\'effet suit les choix, puis l
   await page.emulateMedia({ colorScheme: 'light' });
 
   await brouillon.click();
-  await expect(page.getByText(/4 lignes écrites dans le brouillon/)).toBeVisible();
+  await expect(page.getByText(/4 lignes ajoutées au brouillon/)).toBeVisible();
   await expect(page.getByText(/^Acceptée le/)).toBeVisible();
-  await expect(page.getByRole('article', { name: /photo/ }).getByText('Non retenue')).toBeVisible();
+  await expect(page.getByRole('article', { name: /photo/ }).getByText('Écartée', { exact: true })).toBeVisible();
   await expect(brouillon).toHaveCount(0);
   expect((await studio.api(`/api/propositions/${id}`)).decision.indices).toEqual([0, 1, 2, 3]);
 });
@@ -92,6 +92,21 @@ test('périmée : on ne peut que la recalculer, et la ligne qui change perd son 
   await expect(page.getByRole('article', { name: /Emplacement/ }).getByRole('radio', { name: 'Garder' })).toBeChecked();
 });
 
+test('la liste vérifie seule ce qu\'un autre changement a touché : seule une proposition qui ne vaut plus reste périmée', async ({ page, studio }) => {
+  const vaut = await proposer(studio, 'Aide de la capacité', [{ op: 'modifierAttribut', ...F, entite: 'Salle', attribut: 'capacite', changements: { help: 'Places assises' }, pourquoi: 'aide' }]);
+  const heurte = await proposer(studio, 'Lieu de la salle', [libelle('localisation', 'Lieu')]);
+  await accepter(studio, await proposer(studio, 'Bâtiment', [libelle('localisation', 'Bâtiment')]));
+  await studio.ouvrir(page, '#/propositions');
+  const ligne = (nom: string) => page.getByRole('row', { name: new RegExp(nom) });
+  await expect(ligne('Aide de la capacité')).toContainText('À décider');
+  await expect(ligne('Lieu de la salle')).toContainText('Périmée');
+  await expect(ligne('Lieu de la salle')).toContainText('Ouvrez-la pour la recalculer');
+  await expect(ligne('Bâtiment').last()).toContainText('Dans le brouillon');
+  await expect(page.getByText('Vérification…')).toHaveCount(0);
+  await verifier(page, 'liste des propositions');
+  for (const id of [vaut, heurte]) await studio.api(`/api/propositions/${id}/refuser`, {});
+});
+
 test('un clic sur une version qui n\'est plus la bonne n\'écrit rien, et le dit', async ({ page, studio }) => {
   const id = await proposer(studio, 'Libellé de la capacité', [libelle('capacite', 'Nombre de places')]);
   await studio.ouvrir(page, `#/propositions/${id}`);
@@ -106,7 +121,7 @@ test('un clic sur une version qui n\'est plus la bonne n\'écrit rien, et le dit
   expect((await studio.api(`/api/propositions/${id}`)).statut).toBe('en attente');
   await expect(page.getByText('1 ligne gardée sur 1')).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter au brouillon' }).click();
-  await expect(page.getByText(/1 ligne écrite dans le brouillon/)).toBeVisible();
+  await expect(page.getByText(/1 ligne ajoutée au brouillon/)).toBeVisible();
 });
 
 test('demander une relecture, noter le retour, écarter', async ({ page, studio }) => {

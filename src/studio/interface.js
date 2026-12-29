@@ -173,7 +173,7 @@ function etatRevue(p, decisions = {}, entrainees = []) {
       ? `Il reste ${pluriel(enAttente.length, 'choix à faire', 'choix à faire')}`
       : raison === 'rien retenu' ? 'Vous écartez tout : écartez plutôt la proposition'
         : raison === 'lignes liées'
-          ? `Retenez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes retenues`
+          ? `Gardez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes gardées`
           : `${pluriel(retenues.length, 'ligne gardée', 'lignes gardées')} sur ${lignes.length}`,
     attente: points.length ? (pointsEnAttente.length ? `${pointsEnAttente.length} à trancher sur ${points.length}` : 'Tout est tranché') : '',
   };

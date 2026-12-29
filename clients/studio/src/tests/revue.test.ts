@@ -1,7 +1,7 @@
 // Calculs de la revue d'un changement : ce que dessinent les schémas, ce que deviennent les choix, ce que dit une demande.
 import { describe, expect, it } from 'vitest';
 import { cibleDuTrait, ciblesDuDessin, poserLesNotes } from '../metier/annotations';
-import { apresRecalcul, choisir, chronologie, demandeDeRefaire, demandePourAgent, dessinDesObjetsChange, dessinDuCycleChange, dollars, enClair, groupesDeLaRelecture, morceauxDeReponse, nomDeLigne, secondes } from '../metier/revue';
+import { apresRecalcul, attendUneDecision, choisir, chronologie, demandeDeRefaire, demandePourAgent, dessinDesObjetsChange, dessinDuCycleChange, dollars, enClair, groupesDeLaRelecture, morceauxDeReponse, nomDeLigne, secondes, statutDe } from '../metier/revue';
 import { sujetsDesSchemas } from '../vues/changements/Effet';
 import { resumeDeLEffet } from '../vues/changements/EffetDonnees';
 import { exempleDe } from '../vues/changements/Nouvelle';
@@ -87,4 +87,16 @@ describe('notes sur un schéma', () => {
     expect(d.liens.map((l) => l.repere)).toEqual(['2', '2']);
     expect(cibleDuTrait(liens, 't|B')).toBe('transition:t');
   });
+});
+
+it('où en est une proposition : le mot dit si le projet a changé, ou seulement le brouillon', () => {
+  const dit = (x: object) => statutDe(x).texte;
+  expect(dit({ statut: 'en attente' })).toBe('À décider');
+  expect(dit({ statut: 'périmée' })).toBe('Périmée');
+  expect(dit({ statut: 'refusée' })).toBe('Écartée');
+  expect(dit({ statut: 'acceptée', decision: { cible: 'projet' } })).toBe('Dans le projet');
+  expect(dit({ statut: 'acceptée', decision: { cible: 'brouillon' } })).toBe('Dans le brouillon');
+  expect(dit({ statut: 'acceptée', decision: { cible: 'brouillon', publication: { statut: 'publié' } } })).toBe('Dans le projet');
+  expect(dit({ statut: 'acceptée', decision: { cible: 'brouillon', publication: { statut: 'abandonné' } } })).toBe('Abandonnée avec son brouillon');
+  expect([{ statut: 'en attente' }, { statut: 'périmée', aVerifier: true }, { statut: 'périmée' }].map(attendUneDecision)).toEqual([true, true, false]);
 });

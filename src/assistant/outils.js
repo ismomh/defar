@@ -871,7 +871,8 @@ function abreger(p) {
     ...(p.statut === 'en attente' && p.retenue ? { retenue: p.retenue.raisons } : {}),
     // Péremption calculée (section 12) : la raison courte, et « à revoir » pour une proposition d'avant les empreintes
     // par fichier dont la base diffère de l'état courant ; recalculs faits sous le même identifiant.
-    ...(p.peremption ? { peremption: p.peremption.texte } : {}),
+    // `aVerifier` : seul un fichier a changé, rien ne dit encore que ses lignes ne valent plus ; la lire la rejoue.
+    ...(p.peremption ? { peremption: p.peremption.texte, ...(p.peremption.echec || p.peremption.lignes ? {} : { aVerifier: true }) } : {}),
     ...(p.aRevoir ? { aRevoir: true } : {}),
     ...(p.recalculs?.length ? { recalculs: p.recalculs.length } : {}),
     // Demande de revue (studio, « Demander une revue ») : un attribut, pas un statut ; la proposition reste

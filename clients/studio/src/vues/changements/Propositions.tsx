@@ -1,15 +1,17 @@
 // « Propositions » : ce que l'assistant et les agents ont préparé, au même endroit. Ce qui attend une décision d'abord.
-import { useState } from 'react';
-import { libelleOrigine, majuscule } from '../../../../../src/studio/interface.js';
+import { useEffect, useState } from 'react';
+import { libelleOrigine } from '../../../../../src/studio/interface.js';
 import { message, useWeb } from '../../api/etat';
-import { usePropositions } from '../../api/requetes';
+import { appeler } from '../../api/client';
+import { clientRequetes, CLES, usePropositions } from '../../api/requetes';
 import { Alerte, Bouton, date, LienBouton, Marque, pluriel, Silhouette, Tableau, Vide, type Colonne } from '../../atelier/base';
 import { Page } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
+import { statutDe } from '../../metier/revue';
 import { useFermee } from './commun';
 import { appliquerTout, EtiquetteOffice } from './office';
 
-const Statut = ({ x }: { x: any }) => <Marque ton={x.statut === 'en attente' ? 'accent' : x.statut === 'acceptée' ? 'ajoute' : x.statut === 'périmée' ? 'modifie' : 'neutre'}>{x.statut === 'refusée' ? 'Écartée' : majuscule(x.statut)}</Marque>;
+const Statut = ({ x }: { x: any }) => { const s = statutDe(x); return <Marque ton={s.ton}>{s.texte}</Marque>; };
 const signalements = (x: any) => [
   x.aTrancher && `${x.aTrancher} à regarder de près`, x.horsPerimetre && `${x.horsPerimetre} hors de la demande`, x.hypotheses && pluriel(x.hypotheses, 'hypothèse'), x.suppressions && pluriel(x.suppressions, 'suppression'),
   x.introduites && pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites'), x.revue && x.statut === 'en attente' && 'en relecture', x.aRevoir && 'à revoir',
@@ -18,12 +20,27 @@ const colonnes: Colonne<any>[] = [
   { cle: 'demande', titre: 'Demande', large: true, cellule: (x) => <a href={`#/propositions/${x.id}`}>{x.demande ?? `Proposition ${x.id}`}</a> },
   { cle: 'origine', titre: 'Origine', cellule: (x) => <>{libelleOrigine(x.source, x.acteur)}<small className="sous-ligne">{x.id}, {date(x.date)}</small></> },
   { cle: 'statut', titre: 'Statut', cellule: (x) => <><Statut x={x} />{x.decision?.office && <small className="sous-ligne"><EtiquetteOffice /></small>}</> },
-  { cle: 'lignes', titre: 'Contenu', cellule: (x) => <>{pluriel(x.lignes, 'ligne')}{signalements(x) && <small className="sous-ligne">{signalements(x)}</small>}{x.retenue && <small className="sous-ligne">À relire : {x.retenue.join(' ; ')}</small>}</> },
+  { cle: 'lignes', titre: 'Contenu', cellule: (x) => <>{pluriel(x.lignes, 'ligne')}{signalements(x) && <small className="sous-ligne">{signalements(x)}</small>}{x.statut === 'périmée' && !x.aVerifier && <small className="sous-ligne">{x.peremption}. Ouvrez-la pour la recalculer.</small>}{x.retenue && <small className="sous-ligne">À relire : {x.retenue.join(' ; ')}</small>}</> },
 ];
+
+/** Un fichier changé ne périme pas toujours une proposition : la lire la rejoue, et elle redevient à décider si ses lignes valent encore. */
+function useVerification(data: any[] | undefined) {
+  const ids = (data ?? []).filter((x) => x.aVerifier).map((x) => x.id).join(',');
+  useEffect(() => {
+    if (!ids) return;
+    let actif = true;
+    void (async () => {
+      for (const id of ids.split(',')) { if (!actif) return; await appeler('GET', `/api/propositions/${id}`).catch(() => null); }
+      if (actif) await clientRequetes.invalidateQueries({ queryKey: CLES.propositions });
+    })();
+    return () => { actif = false; };
+  }, [ids]);
+}
 
 export default function Propositions() {
   const { data, error } = usePropositions();
   const w = useWeb();
+  useVerification(data);
   const fermee = useFermee();
   const [occupe, setOccupe] = useState(false);
   const assistant = !w || w.assistant;

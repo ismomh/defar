@@ -15,7 +15,7 @@ import { essayer } from '../../cadre/Cadre';
 import { aller, useRoute } from '../../cadre/route';
 import { Decision, SelonFiche } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
-import { choisir, demandeDeRefaire, enClair, nomDeLigne, phraseEffet, sansPoint, sorteDe, type Choix } from '../../metier/revue';
+import { choisir, demandeDeRefaire, enClair, nomDeLigne, phraseEffet, sansPoint, sorteDe, statutDe, type Choix } from '../../metier/revue';
 import { Controle, DemanderRelecture, DetailChangements, oublierDecisions, poserDecisions, RelectureDemandee, useDecisions, useFermee, useFraiche, useRetardee } from './commun';
 import { annulerProposition, EtiquetteOffice } from './office';
 import { Effet, useApercuChangement, type Source } from './Effet';
@@ -94,7 +94,7 @@ function LigneFigee({ p, l }: { p: any; l: any }) {
   return (
     <article className="changement est-fige" id={`ligne-${l.indice}`} tabIndex={-1} aria-label={sansPoint(titreLigne(l))}>
       <Etiquettes l={l} />
-      <h3>{sansPoint(titreLigne(l))} {ecrites && <Marque ton={ecrites.has(l.indice) ? 'ajoute' : 'neutre'}>{ecrites.has(l.indice) ? 'Écrite dans le projet' : 'Non retenue'}</Marque>}</h3>
+      <h3>{sansPoint(titreLigne(l))} {ecrites && <Marque ton={ecrites.has(l.indice) ? 'ajoute' : 'neutre'}>{ecrites.has(l.indice) ? 'Gardée' : 'Écartée'}</Marque>}</h3>
       {echec && <p className="depuis"><Marque ton="retire">Ne s'applique plus</Marque> {echec.message}</p>}
       {donne && <p className="depuis"><Marque ton="modifie">Donnerait maintenant</Marque> {donne.effet ? 'le même résumé, mais pas au même endroit ni sur le même contenu' : enClair(donne.apres.join(' ; ')) || 'aucun changement'}</p>}
       <DepuisLaLecture p={p} l={l} />
@@ -114,7 +114,7 @@ function OuEnEst({ p, recalculer, occupe, fermee }: { p: any; recalculer: () => 
       {p.statut === 'acceptée' && (
         <Alerte ton="succes" titre={`Acceptée le ${date(d.date)}${d.cible === 'brouillon' ? ` dans le brouillon ${d.brouillon ?? ''}${d.etape ? ` (étape ${d.etape})` : ''}` : ''}`} actions={<><Bouton icone="jouer" onPress={() => void essayer()}>Essayer l'application</Bouton>{!fermee && d.cible === 'brouillon' && !d.publication && <Bouton icone="annuler" onPress={() => annulerProposition(p)}>Annuler la proposition</Bouton>}</>}>
           {d.office && <p><EtiquetteOffice /> Vous n'avez pas relu ces lignes une à une.</p>}
-          <p>{pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, {pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}.{d.valide === false ? ' Le projet a des erreurs après acceptation.' : ''}</p>
+          <p>{pluriel(d.acceptees ?? 0, 'ligne gardée', 'lignes gardées')}, {pluriel(d.rejetees ?? 0, 'écartée')}.{d.cible === 'brouillon' && !d.publication ? ' Le projet ne change qu\'à la publication du brouillon.' : ''}{d.valide === false ? ' Le projet a des erreurs après acceptation.' : ''}</p>
           {(d.ecrits?.length > 0 || d.supprimes?.length > 0) && <details className="technique"><summary>Fichiers écrits</summary>{d.ecrits?.length > 0 && <p>Écrits : <code>{d.ecrits.join(', ')}</code></p>}{d.supprimes?.length > 0 && <p>Supprimés : <code>{d.supprimes.join(', ')}</code></p>}</details>}
         </Alerte>)}
       {p.statut === 'refusée' && <Alerte titre={`Écartée le ${date(d.date)}`}><p>Rien n'a été écrit dans le projet.</p></Alerte>}
@@ -208,8 +208,8 @@ function UneRevue({ p }: { p: any }) {
       const ou = dans ? 'Le brouillon' : 'Le projet';
       oublierDecisions(p.id);
       message.poser({
-        ton: x.valide ? 'succes' : 'attention', titre: `${pluriel(x.acceptees, 'ligne écrite', 'lignes écrites')} dans ${dans ? `le brouillon ${x.brouillon}` : 'le projet'}`,
-        texte: `${pluriel(x.rejetees, 'ligne rejetée', 'lignes rejetées')}. ${x.valide ? `${ou} est valide.` : `${ou} a ${pluriel(x.erreurs.length, 'erreur')} : voyez les anomalies.`}${dans ? ' Essayez-le, puis publiez-le ou abandonnez-le.' : ''}`,
+        ton: x.valide ? 'succes' : 'attention', titre: `${pluriel(x.acceptees, 'ligne ajoutée', 'lignes ajoutées')} au ${dans ? `brouillon ${x.brouillon}` : 'projet'}`,
+        texte: `${x.rejetees ? `${pluriel(x.rejetees, 'ligne écartée', 'lignes écartées')}. ` : ''}${x.valide ? `${ou} est valide.` : `${ou} a ${pluriel(x.erreurs.length, 'erreur')} : voyez les anomalies.`}${dans ? ' Essayez-le, puis publiez-le ou abandonnez-le.' : ''}`,
         ...(dans ? { liens: [{ libelle: 'Voir le brouillon', href: '#/brouillon' }] } : {}),
       });
     } catch (e) {
@@ -225,12 +225,14 @@ function UneRevue({ p }: { p: any }) {
   });
 
   const points = p.lignes.filter(aTrancher);
+  const ecartees = p.lignes.some((l: any) => decisions[l.indice] === 'ecarter');
   const autres = p.lignes.filter((l: any) => !aTrancher(l));
   const ligne = (l: any): ReactNode => <UneLigne key={l.indice} p={p} l={l} choix={decisions[l.indice]} entraine={entraines.find((x) => x.indice === l.indice)} poser={(c) => poser(l, c)} empeche={Boolean(fermee || occupe)} effet={phraseEffet(effets.data?.effets?.[l.indice], listeBornee)} />;
   const rouges = r.pret ? rejeu.data?.rouges?.length ?? 0 : 0;
   // Une ligne entraînée dépend du dernier passage : tant qu'un nouveau tourne, ce qui serait écrit n'est pas encore sûr.
   const empeche = !r.pret ? `${r.libelle}.` : !aJour && entraines.length ? 'Vos derniers choix se vérifient…' : null;
 
+  const ou = statutDe(p);
   const annotable = { notes: p.annotations ?? [], chemin: ouverte && !fermee ? `/api/propositions/${p.id}/annotations` : null };
   const changements = (
     <>
@@ -239,9 +241,11 @@ function UneRevue({ p }: { p: any }) {
       {!ouverte ? <><h2>Lignes de la proposition</h2>{p.lignes.map((l: any) => <LigneFigee key={l.indice} p={p} l={l} />)}</> : (
         <>
           {points.length > 0 && <section className="changements-groupe"><div className="ligne-regle"><h2>À regarder de près</h2><p className="aide" role="status">{r.attente}</p></div>
-            <p className="aide">Ces changements touchent un droit, une règle, un circuit ou une attente, ou vont au-delà de votre demande. Aucun choix n'est fait d'avance{autres.length ? ', et « Tout garder » ne les concerne pas' : ''}.</p>{points.map(ligne)}</section>}
+            <p className="aide">Ces changements touchent un droit, une règle, un circuit ou une attente, suppriment, supposent, ou vont au-delà de votre demande. Aucun choix n'est fait d'avance{autres.length ? ', et « Tout garder » ne les concerne pas' : ''}.</p>{points.map(ligne)}</section>}
           {autres.length > 0 && <section className="changements-groupe"><div className="ligne-regle"><h2>{points.length ? 'Autres changements' : 'Changements'}</h2>{!fermee && <Bouton petit isDisabled={Boolean(occupe)} onPress={() => poserDecisions(p.id, () => toutGarder(p, decisions))}>Tout garder</Bouton>}</div>{autres.map(ligne)}</section>}
-          <Controle introduites={p.introduites} corrigees={p.corrigees} bon={p.valide ? 'Le modèle reste valide si vous gardez tout.' : 'Aucune anomalie introduite ; le modèle en avait déjà.'} dit={(n) => `Tout garder introduirait ${n}`} />
+          {/* Le contrôle de la proposition entière ne vaut plus dès qu'une ligne est écartée : on dit alors celui des choix faits. */}
+          {!ecartees ? <Controle introduites={p.introduites} corrigees={p.corrigees} bon={p.valide ? 'Le modèle reste valide si vous gardez tout.' : 'Aucune anomalie introduite ; le modèle en avait déjà.'} dit={(n) => `Tout garder introduirait ${n}`} />
+            : aJour && rejeu.data && <p className={rejeu.data.jouables ? undefined : 'est-faute'}>{rejeu.data.jouables ? 'Avec vos choix, le modèle n\'a pas d\'erreur.' : `Avec vos choix, le modèle a ${rejeu.data.deja ? 'encore ' : ''}des erreurs : ${rejeu.data.erreurs.join(' ; ')}`}</p>}
         </>
       )}
       <details className="technique"><summary>Périmètre de la demande</summary><p>{majuscule(perimetreTexte(p.perimetre))}</p></details>
@@ -251,7 +255,7 @@ function UneRevue({ p }: { p: any }) {
   return (
     <>
       <Decision
-        titre={p.demande ?? `Proposition ${p.id}`} etat={<>Proposition {p.id} · {libelleOrigine(p.source, p.acteur)} · {date(p.date)}{!ouverte && <> <Marque ton={p.statut === 'acceptée' ? 'ajoute' : p.statut === 'périmée' ? 'modifie' : 'neutre'}>{p.statut === 'refusée' ? 'Écartée' : majuscule(p.statut)}</Marque></>}{ouverte && p.revue?.demandes?.length > 0 && <> <Marque ton="accent">En relecture</Marque></>}</>}
+        titre={p.demande ?? `Proposition ${p.id}`} etat={<>Proposition {p.id} · {libelleOrigine(p.source, p.acteur)} · {date(p.date)}{!ouverte && <> <Marque ton={ou.ton}>{ou.texte}</Marque></>}{ouverte && p.revue?.demandes?.length > 0 && <> <Marque ton="accent">En relecture</Marque></>}</>}
         actions={[ouverte && !fermee && { libelle: 'Demander une relecture…', icone: 'image', faire: () => setRelecture(true) }, { libelle: 'Toutes les propositions', icone: 'liste', href: '#/propositions' }]}
         changements={changements}
         effet={<Effet annotable={annotable} source={source} cle={`revue:${p.id}`} persona={persona} choisirPersonne={(x) => aller(`${adresse.split('?')[0]}?persona=${encodeURIComponent(x)}`, { remplacer: true })} fige={!ouverte} sur={ouverte ? 'Sans ce que vous écartez.' : 'Tel que figé à la décision.'}

@@ -3,7 +3,7 @@ import { libelleOrigine } from '../../../../src/studio/interface.js';
 import type { NomIcone } from '../atelier/Icone';
 import type { Index, Projet, ProjetWeb } from '../api/types';
 import { pluriel } from '../atelier/base';
-import { enClair } from './revue';
+import { attendUneDecision, enClair, statutDe } from './revue';
 
 export interface EtapeDepart { cle: string; icone: NomIcone; titre: string; /** Ce qui manque, pour qui ne peut que lire. */ manque: string; detail: string; href: string; fait: boolean; compte: string }
 /** Ce qu'il faut pour qu'une application s'ouvre et serve à quelqu'un, dans l'ordre. `projet.manques` vient du serveur. */
@@ -33,7 +33,7 @@ export function aFaire({ projet, index, scenarios, propositions, web, lecture }:
   const manque = etapesDeDepart(projet, index).find((e) => !e.fait);
   const { erreurs } = projet.validation;
   const rouges = scenarios.filter((s) => s.etat === 'rouge');
-  const attente = propositions.filter((p) => p.statut === 'en attente');
+  const attente = propositions.filter(attendUneDecision);
   const { brouillon, bon, besoin } = projet;
   const b = bon?.id && !bon.enCours ? bon : null;
   const publie = !web || Boolean(web.version);
@@ -64,7 +64,7 @@ const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function recents({ propositions, brouillon, versions, bon, web }: Sources, combien = 6): Fait[] {
   // Sans compte, le studio local ne sait pas qui agit : il le tait plutôt que de le deviner.
   const par = (a?: { nom: string } | null, defaut = '') => (a?.nom ? `Par ${a.nom}` : defaut);
-  const faits: Fait[] = propositions.map((p) => ({ cle: `p-${p.id}`, quand: p.date, titre: p.demande ?? `Proposition ${p.id}`, qui: `${libelleOrigine(p.source, p.acteur)}, ${p.statut === 'refusée' ? 'écartée' : p.statut}`, href: `#/propositions/${p.id}` }));
+  const faits: Fait[] = propositions.map((p) => ({ cle: `p-${p.id}`, quand: p.date, titre: p.demande ?? `Proposition ${p.id}`, qui: `${libelleOrigine(p.source, p.acteur)}, ${statutDe(p).texte.toLowerCase()}`, href: `#/propositions/${p.id}` }));
   for (const e of (brouillon?.etapes ?? []).filter((x: any) => x.statut !== 'annulée')) {
     if (e.proposition) continue; // déjà dite par sa proposition
     const n = e.changements?.length ?? 0;

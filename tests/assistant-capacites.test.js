@@ -382,7 +382,7 @@ describe('studio : choix liés faits ensemble', () => {
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'lignes liées');
     assert.deepEqual(json(r.liensRompus), [0]);
-    assert.equal(r.libelle, 'Retenez aussi l\'activation de la capacité « Traitements planifiés », dont se servent des lignes retenues');
+    assert.equal(r.libelle, 'Gardez aussi l\'activation de la capacité « Traitements planifiés », dont se servent des lignes gardées');
     assert.equal(S.etatRevue(P, { 0: 'garder', 1: 'garder', 2: 'garder', 3: 'garder' }).pret, true);
     assert.equal(S.etatRevue(P, { 0: 'ecarter', 1: 'garder', 2: 'ecarter', 3: 'garder' }).pret, true);
     // Sans liens (proposition d'avant l'étape 6) : rien ne change.

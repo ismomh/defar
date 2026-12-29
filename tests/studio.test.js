@@ -117,6 +117,7 @@ describe('API du studio', () => {
       const p3 = (await appeler('POST', '/api/propositions', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) })).corps.id;
       assert.equal((await appeler('POST', `/api/propositions/${p3}/accepter`, {})).status, 200);
       assert.equal((await appeler('GET', '/api/propositions')).corps.find((p) => p.id === p2).statut, 'périmée');
+      assert.equal((await appeler('GET', '/api/propositions')).corps.find((p) => p.id === p2).aVerifier, true, 'seul un fichier a changé : à vérifier');
       // Son acceptation sans corps (version relue : sa base) n'écrit rien : elle est rejouée sur l'état actuel.
       const apresP3 = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
       const rejouee = await appeler('POST', `/api/propositions/${p2}/accepter`, {});
