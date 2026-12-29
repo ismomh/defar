@@ -38,15 +38,22 @@ export const CLES = {
   fiche: (e: Element) => ['fiche', cleFiche(e)] as const,
 };
 
+/** Nombre de fois où le modèle a changé sous la page. */
+let peremptions = 0;
 const etags = new Map<string, string | undefined>();
 /** Lit une fiche ; exportée pour la lire d'avance au survol d'un lien. */
 export const requeteFiche = (e: Element) => ({
   queryKey: CLES.fiche(e),
   queryFn: async ({ signal }: { signal?: AbortSignal }) => {
     const cle = cleFiche(e);
-    const { donnees, etag } = await lireSiChange<Fiche>(`/api/modele/element?${cle}`, clientRequetes.getQueryData<Fiche>(['fiche', cle]), etags.get(cle), signal);
-    etags.set(cle, etag);
-    return donnees;
+    // Une fiche demandée avant une écriture et reçue après dirait l'état d'avant en passant pour à jour : elle est relue.
+    for (;;) {
+      const rang = peremptions;
+      const { donnees, etag } = await lireSiChange<Fiche>(`/api/modele/element?${cle}`, clientRequetes.getQueryData<Fiche>(['fiche', cle]), etags.get(cle), signal);
+      if (rang !== peremptions && !signal?.aborted) continue;
+      etags.set(cle, etag);
+      return donnees;
+    }
   },
   // La fiche garde son identité ou en change entière : la comparer en profondeur ne sert à rien.
   structuralSharing: false,
@@ -78,9 +85,10 @@ export async function relireModules(modules: string[]) {
 }
 
 /** Tout ce qui se tire du modèle est à relire, sauf ce que la page vient de recevoir (`sauf`). */
-export const perimer = (sauf: readonly (readonly unknown[])[] = []) => clientRequetes.invalidateQueries({
-  predicate: (q) => !sauf.some((cle) => cle.every((x, i) => q.queryKey[i] === x)),
-});
+export const perimer = (sauf: readonly (readonly unknown[])[] = []) => {
+  peremptions += 1;
+  return clientRequetes.invalidateQueries({ predicate: (q) => !sauf.some((cle) => cle.every((x, i) => q.queryKey[i] === x)) });
+};
 
 /** Range la réponse d'une action. Une lecture partie avant elle dirait l'état d'avant : elle est abandonnée. */
 export async function rangerReponse<T>(cle: readonly unknown[], reponse: T): Promise<T> {

@@ -18,7 +18,11 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
     compte.clics += 1;
   };
   const fenetre = (name: string | RegExp) => page.getByRole('dialog', { name });
-  const enregistrer = async (d: any, verbe: string | RegExp) => { await bouton(d, verbe); await expect(d).toBeHidden(); };
+  const enregistrer = async (d: any, verbe: string | RegExp) => {
+    await bouton(d, verbe);
+    // Restée ouverte, une fenêtre dit pourquoi : son texte entre dans l'échec.
+    await expect(d).toBeHidden().catch(async (e: Error) => { throw new Error(`${e.message}\nLa fenêtre dit : ${await d.innerText().catch(() => '(fermée depuis)')}`); });
+  };
   const menu = async (libelle: string) => {
     const lien = page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: libelle, exact: true });
     if (!(await lien.isVisible())) await bouton(page, 'Plus');
