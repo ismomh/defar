@@ -93,6 +93,19 @@ export const phraseEffet = (objets: any[] | undefined, borner: (x: string[], n: 
   : !objets.length ? 'Aucun enregistrement du jeu d\'essai ne devient visible ni invisible.'
     : objets.map((o) => `${o.objet} visibles : ${borner(o.personnes.map((x: any) => `${x.nom} de ${x.avant} à ${x.apres}`), 4)}.`).join(' '));
 
+/** Une proposition attend quelqu'un : à décider, ou à vérifier parce qu'un fichier qu'elle écrit a changé depuis. */
+export const attendUneDecision = (x: any): boolean => x.statut === 'en attente' || Boolean(x.aVerifier);
+/** Où en est une proposition, en un mot : acceptée ne dit pas si c'est dans le brouillon ou déjà dans le projet. */
+export function statutDe(x: any): { ton: 'accent' | 'ajoute' | 'modifie' | 'neutre'; texte: string } {
+  if (x.aVerifier) return { ton: 'neutre', texte: 'Vérification…' };
+  if (x.statut === 'en attente') return { ton: 'accent', texte: 'À décider' };
+  if (x.statut === 'périmée') return { ton: 'modifie', texte: 'Périmée' };
+  if (x.statut === 'refusée') return { ton: 'neutre', texte: 'Écartée' };
+  const { cible, publication } = x.decision ?? {};
+  if (publication?.statut === 'abandonné') return { ton: 'neutre', texte: 'Abandonnée avec son brouillon' };
+  return cible === 'brouillon' && !publication ? { ton: 'ajoute', texte: 'Dans le brouillon' } : { ton: 'ajoute', texte: 'Dans le projet' };
+}
+
 // ---- Relecture d'un brouillon ------------------------------------------------------------------------------------
 
 /** Au plus autant de changements : la différence se montre dépliée ; au-delà, chaque élément se déplie à la demande. */

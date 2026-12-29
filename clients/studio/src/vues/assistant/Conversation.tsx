@@ -10,7 +10,7 @@ import { Case, ChampTexte } from '../../atelier/champs';
 import { Icone } from '../../atelier/Icone';
 import { useMagasin } from '../../magasin';
 import { AUTREMENT, autoriserDOffice, compositeur, messageDesReponses, type Mode } from '../../metier/assistant';
-import { chronologie, dollars, morceauxDeReponse, secondes } from '../../metier/revue';
+import { attendUneDecision, chronologie, dollars, morceauxDeReponse, secondes, statutDe } from '../../metier/revue';
 import { useFermee } from '../changements/commun';
 import { Questions } from './Questions';
 
@@ -21,11 +21,11 @@ const cibleEnvoyee = (e: Element) => Object.fromEntries((['sorte', 'module', 'fo
 function CarteProposition({ id }: { id: string }) {
   const { data } = usePropositions();
   const x = data?.find((p) => p.id === id);
-  const attente = !x || x.statut === 'en attente';
+  const attente = !x || attendUneDecision(x);
   return (
     <a className="carte-proposition" href={`#/propositions/${id}`}>
       <span><strong>{x?.demande ?? `Proposition ${id}`}</strong><small>{x ? [pluriel(x.lignes, 'ligne'), x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : x.valide ? 'le modèle reste valide' : 'aucune anomalie introduite', x.retenue ? `à relire : ${x.retenue.join(' ; ')}` : x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à regarder de près` : 'aucun point signalé'].join(', ') : 'Prête à relire'}</small></span>
-      {attente ? <span className="carte-geste">Relire <Icone nom="droite" taille={14} /></span> : <Marque>{x.statut === 'refusée' ? 'écartée' : x.decision?.office ? 'appliquée au brouillon' : x.statut}</Marque>}
+      {attente ? <span className="carte-geste">Relire <Icone nom="droite" taille={14} /></span> : <Marque>{x.decision?.office && x.statut === 'acceptée' ? 'appliquée au brouillon' : statutDe(x).texte.toLowerCase()}</Marque>}
     </a>
   );
 }

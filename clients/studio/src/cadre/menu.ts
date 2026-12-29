@@ -2,6 +2,7 @@
 // s'affiche que s'il appelle une action. Calcul pur, testé sans page.
 import type { NomIcone } from '../atelier/Icone';
 import type { Index, Projet } from '../api/types';
+import { attendUneDecision } from '../metier/revue';
 
 export interface Entree { cle: string; libelle: string; href: string; icone: NomIcone; compteur?: number; quoi?: string; alerte?: boolean }
 export interface Groupe { titre: string | null; entrees: Entree[]; plus?: Entree[] }
@@ -27,7 +28,7 @@ const RARES: { cle: string; libelle: string; icone: NomIcone; compte: (i: Index)
 export const utilisees = (projet: Projet | undefined, index: Index | undefined): string[] => RARES.filter((r) => (index ? r.compte(index) > 0 : false) || (r.cle === 'structures' && projet?.vues?.structures)).map((r) => r.cle);
 
 export function menu({ projet, index, propositions = [], conversation, assistant = true, remontees = [] }: { projet?: Projet; index?: Index; propositions?: any[]; conversation?: any; assistant?: boolean; remontees?: string[] }): Groupe[] {
-  const attente = propositions.filter((p) => p.statut === 'en attente').length;
+  const attente = propositions.filter(attendUneDecision).length;
   const erreurs = projet?.validation.erreurs ?? 0;
   const aConfirmer = projet?.besoin?.aConfirmer ?? 0;
   const enHaut = new Set([...remontees, ...utilisees(projet, index)]);
