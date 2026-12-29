@@ -26,6 +26,7 @@ import { brouillonOuvert, dossierBrouillon } from './assistant/brouillon.js';
 import { proposer } from './edition.js';
 import { elementDeListe } from './maquettes/html.js';
 import { libelleDEtape } from './delais.js';
+import { REGISTRE } from './maquettes/index.js';
 import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
 
 /** Vocabulaire d'extension de defar pour wf (copié en defar.extensions.json à côté de chaque app.json). */
@@ -228,6 +229,8 @@ function applicationDuModule(espace, modele, module) {
     });
   }
   const app = modele.app;
+  // Icônes que wf ne dessine pas (docs/icones.md) : déclarées, pour que son contrôle ne les dise pas inconnues.
+  const icones = Object.keys(modele.icons ?? {}).filter((nom) => !REGISTRE.icones.includes(nom));
   return {
     extensions: [FICHIER_VOCABULAIRE],
     app: {
@@ -235,6 +238,7 @@ function applicationDuModule(espace, modele, module) {
       icon: 'home',
       theme: 'sketch',
       lib: 'cdn',
+      ...(icones.length ? { icons: icones } : {}),
     },
     screens,
   };

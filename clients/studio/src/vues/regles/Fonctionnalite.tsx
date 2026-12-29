@@ -9,7 +9,7 @@ import { confirmer, Formulaire, Propriete, useLecture } from '../../atelier/sais
 import { aller, ouvrirPanneau } from '../../cadre/route';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { avecActuel } from '../../metier/cycles';
-import { ICONES } from '../../metier/icones';
+import { ChoixIcone, ProprieteIcone } from '../../metier/ChoixIcone';
 import { creerUneRegle } from '../../metier/LienCreerRegle';
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { nomEnTirets } from '../../metier/noms';
@@ -32,7 +32,7 @@ function Menu({ f }: { f: TypeFiche }) {
       {entrees.length > 0 && <Tableau legende={`Entrées de menu de ${f.label}`} lignes={entrees} cle={(e) => e.id} colonnes={[
         { cle: 'libelle', titre: 'Libellé', cellule: (e) => <Propriete seul label={`Libellé de l'entrée « ${e.label} »`} valeur={e.label} requis op={op(e.id, (label) => ({ label }))} /> },
         { cle: 'ecran', titre: 'Ouvre', cellule: (e) => <Propriete seul type="choix" label={`Écran ouvert par « ${e.label} »`} valeur={e.screen} options={avecActuel(ecrans, e.screen, `${e.screen} (autre fonctionnalité)`)} op={op(e.id, (screen) => ({ screen }))} /> },
-        { cle: 'icone', titre: 'Icône', cellule: (e) => <Propriete seul type="choix" label={`Icône de « ${e.label} »`} valeur={e.icon ?? null} vide="Sans icône" options={avecActuel(ICONES, e.icon, String(e.icon))} op={op(e.id, (icon) => ({ icon }))} /> },
+        { cle: 'icone', titre: 'Icône', cellule: (e) => <ProprieteIcone forme="prise" label={`Icône de « ${e.label} »`} sujet={e.label} valeur={e.icon ?? null} element={elementFonctionnalite(f)} op={op(e.id, (icon) => ({ icon }))} /> },
         { cle: 'groupe', titre: 'Groupe', large: true, cellule: (e) => (e.groupes?.length ? e.groupes.join(', ') : <>Aucun : personne ne la voit. <a href="#/modele/application">Régler le menu</a></>) },
         ...(fermee ? [] : [{ cle: 'gestes', titre: 'Gestes', cachee: true, cellule: (e: any) => <BoutonIcone petit nom={`Retirer « ${e.label} » du menu`} icone="corbeille" onPress={() => void confirmer({ titre: `Retirer « ${e.label} » du menu ?`, verbe: 'Retirer', sansUtilise: true, element: elementFonctionnalite(f), op: { op: 'supprimerEntreeMenu', module: f.module, fonctionnalite: f.nom, entree: e.id } })} /> }]),
       ]} />}
@@ -56,7 +56,7 @@ export function AjouterAuMenu({ f }: { f: TypeFiche }) {
         <ChampTexte label="Libellé" requis valeur={v.label} erreur={erreurs.label} changer={(label) => poser({ label })} />
         <ChampChoix label="Écran ouvert" valeur={v.ecran} options={ecrans} changer={(ecran) => poser({ ecran })} />
         {groupes.length > 0 && <ChampChoix label="Groupe du menu" valeur={v.groupe} vide="Aucun pour l'instant" options={groupes.map((g) => ({ valeur: g, libelle: g }))} aide="Un groupe qui reprend tout le module la montre déjà." changer={(groupe) => poser({ groupe })} />}
-        <ChampChoix label="Icône" valeur={v.icone} vide="Sans icône" options={ICONES} changer={(icone) => poser({ icone })} />
+        <ChoixIcone label="Icône" sujet={v.label.trim() || String(f.label)} valeur={v.icone} changer={(icone) => poser({ icone })} />
       </>}
     </Formulaire>
   );

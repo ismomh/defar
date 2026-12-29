@@ -215,6 +215,11 @@ export interface GroupeDeMenu {
   items: EntreeDeMenu[];
 }
 
+/** Une forme d'une icône : balise SVG, attributs, formes d'un groupe. */
+export type FormeDIcone = [string, Record<string, string>, FormeDIcone[]?];
+/** Dessin d'une icône (docs/icones.md) ; `mask` : ses formes découpent la couleur du texte voisin. */
+export interface DessinDIcone { viewBox: string; attrs: Record<string, string>; shapes: FormeDIcone[]; mask?: boolean }
+
 export interface MetaApplication {
   format: string;
   app: { name: string; label?: string; version?: string; locale?: Locale; designSystem?: SystemeDeDesign };
@@ -225,6 +230,8 @@ export interface MetaApplication {
   entities: Record<Reference, Entite>;
   enums: Record<Reference, Enumeration>;
   workflows: Workflow[];
+  /** Dessins des icônes que l'application emploie, par nom ; absent d'un serveur plus ancien. */
+  icons?: Record<string, DessinDIcone>;
   /**
    * Formats dans lesquels le serveur exporte lui-même un tableau d'écran (docs/contrat-api.md, « Export d'un
    * tableau ») ; absent d'un serveur qui ne sait pas le faire : le client écrit alors son CSV dans le navigateur.

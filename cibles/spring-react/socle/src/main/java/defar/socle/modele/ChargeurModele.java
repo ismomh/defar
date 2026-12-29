@@ -153,7 +153,7 @@ public final class ChargeurModele {
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
                 format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
                 avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"),
-                racine.tableBrute("imports"), racine.objetsBruts("formerCircuits"), empreinte(document));
+                racine.tableBrute("imports"), racine.objetsBruts("formerCircuits"), racine.tableBrute("icons"), empreinte(document));
     }
 
     /** Empreinte SHA-256 du document lu (ordre des clés du fichier), en hexadécimal minuscule. */
@@ -445,7 +445,7 @@ public final class ChargeurModele {
 
     /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
-            "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
+            "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement", "icons");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
     private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports", "formerCircuits");
 

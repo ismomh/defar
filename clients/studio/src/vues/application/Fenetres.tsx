@@ -6,7 +6,7 @@ import { Case, ChampChoix, ChampEtiquettes, ChampTexte } from '../../atelier/cha
 import { Fenetre, Formulaire } from '../../atelier/saisie';
 import { useMagasin } from '../../magasin';
 import { ChampFichier, type Depot } from '../../metier/Depot';
-import { ICONES } from '../../metier/icones';
+import { ChoixIcone } from '../../metier/ChoixIcone';
 import { nomEnTirets } from '../../metier/noms';
 import { APPLICATION, deposerRessource, fenetre, fermerFenetre, modulesSans } from './commun';
 
@@ -60,7 +60,7 @@ function AjouterGroupe({ f }: { f: Fiche }) {
       {({ v, poser, erreurs }) => <>
         <ChampTexte label="Nom" requis valeur={v.groupe} erreur={erreurs.groupe} invite="Mes demandes" changer={(groupe) => poser({ groupe })} />
         <ChampChoix label="Ce qu'il montre" valeur={v.contenu} options={options} changer={(contenu) => poser({ contenu })} aide="Un module entier : ses entrées arrivent au menu dès qu'elles existent." />
-        <ChampChoix label="Icône" valeur={v.icone} vide="Sans icône" options={ICONES} changer={(icone) => poser({ icone })} />
+        <ChoixIcone label="Icône" sujet={v.groupe.trim() || 'Nouveau groupe'} valeur={v.icone} changer={(icone) => poser({ icone })} />
       </>}
     </Formulaire>
   );

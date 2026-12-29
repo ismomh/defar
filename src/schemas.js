@@ -26,6 +26,7 @@ export const SCHEMA_PAR_FICHIER = {
   'trial.json': 'https://fabrique.local/schemas/trial/v1.json',
   'requirements.json': 'https://fabrique.local/schemas/requirements/v1.json',
   'signoffs.json': 'https://fabrique.local/schemas/signoffs/v1.json',
+  'icons.json': 'https://fabrique.local/schemas/icons/v1.json',
   'renames.json': 'https://fabrique.local/schemas/renames/v1.json',
   'lifecycle-templates.json': 'https://fabrique.local/schemas/lifecycle-templates/v1.json',
 };

@@ -329,7 +329,7 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, voulue }) {
     sansEnregistrement: modele.screens[ref].template === 'masterDetail' && !/--/.test(fichier),
     // HTML simple, pour la fenêtre isolée du client (clients/studio, section 6.1 de la refonte) ; la page de revue
     // exportée le tire elle-même de l'arbre des nœuds (option `noeuds`).
-    ...(noeuds ? { noeuds: contenu } : { rendu: rendreAvecReperes(contenu) }),
+    ...(noeuds ? { noeuds: contenu, icones: modele.icons } : { rendu: rendreAvecReperes(contenu, { icones: modele.icons }) }),
     conditions: [...ajouterConditions([], page.legende ?? []), ...masquesParRole],
     masques: { roles: reserves.length, condition: page.masques?.condition ?? 0 },
     // Écran d'un enregistrement d'une entité à cycle de vie : le client web montre le panneau « Historique » sur la

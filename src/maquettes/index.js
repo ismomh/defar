@@ -126,11 +126,12 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
   const lib = wf.mode === 'local' ? 'lib/' : wf.mode === 'url' ? wf.base.replace(/\/?$/, '/') : CDN_WF;
   const libDepuis = (profondeur) => (wf.mode === 'local' ? `${'../'.repeat(profondeur)}lib/` : lib);
   const app = modele.app;
+  const icones = Object.fromEntries(Object.entries(modele.icons ?? {}).filter(([nom]) => !REGISTRE.icones.includes(nom)));
   const fichiers = [];
   const signaler = (chemin) => (m) => avertir(`${chemin} : ${m}`);
   const ecrire = (chemin, titre, noeuds, profondeur) => {
     const corps = serialiser(noeuds, { registre: REGISTRE, signaler: signaler(chemin) });
-    fichiers.push({ chemin, contenu: documentHtml({ titre, app, theme, wfBase: libDepuis(profondeur), corps, integrite: { js: attributsIntegrite(lib, 'wf.js'), css: attributsIntegrite(lib, 'wf.css') } }) });
+    fichiers.push({ chemin, contenu: documentHtml({ titre, app, theme, wfBase: libDepuis(profondeur), corps, integrite: { js: attributsIntegrite(lib, 'wf.js'), css: attributsIntegrite(lib, 'wf.css') }, icones }) });
   };
 
   // Gabarit commun de l'accueil et des processus : menu des personas et des processus.
@@ -172,7 +173,7 @@ export async function genererMaquettes({ dossier, catalogue, personas: voulus = 
       const noeuds = gabarit({ app, user: p.label, items, actif: page.actif, fil: page.fil, contenu: [...page.contenu, ...specs(page.notes)], entete });
       ecrire(`${p.id}/${fichier}`, page.titre, noeuds, 1);
     }
-    const appWf = applicationWf({ app, persona: p, pagesPersona: new Map(ordre.map((f) => [f, p.pages.get(f)])), processus, theme, lib: wf.mode === 'local' ? '../../lib/' : wf.mode === 'url' ? lib : 'cdn' });
+    const appWf = applicationWf({ app, persona: p, pagesPersona: new Map(ordre.map((f) => [f, p.pages.get(f)])), processus, theme, icones, lib: wf.mode === 'local' ? '../../lib/' : wf.mode === 'url' ? lib : 'cdn' });
     fichiers.push({ chemin: `editeur/${p.id}/app.json`, contenu: `${JSON.stringify(appWf, null, 2)}\n` });
   }
 
