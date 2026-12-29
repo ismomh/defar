@@ -1,6 +1,7 @@
 // Panneaux de détail d'un attribut, d'une relation, d'un objet et d'une liste de valeurs : les mêmes depuis une fiche,
 // une autre page ou le schéma.
 import { useState } from 'react';
+import { adresseDe } from '../../../../../src/studio/adresses.js';
 import { useFiche } from '../../api/requetes';
 import type { Element, Fiche } from '../../api/types';
 import { Ligne, LigneAjouter, Replie, type Action } from '../../atelier/base';
@@ -45,6 +46,7 @@ function CorpsAttribut({ f, nom, a, creer, fermer }: { f: Fiche; nom: string; a:
   const connu = types.some((o) => JSON.stringify(o.valeur) === JSON.stringify(actuel));
   const vu = f.attributs.find((x: any) => x.nom === nom);
   const listeLocale = a.type === 'enum' && typeof a.enum === 'string' && !a.enum.includes(':');
+  const calcul = `${adresseDe(elementObjet(f))}?vue=composer&calcul=${encodeURIComponent(nom)}`;
   const texte = ['text', 'email', 'phone', 'url'].includes(a.type);
   const modifies = [a.readOnly && 'lecture seule', a.default !== undefined && 'valeur par défaut', a.maxLength && `${a.maxLength} caractères au plus`, a.multiline && 'plusieurs lignes', a.min !== undefined && 'minimum', a.max !== undefined && 'maximum', a.historyValues === false && 'valeurs tues au journal'].filter(Boolean) as string[];
   return (
@@ -54,7 +56,7 @@ function CorpsAttribut({ f, nom, a, creer, fermer }: { f: Fiche; nom: string; a:
         <Propriete label="Type" type="choix" valeur={actuel} options={connu ? types : [{ valeur: actuel, libelle: typeLisible(vu ?? a) }, ...types]} op={op((t) => t)} />
         {listeLocale && <Ligne label="Valeurs"><p><LienElement element={{ sorte: 'enumeration', module: f.module, nom: a.enum }}>{vu?.liste?.valeurs?.join(', ') || 'Voir la liste'}</LienElement></p></Ligne>}
         <Propriete label="Obligatoire" type="bascule" valeur={a.required === true} op={op((v) => ({ required: v || null }))} />
-        {a.computed && <Ligne label="Calculé"><p>{a.computed.description ?? 'Sa valeur se calcule'}. Le calcul se modifie par l'assistant.</p></Ligne>}
+        {a.computed && <Ligne label="Calculé"><p>{(a.computed.description ?? 'Sa valeur se calcule').replace(/\.$/, '')}.{a.computed.toImplement && ' Un développeur doit l\'écrire.'} <a href={calcul}>{a.computed.toImplement ? 'Composer sans code' : 'Composer'}</a></p></Ligne>}
         {a.sequence && <Ligne label="Numéroté"><p>Son numéro s'attribue de lui-même. Il se règle dans les <a href="#/modele/automatismes">automatismes</a>.</p></Ligne>}
       </div>
       {creer && <><h3>Une liste pour cet attribut</h3><CreerListe element={elementObjet(f)} module={f.module!} pris={(f.listes ?? []).map((l: any) => l.nom)} libelle={a.label ?? vu?.label} attribut={{ entite: f.nom!, nom }} fermer={fermer} /></>}
@@ -66,6 +68,7 @@ function CorpsAttribut({ f, nom, a, creer, fermer }: { f: Fiche; nom: string; a:
           {texte && !a.sequence && <Propriete label="Longueur maximale" type="nombre" valeur={a.maxLength} invite="Sans limite" op={op((v) => ({ maxLength: v }))} />}
           {NOMBRES.includes(a.type) && <><Propriete label="Minimum" type="nombre" valeur={a.min} invite="Aucun" op={op((v) => ({ min: v }))} /><Propriete label="Maximum" type="nombre" valeur={a.max} invite="Aucun" op={op((v) => ({ max: v }))} /></>}
           <AuJournal f={f} d={a} op={op} />
+          {!a.computed && !a.sequence && nom !== f.definition?.key && !['file', 'image'].includes(a.type) && <Ligne label="Calculer sa valeur" aide="Personne ne la saisit plus."><p><a href={calcul}>Composer le calcul</a></p></Ligne>}
           <Ligne label="Nom technique"><p><code>{nom}</code></p></Ligne>
         </div>
       </Replie>

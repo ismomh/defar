@@ -1,0 +1,86 @@
+/* Composeur de règles : des phrases faites d'étiquettes, l'essai à côté (docs/conception-regles-avancees.md). */
+.page-composeur { display: flex; flex-direction: column; min-height: 100%; }
+.composeur { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); flex: 1; align-items: stretch; }
+.composeur-blocs { padding: var(--space-5) var(--space-4) var(--space-7); display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.composeur-essai { padding: var(--space-5) var(--space-4); border-left: 1px solid var(--hairline); background: var(--surface-detail); display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.composeur-essai > div { display: grid; gap: var(--space-3); }
+.composeur-essai h2 { font: var(--type-heading); }
+.composeur-essai h3, .composeur-essai h4 { font: var(--type-body-strong); }
+.phrase-dite { font: var(--type-body); }
+
+.phrase-de-regle, .mots { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.mots { display: inline-flex; }
+.mots.est-calcul { padding: 2px var(--space-2); border-radius: var(--radius-md); background: var(--surface-muted); }
+.mots.est-calcul .mots.est-calcul { background: var(--bg); box-shadow: inset 0 0 0 1px var(--hairline); }
+.resultat { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.mot { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; min-height: 28px; padding: 2px var(--space-2); border: 1px solid var(--field-border); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); font: var(--type-body); text-align: left; }
+button.mot:hover:not(:disabled), select.mot:hover:not(:disabled) { background: var(--surface-control); }
+.mot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mot:disabled { opacity: 1; border-color: transparent; background: var(--surface-muted); appearance: none; }
+.mot small { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.mot.est-champ, .mot.est-reglage, .mot.est-resume, .mot.est-ecart { border-color: var(--accent); }
+.mot.est-trou { border-style: dashed; color: var(--ink-secondary); }
+.mot.est-brut { background: var(--surface-muted); }
+.mot[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.mot-saisi { display: inline-flex; }
+.mot-saisi .mot { border-radius: var(--radius-sm) 0 0 var(--radius-sm); max-width: 60vw; }
+.mot-autre { display: grid; place-items: center; width: 26px; border: 1px solid var(--field-border); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--bg); color: var(--ink-secondary); }
+.mot-autre:hover { background: var(--surface-control); }
+.plusieurs { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+
+.groupe-de-regle { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
+.groupe-de-regle > ol { width: 100%; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hairline-soft); }
+.groupe-de-regle .groupe-de-regle, .dedans > .phrase-de-regle, .quand > .groupe-de-regle { padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-muted); }
+.groupe-de-regle .groupe-de-regle .groupe-de-regle { background: var(--bg); }
+.ligne-de-regle { display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px auto; align-items: start; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline-soft); }
+.ligne-de-regle > .et, .ligne-de-regle > .vu { line-height: 28px; }
+.et { color: var(--ink-secondary); font: var(--type-caption); }
+.vu { text-align: center; font-weight: 600; }
+.vu.est-vrai { color: var(--added); } .vu.est-faux { color: var(--removed); } .vu.est-attente { color: var(--ink-secondary); }
+.quand, .selon, .selon > section { display: grid; gap: var(--space-2); min-width: 0; }
+.dedans { display: inline-block; max-width: 100%; }
+.ajouts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.mot.est-ajout { width: 116px; border-color: transparent; background: none; color: var(--link); font: var(--type-caption); }
+.au-clavier { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); width: min(560px, 100%); }
+.au-clavier > p { grid-column: 1 / -1; }
+.valeur-calculee { display: grid; gap: var(--space-3); justify-items: start; min-width: 0; }
+
+.tableau-decision { display: grid; gap: var(--space-2); justify-items: start; width: 100%; min-width: 0; }
+.tableau-defile { max-width: 100%; overflow-x: auto; }
+.tableau-decision table { border-collapse: collapse; }
+.tableau-decision th, .tableau-decision td { padding: var(--space-2); border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; font: var(--type-body); }
+.tableau-decision thead th { font: var(--type-body-strong); white-space: nowrap; }
+.tableau-decision tr.est-gagnante > * { background: var(--accent-soft); }
+.tableau-decision tr.est-gagnante > :first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.tableau-decision tr.est-inutile .mot { text-decoration: line-through; }
+.gestes-de-cas { white-space: nowrap; }
+.cellule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.cellule input.mot { width: 9ch; } .cellule input.mot[type="date"] { width: auto; } .cellule input.mot[type="text"] { width: 16ch; }
+
+.signaux { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font: var(--type-caption); }
+.signaux .est-attention { color: var(--changed); } .signaux .est-faute { color: var(--removed); } .signaux .est-bon { color: var(--added); }
+
+.verdicts, .bascules { display: grid; margin: 0; padding: 0; list-style: none; }
+.verdicts { max-height: 40vh; overflow-y: auto; }
+.verdicts button, .bascules button { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); width: 100%; min-height: 32px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); text-align: left; font: var(--type-body); }
+.verdicts button:hover, .bascules button:hover { background: var(--surface-control); }
+.verdicts button[aria-pressed="true"] { background: var(--accent-soft); }
+.verdicts button[aria-pressed="true"] small { color: var(--ink-tertiary); }
+.verdicts span { min-width: 0; overflow-wrap: anywhere; } .verdicts small { display: block; color: var(--ink-secondary); }
+.verdicts b, .bascules small { flex: none; max-width: 50%; font: var(--type-body-strong); }
+.verdicts .est-vrai { color: var(--added); } .verdicts .est-faux { color: var(--removed); }
+.et-si { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--hairline); justify-items: start; }
+.et-si .bascules { width: 100%; }
+.et-si-champs { display: grid; gap: var(--space-2); width: 100%; }
+.et-si-champs label { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--space-2); }
+.et-si-champs .mot { width: 100%; } .et-si-champs .est-change .mot { border-color: var(--changed); }
+
+.choisir { display: grid; gap: var(--space-3); }
+.choisir h3 { font: var(--type-caption); color: var(--ink-secondary); }
+.choisir ul { margin: 0; padding: 0; list-style: none; }
+.choisir li button { display: flex; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 32px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); text-align: left; font: var(--type-body); }
+.choisir li button:hover, .choisir li button:focus-visible { background: var(--surface-control); }
+.choisir small { color: var(--ink-secondary); text-align: right; }
+
+@media (max-width: 960px) { .composeur { grid-template-columns: minmax(0, 1fr); } .composeur-essai { border-left: 0; border-top: 1px solid var(--hairline); } }
+@media (max-width: 720px) { .mot, .mot-autre, .verdicts button, .bascules button, .choisir li button { min-height: 40px; } .mot-autre { width: 40px; } .ligne-de-regle { grid-template-columns: minmax(0, 1fr) 20px auto; } .ligne-de-regle > .et { grid-column: 1 / -1; line-height: 1; } .ligne-de-regle > .et:empty { display: none; } }

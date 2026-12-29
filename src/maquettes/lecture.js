@@ -119,6 +119,8 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     const [op] = cles;
     const a = Array.isArray(x[op]) ? x[op] : [x[op]];
     const l = (v) => lire(v, ent);
+    // Une règle créée pour être composée reste neutre tant qu'elle n'a aucune ligne (src/studio/composeur-regle.js).
+    if ((op === '==' && a.length === 2 && a[0] === 1 && a[1] === 1) || (op === '+' && a.length === 1 && a[0] === 0)) return 'pas encore composée';
     if (op === 'var') return lireVar(x, ent);
     if (op === 'rule') {
       const ref = Array.isArray(x.rule) ? x.rule[0] : x.rule;
@@ -162,6 +164,12 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     }
     if ((op === 'min' || op === 'max') && a.length) return `${op === 'min' ? 'la plus petite' : 'la plus grande'} valeur parmi ${a.map(l).join(', ')}`;
     if (op === 'if' && a.length === 3) return `${l(a[1])} si ${l(a[0])}, sinon ${l(a[2])}`;
+    if (op === 'if' && a.length > 3) {
+      const cas = Math.floor(a.length / 2);
+      if (cas > 4) return `le premier qui convient parmi ${cas} cas`;
+      const dits = Array.from({ length: cas }, (_, i) => `${l(a[2 * i + 1])} si ${l(a[2 * i])}`);
+      return `${dits.join(' ; ')}${a.length % 2 && a.at(-1) !== null ? ` ; sinon ${l(a.at(-1))}` : ''}`;
+    }
     if (op === 'reduce' && (a.length === 2 || a.length === 3)) return lireReduce(a, ent);
     if (op === 'map' && a.length === 2 && estVar(a[1])) return lireListe(x, ent).valeur;
     if (['some', 'all', 'none', 'filter'].includes(op) && a.length === 2) {

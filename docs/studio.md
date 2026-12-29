@@ -518,6 +518,17 @@ Conception : [`docs/conception-generer-depuis-un-objet.md`](conception-generer-d
 - **Onglet « Modèles »** des cycles de vie (`#/modele/cycles?vue=modeles`, `vues/cycles/Modeles.tsx`) : ceux du projet, puis ceux de l'organisation. « Garder ce cycle comme modèle » dit ce qui est repris et ce qui est laissé (conditions, messages, délais : ils citent les objets du projet).
 - **Modèles de l'organisation** : `GET /api/modeles-de-cycle` et `POST /api/modeles-de-cycle/organisation`. Dans le studio local, un fichier désigné par `DEFAR_MODELES_DE_CYCLE` ; sans lui, les quatre modèles fournis seulement, en lecture.
 
+### Composer une règle avancée (maquette UX-RG, DA-46, 29 décembre 2026)
+
+Conception : [`conception-regles-avancees.md`](conception-regles-avancees.md). Une règle, le calcul d'un attribut et une contrainte s'ouvrent dans la même page pleine largeur : `#/modele/regles/<module>/<fonctionnalité>/<règle>?vue=composer`, `#/modele/objets/<module>/<objet>?vue=composer&calcul=<attribut>` ou `&contrainte=<rang>` (`nouvelle` pour en ajouter une).
+
+- **Où l'ouvrir** : « Composer et essayer » sur la fiche d'une règle, « Composer sans code » quand elle attendait un développeur, « Ajouter des conditions » sur une règle de la bibliothèque ; « Composer le calcul » dans les réglages d'un attribut ; « Composer la contrainte » sur la fiche d'un objet. « Créer une règle » offre « Plusieurs lignes, comparées comme on veut » et « Un calcul ou un tableau de décision ».
+- **Composer** (`clients/studio/src/metier/composeur/`, calcul pur `src/studio/composeur-regle.js`) : des lignes, des groupes, des lignes liées, des calculs ; « Écrire » range en blocs une ligne tapée. Annuler et refaire valent pour la page ; « Enregistrer » écrit une seule opération.
+- **Essayer** (`src/studio/essai-regle.js`) : le verdict de chaque enregistrement du jeu d'essai, ✓ ou ✕ devant chaque ligne, « Et si… », et ce qui ferait changer la réponse. Un contrôle essayé devient un scénario.
+- **Tableau de décision** (`src/studio/tableau-decision.js`) : le premier cas qui convient l'emporte ; les cas oubliés et ceux qui ne servent jamais se signalent et se corrigent d'un geste.
+- **Limites** : une règle sans objet ne se compose pas ; une expression que les blocs ne savent pas dire est gardée et montrée telle quelle, sans se modifier ; un scénario ne se tire que d'un contrôle, joué à la création.
+- **Tests** : `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/composer-regle.spec.ts`.
+
 ## Comment le studio s'est construit
 
 Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.

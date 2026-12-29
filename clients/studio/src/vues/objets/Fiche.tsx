@@ -86,7 +86,8 @@ function Regles({ f }: { f: TypeFiche }) {
   const fermee = useLecture();
   const contraintes: any[] = f.definition?.constraints ?? [];
   const regles = (f.regles ?? []).filter((r: any) => r.sorte === 'regle');
-  const retirer = (c: any, position: number) => void confirmer({ titre: `Retirer la contrainte « ${phraseContrainte(c, f) ?? c.message ?? 'écrite par l\'assistant'} » ?`, verbe: 'Retirer', sansUtilise: true, element: elementObjet(f), op: { op: 'retirerContrainte', module: f.module, entite: f.nom, position, attendue: c } });
+  const composer = (x: number | string) => `${adresseObjet(f)}?vue=composer&contrainte=${x}`;
+  const retirer = (c: any, position: number) => void confirmer({ titre: `Retirer la contrainte « ${phraseContrainte(c, f) ?? c.message ?? 'condition particulière'} » ?`, verbe: 'Retirer', sansUtilise: true, element: elementObjet(f), op: { op: 'retirerContrainte', module: f.module, entite: f.nom, position, attendue: c } });
   return (
     <Partie id="regles" titre="Règles" compte={contraintes.length + regles.length} estVide={!contraintes.length && !regles.length && !ajoute} vide="Rien ne contrôle encore ce qui y est saisi." ajouter={{ libelle: 'Ajouter une contrainte', faire: () => setAjoute(true) }}>
       <ul className="lignes">
@@ -94,7 +95,7 @@ function Regles({ f }: { f: TypeFiche }) {
           const phrase = phraseContrainte(c, f);
           return (
             <li key={`${i}:${JSON.stringify(c)}`} className="ligne-regle">
-              <div><p>{phrase ?? <>{c.message ?? 'Condition particulière'} <small>Écrite par l'assistant, qui seul la modifie.</small></>}</p>
+              <div><p>{phrase ?? <>{c.message ?? 'Condition particulière'} {c.rule === 'expr' && <a href={composer(i)}>Composer</a>}</>}</p>
                 {phrase && <Propriete seul label={`Message de la contrainte : ${phrase}`} valeur={c.message} requis={c.rule === 'unique'} invite="Message à l'utilisateur" op={(message) => ({ op: 'modifierContrainte', module: f.module, entite: f.nom, position: i, attendue: c, changements: { message } })} />}</div>
               {!fermee && <BoutonIcone petit nom={`Retirer : ${phrase ?? c.message ?? 'cette contrainte'}`} icone="corbeille" onPress={() => retirer(c, i)} />}
             </li>
@@ -102,7 +103,7 @@ function Regles({ f }: { f: TypeFiche }) {
         })}
         {regles.map((r: any) => <li key={r.nom} className="ligne-regle"><div><p><LienElement element={{ sorte: 'regle', module: f.module, fonctionnalite: r.fonctionnalite, nom: r.nom }}>{r.texte}</LienElement> <Marque>{r.niveau === 'à implémenter' ? 'À développer' : 'Règle'}</Marque></p>{r.message && <p className="aide">{r.message}</p>}</div></li>)}
       </ul>
-      {ajoute ? <AjouterContrainte f={f} fermer={() => setAjoute(false)} /> : !fermee && contraintes.length + regles.length > 0 && <LigneAjouter faire={() => setAjoute(true)}>Ajouter une contrainte…</LigneAjouter>}
+      {ajoute ? <><AjouterContrainte f={f} fermer={() => setAjoute(false)} /><p className="aide">Plusieurs conditions, un calcul, des lignes liées ? <a href={composer('nouvelle')}>Composer la contrainte</a></p></> : !fermee && contraintes.length + regles.length > 0 && <LigneAjouter faire={() => setAjoute(true)}>Ajouter une contrainte…</LigneAjouter>}
     </Partie>
   );
 }

@@ -23,6 +23,7 @@ import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
 import { composerLaGeneration, preparerLaGeneration, resultatDeLaGeneration } from './generation.js';
 import { ecrireModelesDeLOrganisation, fichierDeLOrganisation, lireModelesDeLOrganisation } from '../modeles-organisation.js';
 import { modeleDuCycle, modelesProposes, MODELES_FOURNIS } from '../modeles-cycle.js';
+import { essayerRegle, scenarioDUneRegle, vocabulaireDeRegle } from './essai-regle.js';
 import { copierEcran, ecransACorriger, reglagesDeLEcran } from './reglages-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { annoterBrouillon, changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
@@ -794,6 +795,14 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
   }
 
+  /** Vocabulaire, essai et scénario d'une règle composée (src/studio/essai-regle.js) : rien n'est écrit. */
+  async function regleComposee(faire) {
+    try { return await faire(session.actualiser()); } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
   /**
    * GET /api/modeles-de-cycle : ceux du projet et de l'organisation, et si la personne peut changer ces derniers
    * (`gere`). Dans le Studio Web, la passerelle dit `gere` et écrit le fichier elle-même, pour un administrateur.
@@ -1559,6 +1568,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
+    if (methode === 'GET' && chemin === '/api/regles/vocabulaire') return regleComposee((espace) => vocabulaireDeRegle(espace, Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams)));
+    if (methode === 'POST' && /^\/api\/regles\/(essai|scenario)$/.test(chemin)) {
+      const corps = await lireCorps(req);
+      return regleComposee((espace) => (chemin.endsWith('essai') ? essayerRegle : scenarioDUneRegle)(espace, corps, { catalogue }));
+    }
     if (methode === 'GET' && chemin === '/api/ecrans/reglages') return ecranLu(req, reglagesDeLEcran);
     if (methode === 'GET' && chemin === '/api/ecrans/galerie') return laGalerie();
     if (methode === 'GET' && chemin === '/api/ecrans/vignette') return laVignette(req);
