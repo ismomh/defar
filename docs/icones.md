@@ -50,6 +50,7 @@ Une icône importée prend la couleur du texte voisin (thème, bouton, sélectio
 
 - Le **nom** ne change jamais ; seul le libellé se modifie. Une icône n'entre donc pas dans `REFERENCES_NOYAU` ; où elle sert vient de `usagesDesIcones` (`src/icones/index.js`).
 - `ajouterIcone`, `modifierIcone` et `supprimerIcone` ([`edition.md`](edition.md)) sont les seules écritures, réservées à l'analyste ; une icône qui sert encore ne se supprime pas.
+- L'assistant choisit parmi les icônes de la bibliothèque et du projet ; ces trois opérations ne lui sont ni servies ni permises.
 - Validateur : `icone-inconnue` (avertissement) et `icone-invalide` (erreur), [`validateur.md`](validateur.md).
 
 ## Dans les applications

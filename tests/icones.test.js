@@ -1,6 +1,7 @@
 // Icônes (docs/icones.md) : bibliothèque et recherche en français, lecture d'un SVG venu de l'extérieur, icônes du
 // projet dans le modèle, ses opérations, le modèle résolu, l'API et le rendu.
 import { describe, test } from 'node:test';
+import { schemaOperations } from '../src/assistant/outils.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -132,4 +133,10 @@ test('rendu du studio : l\'icône d\'un bouton, d\'une liste et du projet se des
   const html = rendreAvecIcones([{ button: { icon: 'truck', content: 'Livrer' } }, { button: { icon: 'projet-carre', content: 'Bloc' } }], { 'projet-carre': dessinDuProjet(CARRE) });
   assert.equal(html.match(/<svg/g).length, 2);
   assert.match(html, /M4 4h16v16H4z/);
+});
+
+test('l\'assistant ne reçoit pas la description des opérations qui lui sont refusées', () => {
+  const noms = schemaOperations().oneOf.map((v) => v.properties.op.const);
+  assert.ok(noms.includes('ajouterGroupeMenu'));
+  assert.deepEqual(noms.filter((n) => /Icone$/.test(n)), []);
 });

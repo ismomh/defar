@@ -347,8 +347,9 @@ export function schemaOperations(table = null) {
   }
   // Pourquoi et hypothese, communs à toutes les opérations, sont portés une seule fois par le schéma englobant, et non
   // par chacune des variantes (près de 11 Ko de moins dans le contexte de l'assistant ; cible « assistant.contexte » du
-  // banc du studio à l'échelle). La validation d'une opération garde son schéma complet (SCHEMA_OPERATION).
-  return { type: 'object', properties: { op: { type: 'string' }, ...COMMUN }, required: ['op', 'pourquoi'], oneOf: [...SCHEMA_OPERATION.oneOf, ...deType].map(alleger) };
+  // banc du studio à l'échelle). La validation d'une opération garde son schéma complet (SCHEMA_OPERATION). Celles des
+  // icônes du projet, que l'assistant ne peut pas employer, ne lui sont pas servies.
+  return { type: 'object', properties: { op: { type: 'string' }, ...COMMUN }, required: ['op', 'pourquoi'], oneOf: [...SCHEMA_OPERATION.oneOf.filter((v) => !OPERATIONS_ICONE.has(v.properties.op.const)), ...deType].map(alleger) };
 }
 
 /** Variante d'une opération sans ce que porte le schéma englobant (type, pourquoi, hypothese). */
