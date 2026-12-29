@@ -51,7 +51,7 @@ La page relit le tableau en essayant une valeur par intervalle de chaque colonne
 
 ## 6. Huit mots de plus dans le langage
 
-Validés, livrés dans une seconde demande de fusion.
+Validés par Ismaël et réalisés le 29 décembre 2026 dans le moteur de référence, `spring-react` et le composeur. Sens exact : [`expressions.md`](expressions.md).
 
 | Mot | Ce qu'il dit |
 |---|---|
@@ -64,6 +64,10 @@ Validés, livrés dans une seconde demande de fusion.
 | `normalize` | texte sans majuscules, accents ni espaces en trop |
 
 `measure` lit d'autres enregistrements : un contrôle qui s'en sert prend le verrou des contrôles simultanés (`docs/cibles/spring-react.md`). Il reste refusé dans un filtre.
+
+**Dans le composeur.** « Que comparer ? » offre « Le nombre d'autres réservations », « La somme de… des… », le plus petit, le plus grand. Sur l'objet même de la règle, la ligne « Ce n'est pas la fiche jugée elle-même » est posée d'office. Dans la condition, un champ est celui des autres fiches, « … de la fiche jugée » celui qu'on juge ; au clavier, « véhicule est le même » suffit. Les jours ouvrés offrent de retirer les jours fériés d'un objet du projet ; « Sans doublon… » s'ajoute sur les lignes liées. À l'essai, une valeur changée par « Et si… » se voit aussi depuis les autres fiches.
+
+**Preuves.** `tests/vecteurs/mesures.json` rejoué par les deux moteurs ; projet fictif `examples/epreuve-regles` (« Véhicules de service ») fabriqué en CI sur les cibles `reference` et `spring-react` ; `MesuresALEssaiTest` (écritures simultanées) ; `clients/studio/e2e/composer-mots.spec.ts`. Les autres exemples gardent leurs parties codées à la main : elles éprouvent l'atelier du code.
 
 ## 7. Hors du champ
 

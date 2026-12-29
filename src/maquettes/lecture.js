@@ -52,7 +52,7 @@ const ARITHMETIQUE = { '+': '+', '-': '−', '*': '×', '/': '÷', '%': 'modulo'
 const VARIABLES_DE_REDUCE = new Set(['current', 'accumulator']);
 
 /** Opérateurs dont le résultat est une condition (vrai ou faux), et non une valeur. */
-const CONDITIONS = new Set(['and', 'or', '!', '!!', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'rule', 'some', 'all', 'none', 'hasRole', 'missing']);
+const CONDITIONS = new Set(['and', 'or', '!', '!!', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'rule', 'some', 'all', 'none', 'hasRole', 'missing', 'unique']);
 const estCondition = (x) => x !== null && typeof x === 'object' && !Array.isArray(x) && CONDITIONS.has(Object.keys(x)[0]);
 
 const cheminDeVar = (v) => (Array.isArray(v) ? v[0] : v);
@@ -109,6 +109,22 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     }
     return illisible();
   };
+  /** Objet de la fiche jugée, dans la condition d'une mesure (« self ») ; null ailleurs. */
+  let jugee = null;
+  /** measure : ce que valent, ensemble, les fiches d'un autre objet. */
+  const lireMesuree = ([quoi, objet, condition], ent) => {
+    const ref = modele?.entities?.[objet] || !moduleDe ? objet : `${moduleDe}:${objet}`;
+    const cible = modele?.entities?.[ref] ?? illisible();
+    const [fonction, champ] = String(quoi).split(':');
+    const objets = `« ${cible.label?.plural ?? cible.name ?? objet} »`;
+    const valeur = champ ? libelleDeChemin(modele, ref, champ) : null;
+    const dit = { count: `nombre de ${objets}`, sum: `somme de ${valeur} des ${objets}`, min: `la plus petite valeur de ${valeur} des ${objets}`, max: `la plus grande valeur de ${valeur} des ${objets}`, list: `${valeur} des ${objets}` }[fonction] ?? illisible();
+    if (condition === undefined) return dit;
+    const avant = jugee;
+    jugee = ent;
+    try { return `${dit} où ${lire(condition, ref)}`; } finally { jugee = avant; }
+  };
+  const duJour = (x, ent) => { const t = lire(x, ent); return t === "aujourd'hui" ? "d'aujourd'hui" : `de ${t}`; };
   const lire = (x, ent = entite) => {
     if (x === null) return 'vide';
     if (typeof x === 'string') return `« ${x} »`;
@@ -122,6 +138,9 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     // Une règle créée pour être composée reste neutre tant qu'elle n'a aucune ligne (src/studio/composeur-regle.js).
     if ((op === '==' && a.length === 2 && a[0] === 1 && a[1] === 1) || (op === '+' && a.length === 1 && a[0] === 0)) return 'pas encore composée';
     if (op === 'var') return lireVar(x, ent);
+    if (op === 'measure' && a.length > 1) return `(${lireMesuree(a, ent)})`;
+    if (op === 'self' && jugee && typeof a[0] === 'string') return a[0] === 'id' ? 'la fiche jugée' : `${libelleDeChemin(modele, jugee, a[0])} de la fiche jugée`;
+    if (op === '!=' && jugee && estVar(a[0], 'id') && a[1]?.self === 'id') return 'ce n\'est pas la fiche jugée';
     if (op === 'rule') {
       const ref = Array.isArray(x.rule) ? x.rule[0] : x.rule;
       if (typeof ref !== 'string') illisible();
@@ -146,6 +165,7 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     if (op === 'or' && a.length) return a.map(l).join(' ou ');
     // Négation d'une valeur (variable, plus petite valeur…) : vide ; double négation : renseignée. Négation d'une
     // condition : « non (…) ».
+    if (op === '!' && a.length === 1 && estVar(a[0]) && membreDuChemin(modele, ent, cheminDeVar(a[0].var))?.type === 'boolean') return `${l(a[0])} : non`;
     if (op === '!' && a.length === 1) return estCondition(a[0]) ? `non (${l(a[0])})` : `${l(a[0])} est vide`;
     if (op === '!!' && a.length === 1) return estCondition(a[0]) ? l(a[0]) : `${l(a[0])} est renseigné`;
     if (op === 'in' && a.length === 2) {
@@ -172,6 +192,7 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     }
     if (op === 'reduce' && (a.length === 2 || a.length === 3)) return lireReduce(a, ent);
     if (op === 'map' && a.length === 2 && estVar(a[1])) return lireListe(x, ent).valeur;
+    if (op === 'map' && a.length === 2 && estVar(a[1]?.normalize?.[0] ?? a[1]?.normalize)) return `${lireListe({ map: [a[0], a[1].normalize[0] ?? a[1].normalize] }, ent).valeur} sans majuscules, accents ni espaces en trop`;
     if (['some', 'all', 'none', 'filter'].includes(op) && a.length === 2) {
       const cible = entiteDeListe(a[0], ent);
       const condition = lire(a[1], cible);
@@ -185,6 +206,11 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
       return `${champs.length > 1 ? `${champs.slice(0, -1).join(', ')} ou ${champs.at(-1)}` : champs[0]} est vide`;
     }
     if (op === 'daysBetween' && a.length === 2) return `nombre de jours entre ${l(a[0])} et ${l(a[1])}`;
+    if (op === 'workingDays' && (a.length === 2 || a.length === 3)) return `nombre de jours ouvrés de ${l(a[0])} à ${l(a[1])}${a.length === 3 ? `, hors ${l(a[2])}` : ''}`;
+    if ((op === 'startOf' || op === 'endOf') && ['year', 'month'].includes(a[0])) return `${op === 'startOf' ? 'premier' : 'dernier'} jour ${a[0] === 'year' ? 'de l\'année' : 'du mois'} ${duJour(a[1], ent)}`;
+    if (op === 'datePart' && ['year', 'month'].includes(a[0])) return `${a[0] === 'year' ? 'année' : 'mois'} ${duJour(a[1], ent)}`;
+    if (op === 'unique' && a.length === 1) return `aucun doublon dans ${l(a[0])}`;
+    if (op === 'normalize' && a.length === 1) return `${l(a[0])} sans majuscules, accents ni espaces en trop`;
     if (op === 'hoursBetween' && a.length === 2) return `nombre d'heures entre ${l(a[0])} et ${l(a[1])}`;
     if (op === 'currentUser') return 'utilisateur connecté';
     if (op === 'today') return "aujourd'hui";

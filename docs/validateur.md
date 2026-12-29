@@ -428,6 +428,14 @@ Corrections apportées le 5 décembre 2026 en écrivant ces tests :
 | `now` | 0 | Date-heure courante ISO 8601 |
 | `rule` | 1 ou 2 | Appel d'une règle nommée : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }` |
 | `setting` | 1 | Valeur courante d'un paramètre applicatif : `{ "setting": "seuilValidationDrh" }` ou `{ "setting": "conges:seuilValidationDrh" }` ; le nom est écrit en clair (`OPERATEUR_PARAMETRE`, opérateur spécial à côté de `rule`, signalé `parametre` par `parcourirExpression`) |
+| `workingDays` | 2 ou 3 | Jours ouvrés entre deux dates comprises, moins une liste de jours fériés |
+| `startOf`, `endOf`, `datePart` | 2 | Premier jour, dernier jour, année ou mois d'une date ; l'unité est `"year"` ou `"month"` |
+| `unique` | 1 | Vrai si la liste n'a pas de doublon |
+| `normalize` | 1 | Texte sans majuscules, accents ni espaces en trop |
+| `measure` | 2 ou 3 | Nombre, somme, extrême ou liste pris dans les enregistrements d'un objet |
+| `self` | 1 | Membre de l'enregistrement jugé, dans la condition d'une mesure |
+
+`measure` et `self` sont vérifiés par `src/validateur-mesures.js` : l'objet et le champ existent (`reference-inconnue`), le champ se mesure ainsi (`mesure-invalide` : la somme d'un texte, un chemin vers plusieurs enregistrements), aucun attribut calculé n'a besoin de lui-même à travers une mesure (`cycle-de-mesures`). Une unité inconnue est un `mot-invalide`. Un `self` hors d'une mesure, une mesure dans une mesure ou dans un filtre sont refusés. Dans la condition d'une mesure, `var` est contrôlé contre l'objet mesuré, `self` contre celui de la règle.
 
 Une variable qui traverse des relations (`salle.capacite`) est vérifiée à chaque étape, comme un `bind` d'écran. Dans les opérateurs de liste (`map`, `filter`, `all`, `some`, `none`, `reduce`), `var` désigne l'élément courant : ces variables ne sont pas contrôlées contre l'entité.
 

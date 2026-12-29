@@ -6,7 +6,8 @@
 // ce qu'il porte n'est perdu (tests/composeur-regle.test.js, sur toutes les expressions des exemples).
 //
 // Deux familles de blocs. Une valeur porte `v` : champ, constante, liste, date du jour, réglage, calcul, écart, selon,
-// résumé de lignes, règle… Une condition porte `c` : groupe, comparaison, parmi, vide, lignes, règle, rôle… Un bloc
+// résumé de lignes, autres fiches, règle… Une condition porte `c` : groupe, comparaison, parmi, vide, lignes, sans doublon,
+// règle, rôle… Dans le filtre d'« autres », un champ est lu sur la fiche mesurée, et « ici » sur la fiche jugée. Un bloc
 // { v: 'trou' } reste à choisir : la ligne qui le porte ne compte pas encore.
 
 export const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -24,7 +25,10 @@ export const memeExpression = (a, b) => json(canon(a)) === json(canon(b));
 const COMPARE = new Set(['==', '!=', '<', '<=', '>', '>=']);
 const CALCULS = new Set(['+', '-', '*', '/', '%', 'min', 'max']);
 /** Ce qui se dit « est vide » ou « est renseigné » : une valeur, jamais une condition. */
-const LISIBLES = new Set(['var', 'reduce', 'map', 'filter', 'setting', 'currentUser', 'daysBetween', 'hoursBetween']);
+const LISIBLES = new Set(['var', 'reduce', 'map', 'filter', 'setting', 'currentUser', 'daysBetween', 'hoursBetween', 'workingDays', 'measure', 'self', 'startOf', 'endOf', 'datePart', 'normalize']);
+const ECARTS = new Set(['daysBetween', 'hoursBetween', 'workingDays']);
+const DATES = new Set(['startOf', 'endOf', 'datePart']);
+const MESURE = /^(?:(count)|(sum|min|max|list):(.+))$/;
 const ACC = { var: 'accumulator' };
 const CUR = { var: 'current' };
 const extreme = (s) => ({ if: [{ or: [{ '!': [ACC] }, { [s]: [CUR, ACC] }] }, CUR, ACC] });
@@ -58,7 +62,11 @@ function lireValeur(x) {
   if (op === 'var') return a.length === 1 && typeof a[0] === 'string' && a[0] ? { v: 'champ', chemin: a[0] } : echec();
   if (op === 'today' || op === 'now' || op === 'currentUser') return { v: op };
   if (op === 'setting') return { v: 'reglage', nom: a[0] };
-  if (op === 'daysBetween' || op === 'hoursBetween') return { v: 'ecart', op, de: valeur(a[0]), a: valeur(a[1]) };
+  if (ECARTS.has(op)) return { v: 'ecart', op, de: valeur(a[0]), a: valeur(a[1]), ...(a.length > 2 ? { feries: valeur(a[2]) } : {}) };
+  if (DATES.has(op)) return typeof a[0] === 'string' ? { v: 'date', op, unite: a[0], de: valeur(a[1]) } : echec();
+  if (op === 'normalize') return { v: 'normalise', de: valeur(a[0]) };
+  if (op === 'self') return typeof a[0] === 'string' ? { v: 'ici', chemin: a[0] } : echec();
+  if (op === 'measure') { const m = MESURE.exec(a[0]) ?? echec(); return { v: 'autres', mode: m[1] ?? m[2], champ: m[3] ?? null, objet: a[1], filtre: a.length > 2 ? condition(a[2]) : null }; }
   if (op === 'cat') return { v: 'texte', morceaux: a.map(valeur) };
   if (op === 'if' && a.length >= 2) {
     const cas = [];
@@ -111,6 +119,7 @@ function lireCondition(x) {
     return d.c === 'groupe' && d.mode === 'une' ? { ...d, mode: 'aucune' } : { c: 'non', de: d };
   }
   if (op === 'some' || op === 'all' || op === 'none') return seule(a[0]) === 'var' ? { c: 'lignes', mode: op, relation: a[0].var, ou: condition(a[1]) } : echec();
+  if (op === 'unique') return { c: 'sansDoublon', de: valeur(a[0]) };
   if (op === 'rule') return { c: 'regle', ...appel(x) };
   if (op === 'hasRole') return { c: 'role', role: a[0] };
   return echec();
@@ -135,7 +144,11 @@ export function ecrireValeur(n) {
     case 'champ': return { var: n.chemin };
     case 'today': case 'now': case 'currentUser': return { [n.v]: [] };
     case 'reglage': return { setting: n.nom };
-    case 'ecart': return { [n.op]: [ecrireValeur(n.de), ecrireValeur(n.a)] };
+    case 'ecart': return { [n.op]: [ecrireValeur(n.de), ecrireValeur(n.a), ...(n.feries ? [ecrireValeur(n.feries)] : [])] };
+    case 'date': return { [n.op]: [n.unite, ecrireValeur(n.de)] };
+    case 'normalise': return { normalize: [ecrireValeur(n.de)] };
+    case 'ici': return { self: n.chemin };
+    case 'autres': return { measure: [n.champ ? `${n.mode}:${n.champ}` : n.mode, n.objet, ...(n.filtre ? [ecrireCondition(n.filtre)] : [])] };
     case 'texte': return { cat: n.morceaux.map(ecrireValeur) };
     case 'selon': return { if: [...n.cas.flatMap((c) => [ecrireCondition(c.si), ecrireValeur(c.alors)]), ...(n.sinon ? [ecrireValeur(n.sinon)] : [])] };
     case 'colonne': return { map: [ecrireValeur(n.liste), ecrireValeur(n.de)] };
@@ -177,6 +190,7 @@ export function ecrireCondition(n) {
     case 'non': return { '!': [ecrireCondition(n.de)] };
     case 'lignes': return { [n.mode]: [{ var: n.relation }, ecrireCondition(n.ou)] };
     case 'regle': return ecrireAppel(n);
+    case 'sansDoublon': return { unique: [ecrireValeur(n.de)] };
     case 'role': return { hasRole: n.role };
     default: return echec();
   }
@@ -191,8 +205,9 @@ export function expressionDe(arbre) {
 // ---- Parcours -----------------------------------------------------------------------------------------------------
 
 /** Clés d'un bloc qui portent d'autres blocs. */
-const ENFANTS = ['a', 'b', 'min', 'max', 'de', 'ou', 'alors', 'sinon', 'si', 'liste', 'lignes', 'renseignes', 'termes', 'morceaux', 'valeurs', 'cas', 'avec'];
-/** Tous les blocs d'un arbre : [{ chemin, n, relation }] ; `relation` : la liste dont le bloc lit les lignes, ou null. */
+const ENFANTS = ['a', 'b', 'min', 'max', 'de', 'ou', 'alors', 'sinon', 'si', 'liste', 'lignes', 'renseignes', 'termes', 'morceaux', 'valeurs', 'cas', 'avec', 'filtre', 'feries'];
+/** Tous les blocs d'un arbre : [{ chemin, n, relation }] ; `relation` : la liste dont le bloc lit les lignes (« lignes »),
+ * l'objet dont il lit les autres fiches (« @module:Objet »), ou null. */
 export function blocs(arbre) {
   const sortie = [];
   const aller = (n, chemin, relation) => {
@@ -201,13 +216,15 @@ export function blocs(arbre) {
     const bloc = typeof n.v === 'string' || typeof n.c === 'string';
     if (bloc) sortie.push({ chemin, n, relation });
     if (bloc && (n.v === 'brut' || n.c === 'brut')) return;
-    const dedans = (cle) => (cle === 'ou' ? (relation ? `${relation}.${n.relation}` : n.relation) : n.v === 'colonne' && cle === 'de' ? `${relation ?? ''}*` : relation);
+    const dedans = (cle) => (cle === 'filtre' ? versAutres(relation, n.objet) : cle === 'ou' ? (relation ? `${relation}.${n.relation}` : n.relation) : n.v === 'colonne' && cle === 'de' ? `${relation ?? ''}*` : relation);
     // Les paramètres d'une règle, et les cas d'un « selon », ne sont pas des blocs : on lit ce qu'ils contiennent.
     for (const cle of bloc ? ENFANTS : Object.keys(n)) if (n[cle] !== undefined && n[cle] !== null) aller(n[cle], `${chemin}/${cle}`, bloc ? dedans(cle) : relation);
   };
   aller(arbre, '', null);
   return sortie;
 }
+/** Place d'une condition posée sur les fiches d'un autre objet, écrite dans cette place. */
+export const versAutres = (relation, objet) => `${relation ? `${relation}.` : ''}@${objet}`;
 const segments = (chemin) => chemin.split('/').filter(Boolean);
 export const lireA = (arbre, chemin) => segments(chemin).reduce((o, k) => o?.[k], arbre);
 /** Le même arbre avec ce bloc remplacé ; `undefined` le retire de sa liste. L'arbre donné n'est pas touché. */
@@ -221,7 +238,7 @@ export function poserA(arbre, chemin, n) {
   return copie;
 }
 /** Un bloc est complet quand rien n'y reste à choisir. */
-export const complet = (n) => !blocs(n).some((b) => b.n.v === 'trou' || (b.n.c === 'groupe' && b.chemin !== '' && !b.n.lignes.length) || (b.n.v === 'liste' && !b.n.valeurs.length) || (b.n.v === 'selon' && !b.n.cas.length));
+export const complet = (n) => !blocs(n).some((b) => b.n.v === 'trou' || (b.n.c === 'groupe' && b.chemin !== '' && !b.n.lignes.length) || (b.n.v === 'autres' && b.n.mode !== 'count' && !b.n.champ) || (b.n.v === 'liste' && !b.n.valeurs.length) || (b.n.v === 'selon' && !b.n.cas.length));
 /** L'arbre sans ses lignes incomplètes : ce qui s'essaie pendant qu'on compose. null s'il n'en reste rien à calculer. */
 export function utile(n) {
   if (n?.c === 'groupe') return { ...n, lignes: n.lignes.map(utile).filter((l) => l && !(l.c === 'groupe' && !l.lignes.length)) };
@@ -235,7 +252,7 @@ export function utile(n) {
 
 // ---- Vocabulaire --------------------------------------------------------------------------------------------------
 // Il vient du serveur (src/studio/essai-regle.js) : { objet, objets: { « module:Objet »: { label, pluriel, champs: [{ nom,
-// label, type, valeurs?, cible?, plusieurs?, calcule? }] } }, reglages, roles, regles }.
+// label, type, valeurs?, cible?, plusieurs?, calcule? }] } }, module, mesurables: [« module:Objet »], reglages, roles, regles }.
 
 /** Champ au bout d'un chemin : { label, type, valeurs, cible, plusieurs, calcule, inconnu }. */
 export function champDe(voc, objet, chemin) {
@@ -244,25 +261,38 @@ export function champDe(voc, objet, chemin) {
   const mots = [];
   let calcule = false;
   for (const s of String(chemin).split('.')) {
-    champ = voc.objets[ici]?.champs.find((c) => c.nom === s) ?? null;
+    champ = voc.objets[ici]?.champs.find((c) => c.nom === s) ?? (s === 'id' && voc.objets[ici] ? { nom: 'id', label: 'La fiche elle-même', type: 'relation', cible: ici } : null);
     mots.push(champ?.label ?? s);
     calcule ||= Boolean(champ?.calcule);
     ici = champ?.cible ?? null;
   }
   return { ...(champ ?? { nom: chemin, type: null, inconnu: true }), label: mots.join(' › '), calcule };
 }
+/** Référence complète d'un objet nommé dans une expression, et son nom le plus court depuis le module de la règle. */
+export const objetNomme = (voc, nom) => (voc.objets[nom] || String(nom).includes(':') ? nom : `${voc.module ?? voc.objet?.split(':')[0]}:${nom}`);
+export const nomCourt = (voc, ref) => (ref.startsWith(`${voc.module}:`) ? ref.slice(voc.module.length + 1) : ref);
+/** Objet de la fiche jugée, vu depuis la condition d'une mesure (« ici ») ; null hors d'une mesure. */
+export function objetIci(voc, objet, relation) {
+  const s = (relation ?? '').split('.');
+  const i = s.findLastIndex((x) => x.startsWith('@'));
+  return i < 0 ? null : objetDuBloc(voc, objet, s.slice(0, i).join('.'));
+}
 /** Objet dont un bloc lit les champs : celui de la règle, ou celui des lignes d'une liste. */
 export function objetDuBloc(voc, objet, relation) {
   if (!relation) return objet;
-  return relation.split('.').reduce((ici, s) => (ici ? voc.objets[ici]?.champs.find((c) => c.nom === s)?.cible ?? null : null), objet);
+  return relation.split('.').reduce((ici, s) => (s.startsWith('@') ? objetNomme(voc, s.slice(1)) : ici ? voc.objets[ici]?.champs.find((c) => c.nom === s)?.cible ?? null : null), objet);
 }
 /** Famille d'un type : deux valeurs se comparent quand elles sont de la même. */
 export const FAMILLES = { integer: 'nombre', decimal: 'nombre', amount: 'nombre', percent: 'nombre', date: 'date', datetime: 'instant', time: 'heure', boolean: 'oui', enum: 'liste', relation: 'objet', reference: 'objet', file: 'fichier', image: 'fichier' };
 export const familleDe = (type) => (type ? FAMILLES[type] ?? 'texte' : null);
 
-/** Ce qu'on sait d'une valeur : { famille, valeurs, cible }. */
-export function natureDe(n, voc, objet) {
+/** Ce qu'on sait d'une valeur : { famille, valeurs, cible } ; `ici` : objet de la fiche jugée, dans la condition d'une mesure. */
+export function natureDe(n, voc, objet, ici = null) {
   switch (n?.v) {
+    case 'ici': return natureDe({ v: 'champ', chemin: n.chemin }, voc, ici);
+    case 'autres': return n.mode === 'count' ? { famille: 'nombre' } : n.mode === 'list' || !n.champ ? { famille: null } : natureDe({ v: 'champ', chemin: n.champ }, voc, objetNomme(voc, n.objet));
+    case 'date': return { famille: n.op === 'datePart' ? 'nombre' : 'date' };
+    case 'normalise': return { famille: 'texte' };
     case 'champ': { const c = champDe(voc, objet, n.chemin); return { famille: c.plusieurs ? 'lignes' : familleDe(c.type), valeurs: c.valeurs, cible: c.cible }; }
     case 'constante': return { famille: typeof n.valeur === 'number' ? 'nombre' : typeof n.valeur === 'boolean' ? 'oui' : /^\d{4}-\d\d-\d\d$/.test(n.valeur) ? 'date' : null };
     case 'today': return { famille: 'date' };
@@ -272,7 +302,7 @@ export function natureDe(n, voc, objet) {
     case 'ecart': case 'calcul': return { famille: 'nombre' };
     case 'resume': return n.mode === 'nombre' ? { famille: 'nombre' } : { famille: familleDe(champDe(voc, objetDuBloc(voc, objet, n.relation), n.champ).type) };
     case 'texte': return { famille: 'texte' };
-    case 'selon': return natureDe(n.cas[0]?.alors, voc, objet);
+    case 'selon': return natureDe(n.cas[0]?.alors, voc, objet, ici);
     case 'condition': return { famille: 'oui' };
     default: return { famille: null };
   }
@@ -293,7 +323,7 @@ export function comparaisonsDe(famille) {
     ...(famille === 'nombre' || famille === 'date' ? [{ valeur: 'entre', libelle: 'est entre' }] : []),
     ...(famille === 'liste' ? [{ valeur: 'parmi', libelle: 'est l\'un de' }, { valeur: 'nonparmi', libelle: 'n\'est aucun de' }] : []),
     ...(famille === 'texte' ? [{ valeur: 'contient', libelle: 'contient' }] : []),
-    { valeur: 'renseigne', libelle: 'est renseigné' }, { valeur: 'vide', libelle: 'est vide' },
+    { valeur: 'renseigne', libelle: famille === 'oui' ? 'est oui' : 'est renseigné' }, { valeur: 'vide', libelle: famille === 'oui' ? 'n\'est pas oui' : 'est vide' },
   ];
 }
 /** Comparaison choisie dans une ligne : { choix, a, b, min, max }, ou null si la ligne n'en est pas une. */
@@ -319,15 +349,18 @@ export function ligneDe({ choix, a, b = TROU, min = TROU, max = TROU }) {
 export const placesDe = (choix) => (choix === 'nonparmi' ? { a: '/de/a', b: '/de/b' } : choix === 'contient' ? { a: '/b', b: '/a' } : { a: '/a', b: '/b', min: '/min', max: '/max' });
 
 /** Une ligne dont le premier membre ou la comparaison change : la valeur comparée reste si elle a encore un sens. */
-export function changerLigne(n, changement, voc, objet) {
+export function changerLigne(n, changement, voc, objet, ici = null) {
   const avant = comparaisonDe(n) ?? { choix: '==', a: TROU, b: TROU };
   const l = { ...avant, ...changement };
-  const [fa, fb] = [natureDe(avant.a, voc, objet), natureDe(l.a, voc, objet)];
+  const [fa, fb] = [natureDe(avant.a, voc, objet, ici), natureDe(l.a, voc, objet, ici)];
   if (changement.a) {
     const meme = fa.famille === fb.famille && json(fa.valeurs?.map((x) => x.code)) === json(fb.valeurs?.map((x) => x.code));
     if (!comparaisonsDe(fb.famille).some((c) => c.valeur === l.choix)) l.choix = fb.famille === 'lignes' || fb.famille === 'fichier' ? 'renseigne' : '==';
     if (!meme) { l.b = undefined; l.min = undefined; l.max = undefined; }
     if (fb.famille === 'oui' && !l.b) l.b = { v: 'constante', valeur: true };
+    // Deux textes se comparent sous la même forme : simplifiés tous les deux, ou aucun.
+    if (l.a.v === 'normalise' && l.b?.v !== 'normalise') l.b = { v: 'normalise', de: l.b ?? TROU };
+    else if (avant.a?.v === 'normalise' && l.a.v !== 'normalise' && l.b?.v === 'normalise') l.b = l.b.de;
   }
   if (l.b?.v === 'liste' && l.choix !== 'parmi' && l.choix !== 'nonparmi') l.b = l.b.valeurs[0];
   if (l.choix === 'entre' && avant.choix !== 'entre' && l.b && l.b.v !== 'trou') l.min = l.b;
@@ -384,8 +417,12 @@ function valeurTapee(texte, nature, noms, voc) {
   if (d && nature.famille === 'date') return { v: 'constante', valeur: `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` };
   return null;
 }
-/** Une ligne tapée → { ligne } ou { erreur } : « fin est après début », « statut parmi brouillon ou soumise ». */
-export function lireLigne(texte, voc, objet) {
+/**
+ * Une ligne tapée → { ligne } ou { erreur } : « fin est après début », « statut parmi brouillon ou soumise » ; dans la
+ * condition d'une mesure du même objet, « véhicule est le même » compare à la fiche jugée.
+ * @param {string} texte @param {any} voc @param {string} objet @param {string | null} ici
+ */
+export function lireLigne(texte, voc, objet, ici = null) {
   const t = plat(texte).replace(/[.]$/, '');
   if (!t) return { erreur: 'Écrivez une ligne : un champ, une comparaison, une valeur.' };
   const chemins = cheminsLisibles(voc, objet, { plusieurs: true });
@@ -416,9 +453,9 @@ export function lireLigne(texte, voc, objet) {
     const [min, max] = reste.split(' et ').map(lire);
     return min && max ? { ligne: ligneDe({ choix, a, min, max }) } : { erreur: 'Dites les deux bornes : « entre 1 et 10 ».' };
   }
-  const b = lire(reste);
+  const b = ici === objet && /^(?:le |la |les )?memes?$/.test(reste) ? { v: 'ici', chemin: a.chemin } : lire(reste);
   if (!b) return { erreur: reste ? `« ${reste} » n'est ni un champ, ni une valeur de « ${nom} »${nature.valeurs ? ` : ${nature.valeurs.map((x) => x.label).join(', ')}` : ''}.` : 'Il manque la valeur à comparer.' };
-  const fb = natureDe(b, voc, objet).famille;
+  const fb = natureDe(b, voc, objet, ici).famille;
   if (b.v !== 'constante' && fb && nature.famille && fb !== nature.famille) return { erreur: `« ${nom} » et « ${reste} » ne sont pas de même nature.` };
   return { ligne: ligneDe({ choix, a, b }) };
 }

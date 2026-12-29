@@ -71,6 +71,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `documentRows/1` | un document a des lignes répétées (`rows`) ; pas de rubrique nouvelle, `documents/1` est toujours requise avec elle |
 | `changes/1` | une entité est suivie (`behaviors.history`) ; pas de rubrique nouvelle. La résolution étend `history` aux entités contenues, garde `historyValues: false` sur les membres et `history: true` sur les droits d'un rôle ([`conception-journal-probant.md`](conception-journal-probant.md)) |
 | `stepDurations/1` | un composant agrégé d'un écran compte les étapes décidées (`source: "steps"`) ; pas de rubrique nouvelle. Un socle qui ignorerait l'attribut compterait des enregistrements à la place ([`conception-rapports.md`](conception-rapports.md), R6) |
+| `expressions/2` | une expression emploie `measure`, `self`, `workingDays`, `startOf`, `endOf`, `datePart`, `unique` ou `normalize` ; pas de rubrique nouvelle, l'objet mesuré est écrit `module:Entité` ([`expressions.md`](expressions.md)) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
