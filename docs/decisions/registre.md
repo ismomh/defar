@@ -522,6 +522,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** `tests/generation-objet.test.js`, `tests/studio-generation.test.js`, `clients/studio/e2e/{generer,modeles-organisation}.spec.ts`.
 
+### DA-46 — Composer des règles avancées sans code
+- **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout, avec les mots nouveaux »), sur la maquette [UX-RG](../design/maquettes/UX-RG/README.md). Composeur, essai et tableau de décision réalisés le 29 déc. 2026 ; les huit mots nouveaux suivent.
+- **Contexte :** la phrase guidée disait 13 des 99 règles à expression des exemples ; les autres ne se modifiaient que par l'assistant, et rien ne montrait ce que donne une règle.
+- **Options :** (a) le composeur et l'essai seuls ; (b) les mêmes, et huit mots de plus dans le langage du modèle ; (c) aussi des réactions sur plusieurs enregistrements.
+- **Recommandation et raison :** (b) : sept des onze parties codées à la main dans les exemples se disent alors sans développeur ; (c) demande sa propre conception.
+- **Conséquences :** trois routes du studio qui n'écrivent rien (`/api/regles/vocabulaire`, `/essai`, `/scenario`) ; l'enregistrement passe par les opérations existantes. Les huit mots changent le métamodèle ([`conception-regles-avancees.md`](../conception-regles-avancees.md), section 6) ; `dotnet-react`, en pause, les refuse.
+- **Principes :** aucun n'est modifié ; la bibliothèque d'opérateurs reste fermée.
+- **Preuves attendues :** `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/composer-regle.spec.ts`, vecteurs de conformité des huit mots.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

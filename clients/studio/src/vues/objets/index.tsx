@@ -1,6 +1,6 @@
 // « Objets gérés » : le schéma des objets d'un module, ou la liste et la fiche, au choix retenu de la personne
 // (docs/refonte-studio-defar.md, section 6).
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { avecPanneau, avecVue } from '../../../../../src/studio/adresses.js';
 import { useFiche, useIndex } from '../../api/requetes';
 import type { Element } from '../../api/types';
@@ -17,6 +17,8 @@ import { FicheObjet } from './Fiche';
 import { CreerListe, Fenetres } from './Formulaires';
 import { actionsDeLaListe, Valeurs } from './Panneaux';
 import { SchemaDesObjets } from './SchemaObjets';
+
+const Composer = lazy(() => import('./Composer'));
 
 function FicheListe({ element }: { element: Element }) {
   const requete = useFiche(element);
@@ -87,6 +89,7 @@ export default function Objets() {
   useEffect(() => { if (versSchema) aller(versSchema, { remplacer: true }); }, [versSchema]);
   if (!index || versSchema) return <div className="page"><Silhouette annonce="Lecture des objets…" /></div>;
   if (!module) return <div className="page"><Vide titre="Ce projet n'a pas encore de module"><p>Un module regroupe les objets, les écrans et les droits d'un même sujet. Créez le premier sur la page <a href="#/modele/application">Application</a>.</p></Vide></div>;
+  if (e?.sorte === 'entite' && r.requete.get('vue') === 'composer') return <Suspense fallback={<div className="page"><Silhouette /></div>}><Composer key={r.adresse} element={e} calcul={r.requete.get('calcul')} contrainte={r.requete.get('contrainte')} /></Suspense>;
   const depuis = r.requete.get('depuis');
   if (deModule && (depuis === 'tableau' || depuis === 'formulaire')) return <DepuisExistant key={`${module}:${depuis}`} module={module} source={depuis as Source} />;
   const objet = r.requete.get('generer');

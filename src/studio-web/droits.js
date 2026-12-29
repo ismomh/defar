@@ -43,6 +43,9 @@ export const ROUTES = [
   ['POST', /^\/api\/ecrans\/preparer$/, 'lire'],
   ['GET', /^\/api\/ecrans\/(reglages|copie|galerie|vignette)$/, 'lire'],
   ['POST', /^\/api\/fonctionnalites\/preparer$/, 'lire'],
+  // Une règle qu'on compose : ses mots, son essai sur le jeu d'essai, l'étape de scénario qui la refait ; rien d'écrit.
+  ['GET', /^\/api\/regles\/vocabulaire$/, 'lire'],
+  ['POST', /^\/api\/regles\/(essai|scenario)$/, 'lire'],
   // Un tableau ou un formulaire lu en mémoire, puis l'objet qu'il donnerait : rien d'écrit.
   ['POST', /^\/api\/objets\/(lire|preparer)$/, 'lire'],
   // « Générer… » : préparé en mémoire, puis écrit comme une saisie.

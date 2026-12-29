@@ -78,12 +78,16 @@ export function aller(adresse: string, { remplacer = false } = {}) {
   if (remplacer) { history.replaceState(history.state, '', adresse); surChangement(); } else location.hash = adresse;
 }
 
+/** Ce qu'on compose en pleine page : le quitter, même pour la fiche du même élément, perdrait la saisie. */
+const composee = (r: Route) => (r.requete.get('vue') === 'composer' ? r.requete.toString() : null);
+
 let connue = location.hash;
 function surChangement() {
   const vers = location.hash;
   const suivante = lireRoute(vers);
   const ici = route.lire();
-  const memeFiche = suivante.vue === ici.vue && JSON.stringify(suivante.element) === JSON.stringify(ici.element) && JSON.stringify(suivante.panneau) === JSON.stringify(ici.panneau);
+  const memeFiche = suivante.vue === ici.vue && JSON.stringify(suivante.element) === JSON.stringify(ici.element) && JSON.stringify(suivante.panneau) === JSON.stringify(ici.panneau)
+    && composee(suivante) === composee(ici);
   if (enCours.size && !memeFiche) {
     history.replaceState(history.state, '', connue || '#/');
     question.poser({ quoi: saisiesEnCours(), vers });

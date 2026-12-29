@@ -1,0 +1,1670 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Maquette UX-RG : composer une règle</title><meta name="claude:search" content="Maquette interactive du studio defar pour composer une règle avancée sans code : blocs en phrases, recherche dans d'autres enregistrements, tableau de décision, saisie au clavier et essai immédiat sur un jeu d'essai."><meta name="viewport" content="width=device-width"><style>/* Jetons du système de design defar Atelier. Fichier généré par « npm run jetons » depuis
+   docs/design/systeme-atelier/tokens.json : ne pas le modifier à la main. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-sidebar: #f6f6f8;
+  --surface-detail: #fbfbfd;
+  --surface-muted: #f7f7f9;
+  --surface-control: #ebebef;
+  --surface-active: #e3e3e8;
+  --ink: #1d1d1f;
+  --ink-secondary: #6e6e73;
+  --ink-tertiary: #3a3a3c;
+  --ink-faint: #aeaeb2;
+  --hairline: #e5e5ea;
+  --hairline-soft: #f0f0f2;
+  --control-border: #d2d2d7;
+  --field-border: #86868b;
+  --accent: #0071e3;
+  --accent-ink: #0058b0;
+  --accent-soft: #eaf2fd;
+  --on-accent: #ffffff;
+  --primary: #1d1d1f;
+  --on-primary: #ffffff;
+  --link: #0066cc;
+  --added: #1e7a3a;
+  --added-soft: #f1f8f3;
+  --changed: #9a5200;
+  --changed-soft: #fff6e8;
+  --changed-ink: #5c3a00;
+  --assumption: #5b3fb0;
+  --removed: #b3261e;
+  --status-ok: #34a853;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+  --shadow-segment: 0 1px 2px rgba(0,0,0,0.12);
+  --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --size-header: 52px;
+  --size-control: 32px;
+  --size-sidebar: 216px;
+  --size-sidebar-collapsed: 60px;
+  --size-column: 400px;
+  --size-icon: 18px;
+  --font-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-title-page: 600 26px/31px var(--font-sans);
+  --tracking-title-page: -0.02em;
+  --type-title-item: 600 19px/25px var(--font-sans);
+  --tracking-title-item: -0.015em;
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/19px var(--font-sans);
+  --type-body-strong: 500 13px/19px var(--font-sans);
+  --type-caption: 400 12px/17px var(--font-sans);
+  --type-label: 600 11px/14px var(--font-sans);
+  --type-figure: 600 24px/28px var(--font-sans);
+  --tracking-figure: -0.02em;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface-sidebar: #232326;
+    --surface-detail: #18181a;
+    --surface-muted: #2a2a2d;
+    --surface-control: #323235;
+    --surface-active: #3a3a3d;
+    --ink: #f5f5f7;
+    --ink-secondary: #a1a1a6;
+    --ink-tertiary: #d1d1d6;
+    --ink-faint: #636366;
+    --hairline: #38383a;
+    --hairline-soft: #2c2c2e;
+    --control-border: #48484a;
+    --field-border: #7c7c80;
+    --accent: #0a6fd8;
+    --accent-ink: #64a8ff;
+    --accent-soft: #1b2a3d;
+    --on-accent: #ffffff;
+    --primary: #f5f5f7;
+    --on-primary: #1d1d1f;
+    --link: #64a8ff;
+    --added: #4cc774;
+    --added-soft: #17281c;
+    --changed: #f0a64a;
+    --changed-soft: #33240f;
+    --changed-ink: #ffd59a;
+    --assumption: #b9a2ff;
+    --removed: #ff6b61;
+    --status-ok: #34c759;
+    --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-sidebar: #f6f6f8;
+  --surface-detail: #fbfbfd;
+  --surface-muted: #f7f7f9;
+  --surface-control: #ebebef;
+  --surface-active: #e3e3e8;
+  --ink: #1d1d1f;
+  --ink-secondary: #6e6e73;
+  --ink-tertiary: #3a3a3c;
+  --ink-faint: #aeaeb2;
+  --hairline: #e5e5ea;
+  --hairline-soft: #f0f0f2;
+  --control-border: #d2d2d7;
+  --field-border: #86868b;
+  --accent: #0071e3;
+  --accent-ink: #0058b0;
+  --accent-soft: #eaf2fd;
+  --on-accent: #ffffff;
+  --primary: #1d1d1f;
+  --on-primary: #ffffff;
+  --link: #0066cc;
+  --added: #1e7a3a;
+  --added-soft: #f1f8f3;
+  --changed: #9a5200;
+  --changed-soft: #fff6e8;
+  --changed-ink: #5c3a00;
+  --assumption: #5b3fb0;
+  --removed: #b3261e;
+  --status-ok: #34a853;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 999px;
+  --shadow-segment: 0 1px 2px rgba(0,0,0,0.12);
+  --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --size-header: 52px;
+  --size-control: 32px;
+  --size-sidebar: 216px;
+  --size-sidebar-collapsed: 60px;
+  --size-column: 400px;
+  --size-icon: 18px;
+  --font-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-title-page: 600 26px/31px var(--font-sans);
+  --tracking-title-page: -0.02em;
+  --type-title-item: 600 19px/25px var(--font-sans);
+  --tracking-title-item: -0.015em;
+  --type-heading: 600 15px/20px var(--font-sans);
+  --type-body: 400 13px/19px var(--font-sans);
+  --type-body-strong: 500 13px/19px var(--font-sans);
+  --type-caption: 400 12px/17px var(--font-sans);
+  --type-label: 600 11px/14px var(--font-sans);
+  --type-figure: 600 24px/28px var(--font-sans);
+  --tracking-figure: -0.02em;}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface-sidebar: #232326;
+    --surface-detail: #18181a;
+    --surface-muted: #2a2a2d;
+    --surface-control: #323235;
+    --surface-active: #3a3a3d;
+    --ink: #f5f5f7;
+    --ink-secondary: #a1a1a6;
+    --ink-tertiary: #d1d1d6;
+    --ink-faint: #636366;
+    --hairline: #38383a;
+    --hairline-soft: #2c2c2e;
+    --control-border: #48484a;
+    --field-border: #7c7c80;
+    --accent: #0a6fd8;
+    --accent-ink: #64a8ff;
+    --accent-soft: #1b2a3d;
+    --on-accent: #ffffff;
+    --primary: #f5f5f7;
+    --on-primary: #1d1d1f;
+    --link: #64a8ff;
+    --added: #4cc774;
+    --added-soft: #17281c;
+    --changed: #f0a64a;
+    --changed-soft: #33240f;
+    --changed-ink: #ffd59a;
+    --assumption: #b9a2ff;
+    --removed: #ff6b61;
+    --status-ok: #34c759;
+    --shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:var(--type-body);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.regl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--surface-control);border-bottom:1px solid var(--hairline)}
+.regl b{font-weight:600}.regl button,.b{height:32px;padding:0 12px;border-radius:var(--radius-md);border:1px solid var(--control-border);background:var(--bg);font-weight:500;white-space:nowrap}
+.regl button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.b.noir{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}.b:disabled{opacity:.45;cursor:default}
+.app{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 53px)}
+.menu{background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:14px 8px}.menu p{margin:0;padding:7px 12px;border-radius:var(--radius-md)}.menu p.on{background:var(--surface-active);font-weight:500}.menu h3{font:var(--type-label);color:var(--ink-secondary);margin:14px 12px 4px}
+main{padding:20px 28px 48px;min-width:0}
+.fil{color:var(--ink-secondary);font:var(--type-caption);margin:0 0 6px}h1{font:var(--type-title-page);letter-spacing:var(--tracking-title-page);margin:0}
+.tete{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}.tete .but{display:flex;gap:8px}
+.phrase{font:400 15px/23px var(--font-sans);margin:8px 0 18px;max-width:78ch;color:var(--ink-tertiary)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:0;border:1px solid var(--hairline);border-radius:var(--radius-xl);overflow:clip}
+.compo{padding:20px 22px;min-width:0}.essai{background:var(--surface-detail);border-left:1px solid var(--hairline);padding:20px;min-width:0}
+h2{font:var(--type-heading);margin:0 0 4px}.aide{color:var(--ink-secondary);font:var(--type-caption);margin:0 0 12px}
+.grp{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:12px;background:var(--bg);margin:0}
+.grp .grp,.sous{background:var(--surface-muted)}
+.grp-t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-weight:500}
+.lg{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--hairline-soft)}.lg:first-of-type{border-top:0}
+.lg>.corps{flex:1;min-width:0}.et{width:26px;flex:none;color:var(--ink-secondary);padding-top:6px;font:var(--type-caption)}
+.ligne{display:flex;gap:6px;align-items:center;flex-wrap:wrap;line-height:30px}
+.v{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:2px 10px;border-radius:var(--radius-md);border:1px solid var(--field-border);background:var(--bg);line-height:20px;text-align:left;max-width:100%}
+.v:hover{background:var(--surface-control)}.v.champ{border-color:transparent;background:var(--accent-soft);color:var(--accent-ink);font-weight:500}.v.ici{border-color:transparent;background:var(--changed-soft);color:var(--changed-ink);font-weight:500}
+.v small{color:var(--ink-secondary);font-weight:400}.v.vide{border-style:dashed;color:var(--ink-secondary)}
+.s{height:30px;border-radius:var(--radius-md);border:1px solid var(--field-border);background:var(--bg);padding:0 6px;max-width:100%}
+.x{border:0;background:none;color:var(--ink-secondary);width:28px;height:30px;border-radius:var(--radius-sm);flex:none}.x:hover{background:var(--surface-control);color:var(--removed)}
+.ver{flex:none;width:22px;height:22px;margin-top:4px;border-radius:50%;display:grid;place-items:center;font:600 12px/1 var(--font-sans)}.ver.o{background:var(--added-soft);color:var(--added)}.ver.n{background:var(--changed-soft);color:var(--removed)}.ver.q{color:var(--ink-faint)}
+.carte{display:block;border:1px solid var(--control-border);border-radius:var(--radius-lg);padding:10px 12px;margin:4px 0;background:var(--bg);width:100%}
+.carte .cap{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.trouve{margin:8px 0 0;color:var(--ink-secondary);font:var(--type-caption)}
+.paren{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;padding:2px 6px;border-radius:var(--radius-md);background:var(--surface-muted);max-width:100%}
+.neuf{font:var(--type-label);color:var(--assumption);white-space:nowrap}
+.plus{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.plus button,.lien{border:0;background:none;color:var(--link);padding:4px 6px;border-radius:var(--radius-sm)}.plus button:hover,.lien:hover{background:var(--surface-control)}
+.clavier{margin-top:18px}.clavier label{font-weight:500;display:block;margin-bottom:4px}.rang{display:flex;gap:8px}.rang input{flex:1;min-width:0;height:34px;border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);padding:0 10px}
+.dit{min-height:18px;margin:6px 0 0;font:var(--type-caption);color:var(--ink-secondary)}.dit.ko{color:var(--removed)}
+.sign{margin:18px 0 0;padding:0;list-style:none}.sign li{padding:9px 12px;border-radius:var(--radius-lg);background:var(--surface-muted);margin-top:6px}.sign .at{background:var(--changed-soft);color:var(--changed-ink)}.sign .bon{background:var(--added-soft);color:var(--added)}
+.enr{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:var(--radius-lg);align-items:flex-start}.enr:hover{background:var(--surface-control)}.enr[aria-pressed=true]{background:var(--surface-active)}.enr span{flex:1;min-width:0}.enr small{display:block;color:var(--ink-secondary)}
+.tag{font:var(--type-label);padding:4px 8px;border-radius:99px;white-space:nowrap}.tag.o{background:var(--added-soft);color:var(--added)}.tag.n{background:var(--changed-soft);color:var(--removed)}
+.si{border-top:1px solid var(--hairline);margin-top:14px;padding-top:14px}.si .f{display:grid;grid-template-columns:112px minmax(0,1fr);gap:6px 10px;align-items:center;margin:8px 0}.si input,.si select{height:32px;width:100%;border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);padding:0 8px}
+.bas{margin:8px 0 0;padding-left:18px}.bas li{margin:4px 0}
+table{border-collapse:collapse;width:100%}th{font:var(--type-label);color:var(--ink-secondary);text-align:left;padding:6px 8px}td{border-top:1px solid var(--hairline-soft);padding:7px 8px;vertical-align:middle}tr.gagne td{background:var(--accent-soft)}tr.jamais td{background:var(--changed-soft)}td .s,td input{width:100%}td input{height:30px;width:64px;border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);padding:0 6px}.defile{overflow-x:auto}
+dialog{border:1px solid var(--hairline);border-radius:var(--radius-2xl);background:var(--bg);color:var(--ink);box-shadow:var(--shadow-window);padding:18px;width:min(480px,calc(100vw - 24px));max-height:86vh;overflow:auto}dialog::backdrop{background:rgba(0,0,0,.25)}
+dialog h3{font:var(--type-heading);margin:0 0 10px}dialog h4{font:var(--type-label);color:var(--ink-secondary);margin:14px 0 6px}.choix{display:flex;gap:6px;flex-wrap:wrap}.choix button{border:1px solid var(--control-border);background:var(--bg);border-radius:var(--radius-md);padding:6px 10px;text-align:left}.choix button:hover{background:var(--surface-control)}.choix button small{display:block;color:var(--ink-secondary)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--primary);color:var(--on-primary);padding:10px 16px;border-radius:var(--radius-lg);max-width:92vw}
+@media(max-width:1080px){.app{grid-template-columns:minmax(0,1fr)}.menu{display:none}.cols{grid-template-columns:minmax(0,1fr)}.essai{border-left:0;border-top:1px solid var(--hairline)}main{padding:16px}}
+@media(max-width:600px){.compo{padding:14px 12px}.regl button,.b,.v,.s,.x,.si input,.si select{min-height:44px}input,select{font-size:16px!important}.et{width:18px}}
+</style></head><body><div class="regl"><b>Exemples</b><span id="exemples" class="rang" style="flex-wrap:wrap"></span></div>
+<div class="app"><nav class="menu" aria-hidden="true"><p>Accueil</p><p>Besoin</p><h3>Décrire</h3><p>Objets gérés</p><p class="on">Fonctionnalités</p><p>Cycles de vie</p><p>Écrans</p><p>Droits</p><p>Automatismes</p><p>Paramètres</p><h3>Vérifier</h3><p>Scénarios</p><p>Anomalies</p><h3>Changer</h3><p>Assistant</p><p>Changements</p></nav><main>
+<p class="fil" id="fil"></p><div class="tete"><h1 id="nom"></h1><div class="but"><button class="b" id="defaire">Annuler</button><button class="b noir" id="enreg">Enregistrer la règle</button></div></div>
+<p class="phrase" id="phrase" aria-live="polite"></p>
+<div class="cols"><section class="compo" aria-label="Composer la règle"><div id="composeur"></div>
+<div class="clavier" id="clavier"><label for="texte">Ou écrire une ligne au clavier</label><div class="rang"><input id="texte" autocomplete="off"><button class="b" id="ajout">Ajouter</button></div><p class="dit" id="dit" aria-live="polite"></p></div>
+<ul class="sign" id="signaux"></ul><p class="aide" id="auj" style="margin-top:16px"></p></section>
+<section class="essai" aria-label="Essayer la règle"><h2>Essayée sur le jeu d'essai</h2><p class="aide">Chaque changement rejuge tout. Choisissez un essai pour voir pourquoi.</p><div id="essais"></div>
+<div class="si"><h2>Et si…</h2><div id="si"></div><button class="lien" id="remettre" hidden>Remettre les valeurs du jeu d'essai</button></div>
+<div class="si"><h2>Ce qui changerait le verdict</h2><ul class="bas" id="bascules"></ul><button class="b" id="scenario" style="margin-top:12px">En faire un scénario</button></div></section></div>
+<p class="aide" style="margin-top:14px">Maquette. Les règles viennent de « Gestion des salles » et « Gestion des congés » ; le tableau des validations et quelques essais sont inventés. Les verdicts sont calculés par l'évaluateur de defar.</p></main></div>
+<dialog id="valeur" aria-label="Choisir une valeur"></dialog><div class="toast" id="toast" role="status" hidden></div><script>
+const Operateurs = (() => {
+// Opérateurs autorisés dans les expressions : JSON Logic standard + bibliothèque fermée de la plateforme.
+// Chaque opérateur de la plateforme a une définition, une arité et une implémentation de référence ;
+// chaque générateur doit en fournir une traduction équivalente. Le sens des expressions est fixé par
+// docs/expressions.md. L'évaluateur de référence (src/evaluation.js) appelle les implémentations de ce
+// fichier et lit les dates avec les mêmes fonctions : il n'y a qu'une source de vérité.
+
+/** Opérateurs de JSON Logic standard (https://jsonlogic.com/operations.html). */
+const OPERATEURS_STANDARD = new Set([
+  'var', 'missing', 'missing_some',
+  'if', '?:', '==', '===', '!=', '!==', '!', '!!', 'or', 'and',
+  '>', '>=', '<', '<=', 'max', 'min',
+  '+', '-', '*', '/', '%',
+  'map', 'reduce', 'filter', 'all', 'none', 'some', 'merge', 'in',
+  'cat', 'substr', 'log',
+  'self', 'measure', 'startOf', 'endOf', 'datePart', 'workingDays', 'normalize', 'unique',
+]);
+
+/** Opérateurs dont certains arguments s'évaluent sur chaque élément d'une liste (var y désigne l'élément). */
+const OPERATEURS_DE_LISTE = new Set(['map', 'reduce', 'filter', 'all', 'none', 'some']);
+
+/** Messages des deux opérateurs dont l'argument est un nom écrit en clair (validateur et évaluateur). */
+const MESSAGE_REGLE = '« rule » attend le nom d\'une règle et, éventuellement, un objet de paramètres';
+const MESSAGE_PARAMETRE = '« setting » attend le nom d\'un paramètre applicatif, écrit en clair (« seuilValidationDrh » ou « conges:seuilValidationDrh »)';
+/** Ce qui a été écrit à la place : la valeur seule, ou le nombre d'arguments. */
+const ecrireArguments = (liste) => (liste.length === 1 ? JSON.stringify(liste[0]) ?? String(liste[0]) : `${liste.length} arguments`);
+
+// ---------------------------------------------------------------- dates, instants et heures
+// Lecture des valeurs temporelles (docs/expressions.md, « Valeurs ») : une date est une chaîne
+// AAAA-MM-JJ, un instant une chaîne ISO 8601, une heure une chaîne HH:MM[:SS]. Une date-heure écrite
+// sans décalage (« 2027-01-11T09:00 ») est lue dans le fuseau de l'application.
+
+const MS_PAR_SECONDE = 1000;
+const MS_PAR_MINUTE = 60_000;
+const MS_PAR_HEURE = 3_600_000;
+const MS_PAR_JOUR = 86_400_000;
+const deuxChiffres = (n) => String(n).padStart(2, '0');
+
+const RE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const RE_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const RE_HEURE = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$/;
+
+/** Fuseau du serveur (nom IANA) : celui des implémentations de référence appelées sans fuseau. */
+const fuseauDuServeur = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Numéro du jour (jours depuis le 1er janvier 1970) d'une date du calendrier ; null si elle n'existe pas. */
+function numeroDeJour(annee, mois, jour) {
+  const d = new Date(0);
+  d.setUTCFullYear(annee, mois - 1, jour); // Date.UTC lirait les années 0 à 99 comme 1900 à 1999.
+  const existe = d.getUTCFullYear() === annee && d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour;
+  return existe ? d.getTime() / MS_PAR_JOUR : null;
+}
+
+/** Millisecondes depuis minuit ; null si l'heure n'existe pas. Les fractions de milliseconde sont gardées. */
+function msDepuisMinuit(heures, minutes, secondes = '0', fraction = '') {
+  const [h, m, s] = [Number(heures), Number(minutes), Number(secondes)];
+  if (h > 23 || m > 59 || s > 59) return null;
+  const nanos = Number(fraction.padEnd(9, '0'));
+  return h * MS_PAR_HEURE + m * MS_PAR_MINUTE + s * MS_PAR_SECONDE + Math.floor(nanos / 1e6) + (nanos % 1e6) / 1e6;
+}
+
+const formats = new Map(); // fuseau → Intl.DateTimeFormat
+
+/** Format qui décompose un instant dans un fuseau ; RangeError si ce n'est pas un nom IANA connu. */
+function formatDuFuseau(fuseau) {
+  let format = formats.get(fuseau);
+  if (!format) {
+    try {
+      if (typeof fuseau !== 'string') throw new RangeError('pas un nom');
+      format = new Intl.DateTimeFormat('en-US', {
+        timeZone: fuseau, calendar: 'gregory', numberingSystem: 'latn', hourCycle: 'h23',
+        year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+      });
+    } catch {
+      throw new RangeError(`fuseau horaire inconnu : ${JSON.stringify(fuseau)} (nom IANA attendu, ex. « Africa/Dakar »)`);
+    }
+    formats.set(fuseau, format);
+  }
+  return format;
+}
+
+/** Vérifie qu'un fuseau est un nom IANA connu (RangeError sinon). */
+function verifierFuseau(fuseau) {
+  if (fuseau !== 'UTC') formatDuFuseau(fuseau);
+}
+
+/** Heure locale d'un instant dans un fuseau, comptée comme un instant UTC (millisecondes). */
+function heureLocale(ms, fuseau) {
+  if (fuseau === 'UTC') return ms;
+  const c = {};
+  for (const { type, value } of formatDuFuseau(fuseau).formatToParts(ms)) c[type] = Number(value);
+  const sousSeconde = ms - Math.floor(ms / MS_PAR_SECONDE) * MS_PAR_SECONDE;
+  return numeroDeJour(c.year, c.month, c.day) * MS_PAR_JOUR
+    + (c.hour % 24) * MS_PAR_HEURE + c.minute * MS_PAR_MINUTE + c.second * MS_PAR_SECONDE + sousSeconde;
+}
+
+/**
+ * Instant d'une heure locale (comptée comme un instant UTC) dans un fuseau. Autour d'un changement
+ * d'heure, comme java.time : une heure qui existe deux fois désigne son premier passage, une heure
+ * qui n'existe pas est décalée de la durée du saut.
+ */
+function instantLocal(local, fuseau) {
+  if (fuseau === 'UTC') return local;
+  const decalage = (ms) => heureLocale(ms, fuseau) - ms;
+  const avant = local - decalage(local - MS_PAR_JOUR); // avec le décalage de la veille
+  const apres = local - decalage(local + MS_PAR_JOUR); // avec celui du lendemain
+  if (avant === apres || heureLocale(avant, fuseau) === local) return avant;
+  return heureLocale(apres, fuseau) === local ? apres : avant;
+}
+
+/** Numéro du jour (jours depuis le 1er janvier 1970) d'une date « AAAA-MM-JJ » ; null si ce n'en est pas une. */
+function lireDate(valeur) {
+  const m = typeof valeur === 'string' ? RE_DATE.exec(valeur) : null;
+  return m ? numeroDeJour(Number(m[1]), Number(m[2]), Number(m[3])) : null;
+}
+
+/**
+ * Millisecondes depuis le 1er janvier 1970 UTC d'un instant ISO 8601 (« 2027-01-11T09:00:00Z »,
+ * « 2027-01-11T10:00:00+01:00 ») ; null si ce n'en est pas un. Sans décalage, l'heure est lue dans
+ * le fuseau donné.
+ */
+function lireInstant(valeur, fuseau = 'UTC') {
+  const m = typeof valeur === 'string' ? RE_INSTANT.exec(valeur) : null;
+  if (!m) return null;
+  const jour = numeroDeJour(Number(m[1]), Number(m[2]), Number(m[3]));
+  const heure = msDepuisMinuit(m[4], m[5], m[6], m[7]);
+  if (jour === null || heure === null) return null;
+  const local = jour * MS_PAR_JOUR + heure;
+  const decalage = m[8];
+  if (decalage === undefined) {
+    const entier = Math.floor(local); // le fuseau se résout sur des millisecondes entières
+    return instantLocal(entier, fuseau) + (local - entier);
+  }
+  if (decalage === 'Z') return local;
+  const [heures, minutes] = [Number(decalage.slice(1, 3)), Number(decalage.slice(-2))];
+  if (heures > 23 || minutes > 59) return null;
+  return local - (decalage[0] === '-' ? -1 : 1) * (heures * MS_PAR_HEURE + minutes * MS_PAR_MINUTE);
+}
+
+/** Millisecondes depuis minuit d'une heure « HH:MM » ou « HH:MM:SS » ; null si ce n'en est pas une. */
+function lireHeure(valeur) {
+  const m = typeof valeur === 'string' ? RE_HEURE.exec(valeur) : null;
+  return m ? msDepuisMinuit(m[1], m[2], m[3], m[4]) : null;
+}
+
+/** Date « AAAA-MM-JJ » d'un instant (millisecondes depuis 1970) dans un fuseau. */
+function dateDansFuseau(ms, fuseau = 'UTC') {
+  const d = new Date(heureLocale(ms, fuseau));
+  return `${String(d.getUTCFullYear()).padStart(4, '0')}-${deuxChiffres(d.getUTCMonth() + 1)}-${deuxChiffres(d.getUTCDate())}`;
+}
+
+const refuser = (op, attendu, valeur) => {
+  throw new TypeError(`« ${op} » attend ${attendu}, pas ${JSON.stringify(valeur) ?? String(valeur)}`);
+};
+
+/** Instant (millisecondes) d'un argument : chaîne ISO 8601 ou Date. */
+function instantDe(op, valeur, fuseau) {
+  const ms = valeur instanceof Date ? valeur.getTime() : lireInstant(valeur, fuseau);
+  if (ms === null || Number.isNaN(ms)) refuser(op, 'un instant ISO 8601 (ex. « 2027-01-11T09:00:00Z »)', valeur);
+  return ms;
+}
+
+/** Jour calendaire (numéro du jour) d'un argument : date, ou instant vu dans le fuseau. */
+function jourDe(op, valeur, fuseau) {
+  const jour = lireDate(valeur);
+  if (jour !== null) return jour;
+  const ms = valeur instanceof Date ? valeur.getTime() : lireInstant(valeur, fuseau);
+  if (ms === null || Number.isNaN(ms)) refuser(op, 'une date AAAA-MM-JJ ou un instant ISO 8601', valeur);
+  return Math.floor(heureLocale(ms, fuseau) / MS_PAR_JOUR);
+}
+
+const estVide = (valeur) => valeur === null || valeur === undefined;
+
+/**
+ * Bibliothèque fermée des opérateurs de la plateforme. Pour chacun :
+ *  - arite : nombre d'arguments dans une expression ;
+ *  - description ;
+ *  - contexte : valeurs du contexte d'évaluation dont il dépend (horloge, fuseau, utilisateur), passées
+ *    à l'implémentation après les arguments, dans cet ordre ;
+ *  - implementation : implémentation de référence. Appelée sans horloge, elle prend l'instant présent ;
+ *    sans fuseau, celui du serveur. Un argument du mauvais type lève une TypeError.
+ */
+const OPERATEURS_PLATEFORME = {
+  hoursBetween: {
+    arite: 2,
+    contexte: ['fuseau'],
+    description: "Nombre d'heures, décimal, du premier instant au second (négatif si le second précède) ; null si l'un des deux vaut null.",
+    implementation: (debut, fin, fuseau = fuseauDuServeur()) => {
+      if (estVide(debut) || estVide(fin)) return null;
+      return (instantDe('hoursBetween', fin, fuseau) - instantDe('hoursBetween', debut, fuseau)) / MS_PAR_HEURE;
+    },
+  },
+  daysBetween: {
+    arite: 2,
+    contexte: ['fuseau'],
+    description: "Nombre de jours calendaires de la première date à la seconde (un instant compte pour sa date dans le fuseau de l'application) ; null si l'une des deux vaut null.",
+    implementation: (debut, fin, fuseau = fuseauDuServeur()) => {
+      if (estVide(debut) || estVide(fin)) return null;
+      return jourDe('daysBetween', fin, fuseau) - jourDe('daysBetween', debut, fuseau);
+    },
+  },
+  today: {
+    arite: 0,
+    contexte: ['horloge', 'fuseau'],
+    description: "Date du jour, au format AAAA-MM-JJ, dans le fuseau de l'application.",
+    implementation: (maintenant = new Date(), fuseau = fuseauDuServeur()) => dateDansFuseau(instantDe('today', maintenant, fuseau), fuseau),
+  },
+  now: {
+    arite: 0,
+    contexte: ['horloge'],
+    description: 'Instant courant, au format ISO 8601, en UTC.',
+    implementation: (maintenant = new Date()) => new Date(instantDe('now', maintenant, 'UTC')).toISOString(),
+  },
+  currentUser: {
+    arite: 0,
+    contexte: ['utilisateur'],
+    description: "Enregistrement de l'entité des utilisateurs lié à l'utilisateur connecté, ou null.",
+    implementation: (utilisateur) => utilisateur?.enregistrement ?? null,
+  },
+  hasRole: {
+    arite: 1,
+    contexte: ['utilisateur'],
+    description: "Vrai si l'utilisateur connecté a ce rôle du module.",
+    implementation: (role, utilisateur) => {
+      if (typeof role !== 'string') refuser('hasRole', "le nom d'un rôle du module", role);
+      return Array.isArray(utilisateur?.roles) && utilisateur.roles.includes(role);
+    },
+  },
+};
+
+/**
+ * Opérateur spécial « rule » : appelle une règle nommée (rules.json, plateforme ou dépendance).
+ * { "rule": "capaciteMax" } ou { "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }.
+ * Son évaluation dépend du registre des règles du projet : pas d'implémentation de référence ici
+ * (l'évaluateur la délègue à la fonction « regles » de son contexte).
+ */
+const OPERATEUR_REGLE = 'rule';
+
+/**
+ * Opérateur spécial « setting » : lit la valeur courante d'un paramètre applicatif (settings.json ;
+ * docs/conception-parametres.md). { "setting": "seuilValidationDrh" } ou { "setting": "conges:seuilValidationDrh" } :
+ * l'argument est un nom écrit en clair, jamais calculé, pour que l'outillage le valide, le renomme et le
+ * lie en SQL. Sa valeur vient du contexte d'évaluation (parametresApplicatifs), pas d'une implémentation ici.
+ */
+const OPERATEUR_PARAMETRE = 'setting';
+
+const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
+
+/**
+ * Parcourt une expression JSON Logic et signale :
+ *  - les opérateurs inconnus ou appelés avec une mauvaise arité ;
+ *  - chaque variable lue hors d'un opérateur de liste (pour vérifier qu'elle existe).
+ * `signaler(type, chemin, details)` reçoit type = 'operateur-inconnu' | 'arite' | 'variable' | 'regle' | 'parametre' | 'role'
+ * (appel d'une règle nommée : details = { ref, params } ; chemin = celui de l'objet { rule: … } ; lecture d'un
+ * paramètre applicatif : details = { ref }, le nom tel qu'écrit, « nom » ou « module:nom », chemin = celui de
+ * l'objet { setting: … } ; rôle écrit en clair dans hasRole : details = { ref }, chemin = celui de l'objet
+ * { hasRole: … }).
+ * Le chemin est une liste de segments relative à la racine de l'expression.
+ */
+function parcourirExpression(expr, signaler, chemin = [], dansListe = false) {
+  if (Array.isArray(expr)) {
+    expr.forEach((e, i) => parcourirExpression(e, signaler, [...chemin, i], dansListe));
+    return;
+  }
+  if (expr === null || typeof expr !== 'object') return;
+  const cles = Object.keys(expr);
+  if (cles.length !== 1) return; // JSON Logic : seul un objet à une clé est une opération.
+  const [op] = cles;
+  const args = expr[op];
+  const cheminArgs = [...chemin, op];
+
+  if (op === 'var') {
+    const nom = argumentsDe(args)[0];
+    if (!dansListe && typeof nom === 'string' && nom !== '') signaler('variable', cheminArgs, { nom });
+    return;
+  }
+  if (op === OPERATEUR_REGLE) {
+    const [ref, params] = argumentsDe(args);
+    if (typeof ref !== 'string' || (params !== undefined && (params === null || typeof params !== 'object' || Array.isArray(params))) || argumentsDe(args).length > 2) {
+      signaler('arite', chemin, { op, attendu: '1 nom de règle et, éventuellement, un objet de paramètres', obtenu: argumentsDe(args).length, message: `${MESSAGE_REGLE}, pas ${ecrireArguments(argumentsDe(args))}` });
+      return;
+    }
+    signaler('regle', chemin, { ref, params: params ?? {} });
+    for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe);
+    return;
+  }
+  if (op === OPERATEUR_PARAMETRE) {
+    const liste = argumentsDe(args);
+    if (liste.length !== 1 || typeof liste[0] !== 'string' || liste[0] === '') {
+      signaler('arite', chemin, { op, attendu: '1 nom de paramètre écrit en clair', obtenu: liste.length, message: `${MESSAGE_PARAMETRE}, pas ${ecrireArguments(liste)}` });
+      return;
+    }
+    signaler('parametre', chemin, { ref: liste[0] });
+    return;
+  }
+  const plateforme = Object.hasOwn(OPERATEURS_PLATEFORME, op) ? OPERATEURS_PLATEFORME[op] : undefined;
+  if (!OPERATEURS_STANDARD.has(op) && !plateforme) {
+    signaler('operateur-inconnu', chemin, { op });
+  } else if (plateforme) {
+    const n = args === null || (Array.isArray(args) && args.length === 0) ? 0 : argumentsDe(args).length;
+    if (n !== plateforme.arite) signaler('arite', chemin, { op, attendu: plateforme.arite, obtenu: n });
+    // hasRole : le rôle du module écrit en clair, que le renommage d'un rôle réécrit.
+    else if (op === 'hasRole' && typeof argumentsDe(args)[0] === 'string') signaler('role', chemin, { ref: argumentsDe(args)[0] });
+  }
+  if (op === 'self') return;
+  if (op === 'measure') { parcourirExpression(args[2], signaler, [...cheminArgs, 2], true); return; }
+  if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
+    // Le premier argument (la liste) se lit dans le contexte courant, les suivants sur chaque élément.
+    parcourirExpression(args[0], signaler, [...cheminArgs, 0], dansListe);
+    args.slice(1).forEach((a, i) => parcourirExpression(a, signaler, [...cheminArgs, i + 1], true));
+    return;
+  }
+  parcourirExpression(args, signaler, cheminArgs, dansListe);
+}
+
+return { OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, MESSAGE_REGLE, MESSAGE_PARAMETRE, parcourirExpression, lireDate, lireInstant, lireHeure, verifierFuseau };
+})();
+const { evaluer, estVrai } = (() => {
+const { OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, MESSAGE_REGLE, MESSAGE_PARAMETRE, parcourirExpression, lireDate, lireInstant, lireHeure, verifierFuseau } = Operateurs;
+// Évaluateur de référence des expressions. Le sens de chaque opérateur est fixé par docs/expressions.md :
+// JSON Logic limité aux opérateurs de src/operateurs.js, sans les conversions implicites de JavaScript
+// (égalité sans conversion, comparaisons fausses sur une valeur vide ou entre natures différentes,
+// arithmétique vide sur une valeur vide, vérité de JSON Logic, sous-chaîne sans tenir compte de la
+// casse). Il sert aux maquettes, à l'essai d'une règle et aux tests ; les vecteurs de tests/vecteurs/
+// le lient à l'évaluateur de chaque application fabriquée et à la traduction des filtres en requêtes.
+// Aucune dépendance ni accès au disque : le module tourne aussi dans un navigateur.
+
+/**
+ * Erreur levée quand une expression ne peut pas être évaluée ; le message est en français.
+ * `chemin` désigne l'opérateur fautif : liste de segments depuis la racine de l'expression, comme dans
+ * parcourirExpression (pointeur(...chemin) donne le pointeur JSON de l'objet { opérateur: … }).
+ * `code` est stable : operateur-inconnu, arite-operateur, type-operande, variable-invalide, depassement,
+ * regle-sans-registre, regle-en-echec (ou le code de l'erreur levée par le registre des règles, ex.
+ * not-implemented), parametre-applicatif-inconnu, contexte-invalide.
+ */
+class ErreurEvaluation extends Error {
+  constructor(message, { code = 'evaluation', chemin = [], cause } = {}) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = 'ErreurEvaluation';
+    this.code = code;
+    this.chemin = chemin;
+  }
+}
+
+// ---------------------------------------------------------------- valeurs
+
+/** Vérité d'une valeur : sont faux null, false, 0, "" et [] ; tout le reste est vrai. */
+function estVrai(valeur) {
+  return Array.isArray(valeur) ? valeur.length > 0 : Boolean(valeur);
+}
+
+const estNombre = (v) => typeof v === 'number' && Number.isFinite(v);
+const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+/** JSON Logic : seul un objet à une clé est une opération ; les autres objets sont des données. */
+const estOperation = (e) => estObjet(e) && Object.keys(e).length === 1;
+
+/** Décrit une valeur dans un message d'erreur. */
+function decrire(v) {
+  if (v === null || v === undefined) return 'une valeur vide';
+  if (Array.isArray(v)) return 'une liste';
+  if (typeof v === 'object') return 'un enregistrement';
+  if (typeof v === 'string') return `le texte ${JSON.stringify(v.length > 40 ? `${v.slice(0, 40)}…` : v)}`;
+  return `${typeof v === 'boolean' ? 'le booléen' : 'le nombre'} ${v}`;
+}
+
+/**
+ * Nature d'une chaîne, déduite de sa forme (date AAAA-MM-JJ, instant ISO 8601, heure HH:MM[:SS], ou
+ * simple chaîne), et rang qui la compare aux chaînes de même nature.
+ */
+function natureDe(texte, fuseau) {
+  let rang = lireDate(texte);
+  if (rang !== null) return { nature: 'date', rang };
+  rang = lireInstant(texte, fuseau);
+  if (rang !== null) return { nature: 'instant', rang };
+  rang = lireHeure(texte);
+  if (rang !== null) return { nature: 'heure', rang };
+  return { nature: 'chaine', rang: texte };
+}
+
+/** Ordre de deux chaînes par points de code (celui d'un tri binaire en UTF-8). */
+function comparerTextes(a, b) {
+  const [x, y] = [Array.from(a), Array.from(b)];
+  for (let i = 0; i < x.length && i < y.length; i += 1) {
+    const ecart = x[i].codePointAt(0) - y[i].codePointAt(0);
+    if (ecart !== 0) return ecart;
+  }
+  return x.length - y.length;
+}
+
+/**
+ * Compare deux valeurs : négatif, 0 ou positif. Rend undefined si elles ne se comparent pas : l'une
+ * est vide, ou elles ne sont pas de même nature (deux nombres, deux dates, deux instants, deux heures,
+ * deux chaînes).
+ */
+function comparer(a, b, fuseau) {
+  if (estNombre(a) && estNombre(b)) return a < b ? -1 : Number(a > b);
+  if (typeof a !== 'string' || typeof b !== 'string') return undefined;
+  const [x, y] = [natureDe(a, fuseau), natureDe(b, fuseau)];
+  if (x.nature !== y.nature) return undefined;
+  return x.nature === 'chaine' ? comparerTextes(a, b) : x.rang - y.rang;
+}
+
+/** Identifiant d'un enregistrement, ou null. */
+function identifiant(v) {
+  const id = estObjet(v) && Object.hasOwn(v, 'id') ? v.id : null;
+  return typeof id === 'string' || estNombre(id) ? id : null;
+}
+
+/**
+ * Égalité sans conversion. Deux enregistrements sont égaux s'ils ont le même identifiant ; un
+ * enregistrement est égal à la chaîne qui est son identifiant ; null n'est égal qu'à null ; deux
+ * instants (ou deux heures) écrits différemment sont égaux s'ils désignent le même moment ; deux
+ * listes sont égales si leurs éléments le sont, dans l'ordre.
+ */
+function egal(a, b, fuseau) {
+  if (a === null || b === null) return a === b;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length
+      && a.every((x, i) => egal(x ?? null, b[i] ?? null, fuseau));
+  }
+  if (typeof a === 'object' || typeof b === 'object') {
+    const cle = (v) => (typeof v === 'object' ? identifiant(v) : typeof v === 'string' ? v : null);
+    return cle(a) !== null && cle(a) === cle(b);
+  }
+  if (typeof a !== typeof b) return false;
+  if (a === b) return true;
+  if (typeof a !== 'string') return false;
+  const [x, y] = [natureDe(a, fuseau), natureDe(b, fuseau)];
+  return x.nature === y.nature && x.nature !== 'chaine' && x.rang === y.rang;
+}
+
+// ---------------------------------------------------------------- nombres décimaux
+// Les applications calculent en décimal exact (docs/expressions.md, « Valeurs »). Pour rendre les
+// mêmes résultats avec des nombres JavaScript, les calculs se font sur l'écriture décimale des
+// opérandes, en entiers : un décimal { c, e } vaut c × 10^e. Ainsi 0.1 + 0.2 vaut 0.3.
+
+const CHIFFRES_DU_QUOTIENT = 34; // comme decimal128 ; un nombre JavaScript en garde 17 au plus
+const ZERO = { c: 0n, e: 0 };
+const UN = { c: 1n, e: 0 };
+const puissance10 = (n) => 10n ** BigInt(n);
+const absolu = (n) => (n < 0n ? -n : n);
+
+/** Décimal exact de l'écriture la plus courte d'un nombre JavaScript (« 1.5 », « 1e+21 », « 2.5e-7 »). */
+function decimal(n) {
+  const m = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(n));
+  const fraction = m[3] ?? '';
+  return { c: BigInt(m[1] + m[2] + fraction), e: Number(m[4] ?? 0) - fraction.length };
+}
+
+/** Ramène deux décimaux à la même puissance de dix. */
+function aligner(a, b) {
+  const e = Math.min(a.e, b.e);
+  return { x: a.c * puissance10(a.e - e), y: b.c * puissance10(b.e - e), e };
+}
+
+const ajouter = (a, b) => { const { x, y, e } = aligner(a, b); return { c: x + y, e }; };
+const soustraire = (a, b) => { const { x, y, e } = aligner(a, b); return { c: x - y, e }; };
+const multiplier = (a, b) => ({ c: a.c * b.c, e: a.e + b.e });
+/** Reste de la division entière, du signe du dividende (comme en Java et en SQL). */
+const reste = (a, b) => { const { x, y, e } = aligner(a, b); return { c: x % y, e }; };
+
+/** Quotient exact s'il est fini, sinon tronqué à CHIFFRES_DU_QUOTIENT chiffres significatifs. */
+function diviser(a, b) {
+  const { x, y } = aligner(a, b);
+  const k = Math.max(0, CHIFFRES_DU_QUOTIENT + String(absolu(y)).length - String(absolu(x)).length);
+  const dividende = x * puissance10(k);
+  const q = dividende / y;
+  if (dividende % y === 0n) return { c: q, e: -k };
+  // Un dernier chiffre non nul marque le reste, pour que l'arrondi au nombre JavaScript tombe du bon côté.
+  return { c: q * 10n + ((dividende < 0n) === (y < 0n) ? 1n : -1n), e: -k - 1 };
+}
+
+/** Écriture décimale d'un nombre, sans exposant (« 0.00000015 », « 1000000000000000000000 »). */
+function ecrireNombre(n) {
+  const { c, e } = decimal(n);
+  const signe = c < 0n ? '-' : '';
+  const chiffres = String(absolu(c));
+  if (e >= 0) return `${signe}${chiffres}${'0'.repeat(c === 0n ? 0 : e)}`;
+  const complet = chiffres.padStart(1 - e, '0');
+  return `${signe}${complet.slice(0, e)}.${complet.slice(e)}`;
+}
+
+// ---------------------------------------------------------------- évaluation
+
+/** Un appel d'opérateur : ses arguments bruts, les données que lit « var », le contexte et son chemin. */
+class Appel {
+  constructor(op, brut, donnees, env, chemin) {
+    this.op = op;
+    this.brut = brut;
+    this.donnees = donnees;
+    this.env = env;
+    this.chemin = chemin;
+    // Comme JSON Logic : { "!": x } vaut { "!": [x] } ; un opérateur de la plateforme s'écrit aussi { "today": null }.
+    if (Array.isArray(brut)) this.args = brut;
+    else this.args = brut === null && Object.hasOwn(OPERATEURS_PLATEFORME, op) ? [] : [brut];
+  }
+
+  get n() { return this.args.length; }
+
+  cheminArg(i) { return Array.isArray(this.brut) ? [...this.chemin, this.op, i] : [...this.chemin, this.op]; }
+
+  /** Valeur du i-ième argument, évalué sur les données de l'appel ou sur celles qu'on lui donne. */
+  arg(i, donnees = this.donnees) { return valeur(this.args[i], donnees, this.env, this.cheminArg(i)); }
+
+  valeurs() { return this.args.map((_, i) => this.arg(i)); }
+
+  erreur(code, message) { throw new ErreurEvaluation(message, { code, chemin: this.chemin }); }
+}
+
+/** Attribut d'un enregistrement ou élément d'une liste ; null s'il est absent (jamais une propriété de JavaScript). */
+function membre(v, segment) {
+  if (Array.isArray(v)) return /^\d+$/.test(segment) ? v[Number(segment)] ?? null : null;
+  return estObjet(v) && Object.hasOwn(v, segment) ? v[segment] ?? null : null;
+}
+
+/**
+ * Valeur d'une variable : un paramètre de la règle s'il en existe un de ce nom, sinon un attribut ou une
+ * relation des données courantes ; « a.b » traverse une relation, null si une étape est vide.
+ */
+function lireVariable(a, nom) {
+  if (nom !== null && typeof nom !== 'string' && !(Number.isInteger(nom) && nom >= 0)) {
+    a.erreur('variable-invalide', `« ${a.op} » : le nom d'une variable est un texte, comme « salle.capacite », pas ${decrire(nom)}`);
+  }
+  if (nom === null || nom === '') return a.donnees;
+  const segments = String(nom).split('.');
+  let v = Object.hasOwn(a.env.params, segments[0]) ? a.env.params : a.donnees;
+  for (const segment of segments) {
+    v = membre(v, segment);
+    if (v === null) break;
+  }
+  return v;
+}
+
+/** Noms, parmi ceux donnés, des variables absentes (null ou chaîne vide). */
+function absentes(a, noms) {
+  return noms.filter((nom) => {
+    const v = lireVariable(a, nom);
+    return v === null || v === '';
+  });
+}
+
+/** Liste d'un opérateur de liste : une valeur vide compte pour une liste vide. */
+function liste(a) {
+  const l = a.arg(0);
+  if (l === null) return [];
+  if (!Array.isArray(l)) a.erreur('type-operande', `« ${a.op} » attend une liste, pas ${decrire(l)}`);
+  return l.map((element) => element ?? null);
+}
+
+/** Calcul sur des nombres : null si un opérande est vide, erreur si l'un d'eux n'est pas un nombre. */
+function calculer(a, valeurs, operation) {
+  for (const v of valeurs) {
+    if (v !== null && !estNombre(v)) a.erreur('type-operande', `« ${a.op} » attend des nombres, pas ${decrire(v)}`);
+  }
+  if (valeurs.includes(null)) return null;
+  const resultat = operation(valeurs.map(decimal));
+  if (resultat === null) return null;
+  const n = Number(`${resultat.c}e${resultat.e}`);
+  if (!Number.isFinite(n)) a.erreur('depassement', `le résultat de « ${a.op} » dépasse les nombres représentables`);
+  return n;
+}
+
+/** Plus petit ou plus grand de plusieurs nombres (mêmes règles que les calculs). */
+function extremum(a, valeurs, choisir) {
+  for (const v of valeurs) {
+    if (v !== null && !estNombre(v)) a.erreur('type-operande', `« ${a.op} » attend des nombres, pas ${decrire(v)}`);
+  }
+  return valeurs.includes(null) ? null : choisir(...valeurs);
+}
+
+/** Texte d'une valeur dans « cat » : une valeur vide compte pour une chaîne vide. */
+function texte(a, v) {
+  if (v === null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'boolean') return String(v);
+  if (estNombre(v)) return ecrireNombre(v);
+  return a.erreur('type-operande', `« cat » assemble des textes, des nombres et des booléens, pas ${decrire(v)}`);
+}
+
+/** Partie d'un texte, comptée en caractères ; début et longueur négatifs se comptent depuis la fin. */
+function extraire(a, [source, debut, longueur]) {
+  if (source === null || debut === null || longueur === null) return null;
+  if (typeof source !== 'string') a.erreur('type-operande', `« substr » attend un texte, pas ${decrire(source)}`);
+  if (!Number.isInteger(debut) || (longueur !== undefined && !Number.isInteger(longueur))) {
+    a.erreur('type-operande', '« substr » attend un début et une longueur entiers');
+  }
+  const caracteres = Array.from(source);
+  const n = caracteres.length;
+  const i = debut < 0 ? Math.max(n + debut, 0) : Math.min(debut, n);
+  let fin = n;
+  if (longueur !== undefined) fin = longueur < 0 ? n + longueur : Math.min(i + longueur, n);
+  return caracteres.slice(i, Math.max(i, fin)).join('');
+}
+
+/** Appartenance à une liste (avec l'égalité des expressions) ou sous-chaîne (sans tenir compte de la casse). */
+function contient(a, [cherche, dans]) {
+  if (Array.isArray(dans)) return dans.some((element) => egal(cherche, element ?? null, a.env.fuseau));
+  return typeof cherche === 'string' && typeof dans === 'string' && dans.toLowerCase().includes(cherche.toLowerCase());
+}
+
+const egalite = (attendue) => ({ min: 2, max: 2, calcul: ([x, y], a) => egal(x, y, a.env.fuseau) === attendue });
+
+/** Comparaison à deux ou trois arguments ({ "<=": [a, x, b] } : a <= x et x <= b). */
+const comparaison = (accepte) => ({
+  min: 2,
+  max: 3,
+  calcul: (v, a) => v.slice(1).every((droite, i) => {
+    const ordre = comparer(v[i], droite, a.env.fuseau);
+    return ordre !== undefined && accepte(ordre);
+  }),
+});
+
+const quantificateur = (conclure) => ({
+  min: 2,
+  max: 2,
+  paresseux: (a) => conclure(liste(a), (element) => estVrai(a.arg(1, element))),
+});
+
+/**
+ * Opérateurs standard : arité (min, max) et calcul. Un opérateur « paresseux » reçoit l'appel et évalue
+ * lui-même ses arguments (var, if, and, or, opérateurs de liste) ; les autres reçoivent les valeurs de
+ * leurs arguments, puis l'appel.
+ */
+const OPERATEURS = {
+  var: {
+    min: 0,
+    max: 2,
+    paresseux: (a) => {
+      // Le nom est écrit dans l'expression, jamais calculé ; la valeur par défaut remplace une valeur vide ou absente.
+      const nom = a.n === 0 ? '' : a.args[0];
+      if (estOperation(nom)) a.erreur('variable-invalide', '« var » : le nom d\'une variable ne se calcule pas, il s\'écrit dans l\'expression (« salle.capacite »)');
+      const v = lireVariable(a, nom);
+      return v === null && a.n === 2 ? a.arg(1) : v;
+    },
+  },
+  missing: { min: 0, max: Infinity, calcul: (v, a) => absentes(a, Array.isArray(v[0]) ? v[0] : v) },
+  missing_some: {
+    min: 2,
+    max: 2,
+    calcul: ([minimum, noms], a) => {
+      if (!Number.isInteger(minimum) || !Array.isArray(noms)) a.erreur('type-operande', '« missing_some » attend un nombre minimal de variables présentes et une liste de noms');
+      const manquantes = absentes(a, noms);
+      return noms.length - manquantes.length >= minimum ? [] : manquantes;
+    },
+  },
+  if: {
+    min: 0,
+    max: Infinity,
+    paresseux: (a) => {
+      // [condition, valeur, condition, valeur, …, sinon] : seule la branche retenue est évaluée.
+      let i = 0;
+      for (; i + 1 < a.n; i += 2) if (estVrai(a.arg(i))) return a.arg(i + 1);
+      return i < a.n ? a.arg(i) : null;
+    },
+  },
+  '==': egalite(true),
+  '!=': egalite(false),
+  '!': { min: 1, max: 1, calcul: ([x]) => !estVrai(x) },
+  '!!': { min: 1, max: 1, calcul: ([x]) => estVrai(x) },
+  or: {
+    min: 0,
+    max: Infinity,
+    paresseux: (a) => {
+      // Premier opérande vrai, sinon le dernier ; sans opérande : faux.
+      let v = false;
+      for (let i = 0; i < a.n; i += 1) {
+        v = a.arg(i);
+        if (estVrai(v)) break;
+      }
+      return v;
+    },
+  },
+  and: {
+    min: 0,
+    max: Infinity,
+    paresseux: (a) => {
+      // Premier opérande faux, sinon le dernier ; sans opérande : vrai.
+      let v = true;
+      for (let i = 0; i < a.n; i += 1) {
+        v = a.arg(i);
+        if (!estVrai(v)) break;
+      }
+      return v;
+    },
+  },
+  '>': comparaison((ordre) => ordre > 0),
+  '>=': comparaison((ordre) => ordre >= 0),
+  '<': comparaison((ordre) => ordre < 0),
+  '<=': comparaison((ordre) => ordre <= 0),
+  max: { min: 1, max: Infinity, calcul: (v, a) => extremum(a, v, Math.max) },
+  min: { min: 1, max: Infinity, calcul: (v, a) => extremum(a, v, Math.min) },
+  '+': { min: 0, max: Infinity, calcul: (v, a) => calculer(a, v, (d) => d.reduce(ajouter, ZERO)) },
+  '-': { min: 1, max: 2, calcul: (v, a) => calculer(a, v, (d) => (d.length === 1 ? soustraire(ZERO, d[0]) : soustraire(d[0], d[1]))) },
+  '*': { min: 1, max: Infinity, calcul: (v, a) => calculer(a, v, (d) => d.reduce(multiplier, UN)) },
+  // Une division par zéro rend null.
+  '/': { min: 2, max: 2, calcul: (v, a) => calculer(a, v, ([x, y]) => (y.c === 0n ? null : diviser(x, y))) },
+  '%': { min: 2, max: 2, calcul: (v, a) => calculer(a, v, ([x, y]) => (y.c === 0n ? null : reste(x, y))) },
+  map: { min: 2, max: 2, paresseux: (a) => liste(a).map((element) => a.arg(1, element)) },
+  filter: { min: 2, max: 2, paresseux: (a) => liste(a).filter((element) => estVrai(a.arg(1, element))) },
+  reduce: {
+    min: 2,
+    max: 3,
+    paresseux: (a) => liste(a).reduce((accumulator, current) => a.arg(1, { current, accumulator }), a.n === 3 ? a.arg(2) : null),
+  },
+  // Comme JSON Logic : « tous » est faux sur une liste vide.
+  all: quantificateur((l, test) => l.length > 0 && l.every(test)),
+  none: quantificateur((l, test) => !l.some(test)),
+  some: quantificateur((l, test) => l.some(test)),
+  merge: { min: 0, max: Infinity, calcul: (v) => v.flatMap((x) => (Array.isArray(x) ? x : [x])) },
+  in: { min: 2, max: 2, calcul: (v, a) => contient(a, v) },
+  cat: { min: 0, max: Infinity, calcul: (v, a) => v.map((x) => texte(a, x)).join('') },
+  substr: { min: 2, max: 3, calcul: (v, a) => extraire(a, v) },
+
+  // PROTOTYPE : operateurs proposes.
+  self: { min: 1, max: 1, paresseux: (a) => lireVariable({ ...a, op: 'self', donnees: a.env.courant ?? a.donnees, env: a.env, erreur: () => { throw new Error('self'); } }, a.args[0]) },
+  measure: { min: 2, max: 3, paresseux: (a) => {
+    const [m, entite, filtre] = a.args;
+    const env = { ...a.env, courant: a.env.courant ?? a.donnees };
+    const lignes = a.env.chercher(entite).filter((l) => filtre === undefined || estVrai(valeur(filtre, l, env, a.chemin)));
+    if (m === 'count') return lignes.length;
+    const [f, chemin] = m.split(':');
+    const v = lignes.map((l) => chemin.split('.').reduce((x, s) => membre(x, s), l)).filter((x) => x !== null);
+    if (f === 'sum') return v.reduce((x, y) => x + y, 0);
+    if (f === 'list') return v;
+    if (!v.length) return null;
+    return v.reduce((x, y) => ((f === 'max') === (comparer(x, y, a.env.fuseau) >= 0) ? x : y));
+  } },
+  startOf: { min: 2, max: 2, calcul: ([u, d]) => (d === null ? null : u === 'year' ? `${d.slice(0, 4)}-01-01` : `${d.slice(0, 7)}-01`) },
+  endOf: { min: 2, max: 2, calcul: ([u, d]) => (d === null ? null : u === 'year' ? `${d.slice(0, 4)}-12-31` : `${d.slice(0, 7)}-${String(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}`) },
+  datePart: { min: 2, max: 2, calcul: ([u, d]) => (d === null ? null : Number(u === 'year' ? d.slice(0, 4) : d.slice(5, 7))) },
+  workingDays: { min: 2, max: 3, calcul: ([x, y, feries = []]) => {
+    if (x === null || y === null) return null;
+    const [i, j] = [Date.parse(x), Date.parse(y)];
+    if (j < i) return null;
+    const f = new Set(feries); let n = 0;
+    for (let t = i; t <= j; t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6 && !f.has(d.toISOString().slice(0, 10))) n += 1; }
+    return n;
+  } },
+  normalize: { min: 1, max: 1, calcul: ([t]) => String(t ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr') },
+  unique: { min: 1, max: 1, calcul: ([l]) => new Set(l ?? []).size === (l ?? []).length },
+  // Pas d'effet de bord : la valeur est remise à la fonction « journal » du contexte, s'il y en a une.
+  log: { min: 1, max: 1, calcul: ([x], a) => { a.env.journal?.(x); return x; } },
+};
+OPERATEURS['?:'] = OPERATEURS.if;
+OPERATEURS['==='] = OPERATEURS['=='];
+OPERATEURS['!=='] = OPERATEURS['!='];
+
+for (const op of OPERATEURS_STANDARD) {
+  if (!Object.hasOwn(OPERATEURS, op)) throw new Error(`opérateur standard sans implémentation : ${op}`);
+}
+
+const arite = ({ min, max }) => {
+  if (min === max) return `${min}`;
+  if (max === Infinity) return `au moins ${min}`;
+  return max === min + 1 ? `${min} ou ${max}` : `${min} à ${max}`;
+};
+const messageInconnu = (op) => `l'opérateur « ${op} » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme (${Object.keys(OPERATEURS_PLATEFORME).join(', ')})`;
+const messageArite = (op, attendu, obtenu) => `« ${op} » attend ${attendu} argument(s), ${obtenu} fourni(s)`;
+
+/** Opérateur de la plateforme : son implémentation de référence reçoit les arguments puis les valeurs du contexte qu'elle déclare. */
+function appelerPlateforme(a, def) {
+  if (a.n !== def.arite) a.erreur('arite-operateur', messageArite(a.op, def.arite, a.n));
+  const valeurs = a.valeurs();
+  try {
+    return def.implementation(...valeurs, ...def.contexte.map((cle) => a.env[cle])) ?? null;
+  } catch (e) {
+    throw new ErreurEvaluation(e.message, { code: 'type-operande', chemin: a.chemin, cause: e });
+  }
+}
+
+/** Opérateur « rule » : les paramètres sont évalués ici, la règle par la fonction « regles » du contexte. */
+function appelerRegle(a) {
+  const [ref, parametres = {}] = a.args;
+  if (a.n > 2 || typeof ref !== 'string' || !estObjet(parametres)) a.erreur('arite-operateur', MESSAGE_REGLE);
+  if (!a.env.regles) {
+    a.erreur('regle-sans-registre', `la règle « ${ref} » ne peut pas être évaluée : le contexte ne fournit pas de fonction « regles »`);
+  }
+  const params = {};
+  for (const [nom, expr] of Object.entries(parametres)) params[nom] = valeur(expr, a.donnees, a.env, [...a.chemin, a.op, 1, nom]);
+  try {
+    return a.env.regles(ref, params, { ...a.env, donnees: a.donnees }) ?? null;
+  } catch (e) {
+    throw new ErreurEvaluation(`la règle « ${ref} » a échoué : ${e.message}`, { code: e.code ?? 'regle-en-echec', chemin: a.chemin, cause: e });
+  }
+}
+
+/**
+ * Opérateur « setting » : valeur courante du paramètre applicatif nommé, lue dans le contexte
+ * (parametresApplicatifs, { "module:nom": valeur }). Le nom est écrit en clair, tel que la résolution l'a
+ * qualifié ; un nom absent du contexte est une erreur, jamais une valeur vide.
+ */
+function lireParametre(a) {
+  const nom = a.n === 1 ? a.args[0] : undefined;
+  if (typeof nom !== 'string' || nom === '') a.erreur('arite-operateur', MESSAGE_PARAMETRE);
+  const valeurs = a.env.parametresApplicatifs;
+  if (!valeurs || !Object.hasOwn(valeurs, nom)) {
+    a.erreur('parametre-applicatif-inconnu', `le paramètre applicatif « ${nom} » n'est pas connu ${valeurs ? 'du modèle' : 'du contexte d\'évaluation (parametresApplicatifs)'}`);
+  }
+  return valeurs[nom] ?? null;
+}
+
+/** Valeur d'une expression sur des données. */
+function valeur(expr, donnees, env, chemin) {
+  if (Array.isArray(expr)) return expr.map((e, i) => valeur(e, donnees, env, [...chemin, i]));
+  if (!estOperation(expr)) return expr ?? null;
+  const [op] = Object.keys(expr);
+  const a = new Appel(op, expr[op], donnees, env, chemin);
+  if (op === OPERATEUR_REGLE) return appelerRegle(a);
+  if (op === OPERATEUR_PARAMETRE) return lireParametre(a);
+  if (Object.hasOwn(OPERATEURS_PLATEFORME, op)) return appelerPlateforme(a, OPERATEURS_PLATEFORME[op]);
+  if (!Object.hasOwn(OPERATEURS, op)) a.erreur('operateur-inconnu', messageInconnu(op));
+  const def = OPERATEURS[op];
+  if (a.n < def.min || a.n > def.max) a.erreur('arite-operateur', messageArite(op, arite(def), a.n));
+  return def.paresseux ? def.paresseux(a) : def.calcul(a.valeurs(), a);
+}
+
+const verifiees = new WeakSet(); // expressions déjà contrôlées : une même expression s'évalue souvent sur de nombreux enregistrements
+
+/**
+ * Contrôle d'ensemble, avant toute évaluation : un opérateur inconnu, ou un opérateur de la plateforme mal
+ * appelé, est une erreur même dans une branche qui ne serait pas évaluée (comme pour une cible qui
+ * traduit l'expression au lieu de l'interpréter).
+ */
+function verifier(expr) {
+  if (expr === null || typeof expr !== 'object' || verifiees.has(expr)) return;
+  parcourirExpression(expr, (type, chemin, details) => {
+    if (type === 'operateur-inconnu') throw new ErreurEvaluation(messageInconnu(details.op), { code: 'operateur-inconnu', chemin });
+    if (type === 'arite') {
+      const messages = { [OPERATEUR_REGLE]: MESSAGE_REGLE, [OPERATEUR_PARAMETRE]: MESSAGE_PARAMETRE };
+      const message = messages[details.op] ?? messageArite(details.op, details.attendu, details.obtenu);
+      throw new ErreurEvaluation(message, { code: 'arite-operateur', chemin });
+    }
+  });
+  verifiees.add(expr);
+}
+
+/** Contexte complété et contrôlé : horloge figée pour toute l'évaluation, fuseau connu. */
+function environnement(contexte) {
+  const invalide = (message, cause) => { throw new ErreurEvaluation(message, { code: 'contexte-invalide', cause }); };
+  if (contexte !== undefined && contexte !== null && !estObjet(contexte)) {
+    invalide('le contexte d\'évaluation est un objet { donnees, params, horloge, fuseau, utilisateur, regles, parametresApplicatifs }');
+  }
+  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal, parametresApplicatifs } = contexte ?? {};
+  if (params !== undefined && params !== null && !estObjet(params)) invalide('les paramètres (params) sont un objet { nom: valeur }');
+  if (parametresApplicatifs !== undefined && parametresApplicatifs !== null && !estObjet(parametresApplicatifs)) {
+    invalide('les paramètres applicatifs (parametresApplicatifs) sont un objet { "module:nom": valeur }');
+  }
+  if (regles !== undefined && regles !== null && typeof regles !== 'function') invalide('« regles » est une fonction (ref, params, contexte) => valeur');
+  if (utilisateur !== undefined && utilisateur !== null && !estObjet(utilisateur)) invalide('l\'utilisateur est un objet { enregistrement, roles }');
+  if ((utilisateur?.roles ?? null) !== null && !Array.isArray(utilisateur.roles)) invalide('les rôles de l\'utilisateur (roles) sont une liste de noms de rôles du module');
+  try {
+    verifierFuseau(fuseau);
+  } catch (e) {
+    invalide(e.message, e);
+  }
+  let instant = Date.now();
+  if (horloge instanceof Date) instant = horloge.getTime();
+  else if (horloge !== undefined && horloge !== null) instant = lireInstant(horloge, fuseau);
+  if (instant === null || Number.isNaN(instant)) invalide(`l'horloge est un instant ISO 8601 ou une Date, pas ${decrire(horloge)}`);
+  return {
+    donnees: donnees ?? null,
+    params: params ?? {},
+    horloge: new Date(instant),
+    fuseau,
+    utilisateur: utilisateur ?? null,
+    regles: regles ?? null,
+    journal: typeof journal === 'function' ? journal : null,
+    parametresApplicatifs: parametresApplicatifs ?? null,
+    chercher: contexte?.chercher ?? null,
+  };
+}
+
+/**
+ * Évalue une expression JSON Logic selon docs/expressions.md.
+ *
+ * contexte = {
+ *   donnees     : enregistrement courant, ou charge utile d'un événement (ce que lit « var ») ;
+ *   params      : paramètres de la règle (facultatif) ; un paramètre masque un attribut de même nom ;
+ *   horloge     : instant ISO 8601 ou Date (défaut : maintenant), figé pour toute l'évaluation ;
+ *   fuseau      : fuseau de l'application, nom IANA (défaut : « UTC ») ;
+ *   utilisateur : { enregistrement, roles: [rôles du module] } (facultatif) ;
+ *   regles      : fonction (ref, params, contexte) => valeur, appelée par l'opérateur « rule » avec le nom
+ *                 de la règle, ses paramètres déjà évalués et le contexte de l'appel (donnees = données
+ *                 courantes) ; elle rend en général evaluer(expr de la règle, { ...contexte, params }) ;
+ *   journal     : fonction (valeur) appelée par l'opérateur « log » (facultatif) ;
+ *   parametresApplicatifs : valeurs courantes des paramètres applicatifs, { "module:nom": valeur }, lues par
+ *                 l'opérateur « setting » (facultatif ; un nom absent est une erreur).
+ * }
+ *
+ * Rend une valeur JSON ; lève une ErreurEvaluation si l'expression ne peut pas être évaluée. Ni
+ * l'expression ni les données ne sont modifiées.
+ */
+function evaluer(expr, contexte = {}) {
+  const env = environnement(contexte);
+  verifier(expr);
+  return valeur(expr, env.donnees, env, []);
+}
+
+// ---------------------------------------------------------------- sous-ensemble traduisible en requête
+
+const TRADUISIBLES = new Set([
+  'var', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'and', 'or', '!', '!!',
+  'startOf', 'endOf', 'self',
+  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE,
+]);
+/** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre est lié avant la requête). */
+const CONSTANTS = new Set(['today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE]);
+const estConstante = (e) => (Array.isArray(e) ? e.every(estConstante) : !estOperation(e) || CONSTANTS.has(Object.keys(e)[0]));
+const estVariable = (e) => estOperation(e) && Object.hasOwn(e, 'var');
+
+/** La forme de l'appel reste-t-elle dans le sous-ensemble ? (analyse syntaxique seule) */
+function formeTraduisible(op, args) {
+  // var : un attribut désigné par son nom, sans valeur par défaut ({ "var": "" } n'est pas un attribut).
+  if (op === 'var') return args.length === 1 && typeof args[0] === 'string' && args[0] !== '';
+  // in : variable dans une liste littérale, ou sous-chaîne dans une variable texte.
+  if (op === 'in') return args.length === 2 && (estVariable(args[1]) || (Array.isArray(args[1]) && estConstante(args[1])));
+  // hasRole : le rôle est connu avant la requête.
+  if (op === 'hasRole') return typeof args[0] === 'string';
+  // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
+  if (op === OPERATEUR_PARAMETRE) return args.length === 1 && typeof args[0] === 'string' && args[0] !== '';
+  return true;
+}
+
+/**
+ * Opérateurs d'une expression qui sortent du « sous-ensemble traduisible en requête » de
+ * docs/expressions.md : rend la liste [{ op, chemin }], vide si le filtre peut s'exécuter dans la base.
+ * `chemin` désigne l'objet { op: … } depuis la racine de l'expression. L'analyse est syntaxique : un
+ * opérateur hors de la liste, ou admis sous une forme non traduisible (var avec valeur par défaut, in
+ * vers autre chose qu'une liste littérale ou une variable, hasRole calculé). Le contrôle des chemins vers
+ * plusieurs enregistrements et celui des règles appelées reviennent au validateur, qui connaît le modèle.
+ */
+function operateursNonTraduisibles(expr) {
+  const hors = [];
+  const visiter = (e, chemin) => {
+    if (Array.isArray(e)) {
+      e.forEach((element, i) => visiter(element, [...chemin, i]));
+      return;
+    }
+    if (!estOperation(e)) return;
+    const [op] = Object.keys(e);
+    const brut = e[op];
+    const args = Array.isArray(brut) ? brut : [brut];
+    if (!TRADUISIBLES.has(op) || !formeTraduisible(op, args)) hors.push({ op, chemin });
+    if (op === 'var' || op === OPERATEUR_PARAMETRE) return;
+    if (op === OPERATEUR_REGLE) {
+      // Les paramètres sont des expressions du filtre ; l'objet qui les porte n'est pas une opération.
+      if (estObjet(args[1])) for (const [nom, valeurParam] of Object.entries(args[1])) visiter(valeurParam, [...chemin, op, 1, nom]);
+      return;
+    }
+    visiter(brut, [...chemin, op]);
+  };
+  visiter(expr, []);
+  return hors;
+}
+
+return { evaluer, estVrai };
+})();
+const Composeur = (() => {
+// Composeur : une expression du modèle en blocs, et retour, à l'identique. Pur, sans dépendance.
+const seule = (x) => x !== null && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length === 1 ? Object.keys(x)[0] : null;
+const tab = (v) => (Array.isArray(v) ? v : [v]);
+const COMP = new Set(['==', '!=', '<', '<=', '>', '>=']);
+const CALC = new Set(['+', '-', '*', '/', '%', 'min', 'max']);
+const json = JSON.stringify;
+const R1 = json({ '+': [{ var: 'accumulator' }, 1] });
+const ACC = { var: 'accumulator' }, CUR = { var: 'current' };
+const extreme = (s) => ({ if: [{ or: [{ '!': [ACC] }, { [s]: [CUR, ACC] }] }, CUR, ACC] });
+
+/** Une valeur : champ, constante, date du jour, paramètre, calcul, résumé de lignes, autres enregistrements… */
+function valeur(x) {
+  if (x === null || typeof x !== 'object') return { v: 'constante', valeur: x };
+  if (Array.isArray(x)) return { v: 'liste', valeurs: x.map(valeur) };
+  const op = seule(x); if (!op) throw new Error('forme'); const a = tab(x[op]);
+  if (op === 'var' && typeof a[0] === 'string' && a.length === 1 && a[0]) return { v: 'champ', chemin: a[0] };
+  if (op === 'self') return { v: 'ici', chemin: a[0] };
+  if (op === 'today' || op === 'now' || op === 'currentUser') return { v: op };
+  if (op === 'setting') return { v: 'reglage', nom: a[0] };
+  if (op === 'daysBetween' || op === 'hoursBetween' || op === 'workingDays') return { v: 'ecart', op, de: valeur(a[0]), a: valeur(a[1]), ...(a[2] ? { feries: a[2] } : {}) };
+  if (op === 'startOf' || op === 'endOf' || op === 'datePart') return { v: 'date', op, unite: a[0], de: valeur(a[1]) };
+  if (op === 'cat') return { v: 'texte', morceaux: a.map(valeur) };
+  if (op === 'if' && a.length % 2 === 1) { const cas = []; for (let i = 0; i + 1 < a.length; i += 2) cas.push({ si: condition(a[i]), alors: valeur(a[i + 1]) }); return { v: 'selon', cas, sinon: valeur(a.at(-1)) }; }
+  if (op === 'measure') return { v: 'autres', mesure: a[0], objet: a[1], filtre: a[2] === undefined ? null : condition(a[2]) };
+  if (op === 'reduce') return resume(a);
+  if (op === 'map') return { v: 'colonne', liste: valeur(a[0]), de: valeur(a[1]) };
+  if (op === 'normalize') return { v: 'normalise', de: valeur(a[0]) };
+  if (CALC.has(op)) return { v: 'calcul', op, termes: a.map(valeur) };
+  if (op === 'rule') return { v: 'regle', ...appel(x) };
+  return { v: 'condition', c: condition(x) };
+}
+/** reduce → « nombre, somme, plus petit, plus grand » de lignes, retenues ou non par une condition. */
+function resume([liste, corps, initial]) {
+  let l = liste, champ = null, mode = null;
+  if (seule(l) === 'map') { const m = l.map; if (seule(m[1]) !== 'var') throw new Error('forme'); champ = m[1].var; l = m[0]; mode = 'map'; }
+  let f = json(corps);
+  if (f === R1 && initial === 0 && !champ) mode = 'nombre';
+  else if (champ && f === json({ '+': [ACC, CUR] }) && initial === 0) mode = 'somme';
+  else if (champ && f === json(extreme('<')) && initial === null) mode = 'min';
+  else if (champ && f === json(extreme('>')) && initial === null) mode = 'max';
+  else if (!champ && seule(corps) === '+' && corps['+'].length === 2 && json(corps['+'][0]) === json(ACC) && seule(corps['+'][1]) === 'var' && corps['+'][1].var.startsWith('current.') && initial === 0) { champ = corps['+'][1].var.slice(8); mode = 'somme2'; } else throw new Error('forme');
+  let ou = null;
+  if (seule(l) === 'filter') { ou = condition(l.filter[1]); l = l.filter[0]; }
+  if (seule(l) !== 'var') throw new Error('forme');
+  return { v: 'resume', mode, champ, relation: l.var, ou };
+}
+const appel = (x) => (Array.isArray(x.rule) ? { ref: x.rule[0], avec: Object.fromEntries(Object.entries(x.rule[1] ?? {}).map(([k, y]) => [k, valeur(y)])) } : { ref: x.rule, avec: null });
+
+/** Une condition : groupe, comparaison, vide ou renseigné, parmi, lignes, règle, rôle. */
+function condition(x) {
+  const op = seule(x);
+  if (x === true || x === false) return { c: 'fixe', valeur: x };
+  if (!op) throw new Error('forme');
+  const a = tab(x[op]);
+  if (op === 'or' && a.length > 1) { // « or » dont tout sauf la fin dit « est vide » : quand… alors…
+    const vides = a.slice(0, -1);
+    if (vides.every((y) => seule(y) === '!' && ['var', 'reduce', 'measure'].includes(seule(tab(y['!'])[0])))) return { c: 'quand', renseignes: vides.map((y) => valeur(tab(y['!'])[0])), alors: condition(a.at(-1)) };
+  }
+  if (op === 'and' || op === 'or') return { c: 'groupe', mode: op === 'and' ? 'toutes' : 'une', lignes: a.map(condition) };
+  if (COMP.has(op)) return a.length === 3 ? { c: 'entre', op, a: valeur(a[1]), min: valeur(a[0]), max: valeur(a[2]) } : { c: 'compare', op, a: valeur(a[0]), b: valeur(a[1]) };
+  if (op === 'in') return { c: 'parmi', a: valeur(a[0]), b: valeur(a[1]) };
+  if (op === 'var') return { c: 'oui', a: valeur(x) };
+  if (op === '!!') return ['var', 'measure', 'reduce', 'filter', 'map'].includes(seule(a[0])) ? { c: 'renseigne', a: valeur(a[0]) } : { c: 'vrai', de: condition(a[0]) };
+  if (op === '!') { if (['var', 'measure', 'reduce'].includes(seule(a[0]))) return { c: 'vide', a: valeur(a[0]) }; const d = condition(a[0]); return d.c === 'groupe' && d.mode === 'une' ? { ...d, mode: 'aucune' } : { c: 'non', de: d }; }
+  if (op === 'some' || op === 'all' || op === 'none') return { c: 'lignes', mode: op, liste: valeur(a[0]), ou: condition(a[1]) };
+  if (op === 'unique') return { c: 'sansDoublon', de: valeur(a[0]) };
+  if (op === 'rule') return { c: 'regle', ...appel(x) };
+  if (op === 'hasRole') return { c: 'role', role: a[0] };
+  throw new Error(`forme ${op}`);
+}
+const ecrireAppel = (n) => ({ rule: n.avec ? [n.ref, Object.fromEntries(Object.entries(n.avec).map(([k, y]) => [k, ecrireV(y)]))] : n.ref });
+function ecrireV(n) {
+  switch (n.v) {
+    case 'constante': return n.valeur;
+    case 'liste': return n.valeurs.map(ecrireV);
+    case 'champ': return { var: n.chemin };
+    case 'ici': return { self: n.chemin };
+    case 'today': case 'now': case 'currentUser': return { [n.v]: [] };
+    case 'reglage': return { setting: n.nom };
+    case 'ecart': return { [n.op]: [ecrireV(n.de), ecrireV(n.a), ...(n.feries ? [n.feries] : [])] };
+    case 'date': return { [n.op]: [n.unite, ecrireV(n.de)] };
+    case 'texte': return { cat: n.morceaux.map(ecrireV) };
+    case 'selon': return { if: [...n.cas.flatMap((c) => [ecrireC(c.si), ecrireV(c.alors)]), ecrireV(n.sinon)] };
+    case 'autres': return { measure: [n.mesure, n.objet, ...(n.filtre ? [ecrireC(n.filtre)] : [])] };
+    case 'colonne': return { map: [ecrireV(n.liste), ecrireV(n.de)] };
+    case 'normalise': return { normalize: [ecrireV(n.de)] };
+    case 'calcul': return { [n.op]: n.termes.map(ecrireV) };
+    case 'regle': return ecrireAppel(n);
+    case 'condition': return ecrireC(n.c);
+    case 'resume': {
+      const l = n.ou ? { filter: [{ var: n.relation }, ecrireC(n.ou)] } : { var: n.relation };
+      const m = { map: [l, { var: n.champ }] };
+      if (n.mode === 'nombre') return { reduce: [l, { '+': [ACC, 1] }, 0] };
+      if (n.mode === 'somme') return { reduce: [m, { '+': [ACC, CUR] }, 0] };
+      if (n.mode === 'somme2') return { reduce: [l, { '+': [ACC, { var: `current.${n.champ}` }] }, 0] };
+      return { reduce: [m, extreme(n.mode === 'min' ? '<' : '>'), null] };
+    }
+    default: throw new Error(n.v);
+  }
+}
+function ecrireC(n) {
+  switch (n.c) {
+    case 'fixe': return n.valeur;
+    case 'groupe': { const l = n.lignes.map(ecrireC); return n.mode === 'toutes' ? { and: l } : n.mode === 'une' ? { or: l } : { '!': [{ or: l }] }; }
+    case 'quand': return { or: [...n.renseignes.map((r) => ({ '!': [ecrireV(r)] })), ecrireC(n.alors)] };
+    case 'compare': return { [n.op]: [ecrireV(n.a), ecrireV(n.b)] };
+    case 'entre': return { [n.op]: [ecrireV(n.min), ecrireV(n.a), ecrireV(n.max)] };
+    case 'parmi': return { in: [ecrireV(n.a), ecrireV(n.b)] };
+    case 'oui': return ecrireV(n.a);
+    case 'renseigne': return { '!!': [ecrireV(n.a)] };
+    case 'vide': return { '!': [ecrireV(n.a)] };
+    case 'vrai': return { '!!': [ecrireC(n.de)] };
+    case 'non': return { '!': [ecrireC(n.de)] };
+    case 'lignes': return { [n.mode]: [ecrireV(n.liste), ecrireC(n.ou)] };
+    case 'sansDoublon': return { unique: [ecrireV(n.de)] };
+    case 'regle': return ecrireAppel(n);
+    case 'role': return { hasRole: n.role };
+    default: throw new Error(n.c);
+  }
+}
+
+return { valeur, condition, ecrireV, ecrireC };
+})();
+</script><script>
+{
+const { condition, ecrireC, ecrireV } = Composeur;
+const $ = (id) => document.getElementById(id);
+const h = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const V = (x) => ({ var: x }), S = (x) => ({ self: x }), eq = (a, b) => ({ '==': [a, b] });
+
+// ---- Objets et jeu d'essai (gestion-salles et conges ; deux lignes inventées de chaque côté) ----
+const A = { A001: 'Awa Diop', A002: 'Moussa Fall', A003: 'Fatou Ndiaye', A005: 'Mariama Ba' };
+const ENT = {
+  'reservations:Reservation': { un: 'Réservation', des: 'Réservations', champs: {
+    objet: ['Objet', 'text'], debut: ['Début', 'datetime'], fin: ['Fin', 'datetime'], participants: ['Participants', 'integer'],
+    statut: ['Statut', 'enum', { BROUILLON: 'Brouillon', SOUMISE: 'Soumise', VALIDEE: 'Validée', REJETEE: 'Rejetée', ANNULEE: 'Annulée' }],
+    salle: ['Salle', 'rel', 'reservations:Salle'], demandeur: ['Demandeur', 'rel', 'Agent'] }, libres: ['debut', 'fin', 'participants', 'statut', 'salle'] },
+  'reservations:Salle': { un: 'Salle', des: 'Salles', champs: { nom: ['Nom', 'text'], capacite: ['Capacité', 'integer'] } },
+  'conges:DemandeConge': { un: 'Demande de congé', des: 'Demandes de congé', champs: {
+    agent: ['Agent', 'rel', 'Agent'], type: ['Type', 'enum', { ANNUEL: 'Congé annuel', MALADIE: 'Maladie', EXCEPTIONNEL: 'Exceptionnel' }],
+    dateDebut: ['Date de début', 'date'], dateFin: ['Date de fin', 'date'], joursOuvres: ['Jours ouvrés', 'integer'],
+    statut: ['Statut', 'enum', { BROUILLON: 'Brouillon', SOUMISE: 'Soumise', VALIDEE: 'Validée', REFUSEE: 'Refusée', ANNULEE: 'Annulée' }] }, libres: ['type', 'dateDebut', 'dateFin', 'statut'] },
+  'conges:SoldeConge': { un: 'Solde de congé', des: 'Soldes de congé', champs: { agent: ['Agent', 'rel', 'Agent'], annee: ['Année', 'integer'], droits: ['Droits acquis', 'integer'] } },
+  'conges:JourFerie': { un: 'Jour férié', des: 'Jours fériés', champs: { date: ['Date', 'date'] } },
+  Agent: { un: 'Agent', des: 'Agents', champs: { nom: ['Nom', 'text'] } },
+};
+const REG = { 'conges:seuilValidationDrh': ['Seuil de validation par la DRH', 10] };
+const r = (id, objet, debut, fin, participants, statut, salle, demandeur) => ({ id, objet, debut: `${debut}:00Z`, fin: `${fin}:00Z`, participants, statut, salle, demandeur });
+const c = (id, agent, type, dateDebut, dateFin, statut) => ({ id, agent, type, dateDebut, dateFin, statut });
+const T = {
+  Agent: Object.entries(A).map(([id, nom]) => ({ id, nom })),
+  'reservations:Salle': [['bao', 'Baobab', 12], ['fro', 'Fromager', 60], ['kap', 'Kapokier', 6]].map(([id, nom, capacite]) => ({ id, nom, capacite })),
+  'reservations:Reservation': [
+    r('r1', 'Point projet SI', '2027-01-05T10:00', '2027-01-05T11:00', 6, 'SOUMISE', 'bao', 'A001'),
+    r('r2', 'Revue des comptes', '2027-01-05T10:30', '2027-01-05T12:00', 4, 'BROUILLON', 'bao', 'A005'),
+    r('r3', 'Comité de direction', '2027-01-06T09:00', '2027-01-06T12:00', 40, 'VALIDEE', 'fro', 'A002'),
+    r('r4', 'Atelier budget', '2027-01-07T14:00', '2027-01-07T16:00', 5, 'BROUILLON', 'kap', 'A001'),
+    r('r5', 'Formation sécurité', '2027-01-07T14:00', '2027-01-07T17:00', 25, 'REJETEE', 'kap', 'A003'),
+  ],
+  'conges:DemandeConge': [
+    c('d1', 'A001', 'ANNUEL', '2027-02-08', '2027-02-12', 'VALIDEE'), c('d2', 'A001', 'ANNUEL', '2027-04-05', '2027-05-05', 'BROUILLON'),
+    c('d3', 'A002', 'ANNUEL', '2027-01-18', '2027-02-05', 'SOUMISE'), c('d4', 'A005', 'MALADIE', '2027-01-04', '2027-01-06', 'VALIDEE'),
+    c('d5', 'A003', 'EXCEPTIONNEL', '2027-01-14', '2027-01-15', 'BROUILLON'), c('d6', 'A001', 'ANNUEL', '2027-03-01', '2027-03-05', 'REFUSEE'),
+  ],
+  'conges:SoldeConge': [['A001', 24], ['A002', 30], ['A003', 30], ['A005', 30]].map(([a, d]) => ({ id: `s${a}`, agent: a, annee: 2027, droits: d })),
+  'conges:JourFerie': ['2027-01-01', '2027-04-26', '2027-05-01'].map((date) => ({ id: date, date })),
+};
+const CALCULS = { 'conges:DemandeConge': { joursOuvres: { workingDays: [V('dateDebut'), V('dateFin'), { measure: ['list:date', 'conges:JourFerie'] }] } } };
+
+// ---- Exemples ----
+const autresDuChevauchement = { and: [{ '!=': [V('id'), S('id')] }, eq(V('salle'), S('salle')), { '!': [{ in: [V('statut'), ['REJETEE', 'ANNULEE']] }] }, { '<': [V('debut'), S('fin')] }, { '>': [V('fin'), S('debut')] }] };
+const droits = { measure: ['max:droits', 'conges:SoldeConge', { and: [eq(V('agent'), S('agent')), eq(V('annee'), { datePart: ['year', S('dateDebut')] })] }] };
+const EX = [
+  { id: 'dates', court: 'Dates cohérentes', nom: 'La fin suit le début', objet: 'reservations:Reservation', message: 'La fin doit être après le début.', sel: 'r1',
+    aujourdhui: 'Elle existe dans l\'application. Le studio d\'aujourd\'hui ne saurait pas la modifier : il ne compare un champ qu\'à une valeur fixe.',
+    expr: { or: [{ '!': [V('debut')] }, { '!': [V('fin')] }, { and: [{ '>': [V('fin'), V('debut')] }, { '<=': [V('participants'), V('salle.capacite')] }] }] } },
+  { id: 'chevauchement', court: 'Pas de double réservation', nom: 'Salle libre sur le créneau', objet: 'reservations:Reservation', message: 'La salle est déjà réservée sur ce créneau.', sel: 'r2',
+    aujourdhui: 'Aujourd\'hui, ce contrôle est écrit par un développeur (21 lignes en JavaScript, 38 en Java).',
+    expr: { or: [{ in: [V('statut'), ['REJETEE', 'ANNULEE']] }, eq({ measure: ['count', 'reservations:Reservation', autresDuChevauchement] }, 0)] } },
+  { id: 'solde', court: 'Solde de congé suffisant', nom: 'Solde de congé annuel suffisant', objet: 'conges:DemandeConge', message: 'Le solde de congé annuel ne permet pas cette demande.', sel: 'd2',
+    aujourdhui: 'Aujourd\'hui, ce contrôle est écrit par un développeur (54 lignes en JavaScript, 91 en Java).',
+    expr: { or: [{ '!=': [V('type'), 'ANNUEL'] }, { in: [V('statut'), ['REFUSEE', 'ANNULEE']] }, { '<=': [{ '+': [V('joursOuvres'), { measure: ['sum:joursOuvres', 'conges:DemandeConge', { and: [{ '!=': [V('id'), S('id')] }, eq(V('agent'), S('agent')), eq(V('type'), 'ANNUEL'), { in: [V('statut'), ['SOUMISE', 'VALIDEE']] }, eq({ datePart: ['year', V('dateDebut')] }, { datePart: ['year', S('dateDebut')] })] }] }] }, droits] }] } },
+  { id: 'table', court: 'Qui doit valider (tableau)', nom: 'Qui valide une demande de congé', objet: 'conges:DemandeConge', sel: 'd3', table: [
+    { type: 'MALADIE', min: null, max: null, res: 'Personne' }, { type: 'ANNUEL', min: null, max: 10, res: 'Chef de service' }, { type: 'ANNUEL', min: 11, max: null, res: 'Chef, puis DRH' },
+    { type: 'EXCEPTIONNEL', min: null, max: 3, res: 'Chef de service' }, { type: 'ANNUEL', min: 20, max: null, res: 'Direction générale' }],
+    aujourdhui: 'Aujourd\'hui, ces cas s\'écrivent en conditions séparées, et rien ne signale un cas oublié.' },
+  { id: 'vide', court: 'Partir de rien', nom: 'Nouvelle règle', objet: 'reservations:Reservation', message: 'Dites ce que verra la personne.', sel: 'r1', expr: { and: [] }, aujourdhui: 'Ajoutez une ligne, ou écrivez la règle au clavier.' },
+];
+const RESULTATS = ['Personne', 'Chef de service', 'Chef, puis DRH', 'DRH seule', 'Direction générale'];
+
+let ex, arbre, table, passe, sel, modifs, toast;
+const choisir = (i) => { ex = EX[i]; arbre = ex.expr ? condition(structuredClone(ex.expr)) : null; table = ex.table ? structuredClone(ex.table) : null; passe = []; sel = ex.sel; modifs = {}; };
+const garder = () => passe.push(JSON.stringify([arbre, table]));
+
+// ---- Évaluation (évaluateur de référence de defar, avec les opérateurs proposés) ----
+function vue(ent, ligne, prof = 0) {
+  if (!ligne) return null;
+  const v = {};
+  for (const k of ['id', ...Object.keys(ENT[ent].champs)]) {
+    const d = ENT[ent].champs[k]; const calcul = CALCULS[ent]?.[k];
+    Object.defineProperty(v, k, { enumerable: true, get: () => (calcul ? evaluer(calcul, ctx(v)) : d?.[1] === 'rel' ? vue(d[2], T[d[2]].find((x) => x.id === ligne[k]), prof + 1) : ligne[k] ?? null) });
+  }
+  return v;
+}
+const lignesDe = (ent) => T[ent].map((l) => (l.id === sel && ent === ex.objet ? { ...l, ...modifs } : l));
+const ctx = (donnees, courant) => ({ donnees, horloge: '2027-01-04T08:00:00Z', fuseau: 'UTC', parametresApplicatifs: Object.fromEntries(Object.entries(REG).map(([k, x]) => [k, x[1]])), chercher: (e) => lignesDe(e).map((l) => vue(e, l)), courant });
+const complet = (n) => { if (n === null || typeof n !== 'object') return true; if (Array.isArray(n)) return n.every(complet); if (n.v === 'trou') return false; return Object.values(n).every(complet); };
+const utile = (n) => { if (n.c !== 'groupe') return n; return { ...n, lignes: n.lignes.filter(complet).map(utile) }; };
+function juger(n, ligne) { if (!complet(n) && n.c !== 'groupe') return null; try { const u = utile(n); if (u.c === 'groupe' && !u.lignes.length) return u.mode !== 'une'; return estVrai(evaluer(ecrireC(u), ctx(vue(ex.objet, ligne)))); } catch { return null; } }
+function calculer(n, ligne) { if (!complet(n)) return undefined; try { return evaluer(ecrireV(n), ctx(vue(ex.objet, ligne))); } catch { return undefined; } }
+const courante = () => lignesDe(ex.objet).find((l) => l.id === sel);
+
+// ---- Mots ----
+const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+const dire = (x) => (x === null || x === undefined ? 'vide' : x === true ? 'oui' : x === false ? 'non' : typeof x === 'object' ? (Array.isArray(x) ? x.map(dire).join(', ') : x.nom ?? x.id ?? '…') : /^\d{4}-\d\d-\d\dT/.test(x) ? `${jour(x)}, ${heure(x)}` : /^\d{4}-\d\d-\d\d$/.test(x) ? jour(x) : typeof x === 'number' ? x.toLocaleString('fr-FR', { useGrouping: x > 9999 }) : x);
+function champ(ent, chemin) { let e = ent; const mots = []; let d; for (const s of chemin.split('.')) { d = ENT[e]?.champs[s]; mots.push(d?.[0] ?? (s === 'id' ? 'L\'enregistrement' : s)); if (d?.[1] === 'rel') e = d[2]; } return { label: mots.join(' › '), type: d?.[1], enum: d?.[1] === 'enum' ? d[2] : null, cible: d?.[1] === 'rel' ? d[2] : null }; }
+const PERIODE = { year: 'année', month: 'mois' };
+const MESURES = { count: 'nombre', sum: 'somme', max: 'plus grand', min: 'plus petit' };
+function motsMesure(n) { if (n.mesure === 'list:id') return ''; const [f, ch] = n.mesure.split(':'); return f === 'count' ? `nombre de ${ENT[n.objet].des.toLowerCase()}` : f === 'max' && n.objet.includes('Solde') ? `${champ(n.objet, ch).label} du ${ENT[n.objet].un.toLowerCase()}` : `${MESURES[f]} de ${champ(n.objet, ch).label} des ${ENT[n.objet].des.toLowerCase()}`; }
+const OPS = { '==': 'est égal à', '!=': 'est différent de', '<': 'est avant ou plus petit que', '<=': 'ne dépasse pas', '>': 'est après ou plus grand que', '>=': 'est au moins' };
+const opsDe = (type) => (type === 'date' || type === 'datetime' ? { '==': 'est le même que', '!=': 'est différent de', '<': 'est avant', '<=': 'est au plus tard', '>': 'est après', '>=': 'est au plus tôt' } : type === 'enum' || type === 'rel' || type === 'text' ? { '==': 'est', '!=': 'n\'est pas' } : { '==': 'est égal à', '!=': 'est différent de', '<': 'est inférieur à', '<=': 'ne dépasse pas', '>': 'dépasse', '>=': 'est au moins' });
+const typeDe = (n, ent) => (n.v === 'champ' ? champ(ent, n.chemin).type : n.v === 'ici' ? champ(ex.objet, n.chemin).type : n.v === 'today' ? 'date' : n.v === 'date' && n.op !== 'datePart' ? 'date' : 'integer');
+const constante = (x, ref, ent) => { const d = ref?.v === 'champ' ? champ(ent, ref.chemin) : ref?.v === 'ici' ? champ(ex.objet, ref.chemin) : null; return d?.enum?.[x] ? `« ${d.enum[x]} »` : dire(x); };
+const LEUR = { 'reservations:Reservation': 'cette réservation', 'conges:DemandeConge': 'cette demande' };
+function motsV(n, ent, ref) {
+  switch (n.v) {
+    case 'trou': return '…'; case 'constante': return constante(n.valeur, ref, ent); case 'liste': return n.valeurs.map((x) => motsV(x, ent, ref)).join(' ou ');
+    case 'champ': return champ(ent, n.chemin).label; case 'ici': return n.chemin === 'id' ? LEUR[ex.objet] : `${champ(ex.objet, n.chemin).label} de ${LEUR[ex.objet]}`;
+    case 'today': return 'aujourd\'hui'; case 'reglage': return REG[n.nom][0]; case 'calcul': return n.termes.map((t) => motsV(t, ent)).join(` ${{ '*': '×', '/': '÷', '-': '−', '+': '+' }[n.op]} `);
+    case 'ecart': return `${n.op === 'workingDays' ? 'jours ouvrés' : n.op === 'daysBetween' ? 'jours' : 'heures'} entre ${motsV(n.de, ent)} et ${motsV(n.a, ent)}`;
+    case 'date': return `${n.op === 'startOf' ? 'début de ' : n.op === 'endOf' ? 'fin de ' : ''}${PERIODE[n.unite]} de ${motsV(n.de, ent)}`;
+    case 'autres': return n.filtre && complet(n.filtre) ? `${motsMesure(n)} (${motsC(n.filtre, n.objet)})` : motsMesure(n); default: return '…';
+  }
+}
+function motsC(n, ent, dedans) {
+  switch (n.c) {
+    case 'groupe': { if (!n.lignes.length) return '…'; const t = n.lignes.map((l) => motsC(l, ent, n.lignes.length > 1)).join(n.mode === 'toutes' ? ', et ' : ', ou '); return n.mode === 'aucune' ? `rien de ceci : ${t}` : dedans && n.lignes.length > 1 ? `(${t})` : t; }
+    case 'quand': return `quand ${n.renseignes.map((x) => motsV(x, ent)).join(' et ')} ${n.renseignes.length > 1 ? 'sont renseignés' : 'est renseigné'}, ${motsC(n.alors, ent)}`;
+    case 'compare': if (n.a.chemin === 'id') return `ce n'est pas ${LEUR[ex.objet]}`; if (n.a.v === 'autres' && n.a.mesure === 'count' && n.b.valeur === 0 && ['==', '>'].includes(n.op) && n.a.filtre) { const f = n.a.filtre, sauf = f.c === 'groupe' && f.mode === 'toutes' && f.lignes[0]?.a?.chemin === 'id' && f.lignes.length > 1; return `il ${n.op === '==' ? 'n\'existe aucune' : 'existe au moins une'} ${sauf ? 'autre ' : ''}${ENT[n.a.objet].un.toLowerCase()} telle que : ${motsC(sauf ? { ...f, lignes: f.lignes.slice(1) } : f, n.a.objet)}`; } return `${motsV(n.a, ent, n.b)} ${(opsDe(typeDe(n.a, ent))[n.op] ?? OPS[n.op])} ${motsV(n.b, ent, n.a)}`;
+    case 'parmi': return `${motsV(n.a, ent)} est ${motsV(n.b, ent, n.a)}`; case 'non': return n.de.c === 'parmi' ? `${motsV(n.de.a, ent)} n'est ni ${n.de.b.valeurs.map((x) => motsV(x, ent, n.de.a)).join(' ni ')}` : `non (${motsC(n.de, ent)})`;
+    case 'vide': return `${motsV(n.a, ent)} est vide`; case 'renseigne': return `${motsV(n.a, ent)} est renseigné`; default: return '…';
+  }
+}
+const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+// ---- Accès par chemin dans l'arbre ----
+const lire = (p) => p.split('/').filter(Boolean).reduce((o, k) => o[k], arbre);
+function ecrire(p, x) { const s = p.split('/').filter(Boolean); if (!s.length) { arbre = x; return; } s.slice(0, -1).reduce((o, k) => o[k], arbre)[s.at(-1)] = x; }
+function entiteDe(p) { let e = ex.objet, o = arbre; for (const k of p.split('/').filter(Boolean)) { if (o.v === 'autres' && k === 'filtre') e = o.objet; o = o[k]; } return e; }
+const dedans = (p) => p.includes('/filtre');
+
+// ---- Rendu du composeur ----
+const NEUF = '<span class="neuf">nouveau mot du modèle</span>';
+function rV(n, p, ref) {
+  const ent = entiteDe(p); const b = (cl, t) => `<button class="v ${cl}" data-v="${p}">${t}</button>`;
+  const vaut = !dedans(p) && n.v !== 'constante' && n.v !== 'liste' ? calculer(n, courante()) : undefined;
+  const petit = vaut === undefined || (vaut !== null && typeof vaut === 'object' && !vaut.nom) ? '' : ` <small>${h(constante(vaut, n, ent).replace(/[«»]/g, '').trim())}</small>`;
+  if (n.v === 'trou') return b('vide', 'Choisir…');
+  if (n.v === 'champ' || n.v === 'ici') return b(n.v, h(n.v === 'ici' && n.chemin === 'id' ? LEUR[ex.objet] : motsV(n, ent)) + petit);
+  if (n.v === 'constante' || n.v === 'liste') return b('', h(motsV(n, ent, ref)));
+  if (n.v === 'calcul') return `<span class="paren">${n.termes.map((t, i) => (i ? `<select class="s" data-calc="${p}" aria-label="Opération">${Object.entries({ '+': 'plus', '-': 'moins', '*': 'fois', '/': 'divisé par' }).map(([o, l]) => `<option value="${o}" ${o === n.op ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '') + rV(t, `${p}/termes/${i}`)).join('')}<small>= ${h(dire(vaut))}</small></span>`;
+  if (n.v === 'autres') {
+    const ids = calculer({ ...n, mesure: 'list:id', filtre: n.filtre ? utile(n.filtre) : n.filtre }, courante()) ?? []; const qui = lignesDe(n.objet).filter((l) => ids.includes(l.id));
+    return `<div class="carte"><div class="cap">${b('', `${h(maj(motsMesure(n)))}${petit}`)} <span>où…</span> ${NEUF}</div>${n.filtre ? `<div class="sous grp" style="margin-top:8px">${rGroupe(n.filtre, `${p}/filtre`)}</div>` : ''}<p class="trouve">${qui.length ? `Trouvé pour l'essai choisi : ${h(qui.map((l) => (l.objet ?? (n.objet.includes('Solde') ? `${A[l.agent]}, ${l.annee} : ${l.droits} jours` : `${A[l.agent]}, ${jour(l.dateDebut)}`))).join(' ; ').replace(/\.$/, ''))}.` : 'Rien trouvé pour l\'essai choisi.'}</p></div>`;
+  }
+  return b('', h(maj(motsV(n, ent))) + petit) + (n.op === 'workingDays' || n.v === 'date' ? ` ${NEUF}` : '');
+}
+function rC(n, p) {
+  const ent = entiteDe(p);
+  if (n.c === 'groupe') return `<div class="grp">${rGroupe(n, p)}</div>`;
+  if (n.c === 'quand') return `<div class="grp-t">Quand ${n.renseignes.map((x, i) => rV(x, `${p}/renseignes/${i}`)).join(' et ')} ${n.renseignes.length > 1 ? 'sont renseignés' : 'est renseigné'}, alors :</div>${rC(n.alors, `${p}/alors`)}`;
+  const neg = n.c === 'non'; const x = neg ? n.de : n; const q = neg ? `${p}/de` : p;
+  if (x.c === 'compare' && x.a.chemin === 'id') return `<div class="ligne">Ce n'est pas <span class="v ici">${LEUR[ex.objet]}</span></div>`;
+  const ops = opsDe(typeDe(x.a, ent)); const val = x.c === 'compare' ? x.op : x.c === 'parmi' ? (neg ? 'nonparmi' : 'parmi') : x.c;
+  const type = typeDe(x.a, ent);
+  const liste = [...Object.entries(ops), ...(type === 'enum' ? [['parmi', 'est l\'un de'], ['nonparmi', 'n\'est aucun de']] : []), ['renseigne', 'est renseigné'], ['vide', 'est vide']];
+  return `<div class="ligne">${rV(x.a, `${q}/a`)}<select class="s" data-op="${p}" aria-label="Comparaison">${liste.map(([o, l]) => `<option value="${o}" ${o === val ? 'selected' : ''}>${h(l)}</option>`).join('')}</select>${x.b ? rV(x.b, `${q}/b`, x.a) : ''}</div>`;
+}
+function rGroupe(n, p) {
+  if (n.c !== 'groupe') return rC(n, p);
+  const tot = !dedans(p);
+  return `<div class="grp-t"><select class="s" data-mode="${p}" aria-label="Combien de lignes doivent être vraies"><option value="toutes" ${n.mode === 'toutes' ? 'selected' : ''}>Toutes ces lignes sont vraies</option><option value="une" ${n.mode === 'une' ? 'selected' : ''}>Une de ces lignes suffit</option><option value="aucune" ${n.mode === 'aucune' ? 'selected' : ''}>Aucune de ces lignes n'est vraie</option></select></div>
+  ${n.lignes.map((l, i) => { const v = tot ? juger(l, courante()) : undefined; return `<div class="lg"><span class="et">${i ? (n.mode === 'toutes' ? 'et' : 'ou') : ''}</span><div class="corps">${rC(l, `${p}/lignes/${i}`)}</div>${tot ? `<span class="ver ${v === null ? 'q' : v ? 'o' : 'n'}" role="img" aria-label="${v === null ? 'à compléter' : v ? 'vrai' : 'faux'}">${v === null ? '–' : v ? '✓' : '✕'}</span>` : ''}<button class="x" data-del="${p}/lignes/${i}" aria-label="Retirer la ligne ${i + 1}">✕</button></div>`; }).join('')}
+  <div class="plus"><button data-add="${p}" data-t="compare">+ Une ligne</button><button data-add="${p}" data-t="groupe">+ Un groupe</button>${tot ? `<button data-add="${p}" data-t="autres">+ D'autres enregistrements</button>` : ''}</div>`;
+}
+
+// ---- Tableau de décision ----
+const TYPES = ENT['conges:DemandeConge'].champs.type[2];
+const convient = (l, t, j) => (l.type === null || l.type === t) && (l.min === null || j >= l.min) && (l.max === null || j <= l.max);
+function rTable() {
+  const cour = vue(ex.objet, courante()); const gagne = table.findIndex((l) => convient(l, cour.type, cour.joursOuvres));
+  return `<h2>Le premier cas qui convient l'emporte</h2><p class="aide">On lit de haut en bas. La ligne bleue est celle de l'essai choisi.</p><div class="defile"><table><thead><tr><th>Type de congé</th><th>Jours ouvrés, de</th><th>à</th><th>Validé par</th><th></th></tr></thead><tbody>${table.map((l, i) => `<tr class="${i === gagne ? 'gagne' : analyseTable().jamais.includes(i) ? 'jamais' : ''}"><td><select class="s" data-t="${i}:type" aria-label="Type, ligne ${i + 1}"><option value="">Tous</option>${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === l.type ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><input type="number" data-t="${i}:min" value="${l.min ?? ''}" placeholder="–" aria-label="De, ligne ${i + 1}"></td><td><input type="number" data-t="${i}:max" value="${l.max ?? ''}" placeholder="–" aria-label="À, ligne ${i + 1}"></td><td><select class="s" data-t="${i}:res" aria-label="Résultat, ligne ${i + 1}">${RESULTATS.map((x) => `<option ${x === l.res ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td style="white-space:nowrap"><button class="x" data-monter="${i}" ${i ? '' : 'disabled'} aria-label="Monter la ligne ${i + 1}">↑</button><button class="x" data-tdel="${i}" aria-label="Retirer la ligne ${i + 1}">✕</button></td></tr>`).join('')}</tbody></table></div><div class="plus"><button data-tadd="1">+ Un cas</button></div>`;
+}
+function analyseTable() {
+  const vues = new Set(); const trous = {};
+  for (const t of Object.keys(TYPES)) for (let j = 0; j <= 60; j += 1) { const i = table.findIndex((l) => convient(l, t, j)); if (i < 0) (trous[t] ??= []).push(j); else vues.add(i); }
+  return { jamais: table.map((_, i) => i).filter((i) => !vues.has(i)), trous: Object.entries(trous).map(([t, l]) => ({ t, de: l[0], a: l.at(-1) })) };
+}
+
+// ---- Ce qui ferait changer le verdict ----
+const verdict = (ligne) => (table ? table.find((l) => { const v = vue(ex.objet, ligne); return convient(l, v.type, v.joursOuvres); })?.res ?? 'Aucun cas' : juger(arbre, ligne));
+function cite(ch) { const s = JSON.stringify(table ? 'type joursOuvres' : arbre); return s.includes(ch) || (/date(Debut|Fin)/.test(ch) && s.includes('joursOuvres')); }
+function bascules() {
+  const base = courante(), v0 = verdict(base), sortie = [];
+  if (v0 === null) return sortie;
+  const essai = (k, x) => { const avant = modifs; modifs = { ...modifs, [k]: x }; const v = verdict(courante()); modifs = avant; return v; };
+  for (const k of ENT[ex.objet].libres) {
+    if (!cite(k)) continue;
+    const d = ENT[ex.objet].champs[k];
+    if (d[1] === 'enum') { for (const [code, l] of Object.entries(d[2])) if (code !== base[k]) { const v = essai(k, code); if (v !== null && v !== v0) sortie.push([`${d[0]} « ${l} »`, v]); } continue; }
+    if (d[1] === 'rel') { for (const x of T[d[2]]) if (x.id !== base[k]) { const v = essai(k, x.id); if (v !== null && v !== v0) sortie.push([`${d[0]} « ${x.nom} »`, v]); } continue; }
+    const pas = d[1] === 'integer' ? 1 : d[1] === 'date' ? 864e5 : 9e5;
+    for (const sens of [-1, 1]) for (let i = 1; i <= 60; i += 1) {
+      const x = d[1] === 'integer' ? base[k] + sens * i : new Date(Date.parse(base[k]) + sens * i * pas).toISOString().slice(0, d[1] === 'date' ? 10 : 19) + (d[1] === 'date' ? '' : 'Z');
+      if (d[1] === 'integer' && x < 1) break;
+      const v = essai(k, x); if (v !== null && v !== v0) { sortie.push([`${d[0]} : ${sens < 0 ? 'jusqu\'à' : 'à partir de'} ${dire(x)}`, v]); break; }
+    }
+  }
+  return sortie.slice(0, 7);
+}
+const motVerdict = (v) => (table ? v : v === null ? 'à compléter' : v ? 'acceptée' : 'refusée');
+
+function signaux() {
+  const l = [];
+  if (table) {
+    const a = analyseTable();
+    for (const t of a.trous) l.push(['at', `Aucun cas pour « ${TYPES[t.t]} » ${t.de ? `au-delà de ${t.de - 1} jours` : `jusqu'à ${t.a} jours`}. <button class="lien" data-combler="${t.t}:${t.de}:${t.a}">Ajouter ce cas</button>`]);
+    for (const i of a.jamais) l.push(['at', `La ligne ${i + 1} ne sert jamais : une ligne au-dessus prend tous ses cas. <button class="lien" data-utile="${i}">La monter</button>`]);
+    if (!l.length) l.push(['bon', 'Tous les cas sont couverts, et chaque ligne sert.']);
+    return l;
+  }
+  if (!complet(arbre)) l.push(['at', 'Une ligne reste à compléter : elle ne compte pas encore dans l\'essai.']);
+  const s = JSON.stringify(arbre);
+  if (s.includes('"autres"')) { l.push(['', 'Le contrôle regarde d\'autres enregistrements : deux personnes qui enregistrent au même instant attendront leur tour.']); if (s.includes('"id"')) l.push(['bon', 'L\'enregistrement en cours est bien écarté : il ne se gêne pas lui-même.']); }
+  const vs = lignesDe(ex.objet).map((x) => verdict(x));
+  if (arbre.lignes?.length !== 0 && vs.every((v) => v === true)) l.push(['at', 'Aucun essai n\'est refusé : rien ne montre encore que la règle sert.']);
+  if (vs.length && vs.every((v) => v === false)) l.push(['at', 'Tous les essais sont refusés : la règle est sans doute trop stricte.']);
+  return l;
+}
+
+function rendre() {
+  const ici = document.activeElement?.dataset; const cle = ici && Object.entries(ici)[0];
+  $('exemples').innerHTML = EX.map((e, i) => `<button data-ex="${i}" aria-pressed="${e === ex}">${h(e.court)}</button>`).join('');
+  $('nom').textContent = ex.nom; $('fil').textContent = `Fonctionnalités › ${ENT[ex.objet].un} › Règles`;
+  $('auj').textContent = ex.aujourdhui;
+  $('phrase').textContent = table ? `Selon le type de congé et le nombre de jours ouvrés, dit qui valide la demande : ${table.length} cas.` : arbre.c === 'groupe' && !arbre.lignes.length ? 'La règle se lira ici, en français, à mesure que vous la composez.' : `${maj(motsC(arbre, ex.objet))}.`;
+  $('composeur').innerHTML = table ? rTable() : `<h2>La règle est respectée si…</h2><p class="aide">Touchez une étiquette pour la changer. Le chiffre gris est sa valeur pour l'essai choisi.</p>${arbre.c === 'groupe' ? rC(arbre, '') : `<div class="grp">${rC(arbre, '')}</div>`}`;
+  $('clavier').hidden = Boolean(table);
+  $('signaux').innerHTML = signaux().map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
+  const L = lignesDe(ex.objet);
+  $('essais').innerHTML = L.map((l) => { const v = verdict(l); return `<button class="enr" data-sel="${l.id}" aria-pressed="${l.id === sel}"><span>${h(l.objet ?? `${A[l.agent]}, ${TYPES[l.type].toLowerCase()}`)}<small>${h(l.salle ? `${T['reservations:Salle'].find((s) => s.id === l.salle).nom}, ${dire(l.debut)} à ${heure(l.fin)}, ${ENT[ex.objet].champs.statut[2][l.statut].toLowerCase()}` : `${jour(l.dateDebut)} au ${jour(l.dateFin)}, ${dire(vue(ex.objet, l).joursOuvres)} jours, ${ENT[ex.objet].champs.statut[2][l.statut].toLowerCase()}`)}</small></span><span class="tag ${v === true || (table && v !== 'Aucun cas') ? 'o' : 'n'}" style="flex:none">${h(motVerdict(v))}</span></button>`; }).join('');
+  const l = courante();
+  $('si').innerHTML = ENT[ex.objet].libres.map((k) => { const d = ENT[ex.objet].champs[k]; const id = `si-${k}`; return `<div class="f"><label for="${id}">${d[0]}</label>${d[1] === 'enum' || d[1] === 'rel' ? `<select id="${id}" data-si="${k}">${(d[1] === 'enum' ? Object.entries(d[2]) : T[d[2]].map((x) => [x.id, x.nom])).map(([c2, t]) => `<option value="${c2}" ${c2 === l[k] ? 'selected' : ''}>${h(t)}</option>`).join('')}</select>` : `<input id="${id}" data-si="${k}" type="${{ date: 'date', datetime: 'datetime-local', integer: 'number' }[d[1]]}" value="${d[1] === 'datetime' ? l[k].slice(0, 16) : l[k]}">`}</div>`; }).join('');
+  const b = bascules();
+  $('bascules').innerHTML = b.length ? b.map(([t, v]) => `<li>${h(t)} → <b>${h(motVerdict(v))}</b></li>`).join('') : '<li>Rien à proximité ne change le verdict.</li>';
+  $('defaire').disabled = !passe.length; $('remettre').hidden = !Object.keys(modifs).length;
+  if (cle) document.querySelector(`[data-${cle[0]}="${CSS.escape(cle[1])}"]`)?.focus();
+}
+
+// ---- Fenêtre « Choisir une valeur » ----
+const dlg = $('valeur'); let cible = null;
+const OPT = []; const opt = (t, n, sous) => `<button data-o="${OPT.push(n) - 1}">${h(t)}${sous ? `<small>${h(sous)}</small>` : ''}</button>`;
+const famille = (t) => (t === 'datetime' ? 'date' : t);
+function champsDe(ent, sorte, d) {
+  const l = []; for (const [k, d] of Object.entries(ENT[ent].champs)) { l.push([k, d[0]]); if (d[1] === 'rel') for (const [k2, d2] of Object.entries(ENT[d[2]].champs)) if (d2[1] !== 'rel') l.push([`${k}.${k2}`, `${d[0]} › ${d2[0]}`]); }
+  return l.filter(([ch]) => { if (!d) return true; const c2 = champ(ent, ch); return famille(c2.type) === famille(d.type) && (d.type !== 'rel' || c2.cible === d.cible) && (d.type !== 'enum' || Object.keys(c2.enum)[0] === Object.keys(d.enum)[0]); }).map(([ch, t]) => opt(t, { v: sorte, chemin: ch })).join('');
+}
+function ouvrirValeur(p) {
+  cible = p; OPT.length = 0; const n = lire(p), ent = entiteDe(p); const s = p.split('/'); const cote = s.at(-1); const pere = lire(s.slice(0, -1).join('/'));
+  const autre = cote === 'b' ? pere.a : null; const d = autre?.v === 'champ' ? champ(ent, autre.chemin) : autre?.v === 'ici' ? champ(ex.objet, autre.chemin) : null;
+  const ici = n.v === 'trou' ? { v: 'constante', valeur: 0 } : n; const num = !d || d.type === 'integer';
+  let t = '<h3>Choisir une valeur</h3>';
+  if (n.v === 'liste') t += `<h4>Valeurs admises</h4><div class="choix">${Object.entries(d.enum).map(([k, l]) => `<label class="v"><input type="checkbox" data-liste="${k}" ${n.valeurs.some((x) => x.valeur === k) ? 'checked' : ''}> ${h(l)}</label>`).join('')}</div>`;
+  else {
+    if (n.v === 'autres') t += `<h4>Que prendre de ces enregistrements</h4><div class="choix">${opt('Les compter', { ...n, mesure: 'count' })}${Object.entries(ENT[n.objet].champs).filter(([, x]) => x[1] === 'integer').flatMap(([k, x]) => [opt(`Somme de ${x[0]}`, { ...n, mesure: `sum:${k}` }), opt(`Plus grand ${x[0]}`, { ...n, mesure: `max:${k}` })]).join('')}</div>`;
+    if (d?.enum) t += `<h4>Une valeur de « ${h(d.label)} »</h4><div class="choix">${Object.entries(d.enum).map(([k, l]) => opt(l, { v: 'constante', valeur: k })).join('')}</div>`;
+    else if (cote !== 'a') t += `<h4>Une valeur fixe</h4><div class="rang"><input id="fixe" aria-label="Valeur fixe" type="${d?.type === 'date' || d?.type === 'datetime' ? 'date' : 'number'}" value="${ici.v === 'constante' ? h(ici.valeur) : ''}"><button class="b" data-fixe="1">Choisir</button></div>`;
+    if (dedans(p)) t += `<h4>De ${LEUR[ex.objet]}, en cours de contrôle</h4><div class="choix">${champsDe(ex.objet, 'ici', d)}</div>`;
+    t += `<h4>${dedans(p) ? `De chaque ${ENT[ent].un.toLowerCase()} cherchée` : 'Un champ'}</h4><div class="choix">${champsDe(ent, 'champ', d)}</div>`;
+    const estDate = d && famille(d.type) === 'date'; if (!d || estDate || num) t += `<h4>Le jour et les réglages</h4><div class="choix">${d && !estDate ? '' : `${opt('Aujourd\'hui', { v: 'today' })}${opt('Début du mois', { v: 'date', op: 'startOf', unite: 'month', de: { v: 'today' } })}${opt('Fin du mois', { v: 'date', op: 'endOf', unite: 'month', de: { v: 'today' } })}`}${estDate ? '' : Object.entries(REG).map(([k, x]) => opt(x[0], { v: 'reglage', nom: k }, 'paramètre de l\'application')).join('')}</div>`;
+    if (num || cote === 'a') {
+      const dates = Object.entries(ENT[ent].champs).filter(([, x]) => x[1] === 'date' || x[1] === 'datetime').map(([k]) => ({ v: 'champ', chemin: k }));
+      t += `<h4>Un calcul</h4><div class="choix">${n.v !== 'trou' ? opt('Ajouter, retirer, multiplier…', { v: 'calcul', op: '+', termes: [structuredClone(ici), { v: 'constante', valeur: 1 }] }, 'à partir de cette valeur') : ''}${n.v === 'calcul' ? opt('Garder le premier terme seul', n.termes[0]) : ''}${dates.length > 1 ? opt('Jours entre deux dates', { v: 'ecart', op: 'daysBetween', de: dates[0], a: dates[1] }) + opt('Jours ouvrés entre deux dates', { v: 'ecart', op: 'workingDays', de: dates[0], a: dates[1] }) : ''}${!dedans(p) ? opt(`Compter d'autres ${ENT[ex.objet].des.toLowerCase()}`, neufAutres(), 'ou en faire la somme') : ''}</div>`;
+    }
+  }
+  dlg.innerHTML = `${t}<div class="rang" style="margin-top:16px;justify-content:flex-end"><button class="b" data-fermer="1">Fermer</button></div>`; dlg.showModal();
+}
+const neufAutres = () => { const e = ex.objet; const k = e.includes('Reserv') ? 'salle' : 'agent'; return { v: 'autres', mesure: 'count', objet: e, filtre: condition({ and: [{ '!=': [V('id'), S('id')] }, eq(V(k), S(k))] }) }; };
+
+// ---- Écrire au clavier ----
+function comprendre(texte) {
+  const ent = ex.objet; const noms = []; for (const [k, d] of Object.entries(ENT[ent].champs)) { noms.push([d[0], k]); if (d[1] === 'rel') for (const [k2, d2] of Object.entries(ENT[d[2]].champs)) noms.push([`${d[0]} › ${d2[0]}`, `${k}.${k2}`], [`${d[0]}.${d2[0]}`, `${k}.${k2}`], [`${d2[0]} de la ${d[0]}`, `${k}.${k2}`], ...(ENT[ent].champs[k2] ? [] : [[d2[0], `${k}.${k2}`]])); }
+  const nu = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[«»"]/g, '').trim();
+  const val = (t, ref) => {
+    const m = /^(.+?)\s*([+\-×*÷/])\s+(.+)$/.exec(t); const direct = noms.find(([l]) => nu(l) === nu(t));
+    if (direct) return { v: 'champ', chemin: direct[1] };
+    if (/^aujourd.?hui$/.test(nu(t))) return { v: 'today' };
+    if (/^-?\d+([.,]\d+)?$/.test(t.trim())) return { v: 'constante', valeur: Number(t.replace(',', '.')) };
+    const e = ref?.v === 'champ' ? champ(ent, ref.chemin).enum : null; const code = e && Object.entries(e).find(([, l]) => nu(l) === nu(t)); if (code) return { v: 'constante', valeur: code[0] };
+    if (m) return { v: 'calcul', op: { '×': '*', '÷': '/' }[m[2]] ?? m[2], termes: [val(m[1]), val(m[3])] };
+    throw new Error(`Je ne connais pas « ${t.trim()} ». Champs : ${Object.values(ENT[ent].champs).map((d) => d[0]).join(', ')}.`);
+  };
+  const une = (t) => {
+    let m = /^(.+?)\s+est\s+(vide|renseign[ée]e?)$/i.exec(t.trim()); if (m) return { c: nu(m[2]) === 'vide' ? 'vide' : 'renseigne', a: val(m[1]) };
+    m = /^(.+?)\s*(>=|<=|!=|≥|≤|≠|=|>|<|\sest avant\s|\sest après\s|\sn'est pas\s|\sest\s)\s*(.+)$/.exec(t.trim()); if (!m) throw new Error(`Il manque une comparaison dans « ${t.trim()} » : =, ≠, <, ≤, >, ≥, « est », « est vide ».`);
+    const a = val(m[1]); return { c: 'compare', op: { '≥': '>=', '≤': '<=', '≠': '!=', '=': '==', est: '==', 'n\'est pas': '!=', 'est avant': '<', 'est après': '>' }[m[2].trim()] ?? m[2].trim(), a, b: val(m[3], a) };
+  };
+  const ous = texte.split(/\s+ou\s+/i).map((g) => { const l = g.split(/\s+et\s+/i).map(une); return l.length > 1 ? { c: 'groupe', mode: 'toutes', lignes: l } : l[0]; });
+  return ous.length > 1 ? { c: 'groupe', mode: 'une', lignes: ous } : ous[0];
+}
+function apercu() { const t = $('texte').value; const d = $('dit'); d.className = 'dit'; $('ajout').disabled = true; if (!t.trim()) { d.textContent = 'Exemple : Participants ≤ Capacité et Statut est Soumise'; return; } try { d.textContent = `Compris : ${motsC(comprendre(t), ex.objet)}.`; $('ajout').disabled = false; } catch (e) { d.textContent = e.message; d.className = 'dit ko'; } }
+
+function changer(f) { garder(); f(); rendre(); }
+function dit(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast); toast = setTimeout(() => { $('toast').hidden = true; }, 5000); }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.ex) { choisir(Number(d.ex)); $('texte').value = ''; apercu(); rendre(); }
+  else if (d.v !== undefined) ouvrirValeur(d.v);
+  else if (d.o) { const x = structuredClone(OPT[d.o]); dlg.close(); changer(() => { const avant = famille(typeDe(lire(cible), entiteDe(cible))); ecrire(cible, x); const ch = cible.split('/'); const pere = lire(ch.slice(0, -1).join('/')); if (ch.at(-1) === 'a' && pere.b && famille(typeDe(x, entiteDe(cible))) !== avant) { pere.b = { v: 'trou' }; if (pere.c === 'parmi') { pere.c = 'compare'; pere.op = '=='; } } }); }
+  else if (d.fixe) { const i = $('fixe'); if (i.value === '') return; const x = i.type === 'number' ? Number(i.value) : i.value; dlg.close(); changer(() => ecrire(cible, { v: 'constante', valeur: x })); }
+  else if (d.fermer) dlg.close();
+  else if (d.add !== undefined) changer(() => { const g = lire(d.add); const e2 = entiteDe(d.add); const lig = { c: 'compare', op: '==', a: { v: 'champ', chemin: Object.keys(ENT[e2].champs)[e2.includes('Reserv') ? 3 : 1] }, b: { v: 'trou' } }; g.lignes.push(d.t === 'groupe' ? { c: 'groupe', mode: 'une', lignes: [lig] } : d.t === 'autres' ? { c: 'compare', op: '==', a: neufAutres(), b: { v: 'constante', valeur: 0 } } : lig); });
+  else if (d.del) changer(() => { const s = d.del.split('/'); lire(s.slice(0, -1).join('/')).splice(Number(s.at(-1)), 1); });
+  else if (d.sel) { sel = d.sel; modifs = {}; rendre(); }
+  else if (d.tdel) changer(() => table.splice(Number(d.tdel), 1));
+  else if (d.monter) changer(() => { const i = Number(d.monter); [table[i - 1], table[i]] = [table[i], table[i - 1]]; });
+  else if (d.utile) changer(() => { let i = Number(d.utile); while (i && analyseTable().jamais.includes(i)) { [table[i - 1], table[i]] = [table[i], table[i - 1]]; i -= 1; } });
+  else if (d.tadd) changer(() => table.push({ type: null, min: null, max: null, res: RESULTATS[1] }));
+  else if (d.combler) changer(() => { const [t, de] = d.combler.split(':'); table.push({ type: t, min: Number(de) || null, max: null, res: 'Chef, puis DRH' }); });
+  else if (b.id === 'defaire') { [arbre, table] = JSON.parse(passe.pop()); rendre(); }
+  else if (b.id === 'remettre') { modifs = {}; rendre(); }
+  else if (b.id === 'ajout') { const n = comprendre($('texte').value); $('texte').value = ''; apercu(); changer(() => { if (arbre.c === 'groupe' && arbre.mode === 'toutes') arbre.lignes.push(n); else if (arbre.c === 'quand') arbre.alors = arbre.alors.c === 'groupe' && arbre.alors.mode === 'toutes' ? { ...arbre.alors, lignes: [...arbre.alors.lignes, n] } : { c: 'groupe', mode: 'toutes', lignes: [arbre.alors, n] }; else arbre = { c: 'groupe', mode: 'toutes', lignes: [arbre, n] }; }); }
+  else if (b.id === 'scenario') dit(`Dans le studio, un scénario serait écrit : « ${ex.nom} : ${$('essais').querySelector('[aria-pressed=true] span').firstChild.textContent}, ${motVerdict(verdict(courante()))} ». Maquette : rien n'est enregistré.`);
+  else if (b.id === 'enreg') dit('Dans le studio, la règle irait dans le brouillon, annulable. Maquette : rien n\'est enregistré.');
+});
+document.addEventListener('change', (e) => {
+  const x = e.target, d = x.dataset;
+  if (d.mode !== undefined) changer(() => { lire(d.mode).mode = x.value; });
+  else if (d.calc !== undefined) changer(() => { lire(d.calc).op = x.value; });
+  else if (d.op !== undefined) changer(() => { const n = lire(d.op); const y = n.c === 'non' ? n.de : n; const b = y.b ?? { v: 'trou' }; const l = b.v === 'liste' ? b : { v: 'liste', valeurs: b.v === 'constante' ? [b] : [] }; const u = b.v === 'liste' ? b.valeurs[0] ?? { v: 'trou' } : b;
+    ecrire(d.op, x.value === 'parmi' ? { c: 'parmi', a: y.a, b: l } : x.value === 'nonparmi' ? { c: 'non', de: { c: 'parmi', a: y.a, b: l } } : ['vide', 'renseigne'].includes(x.value) ? { c: x.value, a: y.a } : { c: 'compare', op: x.value, a: y.a, b: u }); });
+  else if (d.t) changer(() => { const [i, k] = d.t.split(':'); table[i][k] = k === 'min' || k === 'max' ? (x.value === '' ? null : Number(x.value)) : x.value || null; });
+  else if (d.si) { if (x.value === '') { rendre(); return; } modifs = { ...modifs, [d.si]: x.type === 'number' ? Number(x.value) : x.type === 'datetime-local' ? `${x.value}:00Z` : x.value }; rendre(); }
+  else if (d.liste) changer(() => { const n = lire(cible); n.valeurs = x.checked ? [...n.valeurs, { v: 'constante', valeur: d.liste }] : n.valeurs.filter((y) => y.valeur !== d.liste); });
+});
+$('texte').addEventListener('input', apercu);
+$('texte').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('ajout').disabled) $('ajout').click(); });
+const depart = (s) => { choisir(s?.i ?? 1); if (s?.arbre !== undefined) { arbre = s.arbre; table = s.table; sel = s.sel; modifs = s.modifs; } apercu(); rendre(); };
+window.claude?.hot?.snapshot?.(() => ({ i: EX.indexOf(ex), arbre, table, sel, modifs }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(depart); else depart(window.claude?.hot?.data);
+}
+</script></body></html>
