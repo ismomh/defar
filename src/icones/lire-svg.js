@@ -96,7 +96,7 @@ export function lireSvg(texte) {
   const classes = {};
   parcourir(svg, (n) => {
     vues.add(local(n.nom));
-    if (local(n.nom) === 'style') for (const [, c, corps] of n.texte.matchAll(/\.([\w-]{1,64})\s*\{([^}]*)\}/g)) classes[c] = `${Object.hasOwn(classes, c) ? classes[c] : ''}${corps};`;
+    if (local(n.nom) === 'style') for (const [, c, corps] of n.texte.matchAll(/\.([\w-]{1,64})\s*\{([^{}]*)\}/g)) classes[c] = `${Object.hasOwn(classes, c) ? classes[c] : ''}${corps};`;
     for (const k of Object.keys(n.attrs)) { if (/^on/i.test(k)) retires.code++; else if (/(^|:)href$/i.test(k)) retires.liens++; }
   });
   if (vues.has('image') || vues.has('foreignObject')) return { refus: 'Ce fichier contient une photo, pas un dessin. Une icône doit être faite de formes : demandez un export « vectoriel ».' };

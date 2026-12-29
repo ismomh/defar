@@ -404,13 +404,13 @@ export function menuDuPersona(pagesPersona, meta, processus) {
 }
 
 /**
- * Icônes que wf ne connaît pas (docs/icones.md) : données à wf avant son premier rendu, qui attend la fin de la lecture
- * de la page. Leur dessin vient du modèle résolu : des formes d'une liste fermée.
+ * Icônes que wf ne connaît pas (docs/icones.md) : jointes aux siennes au moment où wf.js les pose, avant son rendu
+ * (il garde le WF déjà présent). Leur dessin vient du modèle résolu : des formes d'une liste fermée.
  */
 function scriptDesIcones(icones) {
   if (!Object.keys(icones).length) return '';
   const corps = Object.fromEntries(Object.entries(icones).map(([nom, d]) => [nom, svgDe(d, { taille: 24, id: `icone-${nom}` })]));
-  return `  <script>document.addEventListener('DOMContentLoaded', () => Object.assign(WF.icons, ${JSON.stringify(corps).replace(/</g, '\\u003c')}));</script>\n`;
+  return `  <script>window.WF = { set icons(siennes) { Object.defineProperty(this, 'icons', { value: Object.assign(siennes, ${JSON.stringify(corps).replace(/</g, '\\u003c')}), writable: true, enumerable: true }); } };</script>\n`;
 }
 
 /** Page HTML complète. `integrite` : attributs integrity/crossorigin de wf.css et wf.js (CDN), déjà formés. */

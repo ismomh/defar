@@ -172,7 +172,7 @@ function IconesDuProjet() {
         <li key={i.nom}>
           <span className="icones-projet-cadre"><DessinDIcone icones={icones} nom={i.nom} taille={26} /></span>
           <div><Propriete seul type="titre" label="Nom de l'icône" valeur={i.label} requis op={(label) => ({ op: 'modifierIcone', icone: i.nom, changements: { label } })} />
-            <p className="aide">{i.usages.length ? `Utilisée par ${i.usages.map((u) => `${USAGES[u.sorte]} « ${u.label} »`).join(', ')}` : 'Pas encore utilisée'}. {i.ownColors ? 'Garde ses couleurs.' : 'Prend la couleur de l\'application.'}</p></div>
+            <p className="aide">{i.usages.length ? `Sert ici : ${i.usages.map((u) => `${USAGES[u.sorte]} « ${u.label} »`).join(', ')}` : 'Pas encore utilisée'}. {i.ownColors ? 'Garde ses couleurs.' : 'Prend la couleur de l\'application.'}</p></div>
           {!fermee && <MenuActions compact sujet={i.label} actions={[
             { libelle: 'Remplacer le dessin…', icone: 'image', faire: () => setImporte({ remplace: i }) },
             { libelle: i.ownColors ? 'Prendre la couleur de l\'application' : 'Garder ses couleurs', faire: () => void saisir(APPLICATION, { op: 'modifierIcone', icone: i.nom, changements: { couleursPropres: !i.ownColors } }).catch(() => {}) },

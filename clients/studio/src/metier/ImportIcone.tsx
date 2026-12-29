@@ -83,7 +83,7 @@ export function ImportIcone({ sujet, remplace, retour, fermer, fini }: Props) {
                   <h3>Résultat</h3>
                   <div className="icone-tailles">{[64, 32, 18].map((t) => <Trace key={t} dessin={dessin!} taille={t} />)}</div>
                   <EnPlace usage="menu" sujet={sujet ?? (nom.trim() || 'Entrée du menu')} dessin={(t) => <Trace dessin={dessin!} taille={t} />} />
-                  <ul className="icone-bilan" role="status"><li><Icone nom="coche" taille={15} />{pluriel(lu.formes, 'forme gardée', 'formes gardées')}</li><li><Icone nom="coche" taille={15} />{retraits(lu.retires)}</li></ul>
+                  <div role="status"><ul className="icone-bilan"><li><Icone nom="coche" taille={15} />{pluriel(lu.formes, 'forme gardée', 'formes gardées')}</li><li><Icone nom="coche" taille={15} />{retraits(lu.retires)}</li></ul></div>
                   {lu.retires.effets > 0 && <Alerte ton="attention" titre="Des effets ont été retirés"><p>Vérifiez que le dessin reste reconnaissable.</p></Alerte>}
                   {lu.allonge && <p className="aide">Ce dessin est très allongé : il paraîtra petit à côté des autres.</p>}
                   <ChoixPhrases label="Couleur" valeur={propres ? 'siennes' : 'application'} changer={(v) => setPropres(v === 'siennes')} options={[

@@ -879,7 +879,7 @@
 .icone-place i { width: 17px; height: 17px; border: 1.5px solid currentColor; border-radius: 4px; opacity: 0.5; flex: none; }
 .icone-place.est-bouton { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
 .icone-place.est-bouton > span { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid transparent; border-radius: 5px; padding: 6px 11px; font-weight: 500; }
-.icone-pied { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 12px 20px; border-top: 1px solid var(--hairline); }
+.icone-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: 12px 20px; border-top: 1px solid var(--hairline); }
 .icone-pied > :is(span:empty, p) { flex: 1; }
 .import-icone { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; border-top: 1px solid var(--hairline); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-content: start; }
 .import-icone > div { display: grid; gap: 14px; align-content: start; }

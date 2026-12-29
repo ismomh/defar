@@ -75,7 +75,7 @@ Annotations : `wf-marker` (pastilles numérotées sur les tableaux et les compos
 - Pas de pagination réelle (20 lignes au plus), recherche et filtres dessinés mais inactifs.
 - Un calendrier montre la seule période de l'horloge du jeu d'essai (pas de navigation de période) ; un assistant s'ouvre sur sa première étape, les suivantes se parcourent avec « Suivant » de wf, sans validation.
 - Dates et heures en `wf-input type="text"` (valeur formatée) ; nombres en `type="number"` avec la valeur brute.
-- Un composant de projet (`app-…`) sans définition devient une zone réservée ; une icône inconnue de wf s'affiche en carré pointillé (le validateur la signale : `icone-inconnue`).
+- Un composant de projet (`app-…`) sans définition devient une zone réservée ; les icônes que wf n'a pas (bibliothèque, icônes du projet) lui sont jointes avec leur dessin ([icones.md](icones.md)) ; une icône inconnue s'affiche en carré pointillé (le validateur la signale : `icone-inconnue`).
 - Un workflow de sept états en chaîne est plus large que la page et défile horizontalement (`wf-flow` dispose les états sur une seule rangée par étape).
 - Un tableau de cinq colonnes ou plus dans une colonne de `wf-columns` défile horizontalement (`wf-table-scroll`), comme dans « Demandes à approuver » de suivi-achats.
 - Une seule application wf par persona (le format de wf n'a qu'un utilisateur et un menu).

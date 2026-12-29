@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { genererMaquettes, REGISTRE } from '../src/maquettes/index.js';
 import { demarrer } from '../src/execution/demarrage.js';
 import { arobaseDeLien, decouperListe, echapper, elementDeListe, serialiser } from '../src/maquettes/html.js';
@@ -426,4 +427,25 @@ test('suivi-achats : l\'aide d\'un attribut (help du domaine) s\'affiche sous so
   const pages = [...fichiersAchats.values()].join('\n');
   assert.match(pages, /hint="F suivi de trois chiffres\."/);
   assert.match(pages, /hint="Année, structure, catégorie \(ex\. 2027-ETU-INFO\)\."/);
+});
+
+test('une icône que wf n\'a pas lui est jointe avec son dessin, avant son rendu ; les siennes restent', async () => {
+  const dossier = await mkdtemp(join(tmpdir(), 'defar-maquettes-icones-'));
+  try {
+    await cp(PROJET, dossier, { recursive: true });
+    await writeFile(join(dossier, 'icons.json'), JSON.stringify({ icons: { 'projet-carre': { label: 'Carré', viewBox: '0 0 10 10', shapes: [['rect', { x: '1', y: '1', width: '8', height: '8' }]] } } }));
+    const chemin = join(dossier, 'app.json');
+    const app = JSON.parse(await readFile(chemin, 'utf8'));
+    app.menu[0].icon = 'projet-carre';
+    await writeFile(chemin, JSON.stringify(app));
+    const { fichiers: pages } = await genererMaquettes({ dossier, catalogue: CATALOGUE, wf: { mode: 'local' } });
+    const page = pages.find((f) => f.chemin.endsWith('.html') && f.contenu.includes('projet-carre')).contenu;
+    const script = /<script>(window\.WF = [\s\S]*?)<\/script>/.exec(page);
+    assert.ok(script && script.index < page.indexOf('wf.js"'), 'le script passe avant wf.js');
+    // wf.js garde le WF déjà présent, puis pose ses icônes.
+    const window = {};
+    runInNewContext(`${script[1]}\nconst WF = (window.WF = window.WF || {}); WF.icons = { home: '<path/>' };`, { window });
+    assert.equal(window.WF.icons.home, '<path/>');
+    assert.match(window.WF.icons['projet-carre'], /^<svg[^>]*viewBox="0 0 10 10".*<rect/);
+  } finally { await rm(dossier, { recursive: true, force: true }); }
 });

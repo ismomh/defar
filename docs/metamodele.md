@@ -46,6 +46,7 @@ Décidé le 4 décembre 2026 : les éléments sont désignés par leur **nom** (
 ### Menus
 
 - Chaque fonctionnalité déclare ses entrées de menu : identifiant (unique dans le module, cité par le manifeste sous la forme `module:id`), libellé, icône, catégorie suggérée, écran ouvert.
+- **Icônes** : un nom de la bibliothèque Tabler, ou une icône du projet (`projet-…`) dessinée dans `icons.json`, à la racine, facultatif ; [`icones.md`](icones.md).
 - Le manifeste assemble le menu final : ordre des modules, regroupements, surcharges.
 - Les droits s'appliquent automatiquement : sans accès à la fonctionnalité, l'entrée disparaît.
 

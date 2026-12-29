@@ -1,6 +1,6 @@
 # UX-IC : choisir et importer une icône
 
-Maquette du 28 décembre 2026, demandée par Ismaël (« pour les icônes […] le maximum de choix possible avec un sélecteur […], si possible même importer une icône SVG »). **À valider par Ismaël.** Elle répond aux gestes ; la liste du haut montre sept situations.
+Maquette du 28 décembre 2026, demandée par Ismaël (« pour les icônes […] le maximum de choix possible avec un sélecteur […], si possible même importer une icône SVG »). **Validée par Ismaël le 28 décembre 2026 (« Tout coder »), puis réalisée** (DA-45, [`docs/icones.md`](../../../icones.md)). Elle répond aux gestes ; la liste du haut montre sept situations.
 
 `corps.html` et `mots.txt` sont les sources ; la page publiée se construit avec les vraies icônes, jamais committées ici :
 
