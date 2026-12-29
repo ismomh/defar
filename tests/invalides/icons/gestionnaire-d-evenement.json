@@ -1,0 +1,21 @@
+{
+  "icons": {
+    "projet-embleme": {
+      "label": "Emblème",
+      "viewBox": "0 0 48 48",
+      "attrs": {
+        "fill": "none"
+      },
+      "shapes": [
+        [
+          "path",
+          {
+            "d": "M6 40V20l12-9z",
+            "fill": "#14532D",
+            "onclick": "voler()"
+          }
+        ]
+      ]
+    }
+  }
+}

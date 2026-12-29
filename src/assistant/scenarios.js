@@ -17,7 +17,7 @@ import { decrireLieu, lecteurEspace, pluriel } from '../lieux.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 
 /** Opérations réservées à l'analyste : ressources et approbation des documents. */
-const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'deposerFichierDImport', 'retirerRessource', 'approuverDocument']);
+const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'deposerFichierDImport', 'retirerRessource', 'approuverDocument', 'ajouterIcone', 'modifierIcone', 'supprimerIcone']);
 
 /** Opérations qui désignent un scénario existant par son identifiant (`module`, `scenario`). */
 export const OPERATIONS_SUR_UN_SCENARIO = ['ajouterEtape', 'modifierScenario', 'supprimerScenario', 'modifierEtape', 'deplacerEtape', 'retirerEtape'];
@@ -375,6 +375,7 @@ export function verifierPourAssistant(entree, espace = null) {
     if (OPERATIONS_DE_L_ANALYSTE.has(operation?.op)) {
       throw new ErreurEdition(operation.op === 'approuverDocument'
         ? 'seul l\'analyste approuve le rendu d\'un document (fiche du document, « Approuver ce rendu ») : l\'assistant peut seulement le lui proposer'
+        : /Icone$/.test(operation.op) ? 'seul l\'analyste importe, change ou retire une icône du projet, depuis le studio : l\'assistant choisit parmi celles de la bibliothèque (noms Tabler) et du projet'
         : 'seul l\'analyste dépose ou retire une ressource (gabarit, logo, police, fichier d\'essai, fichier d\'import d\'essai), depuis le studio ou la commande deposer : l\'assistant peut citer une ressource déjà déposée', { operation, indice, code: 'reserve-a-l-analyste' });
     }
     if (['confirmerHypothese', 'rejeterHypothese'].includes(operation?.op)) {

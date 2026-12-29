@@ -14,7 +14,7 @@ import { useLecture } from '../../atelier/saisie';
 import { essayer } from '../../cadre/Cadre';
 import { aller, noterEnCours } from '../../cadre/route';
 import { MODELES } from '../../metier/ecrans';
-import { ICONES } from '../../metier/icones';
+import { ChoixIcone } from '../../metier/ChoixIcone';
 import { useLibelleModule } from '../../metier/Liens';
 import { dessinDuModele, Niveau, quiTient, type DefinitionModele, type Modele } from '../../metier/modelesDeCycle';
 import { Rendu } from '../../metier/Rendu';
@@ -200,7 +200,7 @@ export default function Generer({ module, entite, modele, sansEcrans }: { module
             <ChampTexte label="Libellé" lecture={ferme} valeur={d.menu?.libelle ?? menu.libelle} invite={r.label.pluriel} changer={(libelle) => poserMenu({ libelle }, { frappe: true })} />
             {r.menus.repris ? <p className="aide">Dans « {r.menus.repris} », qui reprend toutes les entrées de ce module.</p>
               : <ChampChoix label="Groupe" lecture={ferme} valeur={menu.groupe} options={[...new Set([...r.menus.groupes, r.menus.nouveau])].map((g) => ({ valeur: g, libelle: r.menus.groupes.includes(g) ? g : `${g} (nouveau groupe)` }))} changer={(groupe) => poserMenu({ groupe })} />}
-            <ChampChoix label="Icône" lecture={ferme} valeur={menu.icone} options={ICONES} vide="Sans icône" changer={(icone) => poserMenu({ icone: icone ?? null })} />
+            <ChoixIcone label="Icône" sujet={d.menu?.libelle ?? menu.libelle} lecture={ferme} valeur={menu.icone} changer={(icone) => poserMenu({ icone })} />
           </div>
           {r.entrees.length > 1 && <p className="aide">Entrées créées : {r.entrees.map((x) => `« ${x} »`).join(', ')}.</p>}
         </>}

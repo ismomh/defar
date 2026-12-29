@@ -261,6 +261,8 @@ export function metaApplication(moteur, session) {
     entities: entites,
     enums: enumerations,
     workflows,
+    // Dessins des icônes de l'application (docs/icones.md) : les mêmes pour tous, sans dire où ils servent.
+    ...(modele.icons ? { icons: modele.icons } : {}),
     // Paramètres applicatifs que l'utilisateur peut modifier (entrée de menu /parametres) : clé absente
     // si le modèle n'en déclare aucun, pour qu'un modèle sans paramètre serve les mêmes métadonnées.
     ...(avecParametres(moteur) ? { settings: modifiables(moteur, session) } : {}),

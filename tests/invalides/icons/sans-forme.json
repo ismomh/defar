@@ -1,0 +1,12 @@
+{
+  "icons": {
+    "projet-embleme": {
+      "label": "Emblème",
+      "viewBox": "0 0 48 48",
+      "attrs": {
+        "fill": "none"
+      },
+      "shapes": []
+    }
+  }
+}

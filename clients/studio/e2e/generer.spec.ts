@@ -29,12 +29,19 @@ test('d\'un objet seul à une application à essayer, puis tout annuler', async 
   await expect(page.locator('.creation-pied')).toContainText('1 cycle de vie');
   await verifier(page, 'générer : écran');
   await capture(page, 'ecran');
+  // L'icône du menu se choisit dans la même fenêtre que partout.
+  await page.getByRole('button', { name: /^Icône : / }).click();
+  const icones = page.getByRole('dialog', { name: /^Icône de/ });
+  await icones.getByRole('searchbox').fill('camion');
+  await icones.getByRole('button', { name: 'Livraison', exact: true }).dblclick();
+  await expect(page.getByRole('button', { name: /^Icône : Livraison/ })).toBeVisible();
   await page.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: '« Demande de matériel » est prêt à essayer' })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.generer-fait')).toContainText('Matériel demandé');
   await verifier(page, 'générer : fait');
   await capture(page, 'fait');
   expect((await studio.api('/api/anomalies')).erreurs).toBe(0);
+  expect(JSON.stringify((await studio.api('/api/modele/element?sorte=application')).icones)).toContain('truck-delivery');
   await page.getByRole('button', { name: 'Tout annuler' }).click();
   await expect(page.getByRole('button', { name: 'Générer', exact: true })).toBeVisible({ timeout: 20_000 });
   const f = (await studio.api('/api/modele/index')).modules.find((m: any) => m.nom === 'reservations');

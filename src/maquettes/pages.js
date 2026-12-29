@@ -6,6 +6,7 @@
 import { cellule, echapper, elementDeListe, libelleLu, reecrireLiens, serialiser, texteDeFlux } from './html.js';
 import { ecransCites, parcourir, traduireEcran } from './ecran.js';
 import { duree } from './format.js';
+import { svgDe } from '../icones/dessin.js';
 import {
   decrireApprobateur, decrireContrainte, decrireRegle, libelleDeChemin, libelleDeRegle, libelleDeRoleModule, lireExpression, optionsDeSaisie,
 } from './lecture.js';
@@ -402,8 +403,18 @@ export function menuDuPersona(pagesPersona, meta, processus) {
   return items;
 }
 
+/**
+ * Icônes que wf ne connaît pas (docs/icones.md) : jointes aux siennes au moment où wf.js les pose, avant son rendu
+ * (il garde le WF déjà présent). Leur dessin vient du modèle résolu : des formes d'une liste fermée.
+ */
+function scriptDesIcones(icones) {
+  if (!Object.keys(icones).length) return '';
+  const corps = Object.fromEntries(Object.entries(icones).map(([nom, d]) => [nom, svgDe(d, { taille: 24, id: `icone-${nom}` })]));
+  return `  <script>window.WF = { set icons(siennes) { Object.defineProperty(this, 'icons', { value: Object.assign(siennes, ${JSON.stringify(corps).replace(/</g, '\\u003c')}), writable: true, enumerable: true }); } };</script>\n`;
+}
+
 /** Page HTML complète. `integrite` : attributs integrity/crossorigin de wf.css et wf.js (CDN), déjà formés. */
-export function documentHtml({ titre, app, theme, wfBase, corps, integrite = {} }) {
+export function documentHtml({ titre, app, theme, wfBase, corps, integrite = {}, icones = {} }) {
   return `<!doctype html>
 <!-- ${MENTION} -->
 <html lang="${echapper(app.locale?.language ?? 'fr')}" data-wf-theme="${echapper(theme)}">
@@ -412,7 +423,7 @@ export function documentHtml({ titre, app, theme, wfBase, corps, integrite = {} 
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${echapper(titre)} — ${echapper(app.label ?? app.name)}</title>
   <link rel="stylesheet" href="${echapper(wfBase)}wf.css"${integrite.css ?? ''}>
-  <script src="${echapper(wfBase)}wf.js"${integrite.js ?? ''} defer></script>
+${scriptDesIcones(icones)}  <script src="${echapper(wfBase)}wf.js"${integrite.js ?? ''} defer></script>
 </head>
 <body>
 ${corps}</body>
@@ -573,7 +584,7 @@ export function contenuAccueil({ modele, essai, personas, processus, format, hor
  * Application wf (wf-app.schema.json) d'un persona : ses pages, plus les pages des workflows. Les noms de
  * fichiers sont à plat (le générateur de wf écrit toutes les pages dans un même dossier).
  */
-export function applicationWf({ app, persona, pagesPersona, processus, theme, lib }) {
+export function applicationWf({ app, persona, pagesPersona, processus, theme, lib, icones = {} }) {
   const plat = (h) => (h.startsWith('../processus/') ? `processus--${h.slice('../processus/'.length)}` : h);
   const ecrans = [];
   for (const [fichier, page] of pagesPersona) {
@@ -590,7 +601,7 @@ export function applicationWf({ app, persona, pagesPersona, processus, theme, li
   }
   return {
     $schema: 'https://ismomh.github.io/wf/wf-app.schema.json',
-    app: { name: `${app.label ?? app.name} — ${persona.label}`, icon: 'home', theme, user: persona.label, lib },
+    app: { name: `${app.label ?? app.name} — ${persona.label}`, icon: 'home', theme, user: persona.label, lib, ...(Object.keys(icones).length ? { icons: Object.keys(icones) } : {}) },
     screens: ecrans,
   };
 }

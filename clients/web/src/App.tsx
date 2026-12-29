@@ -22,6 +22,7 @@ import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
 import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
 import { ressourceDuTheme } from './outils';
+import { poserLesDessins } from './rendu/icones';
 import { affichage } from './theme/affichage';
 import { apparence } from './theme/apparence';
 import { useThemeApplique } from './theme/appliquer';
@@ -171,7 +172,7 @@ function Session() {
 function ApplicationDe({ cle }: { cle: string }) {
   const { api, fournisseur } = useSocle();
   const session = useQuery({ queryKey: [cle, 'meta', 'session'], queryFn: ({ signal }) => api.metaSession(signal), staleTime: Infinity });
-  const meta = useQuery({ queryKey: [cle, 'meta', 'app'], queryFn: ({ signal }) => api.metaApplication(signal), staleTime: Infinity });
+  const meta = useQuery({ queryKey: [cle, 'meta', 'app'], queryFn: async ({ signal }) => { const m = await api.metaApplication(signal); poserLesDessins(m.icons); return m; }, staleTime: Infinity });
   const routeur = useMemo(() => createBrowserRouter([
     {
       element: <Coquille />,

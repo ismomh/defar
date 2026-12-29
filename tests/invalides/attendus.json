@@ -265,5 +265,13 @@
   "documents/rangees-sans-nombre.json": { "chemin": "/documents/fiche/rows/lignes", "motCle": "required" },
   "documents/rangees-etape.json": { "chemin": "/documents/fiche/rows/lignes/fields/visa", "motCle": "required" },
   "domain/borne-hors-composition.json": { "chemin": "/entities/Demande/relations/lignes", "motCle": "required" },
-  "domain/borne-nulle.json": { "chemin": "/entities/Demande/relations/lignes/maxItems", "motCle": "minimum" }
+  "domain/borne-nulle.json": { "chemin": "/entities/Demande/relations/lignes/maxItems", "motCle": "minimum" },
+  "icons/balise-script.json": { "chemin": "/icons/projet-embleme/shapes/0/0", "motCle": "const" },
+  "icons/gestionnaire-d-evenement.json": { "chemin": "/icons/projet-embleme/shapes/0/1", "motCle": "additionalProperties" },
+  "icons/lien.json": { "chemin": "/icons/projet-embleme/shapes/0/1", "motCle": "additionalProperties" },
+  "icons/reference-externe.json": { "chemin": "/icons/projet-embleme/shapes/0/1/fill", "motCle": "pattern" },
+  "icons/style.json": { "chemin": "/icons/projet-embleme/attrs", "motCle": "additionalProperties" },
+  "icons/sans-forme.json": { "chemin": "/icons/projet-embleme/shapes", "motCle": "minItems" },
+  "icons/nom-sans-prefixe.json": { "chemin": "/icons/truck", "motCle": "pattern" },
+  "icons/svg-entier.json": { "chemin": "/icons/projet-embleme", "motCle": "additionalProperties" }
 }

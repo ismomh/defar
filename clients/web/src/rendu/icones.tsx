@@ -1,5 +1,6 @@
-// Les écrans et le menu nomment leurs icônes comme la librairie de maquettes wf ; elles sont dessinées
-// avec celles d'Ant Design. Un nom inconnu a un repli discret : jamais de trou dans l'interface.
+// Les écrans et le menu nomment leurs icônes ; le serveur sert les dessins de celles que l'application emploie
+// (rubrique icons de /api/meta/app, docs/icones.md). Un nom qu'il ne dessine pas (serveur plus ancien, icône propre
+// au client) prend celle d'Ant Design. Un nom inconnu a un repli discret : jamais de trou dans l'interface.
 import {
   AlertOutlined, ApartmentOutlined, AppstoreOutlined, ArrowDownOutlined, ArrowLeftOutlined, ArrowRightOutlined, ArrowUpOutlined,
   BankOutlined, BarChartOutlined, BellOutlined, BookOutlined, BorderOutlined, CalendarOutlined, CameraOutlined, CarOutlined,
@@ -15,7 +16,9 @@ import {
   TableOutlined, TagOutlined, TagsOutlined, TeamOutlined, ThunderboltOutlined, ToolOutlined, TrophyOutlined, UnlockOutlined,
   UnorderedListOutlined, UploadOutlined, UpOutlined, UserAddOutlined, UserOutlined, VideoCameraOutlined, WalletOutlined, WarningOutlined,
 } from '@ant-design/icons';
+import { createElement, useId } from 'react';
 import type { ComponentType, ReactNode } from 'react';
+import type { DessinDIcone, FormeDIcone } from '../api/types';
 
 type Icone = ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -50,12 +53,45 @@ const ICONES: Record<string, Icone> = {
   video: VideoCameraOutlined, wallet: WalletOutlined, tree: ApartmentOutlined, org: ApartmentOutlined, sitemap: ApartmentOutlined,
 };
 
-/** Une icône d'Ant Design existe-t-elle pour ce nom de wf ? */
-export const iconeConnue = (nom: string | null | undefined): boolean => Boolean(nom && ICONES[nom.toLowerCase()]);
+// Les dessins sont ceux de l'application servie, les mêmes pour tous ses utilisateurs : ils valent pour toute la page.
+let dessins: Record<string, DessinDIcone> = {};
+/** Retient les dessins servis avec le modèle de l'application. */
+export function poserLesDessins(recus: Record<string, DessinDIcone> | undefined) {
+  dessins = recus ?? {};
+}
 
-/** Icône d'un nom de wf, décorative (le libellé voisin dit la même chose) ; repli : un carré discret (ou rien si `repli` est faux). */
+// Le validateur n'admet déjà que des formes ; le client n'en dessine pas d'autres, quoi qu'on lui serve.
+const BALISES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'g']);
+const INTERDIT = /^on|href|style|^dangerously|^ref$|^key$/i;
+const enReact = (attrs: Record<string, string>) => Object.fromEntries(Object.entries(attrs)
+  .filter(([k, v]) => typeof v === 'string' && !INTERDIT.test(k)).map(([k, v]) => [k.replace(/-([a-z])/g, (_, l: string) => l.toUpperCase()), v]));
+const formes = (liste: FormeDIcone[]): ReactNode[] => liste.filter(([balise]) => BALISES.has(balise))
+  .map(([balise, attrs, enfants], i) => createElement(balise, { key: i, ...enReact(attrs) }, ...(enfants ? formes(enfants) : [])));
+
+function Dessin({ dessin: { viewBox, attrs, shapes, mask } }: { dessin: DessinDIcone }) {
+  const id = useId();
+  const [x, y, width, height] = viewBox.trim().split(/[\s,]+/);
+  const cadre = { x, y, width, height };
+  const groupe = <g {...enReact(attrs)}>{formes(shapes)}</g>;
+  return (
+    <span className="anticon" aria-hidden>
+      <svg width="1em" height="1em" viewBox={viewBox} focusable="false">
+        {mask ? <><mask id={id} maskUnits="userSpaceOnUse" {...cadre}>{groupe}</mask><rect {...cadre} fill="currentColor" mask={`url(#${id})`} /></> : groupe}
+      </svg>
+    </span>
+  );
+}
+
+const dessinDe = (nom: string) => (Object.hasOwn(dessins, nom) ? dessins[nom] : undefined);
+
+/** Cette icône a-t-elle un dessin, servi ou d'Ant Design ? */
+export const iconeConnue = (nom: string | null | undefined): boolean => Boolean(nom && (dessinDe(nom) || ICONES[nom.toLowerCase()]));
+
+/** Icône d'un nom, décorative (le libellé voisin dit la même chose) ; repli : un carré discret (ou rien si `repli` est faux). */
 export function icone(nom: string | null | undefined, repli = true): ReactNode {
   if (!nom) return null;
+  const dessin = dessinDe(nom);
+  if (dessin) return <Dessin dessin={dessin} />;
   const Trouvee = ICONES[nom.toLowerCase()];
   if (Trouvee) return <Trouvee aria-hidden />;
   return repli ? <BorderOutlined aria-hidden className="df-icone-inconnue" /> : null;

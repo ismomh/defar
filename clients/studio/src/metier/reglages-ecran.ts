@@ -6,7 +6,6 @@ import type { Fiche } from '../api/types';
 import type { Option } from '../atelier/champs';
 import { avecActuel } from './cycles';
 import type { AvecChoix, Composant } from './ecrans';
-import { ICONES_DE_BLOC } from './icones';
 
 export interface ChampObjet { chemin: string; label: string; type: string; requis?: boolean; long?: boolean }
 export interface ObjetDuModule { nom: string; label: string; pluriel: string; etat: string | null; dates: string[]; filtres: { nom: string; label: string }[]; ecrans: { id: string; titre: string; forme: string }[]; champs: ChampObjet[] }
@@ -15,7 +14,7 @@ export interface ReglagesEcran { objets: ObjetDuModule[]; remarques: { code: str
 /** Un choix et ce qu'il écrit : des attributs (`null` retire), et parfois un autre type de composant. */
 export interface Changement { changements: Record<string, unknown>; type?: string }
 export interface Reglage {
-  cle: string; label: string; type: 'texte' | 'zone' | 'nombre' | 'choix' | 'etiquettes' | 'bascule';
+  cle: string; label: string; type: 'texte' | 'zone' | 'nombre' | 'choix' | 'etiquettes' | 'bascule' | 'icone';
   valeur: any; options?: Option[]; vide?: string; ajouter?: string; aide?: string; requis?: boolean;
   ecrire: (v: any) => Changement | { erreur: string };
 }
@@ -55,7 +54,7 @@ function filtre(o: ObjetDuModule | null, p: Record<string, any>, vide: string): 
   return [{ cle: 'filter', label: 'Données montrées', type: 'choix', vide, valeur: p.filter ?? null, options: avecActuel(regles, p.filter, typeof p.filter === 'string' ? `Règle : ${p.filter}` : 'Une règle avec ses paramètres'), ecrire: poser('filter') }];
 }
 const vide = (p: Record<string, any>, d = 'Rien à afficher'): Reglage => ({ cle: 'empty', label: 'Quand il n\'y a rien', type: 'texte', vide: d, valeur: p.empty, ecrire: poser('empty') });
-const icone = (p: Record<string, any>): Reglage => ({ cle: 'icon', label: 'Icône', type: 'choix', vide: 'Sans icône', valeur: p.icon ?? null, options: avecActuel(ICONES_DE_BLOC, p.icon, String(p.icon)), ecrire: poser('icon') });
+const icone = (p: Record<string, any>): Reglage => ({ cle: 'icon', label: 'Icône', type: 'icone', valeur: p.icon ?? null, ecrire: poser('icon') });
 
 /** Présentations d'un champ selon sa nature : le type du composant, ses attributs. */
 function presentation(type: string, p: Record<string, any>, champ: ChampObjet | undefined): Reglage[] {

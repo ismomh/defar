@@ -522,6 +522,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** `tests/generation-objet.test.js`, `tests/studio-generation.test.js`, `clients/studio/e2e/{generer,modeles-organisation}.spec.ts`.
 
+### DA-45 — Choisir toute icône, et importer les siennes
+- **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout coder »), sur la maquette [UX-IC](../design/maquettes/UX-IC/README.md) ; réalisée ensuite. (DA-44 : génération depuis un objet, autre chantier.)
+- **Contexte :** le studio proposait 20 icônes au menu et 35 aux boutons, d'après leur nom ; deux d'entre elles n'avaient aucun dessin dans les applications.
+- **Options :** (a) un sélecteur sur la bibliothèque seule ; (b) le sélecteur, l'import d'un SVG et les icônes du projet dans le modèle ; (c) en rester à une liste.
+- **Recommandation et raison :** (b) : le modèle porte le dessin des seules icônes employées, donc les deux moteurs et le client n'ont plus de liste à tenir.
+- **Conséquences :** `icons.json` et son schéma, rubrique `icons` du modèle résolu et de `/api/meta/app`, trois opérations réservées à l'analyste. Un SVG n'est jamais envoyé, gardé ni servi : ses formes sont recopiées dans une liste fermée, que le serveur rejuge. Certaines icônes des applications existantes changent un peu de dessin à leur prochaine version. Bibliothèque Tabler (MIT), committée.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/icones.test.js`, `clients/web/src/rendu/icones.test.tsx`, `clients/studio/e2e/icones.spec.ts`.
+
 ### DA-46 — Composer des règles avancées sans code
 - **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout, avec les mots nouveaux »), sur la maquette [UX-RG](../design/maquettes/UX-RG/README.md). Composeur, essai et tableau de décision réalisés le 29 déc. 2026 ; les huit mots nouveaux suivent.
 - **Contexte :** la phrase guidée disait 13 des 99 règles à expression des exemples ; les autres ne se modifiaient que par l'assistant, et rien ne montrait ce que donne une règle.

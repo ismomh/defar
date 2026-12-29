@@ -576,10 +576,14 @@
 .app-depart p, .app-depart small { color: var(--ink-secondary); }
 .app-depart-rang { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-control); font: var(--type-label); }
 .app-depart > li:first-child .app-depart-rang { background: var(--primary); color: var(--on-primary); }
-.groupe-menu-icone { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--radius-md); background: var(--surface-control); color: var(--ink-tertiary); }
-.groupe-menu-icone[data-hovered] { background: var(--surface-active); }
-.groupe-menu-tete:has(.groupe-menu-icone) { align-items: center; }
-.app-sans-icone { width: 16px; }
+/* Icône d'un groupe ou d'une entrée du menu : le dessin est le bouton qui la change. */
+.prise-icone { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--ink-tertiary); }
+.prise-icone.est-geste[data-hovered] { border-color: var(--field-border); }
+.prise-icone.est-vide { border: 1px dashed var(--field-border); color: var(--ink-secondary); }
+.groupe-menu-tete > .prise-icone:not(.est-vide) { background: var(--surface-control); }
+.groupe-menu .ligne-regle { display: flex; align-items: center; gap: var(--space-2); }
+.groupe-menu .ligne-regle > div { flex: 1; min-width: 0; }
+.groupe-menu-tete:has(.prise-icone) { align-items: center; }
 .app-phrases { border: 0; margin: 0; padding: 0; max-width: 640px; }
 .app-apparence { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: var(--space-6); align-items: start; padding-top: var(--space-5); }
 .app-reglage { display: grid; gap: var(--space-3); padding-bottom: var(--space-5); margin-bottom: var(--space-5); border-bottom: 1px solid var(--hairline-soft); }
@@ -836,6 +840,70 @@
   .atelier-gauche { order: 3; }
 }
 @media (max-width: 720px) { .comparer { flex-direction: column; } .comparer > article { width: 100%; } .atelier-titre { flex-basis: 60%; } .atelier-choix { flex: 1 1 200px; } .atelier-barre > .segmente { display: none; } .piece { min-height: 44px; } .toile-gestes button, .toile-poignee { min-width: 32px; min-height: 36px; } .toile-gestes { left: 0; top: calc(var(--y) - 46px); } }
+
+/* Choisir une icône (docs/icones.md, maquette UX-IC). */
+.dessin { display: inline-grid; place-items: center; flex: none; }
+.dessin svg { display: block; overflow: visible; }
+.champ-icone { display: flex; align-items: center; gap: 10px; text-align: left; }
+.fenetre.fenetre-icone { width: min(940px, 100%); height: min(690px, calc(100dvh - 32px)); }
+.fenetre-icone-contenu { flex: 1; min-width: 0; display: flex; flex-direction: column; outline: none; }
+.icone-tete { display: flex; align-items: center; gap: var(--space-2); padding: 14px 14px 10px 20px; }
+.icone-tete h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.icone-outils { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 0 20px 14px; border-bottom: 1px solid var(--hairline); }
+.icone-cherche { position: relative; flex: 1 1 240px; }
+.icone-cherche .icone { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--ink-secondary); pointer-events: none; }
+.icone-cherche input { width: 100%; padding-left: 36px; }
+.icone-outils .icone-categorie { display: none; }
+.icone-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: 176px minmax(0, 1fr) 216px; }
+.icone-categories { overflow: auto; padding: 10px 8px; border-right: 1px solid var(--hairline-soft); background: var(--surface-sidebar); }
+.icone-categories button { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; min-height: 30px; padding: 0 10px; border-radius: var(--radius-md); text-align: left; }
+.icone-categories button:hover { background: var(--surface-control); }
+.icone-categories button[aria-pressed=true] { background: var(--surface-active); font-weight: 500; }
+.icone-categories button.est-separee { margin-top: 17px; position: relative; }
+.icone-categories button.est-separee::before { content: ''; position: absolute; inset: -9px 10px auto; border-top: 1px solid var(--hairline); }
+.icone-categories small { font-variant-numeric: tabular-nums; }
+.icone-liste { overflow: auto; padding: 12px 16px 20px; }
+.icone-liste h3 { font: var(--type-label); color: var(--ink-secondary); margin: 0 0 6px; }
+.icone-liste section + section { margin-top: 14px; }
+.icone-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; }
+.icone-grille button { height: 52px; display: grid; place-items: center; border-radius: var(--radius-lg); color: var(--ink); }
+.icone-grille button:hover { background: var(--surface-control); }
+.icone-grille button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.icone-rien { padding: 32px 8px; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.icone-vue { border-left: 1px solid var(--hairline-soft); padding: 16px; overflow: auto; display: grid; align-content: start; gap: 12px; background: var(--surface-detail); }
+.icone-vue h3 { overflow-wrap: anywhere; }
+.icone-tailles { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; color: var(--ink); }
+.icone-place { border: 1px solid var(--hairline); border-radius: var(--radius-lg); overflow: hidden; font-size: 12.5px; }
+.icone-place p { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.icone-place p span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icone-place i { width: 17px; height: 17px; border: 1.5px solid currentColor; border-radius: 4px; opacity: 0.5; flex: none; }
+.icone-place.est-bouton { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.icone-place.est-bouton > span { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; border: 1px solid transparent; border-radius: 5px; padding: 6px 11px; font-weight: 500; }
+.icone-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: 12px 20px; border-top: 1px solid var(--hairline); }
+.icone-pied > :is(span:empty, p) { flex: 1; }
+.import-icone { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; border-top: 1px solid var(--hairline); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-content: start; }
+.import-icone > div { display: grid; gap: 14px; align-content: start; }
+.icone-depot { border: 1.5px dashed var(--field-border); border-radius: var(--radius-xl); padding: 22px 16px; display: grid; justify-items: center; gap: 8px; text-align: center; }
+.icone-depot.est-dessus { border-color: var(--accent); background: var(--accent-soft); }
+.import-icone textarea { font: 12px/17px var(--font-mono); height: 120px; max-height: 120px; field-sizing: fixed; }
+.icone-resultat { border: 1px solid var(--hairline); border-radius: var(--radius-xl); padding: 16px; display: grid; gap: 14px; }
+.icone-bilan li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 3px 0; }
+.icone-bilan .icone { margin-top: 2px; color: var(--added); }
+.icones-projet li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--hairline-soft); }
+.icones-projet-cadre { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
+@media (max-width: 820px) {
+  .voile.est-icone { padding: 0; place-items: end stretch; }
+  .fenetre.fenetre-icone { width: 100%; height: calc(100dvh - 24px); border-radius: 16px 16px 0 0; }
+  .icone-corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .icone-categories { display: none; }
+  .icone-outils .icone-categorie { display: block; flex: 1 1 140px; width: auto; }
+  .icone-cherche { flex-basis: 100%; }
+  .icone-vue { border: 0; border-top: 1px solid var(--hairline-soft); display: flex; align-items: center; gap: 14px; padding: 8px 20px; }
+  .icone-vue > :is(.icone-place, h3 + .aide), .icone-vue .dessin + .dessin { display: none; }
+  .icone-vue .icone-tailles svg { width: 32px; height: 32px; }
+  .import-icone { grid-template-columns: minmax(0, 1fr); }
+  .prise-icone { width: 40px; height: 40px; }
+}
 
 /* « Générer… » et modèles de cycle de vie (maquette UX-GO) */
 .generer h3 { font: var(--type-body-strong); }

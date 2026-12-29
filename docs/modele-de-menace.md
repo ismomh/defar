@@ -30,7 +30,7 @@ Les demandes et leurs pièces jointes, les données du personnel, les décisions
 | Lire ou modifier ce qui n'est pas à soi | contrôle à chaque voie, réponse « introuvable » sans rien révéler | [`matrice-acces.md`](matrice-acces.md), familles du rang 4 sur chaque application |
 | S'approuver soi-même | approbateurs relus au moment de décider, exclusions | familles `transitions` et `exclusions` |
 | Injecter du SQL | valeurs en paramètres ; noms issus du seul modèle ; opérateurs en liste fermée | vecteurs rejoués en base |
-| Injecter du code dans la page | politique de contenu stricte ; textes échappés par le client | `SecuriteProductionTest` |
+| Injecter du code dans la page | politique de contenu stricte ; textes échappés par le client ; un SVG importé dans le studio n'est jamais gardé ni servi, ses formes sont recopiées dans une liste fermée ([`icones.md`](icones.md)) | `SecuriteProductionTest`, `tests/icones.test.js` |
 | Déposer un fichier piégé | type et taille contrôlés, droits de lecture | famille `fichiers` ; **pas d'antivirus** |
 | Piéger un tableur par une formule | cellules neutralisées à l'export | vecteurs `tests/vecteurs/tableau.json`, rejoués par les deux moteurs |
 | Atteindre le réseau interne par un appel sortant | adresse fixée par l'exploitant, jamais par une donnée | `PrimitivesEnProductionTest` |

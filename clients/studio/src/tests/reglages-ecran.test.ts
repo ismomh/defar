@@ -22,7 +22,7 @@ const lire = async (espace: any, e: any) => ({ f: (await ficheElement(espace, { 
 const operations = (g: AvecChoix): any[] => { if ('erreur' in g) throw new Error(String(g.erreur)); return 'operations' in g ? (g as any).operations : [g]; };
 const appliquer = (espace: any, g: AvecChoix) => { const { choisir: _c, ...x } = g as any; return { ...(appliquerOperations(espace, operations(x)) as any).espace, dossier: espace.dossier }; };
 
-const ESSAIS: Record<string, unknown[]> = { texte: ['Essai', null], zone: ['Essai', null], nombre: [5, null], bascule: [true, false] };
+const ESSAIS: Record<string, unknown[]> = { texte: ['Essai', null], zone: ['Essai', null], nombre: [5, null], bascule: [true, false], icone: ['truck-delivery', 'star-filled', null] };
 
 for (const projet of ['suivi-achats', 'epreuve-documents', 'conges']) {
   describe(`écrans de ${projet}`, () => {
