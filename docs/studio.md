@@ -507,6 +507,15 @@ Analyse demandée par Ismaël (DA-43) : la page disait si une exigence était co
 - **Limites** : un PDF se colle ; les suggestions rapprochent des mots, pas des idées (sur `conges`, elles retrouvent 32 des 55 liens écrits à la main ; sur `guichet-epreuve`, 18 sur 61).
 - **Tests** : `tests/suggestions-besoin.test.js`, `tests/edition-liste-fermee.test.js`, `clients/studio/src/tests/{decoupe,texteBesoin}.test.ts`, `clients/studio/e2e/{besoin-outils,besoin-lire}.spec.ts`.
 
+### Générer depuis un objet, et modèles de cycle de vie (maquette UX-GO, DA-44, 28 décembre 2026)
+
+Conception : [`docs/conception-generer-depuis-un-objet.md`](conception-generer-depuis-un-objet.md).
+
+- **« Générer… »** (`#/modele/objets/<module>?generer=<Objet>`, `clients/studio/src/vues/objets/Generer.tsx`) s'ouvre depuis la fiche d'un objet, son panneau, le clic droit du schéma et la recherche. Un objet sans écran ni cycle y invite une fois (`Invitation.tsx`). Cycle, écrans, menu et droits sont facultatifs ; l'aperçu est à côté, rempli de fiches inventées si le jeu d'essai est vide. Ce qui existe déjà est dit et jamais remplacé.
+- **Rien n'est écrit avant « Générer »**, puis tout part en une saisie : « Tout annuler » la défait d'un coup. Le serveur compose lui-même les opérations à partir des choix (`src/generation-objet.js`, pur ; `src/studio/generation.js`) : `POST /api/objets/generer/preparer`, puis `POST /api/objets/generer` gardé par `empreinteElement`.
+- **Onglet « Modèles »** des cycles de vie (`#/modele/cycles?vue=modeles`, `vues/cycles/Modeles.tsx`) : ceux du projet, puis ceux de l'organisation. « Garder ce cycle comme modèle » dit ce qui est repris et ce qui est laissé (conditions, messages, délais : ils citent les objets du projet).
+- **Modèles de l'organisation** : `GET /api/modeles-de-cycle` et `POST /api/modeles-de-cycle/organisation`. Dans le studio local, un fichier désigné par `DEFAR_MODELES_DE_CYCLE` ; sans lui, les quatre modèles fournis seulement, en lecture.
+
 ## Comment le studio s'est construit
 
 Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.

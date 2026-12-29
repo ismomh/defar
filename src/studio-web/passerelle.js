@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { archiverProjet } from '../archive.js';
+import { ErreurEdition } from '../edition.js';
+import { ecrireModelesDeLOrganisation } from '../modeles-organisation.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
 import { fichierDuNouveau, PAGE_NOUVELLE } from '../studio/nouveau.js';
@@ -110,7 +112,9 @@ export function creerPasserelle(config) {
   const libWf = libWfLocale(config.wf);
   if (config.wf && !libWf) throw new Error('DEFAR_WF : wf.js et wf.css introuvables');
   const relais = config.ia ? creerRelais({ ...config, reglages: registre.assistant }) : null;
-  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, plafonds: registre.limites, relais });
+  // Modèles de cycle de vie de l'organisation : lus par les projets, écrits ici seulement, pour un administrateur.
+  const modelesDeCycle = join(config.donnees, 'studio', 'modeles-de-cycle.json');
+  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, plafonds: registre.limites, relais, modelesDeCycle });
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
   const publications = creerPublications({ registre, revisions, mains, processus, appeler, prevenir: (projet) => pousser(projet, 'contexte', {}) });
   const fabrications = config.fabrique ? creerFabrications({ donnees: config.donnees, dossier: config.fabrique, dossierDuProjet: registre.dossierDuProjet, registre, revisions, processus, appeler, ecrire: ecrireSansGarder, prevenir: (projet) => pousser(projet, 'contexte', {}) }) : null;
@@ -267,6 +271,12 @@ export function creerPasserelle(config) {
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle || (regle.sansFabrique && fabrications)) throw new Refus(404, 'introuvable');
     if (req.method !== 'GET') verifierOrigine(req);
+    if (regle.acte === 'organisation' && personne.administrateur) {
+      const { modele } = ecrireModeles(modelesDeCycle, await lireJson(req));
+      registre.journaliser('modele-de-cycle', { par: personne, modele });
+      const r = await appeler(await processus.ouvrir(projet), 'GET', '/api/modeles-de-cycle', null, personne);
+      return json(res, r.status, modelesVus(r.corps, personne));
+    }
     if (!permet(droit, regle.acte)) throw new Refus(403, regle.acte === 'publier' ? 'seul un responsable du projet peut publier' : `votre droit sur ce projet (${LIBELLES_DROITS[droit]}) ne permet pas de le modifier`, 'droit-insuffisant');
     const empeche = regle.acte === 'assistant' ? assistantEmpeche(projet, personne) : null;
     if (empeche) throw new Refus(403, empeche, 'assistant-eteint');
@@ -281,7 +291,7 @@ export function creerPasserelle(config) {
       return transmettre(req, res, {
         ...cible, personne, chemin: `${chemin}${suite}`,
         ...(regle.flux ? { valide: encoreValide, nom: projet } : {}),
-        ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible, version })) } : {}),
+        ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : regle.adapter === 'modeles' ? modelesVus(corps, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible, version })) } : {}),
       });
     }
     if (chemin === '/api/ressources') exigerPlace(projet, req);
@@ -306,6 +316,13 @@ export function creerPasserelle(config) {
     if (!registre.assistantPermis(projet, personne.id)) return 'vous n\'êtes pas autorisé à utiliser l\'assistant sur ce projet : demandez à son responsable';
     return relais.epuise(projet);
   }
+  const modelesVus = (corps, personne) => ({ ...corps, gere: Boolean(personne.administrateur) });
+  const ecrireModeles = (fichier, geste) => {
+    try { return ecrireModelesDeLOrganisation(fichier, geste, { ecrivain: 'studio web' }); } catch (e) {
+      if (e instanceof ErreurEdition) { const r = new Refus(400, e.message, e.code); r.champ = e.champ; throw r; }
+      throw e;
+    }
+  };
   const assistantActif = () => Boolean(relais) && !registre.assistant().coupe;
   const moteurVu = (corps, projet, personne) => { const raison = assistantEmpeche(projet, personne); return { ...corps, ...(raison ? { disponible: false, raison } : {}) }; };
 

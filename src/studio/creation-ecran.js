@@ -47,7 +47,7 @@ function objetDeDepart(espace, module, fonctionnalite, objets) {
 }
 
 /** Groupes du menu qui reçoivent des entrées choisies, et si un groupe reprend déjà tout le module. */
-function menuDeLApplication(espace, module) {
+export function menuDeLApplication(espace, module) {
   const app = espace.fichiers.get('app.json') ?? {};
   const groupes = (app.menu ?? []).filter((g) => Array.isArray(g.items));
   return {
@@ -59,7 +59,7 @@ function menuDeLApplication(espace, module) {
 }
 
 /** Titre libre dans la fonctionnalité : « Demandes », puis « Demandes (2) »… (titres proposés seulement). */
-function titreLibre(espace, module, fonctionnalite, titre) {
+export function titreLibre(espace, module, fonctionnalite, titre) {
   const prefixe = `modules/${module}/features/${fonctionnalite}/screens/`;
   const pris = new Set([...espace.fichiers].filter(([f]) => f.startsWith(prefixe)).map(([, d]) => String(d?.title ?? '').trim().toLowerCase()));
   let t = titre;
@@ -67,7 +67,7 @@ function titreLibre(espace, module, fonctionnalite, titre) {
   return t;
 }
 
-const cleDAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
+export const cleDAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
 
 /**
  * Ce que donneraient les choix de la page. `demande` : { module, fonctionnalite, entite?, forme?, titre?, nom?, choix?,
@@ -134,7 +134,7 @@ export async function preparerEcran(espace, demande, { catalogue } = {}) {
  * écran qu'aucun menu n'ouvre encore reçoit une entrée dans la copie qui sert au rendu, et là seulement. Quand personne
  * ne peut l'ouvrir, l'écran est rendu sans données, avec la raison.
  */
-async function rendre(apres, lieu, { catalogue, persona }) {
+export async function rendre(apres, lieu, { catalogue, persona }) {
   const { module, fonctionnalite, ecran } = lieu;
   const f = `modules/${module}/features/${fonctionnalite}/feature.json`;
   const auMenu = (apres.fichiers.get(f)?.menu ?? []).some((m) => m.screen === ecran);

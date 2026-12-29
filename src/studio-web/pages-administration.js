@@ -141,6 +141,7 @@ export function phraseDeLActe(a, noms) {
     'agent-retrait': () => `A retiré sa proposition ${a.proposition} avec ${a.agent}`,
     'agents-admis': () => 'A admis les agents extérieurs dans le studio',
     'agents-coupes': () => 'A coupé les agents extérieurs du studio',
+    'modele-de-cycle': () => `A changé le modèle de cycle de l'organisation « ${a.modele} »`,
     limites: () => 'A changé les limites',
     'assistant-autorise': () => 'A autorisé l\'assistant dans le studio',
     'assistant-coupe': () => 'A retiré l\'assistant du studio',

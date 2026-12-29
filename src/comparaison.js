@@ -777,6 +777,15 @@ const COMPARATEURS = {
       modification: (ref, a, b) => emettre({ nature: 'modification', chemin: pointeur('documents', ref), resume: `Nouvelle approbation du rendu du document ${D(ref)} par ${b.by}, ${sur(b)}.` }),
     });
   },
+  // Modèles de cycle de vie du projet : ils ne changent aucune application, seulement ce que « Générer… » propose.
+  modelesDeCycle(L, module, fichier, avant, apres, sortie) {
+    const emettre = (c) => sortie({ bloc: 'autre', fichier, ...c });
+    parCle(avant.templates, apres.templates, {
+      ajout: (nom, m) => emettre({ nature: 'ajout', chemin: pointeur('templates', nom), resume: `Nouveau modèle de cycle de vie ${guillemets(m.label)} : ${m.states.map((e) => e.label).join(', ')}.` }),
+      suppression: (nom, m) => emettre({ nature: 'suppression', chemin: pointeur('templates', nom), resume: `Modèle de cycle de vie ${guillemets(m.label)} supprimé. Les cycles déjà créés ne changent pas.` }),
+      modification: (nom, a, b) => emettre({ nature: 'modification', chemin: pointeur('templates', nom), resume: `Modèle de cycle de vie ${guillemets(b.label)} modifié. Les cycles déjà créés ne changent pas.`, technique: technique(a, b, `templates/${nom}`) }),
+    });
+  },
   // Trace des renommages (renames.json) : comparer n'appelle ce comparateur que pour une ligne retirée ou réécrite (une
   // ligne ajoutée ne se dit pas, le renommage lui-même est déjà résumé) : à la mise à jour, les données de l'élément ne suivraient plus son nom.
   renames(L, module, fichier, avant, apres, sortie) {

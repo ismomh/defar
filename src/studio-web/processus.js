@@ -6,13 +6,13 @@ import { Refus } from './registre.js';
 
 const OUVRIER = fileURLToPath(new URL('./ouvrier.js', import.meta.url));
 /** Variables transmises à un processus de projet : aucun secret de la passerelle n'en fait partie. */
-const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot', 'DEFAR_THEMES'];
+const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot', 'DEFAR_THEMES', 'DEFAR_MODELES_DE_CYCLE'];
 export const environnementDUnProjet = (env = process.env) => Object.fromEntries(TRANSMISES.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
 
 /** Essai sans requête depuis ce temps : il cède sa place quand le studio est plein. */
 const ESSAI_AU_REPOS = 10 * 60 * 1000;
 
-export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, plafonds = () => limites, relais = null }) {
+export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, plafonds = () => limites, relais = null, modelesDeCycle = null }) {
   const ouverts = new Map(); // projet → { pret (promesse), enfant, vu, enCours }
   let ferme = false;
 
@@ -20,7 +20,7 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, plafon
 
   function lancer(projet) {
     const assistant = relais?.ouvrir(projet, () => occuper(o)) ?? null;
-    const enfant = fork(OUVRIER, [JSON.stringify({ dossier: dossierDuProjet(projet), catalogue, wf, assistant })], { env: environnementDUnProjet(), stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: [] });
+    const enfant = fork(OUVRIER, [JSON.stringify({ dossier: dossierDuProjet(projet), catalogue, wf, assistant })], { env: { ...environnementDUnProjet(), ...(modelesDeCycle ? { DEFAR_MODELES_DE_CYCLE: modelesDeCycle } : {}) }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: [] });
     // essais : personne → ce que dit l'en-tête de son essai ; porte : port de ce processus où ils répondent tous.
     const o = { enfant, vu: Date.now(), enCours: 0, porte: null, essais: new Map() };
     let erreurs = '';

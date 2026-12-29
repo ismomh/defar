@@ -195,6 +195,10 @@ La page « Membres » (`clients/studio/src/vues/membres/`) montre à chacun qui 
 
 Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`), que le serveur seul écrit. L'auteur d'une révision est `<nom> <<id>@studio.invalid>` : le courriel n'y figure pas. Les dossiers cachés (`.defar`) n'y entrent pas. Une modification faite hors du studio reçoit sa propre version, « Modifications faites hors du studio », avant la publication suivante. Git 2.28 ou plus récent est nécessaire.
 
+## Modèles de cycle de vie de l'organisation
+
+Proposés dans tous les projets, ils vivent dans `<données>/studio/modeles-de-cycle.json`, que la sauvegarde du dossier des données emporte. La passerelle seule l'écrit, pour un **administrateur** du studio membre du projet d'où il agit ; chaque geste va au journal. Un changement vaut tout de suite, sans brouillon. Chaque studio de projet le lit (`DEFAR_MODELES_DE_CYCLE`, posé par la passerelle) ; absent ou illisible, les modèles fournis restent proposés. Voir [`docs/studio.md`](studio.md), « Générer depuis un objet ».
+
 ## Agents extérieurs
 
 Conception : [`conception-agents-mcp.md`](conception-agents-mcp.md) (DA-39). Une personne travaille sur ses projets depuis Claude, ChatGPT ou un autre agent : il lit et propose, elle accepte dans le studio.

@@ -1,0 +1,328 @@
+{
+  "$schema": "https://fabrique.local/schemas/lifecycle-templates/v1.json",
+  "templates": {
+    "validation-simple": {
+      "label": "Validation simple",
+      "description": "Une personne demande, une autre décide.",
+      "actors": [
+        {
+          "id": "demandeur",
+          "label": "Demandeur"
+        },
+        {
+          "id": "valideur",
+          "label": "Valideur"
+        }
+      ],
+      "states": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon",
+          "editable": true
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée",
+          "final": true
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée",
+          "final": true
+        }
+      ],
+      "fields": [
+        {
+          "name": "motifDuRefus",
+          "label": "Motif du refus",
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000
+        }
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "actors": [
+            "demandeur"
+          ]
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "actors": [
+            "valideur"
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "actors": [
+            "valideur"
+          ],
+          "requires": [
+            "motifDuRefus"
+          ]
+        }
+      ]
+    },
+    "validation-deux-niveaux": {
+      "label": "Validation à deux niveaux",
+      "description": "Le responsable vise, puis la direction approuve.",
+      "actors": [
+        {
+          "id": "demandeur",
+          "label": "Demandeur"
+        },
+        {
+          "id": "responsable",
+          "label": "Responsable"
+        },
+        {
+          "id": "direction",
+          "label": "Direction"
+        }
+      ],
+      "states": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon",
+          "editable": true
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée",
+          "final": true
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée",
+          "final": true
+        }
+      ],
+      "fields": [
+        {
+          "name": "motifDuRefus",
+          "label": "Motif du refus",
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000
+        }
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "actors": [
+            "demandeur"
+          ]
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "approval": "validation"
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "actors": [
+            "responsable",
+            "direction"
+          ],
+          "requires": [
+            "motifDuRefus"
+          ]
+        }
+      ],
+      "approvals": [
+        {
+          "id": "validation",
+          "label": "Validation",
+          "mode": "sequential",
+          "onReject": "refuser",
+          "steps": [
+            {
+              "label": "Responsable",
+              "actor": "responsable"
+            },
+            {
+              "label": "Direction",
+              "actor": "direction"
+            }
+          ]
+        }
+      ]
+    },
+    "traitement": {
+      "label": "Traitement d'une demande",
+      "description": "Sans validation : on prend en charge, puis on clôt.",
+      "actors": [
+        {
+          "id": "demandeur",
+          "label": "Demandeur"
+        },
+        {
+          "id": "agent-traitant",
+          "label": "Agent traitant"
+        }
+      ],
+      "states": [
+        {
+          "code": "RECUE",
+          "label": "Reçue",
+          "editable": true
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "CLOSE",
+          "label": "Close",
+          "final": true
+        }
+      ],
+      "transitions": [
+        {
+          "id": "prendre-en-charge",
+          "label": "Prendre en charge",
+          "from": [
+            "RECUE"
+          ],
+          "to": "EN_COURS",
+          "actors": [
+            "agent-traitant"
+          ]
+        },
+        {
+          "id": "terminer",
+          "label": "Terminer",
+          "from": [
+            "EN_COURS"
+          ],
+          "to": "TRAITEE",
+          "actors": [
+            "agent-traitant"
+          ]
+        },
+        {
+          "id": "clore",
+          "label": "Clore",
+          "from": [
+            "TRAITEE"
+          ],
+          "to": "CLOSE",
+          "actors": [
+            "demandeur"
+          ]
+        }
+      ]
+    },
+    "publication": {
+      "label": "Publication",
+      "description": "Un document se rédige, se relit, puis se publie.",
+      "actors": [
+        {
+          "id": "redacteur",
+          "label": "Rédacteur"
+        },
+        {
+          "id": "relecteur",
+          "label": "Relecteur"
+        }
+      ],
+      "states": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon",
+          "editable": true
+        },
+        {
+          "code": "EN_RELECTURE",
+          "label": "En relecture"
+        },
+        {
+          "code": "PUBLIE",
+          "label": "Publié"
+        },
+        {
+          "code": "ARCHIVE",
+          "label": "Archivé",
+          "final": true
+        }
+      ],
+      "transitions": [
+        {
+          "id": "faire-relire",
+          "label": "Faire relire",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "EN_RELECTURE",
+          "actors": [
+            "redacteur"
+          ]
+        },
+        {
+          "id": "publier",
+          "label": "Publier",
+          "from": [
+            "EN_RELECTURE"
+          ],
+          "to": "PUBLIE",
+          "actors": [
+            "relecteur"
+          ]
+        },
+        {
+          "id": "archiver",
+          "label": "Archiver",
+          "from": [
+            "PUBLIE"
+          ],
+          "to": "ARCHIVE",
+          "actors": [
+            "relecteur"
+          ]
+        }
+      ]
+    }
+  }
+}

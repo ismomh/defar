@@ -11,6 +11,7 @@ import { useVueSchema } from '../../schema';
 import { fenetre } from './commun';
 import { FicheCycle } from './Fiche';
 import { Fenetres } from './Formulaires';
+import { Modeles } from './Modeles';
 import { SchemaDuCycle } from './SchemaCycle';
 
 export default function Cycles() {
@@ -20,12 +21,17 @@ export default function Cycles() {
   const modules = index?.modules ?? [];
   const groupes: GroupeListe[] = modules.map((m) => ({ cle: m.nom, titre: m.label, lignes: (m.fonctionnalites ?? []).flatMap((f) => (f.cycles ?? []).map((c) => ({ element: { sorte: 'cycle', module: m.nom, fonctionnalite: f.nom, nom: c.nom }, titre: c.label, detail: `${f.label} · ${pluriel(c.etats ?? 0, 'état')}` }))) })).filter((g) => g.lignes.length);
   const tous = groupes.flatMap((g) => g.lignes);
-  const { vue, segmente } = useVueSchema('cycles', matchMedia('(max-width: 720px)').matches ? 'liste' : 'schema', { demandee: r.schema, surChoix: (v) => { if (v === 'liste' && r.schema) aller(avecVue(r.adresse, null) as string); } });
+  const modeles = r.requete.get('vue') === 'modeles';
+  const { vue, segmente } = useVueSchema('cycles', matchMedia('(max-width: 720px)').matches ? 'liste' : 'schema', {
+    demandee: r.schema, autres: [{ valeur: 'modeles', libelle: 'Modèles', icone: 'copier', faire: () => aller('#/modele/cycles?vue=modeles') }],
+    surChoix: (v) => { if (modeles || (v === 'liste' && r.schema)) aller(avecVue(modeles ? '#/modele/cycles' : r.adresse, null) as string); },
+  });
   // Sans cycle dans l'adresse, le schéma s'ouvre sur le premier, du module demandé s'il y en a un.
   const duModule = r.element?.module ? tous.find((l) => l.element.module === r.element!.module) : undefined;
-  const premier = vue === 'schema' && !e && !r.invalide && index ? (duModule ?? (r.element ? undefined : tous[0]))?.element ?? null : null;
+  const premier = !modeles && vue === 'schema' && !e && !r.invalide && index ? (duModule ?? (r.element ? undefined : tous[0]))?.element ?? null : null;
   const vers = premier ? adresseDe(premier) : null;
   useEffect(() => { if (vers) aller(vers, { remplacer: true }); }, [vers]);
+  if (modeles) return <Modeles choix={segmente('modeles')} />;
   if (!index || vers) return <div className="page"><Silhouette annonce="Lecture des cycles de vie…" /></div>;
   const module = r.element?.module ?? modules[0]?.nom;
   const creer = () => (module ? fenetre.poser({ sorte: 'cycle', module }) : aller('#/modele/application'));
