@@ -142,7 +142,9 @@ function pageDeLEcran(pages, ref, voulue = null) {
  */
 export async function apercuUtilisateur(avant, apres, options = {}) {
   const touches = options.touches ?? ecransTouchesParCause(avant, apres, { index: options.index });
-  return executer(apres, (modele) => listeDesTouches(modele, touches), { ...options, quoi: 'le modèle, après les lignes retenues,' });
+  // Les mêmes écrans avant le changement : un écran nouveau n'y est pas, et la personne montrée est celle de « après ».
+  const [espace, quoi] = options.montrerAvant ? [avant, 'le modèle, avant ce changement,'] : [apres, 'le modèle, après les lignes retenues,'];
+  return executer(espace, (modele) => listeDesTouches(modele, touches), { ...options, quoi });
 }
 
 /**

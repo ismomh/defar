@@ -20,13 +20,15 @@ export function annulerProposition({ id, demande }: { id: string; demande?: stri
 }
 
 /** Applique en une fois les propositions en attente qui ne demandent pas de relecture ; les autres restent, avec la raison. */
-export async function appliquerTout(ids: string[]) {
+export async function appliquerTout(ids: string[], /** La page dit elle-même la réussite. */ muet = false): Promise<number> {
   const { resultats } = await ecrireEnFile('/api/propositions/appliquer', { ids });
   const faites = resultats.filter((r: any) => r.appliquee).length;
   const reste = resultats.length - faites;
+  if (muet && !reste) return faites;
   message.poser({
     ton: faites ? 'succes' : 'attention', titre: faites ? `${pluriel(faites, 'proposition appliquée', 'propositions appliquées')} au brouillon` : 'Rien n\'est appliqué',
     texte: reste ? `${reste > 1 ? `${reste} propositions demandent` : 'Une proposition demande'} votre relecture : la raison est écrite dans la liste.` : 'Essayez le brouillon, puis publiez-le.',
     ...(faites ? { liens: [{ libelle: 'Voir le brouillon', href: '#/brouillon' }] } : {}),
   });
+  return faites;
 }

@@ -9,6 +9,7 @@ interface Props { requete: { data?: any; error: unknown; isPlaceholderData?: boo
 /** Fait voir une ligne de la revue, et y met le focus. */
 export function allerALaLigne(indice: number) {
   const l = document.getElementById(`ligne-${indice}`);
+  l?.closest('details')?.setAttribute('open', '');
   l?.scrollIntoView({ block: 'center' });
   l?.focus({ preventScroll: true });
 }
@@ -16,7 +17,7 @@ export function allerALaLigne(indice: number) {
 function Cause({ cause, avant = 'À cause de : ', lignes, decisions }: { cause: any; avant?: string } & Pick<Props, 'lignes' | 'decisions'>) {
   if (!cause) return null;
   const l = lignes.find((x) => x.indice === cause.indice);
-  const choix = decisions[cause.indice] === 'garder' ? 'que vous gardez' : cause.gardee ? 'encore à trancher' : 'que vous écartez';
+  const choix = decisions[cause.indice] === 'garder' ? 'que vous gardez' : cause.gardee ? 'que vous n\'avez pas écarté' : 'que vous écartez';
   return <button type="button" className="lien-bouton" onClick={() => allerALaLigne(cause.indice)}>{avant}{l ? nomDeLigne(l) : `ligne ${cause.indice + 1}`}, {choix}</button>;
 }
 const Tenu = ({ s }: { s: any }) => (s.tenu ? <p className="aide"><Marque>Tenu à l'écart</Marque> Montré à vous seul : ni à l'assistant, ni dans la page exportée.</p> : null);
@@ -26,7 +27,7 @@ export function Rejeu({ requete: { data: r, error, isPlaceholderData }, lignes, 
   const cause = { lignes, decisions };
   if (error && !r) return <Alerte ton="erreur" titre="Les scénarios n'ont pas pu être joués"><p>{(error as Error).message}</p></Alerte>;
   if (!r) return <Silhouette annonce="Scénarios en cours…" />;
-  const intro = <p className="aide">{isPlaceholderData ? 'Nouveau passage en cours sur vos derniers choix…' : 'Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé.'}</p>;
+  const intro = <p className="aide">{isPlaceholderData ? 'Nouveau passage en cours sur vos derniers choix…' : 'Joués sur la proposition telle que vous la composez. Une question sans réponse compte comme un oui.'}</p>;
   if (!r.jouables) {
     return (
       <div className="rejeu">{intro}

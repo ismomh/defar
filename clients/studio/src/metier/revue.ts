@@ -1,6 +1,6 @@
 // Revue d'un changement (docs/refonte-studio-defar.md, sections 5 et 8, lot S8) : schémas avant et après, groupes de la
 // relecture, travail de l'assistant en clair, demande à confier à un agent. Calcul pur ; ce qui décide de la revue
-// (choix, lignes liées, « Tout garder ») reste dans src/studio/interface.js, partagé avec la page exportée.
+// (questions, lignes liées, ce qui est inclus) reste dans src/studio/interface.js, partagé avec la page exportée.
 import { sorteLigne, titreLigne } from '../../../../src/studio/interface.js';
 import type { Element } from '../api/types';
 import type { LienSchema, LigneNoeud, MarqueSchema, NoeudSchema } from '../schema/types';
@@ -83,8 +83,6 @@ export const sorteDe = (l: any): string => sorteLigne(l);
 export function apresRecalcul(decisions: Decisions, lignes: number[]): Decisions {
   return Object.fromEntries(Object.entries(decisions).filter(([i]) => !lignes.includes(Number(i))));
 }
-/** Un choix, et les lignes d'activation qui vont avec. */
-export const choisir = (decisions: Decisions, indices: number[], choix: Choix): Decisions => ({ ...decisions, ...Object.fromEntries(indices.map((i) => [i, choix])) });
 
 /** Demande qui refait, par l'assistant, une proposition devenue inapplicable. */
 export const demandeDeRefaire = (p: any): string => `Refaire la proposition ${p.id} sur l'état actuel du projet : « ${p.demande ?? 'sans titre'} ». Elle est périmée : ${sansPoint(p.peremption?.texte ?? 'le projet a changé depuis')}.`;
@@ -154,6 +152,23 @@ export const dollars = (c: unknown) => (typeof c === 'number' ? `${c.toLocaleStr
 export function morceauxDeReponse(texte: string): { sorte: 'texte' | 'gras' | 'code'; texte: string }[] {
   return texte.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).filter(Boolean).map((m) => (/^\*\*.+\*\*$/.test(m) ? { sorte: 'gras', texte: m.slice(2, -2) } : /^`.+`$/.test(m) ? { sorte: 'code', texte: m.slice(1, -1) } : { sorte: 'texte', texte: m }));
 }
+
+/** Choix gardés sur une version retouchée : ceux des lignes que la retouche n'a pas touchées, à leur nouveau rang. */
+export const apresRetouche = (d: Decisions, lignes: { indice: number; avant?: number | null }[]): Decisions => Object.fromEntries(lignes.flatMap((l) => (typeof l.avant === 'number' && d[l.avant] ? [[l.indice, d[l.avant]!]] : [])));
+/** Ce que fait une proposition, compté : « 2 ajouts », « 1 suppression ». */
+export function compteDesNatures(n: Record<string, number> = {}): { ton: 'ajoute' | 'modifie' | 'retire'; texte: string }[] {
+  const dit = (k: number, un: string) => `${k} ${un}${k > 1 ? 's' : ''}`;
+  const autres = Object.entries(n).filter(([k]) => !['ajout', 'suppression'].includes(k)).reduce((s, [, v]) => s + v, 0);
+  return [...(n.ajout ? [{ ton: 'ajoute' as const, texte: dit(n.ajout, 'ajout') }] : []), ...(autres ? [{ ton: 'modifie' as const, texte: dit(autres, 'modification') }] : []), ...(n.suppression ? [{ ton: 'retire' as const, texte: dit(n.suppression, 'suppression') }] : [])];
+}
+/** S'ajoute au brouillon sans être ouverte : rien à répondre, rien qui la retienne. Le studio le vérifie encore à ce moment. */
+export const estSimple = (x: any): boolean => x.statut === 'en attente' && !x.aTrancher && !x.introduites && !x.retenue && !x.revision && !x.retouches?.length;
+/** Demande de retouche confiée à l'IA : la partie visée, ce qu'il faut changer, et comment rendre la suite. */
+export const demandeDeRetouche = (p: { id: string; demande?: string | null }, bloc: string, texte: string): string => `Retouche la proposition ${p.id}${p.demande ? `, « ${p.demande} »` : ''}.
+Partie concernée : ${bloc}
+Ce qu'il faut changer : ${texte.trim()}
+
+Garde tout le reste tel quel. Renvoie la proposition complète avec l'outil « proposer » et remplace: "${p.id}".`;
 
 /** Demande prête à coller dans son agent (Claude, ChatGPT…) : le projet, l'élément et son adresse, et où finira la réponse. */
 export const demandePourAgent = ({ projet, id, libelle, adresse, demande = '' }: { projet: string; id: string; libelle: string; adresse: string; demande?: string }): string => `Dans le studio defar, projet « ${projet} » (${id}), je veux changer : ${libelle}.

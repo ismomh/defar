@@ -100,47 +100,51 @@ function etiquettesLigne(l) {
 
 /**
  * Une ligne est à regarder de près quand elle porte un signalement : changement sensible (src/sensibles.js), ajout par
- * hypothèse, hors périmètre, suppression. « Tout garder » ne la touche jamais.
+ * hypothèse, hors périmètre, suppression. Elle devient une question, que seule une personne tranche.
  */
 const aTrancher = (l) => (l.signalements ?? []).length > 0;
 
 /**
- * Lignes à cocher avec la ligne `indice` (liens d'activation de la proposition, calculés par la plateforme :
- * conception-capacites.md, section 9) : la retenir retient les lignes qui activent les capacités dont elle se
- * sert ; écarter une ligne d'activation écarte les lignes qui s'en servent. Rend les indices à changer dans
- * le même sens (sans `indice`), de proche en proche.
+ * Lignes liées à la ligne `indice` : liens d'activation (conception-capacites.md, section 9) et dépendances calculées par
+ * le studio (blocs-revue.js). Avec `retenir`, celles dont elle a besoin ; sinon, celles qui ont besoin d'elle. De proche en proche.
  */
 function lignesLiees(p, indice, retenir) {
-  const liens = p?.liens ?? [];
+  const paires = [...(p?.liens ?? []).flatMap((l) => l.lignes.map((ligne) => ({ ligne, de: l.activation }))), ...(p?.dependances ?? [])];
   const vues = new Set([indice]);
   const file = [indice];
   while (file.length) {
     const i = file.shift();
-    const suivantes = retenir
-      ? liens.filter((l) => l.lignes.includes(i)).map((l) => l.activation)
-      : liens.filter((l) => l.activation === i).flatMap((l) => l.lignes);
-    for (const j of suivantes) if (!vues.has(j)) { vues.add(j); file.push(j); }
+    for (const x of paires) {
+      const j = retenir ? (x.ligne === i ? x.de : null) : (x.de === i ? x.ligne : null);
+      if (j !== null && !vues.has(j)) { vues.add(j); file.push(j); }
+    }
   }
   vues.delete(indice);
   return [...vues].sort((a, b) => a - b);
 }
 
-/** Décisions après « Tout garder » : les lignes ordinaires encore sans choix sont gardées, les autres restent telles quelles. */
-function toutGarder(p, decisions = {}) {
+/**
+ * Décisions après un choix sur les lignes `indices`. Seul ce qu'une personne a choisi est noté : une ligne écartée avec
+ * celle dont elle dépend se déduit (etatRevue), et revient avec elle. Retenir une ligne remet dans la proposition ce dont
+ * elle a besoin ; si c'est une question à laquelle on avait répondu non, elle est posée de nouveau, jamais tranchée ici.
+ */
+function choisirLignes(p, decisions, indices, choix) {
   const r = { ...decisions };
-  for (const l of p?.lignes ?? []) if (!aTrancher(l) && !r[l.indice]) r[l.indice] = 'garder';
+  for (const i of indices) r[i] = choix;
+  if (choix === 'garder') for (const i of indices) for (const j of lignesLiees(p, i, true)) if (!indices.includes(j) && r[j] === 'ecarter') delete r[j];
   return r;
 }
 
-/** Liens d'activation rompus par les lignes retenues : une ligne retenue sans la ligne qui active sa capacité. */
-function liensRompus(p, retenues) {
-  const r = new Set(retenues);
-  return (p?.liens ?? []).filter((l) => !r.has(l.activation) && l.lignes.some((j) => r.has(j)));
+/** Lignes écartées parce qu'une ligne dont elles dépendent l'est : Map indice → indice de celle-ci. */
+function ecarteesAvec(p, decisions) {
+  const r = new Map();
+  for (const l of p?.lignes ?? []) if (decisions[l.indice] === 'ecarter') for (const j of lignesLiees(p, l.indice, false)) if (decisions[j] !== 'ecarter' && !r.has(j)) r.set(j, l.indice);
+  return r;
 }
 
 /**
- * État de la revue. Aucun choix n'est fait d'avance : chaque ligne se garde ou s'écarte ; tant qu'il en reste une sans
- * choix, ou si rien n'est gardé, on ne peut pas accepter.
+ * État de la revue. Une ligne ordinaire est incluse tant qu'on ne l'écarte pas ; une ligne à regarder de près est une
+ * question, sans réponse d'avance : tant qu'il en reste une, ou si rien n'est gardé, on ne peut pas accepter.
  * @param {object} p proposition (lignes, statut)
  * @param {Record<number, 'garder'|'ecarter'>} decisions choix de l'analyste, ligne par ligne
  * @param {number[]} entrainees lignes écartées avec une autre, dont elles dépendent (rejeu des scénarios)
@@ -148,16 +152,15 @@ function liensRompus(p, retenues) {
  */
 function etatRevue(p, decisions = {}, entrainees = []) {
   const lignes = p?.lignes ?? [];
-  const avec = new Set(entrainees);
-  const de = (l) => (avec.has(l.indice) ? 'ecarter' : ['garder', 'ecarter'].includes(decisions[l.indice]) ? decisions[l.indice] : null);
+  const liees = ecarteesAvec(p, decisions);
+  const avec = new Set([...entrainees, ...liees.keys()]);
+  const de = (l) => (avec.has(l.indice) ? 'ecarter' : ['garder', 'ecarter'].includes(decisions[l.indice]) ? decisions[l.indice] : aTrancher(l) ? null : 'garder');
   const points = lignes.filter(aTrancher);
   const enAttente = lignes.filter((l) => !de(l));
-  const pointsEnAttente = points.filter((l) => !de(l));
   const retenues = lignes.filter((l) => de(l) === 'garder').map((l) => l.indice);
   const composees = lignes.filter((l) => de(l) !== 'ecarter').map((l) => l.indice);
   const modifiable = p?.statut === 'en attente';
-  const rompus = liensRompus(p, retenues);
-  const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : rompus.length ? 'lignes liées' : null;
+  const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : null;
   return {
     total: lignes.length,
     perimetre: lignes.filter((l) => !aTrancher(l)).map((l) => l.indice),
@@ -165,17 +168,14 @@ function etatRevue(p, decisions = {}, entrainees = []) {
     enAttente: enAttente.map((l) => l.indice),
     retenues,
     composees,
-    voulues: lignes.filter((l) => decisions[l.indice] !== 'ecarter').map((l) => l.indice),
+    voulues: lignes.filter((l) => decisions[l.indice] !== 'ecarter' && !liees.has(l.indice)).map((l) => l.indice),
     pret: modifiable && raison === null,
     raison,
-    liensRompus: rompus.map((l) => l.activation),
+    ecarteesAvec: Object.fromEntries(liees),
     libelle: raison === 'à trancher'
-      ? `Il reste ${pluriel(enAttente.length, 'choix à faire', 'choix à faire')}`
-      : raison === 'rien retenu' ? 'Vous écartez tout : écartez plutôt la proposition'
-        : raison === 'lignes liées'
-          ? `Gardez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes gardées`
-          : `${pluriel(retenues.length, 'ligne gardée', 'lignes gardées')} sur ${lignes.length}`,
-    attente: points.length ? (pointsEnAttente.length ? `${pointsEnAttente.length} à trancher sur ${points.length}` : 'Tout est tranché') : '',
+      ? `Il reste ${pluriel(enAttente.length, 'question')} sans réponse`
+      : raison === 'rien retenu' ? 'Rien n\'est inclus : écartez plutôt la proposition'
+        : retenues.length === lignes.length ? `Prêt : ${pluriel(lignes.length, 'changement inclus', 'changements inclus')}` : `Prêt : ${pluriel(retenues.length, 'changement inclus', 'changements inclus')} sur ${lignes.length}`,
   };
 }
 
@@ -283,5 +283,5 @@ const majuscule = (t) => (t ? `${String(t)[0].toUpperCase()}${String(t).slice(1)
 
 export {
   phraseMasques, listeBornee, majuscule, phraseVoientAussi, horlogeEnClair,
-  OPERATIONS, SIGNALEMENTS, ORIGINES, libelleOrigine, ORIGINE_SAISIES, origineEtape, titreEtape, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, aTrancher, toutGarder, etiquettesLigne, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant,
+  OPERATIONS, SIGNALEMENTS, ORIGINES, libelleOrigine, ORIGINE_SAISIES, origineEtape, titreEtape, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, aTrancher, choisirLignes, etiquettesLigne, etatRevue, lignesLiees, confirmationRetour, saisieAssistant,
 };

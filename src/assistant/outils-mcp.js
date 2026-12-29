@@ -21,6 +21,13 @@ const PERIMETRE = {
   items: { type: 'object', properties: { application: { type: 'boolean' }, module: { type: 'string' }, entite: { type: 'string' }, fonctionnalite: { type: 'string' }, role: { type: 'string' }, regle: { type: 'string' }, enumeration: { type: 'string' } } },
 };
 
+/** Ce que l'IA peut dire de sa proposition pour la rendre facile à décider ; rien n'y est obligatoire. */
+const PRESENTATION = {
+  resume: { type: 'string', description: 'Ce que cela change pour les gens, en une phrase.' },
+  blocs: { type: 'array', description: 'Opérations liées ; lignes : rangs depuis 0.', items: { type: 'object', properties: { titre: { type: 'string' }, effet: { type: 'string' }, lignes: { type: 'array', items: { type: 'integer' } } }, required: ['titre', 'lignes'] } },
+  remplace: { type: 'string', description: 'Retouche : la proposition (p3) que celle-ci remplace en entier.' },
+};
+
 /**
  * Modes d'une conversation (docs/assistant.md, « Modes Discuter et Proposer ») : en mode « discuter »,
  * l'IA répond aux questions de l'analyste sans rien modifier ; en mode « proposer », elle prépare des
@@ -108,7 +115,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
     },
     {
       name: 'element_lire',
-      description: 'Fiche d\'un seul élément du modèle, la même que le studio montre (en données, sans rendu) : pour une entité, ses attributs, relations, règles qui la valident, relations entrantes, cycles, accès des rôles, cloisonnement et « utilisePar » (écrans, règles, rôles qui s\'en servent) ; de même pour un cycle, une transition, un écran, un rôle, un rôle applicatif, les droits d\'un module, un automatisme, un paramètre, une règle, une fonctionnalité ou un module. À lire avant le fichier entier (projet_lire), qui reste utile pour le contenu d\'un écran (composants et pointeurs). Désignez l\'élément par « adresse » (adresse du studio, #/modele/…) ou par sorte, module et nom (plus fonctionnalite pour un cycle, une transition, un écran ou un automatisme, et cycle pour une transition).',
+      description: 'Fiche d\'un seul élément du modèle, la même que le studio montre (en données, sans rendu) : pour une entité, ses attributs, relations, règles qui la valident, relations entrantes, cycles, accès des rôles, cloisonnement et « utilisePar » (écrans, règles, rôles qui s\'en servent) ; de même pour un cycle, une transition, un écran, un rôle, un rôle applicatif, les droits d\'un module, un automatisme, un paramètre, une règle, une fonctionnalité ou un module. À lire avant le fichier entier (projet_lire), utile pour le contenu d\'un écran. Désignez l\'élément par « adresse » (adresse du studio, #/modele/…) ou par sorte, module et nom (plus fonctionnalite pour un cycle, une transition, un écran ou un automatisme, et cycle pour une transition).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -136,7 +143,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
     },
     {
       name: 'reference_lire',
-      description: 'Documentation de la plateforme, en lecture seule : sans argument, la liste des fichiers ; avec « fichier », son contenu. On y trouve la spécification du métamodèle (docs/metamodele.md), les scénarios (docs/scenarios.md), les schémas JSON de chaque bloc (schemas/*.schema.json) et les applications d\'exemple (examples/gestion-salles, examples/suivi-achats), à imiter.',
+      description: 'Documentation de la plateforme : sans argument, la liste des fichiers ; avec « fichier », son contenu. Métamodèle (docs/metamodele.md), scénarios (docs/scenarios.md), schémas JSON (schemas/*.schema.json) et applications d\'exemple à imiter (examples/gestion-salles, examples/suivi-achats).',
       inputSchema: { type: 'object', properties: { fichier: { type: 'string' } } },
       // Les exemples de référence ont aussi des scénarios tenus à l'écart : masqués de même.
       executer: ({ fichier }) => masquerTenusAEcart(fichier, lireReference(fichier)),
@@ -153,13 +160,13 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
     },
     {
       name: 'scenarios_jouer',
-      description: 'Joue les scénarios du projet sur le moteur de référence (aperçu, données en mémoire, rien n\'est écrit) : tous, ceux d\'une fonctionnalité, ou un seul. Rend les scénarios réussis et, pour chaque échec, l\'étape et les écarts constatés, ainsi que les parties à implémenter encore absentes (leur comportement par défaut a servi). Avec « proposition », joue sur le projet tel que cette proposition en attente le laisserait, avant que l\'analyste ne l\'accepte. Sert aussi à sonder le modèle : un scénario ajouté par une proposition se joue avant acceptation.',
+      description: 'Joue les scénarios sur le moteur de référence (rien n\'est écrit) : tous, ceux d\'une fonctionnalité, ou un seul. Rend les scénarios réussis et, pour chaque échec, l\'étape et les écarts constatés, ainsi que les parties à implémenter encore absentes (leur comportement par défaut a servi). Avec « proposition », joue sur le projet tel que cette proposition en attente le laisserait, scénarios ajoutés compris.',
       inputSchema: {
         type: 'object',
         properties: {
-          fonctionnalite: { type: 'string', description: 'Fonctionnalité dont jouer les scénarios (ex. saisir-demandes ou conges:saisir-demandes)' },
-          scenario: { type: 'string', description: 'Identifiant d\'un seul scénario (ex. demande-nominale)' },
-          proposition: { type: 'string', description: 'Identifiant d\'une proposition en attente : jouer sur le projet tel qu\'elle le laisserait' },
+          fonctionnalite: { type: 'string', description: 'Ex. saisir-demandes ou conges:saisir-demandes' },
+          scenario: { type: 'string', description: 'Un seul scénario (ex. demande-nominale)' },
+          proposition: { type: 'string', description: 'Identifiant d\'une proposition en attente' },
         },
       },
       executer: (entree) => session.jouerScenarios(entree),
@@ -175,6 +182,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
           properties: {
             demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
             perimetre: PERIMETRE,
+            ...PRESENTATION,
             operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: sansRedites(schemaOperations(tableDesTypes(session.espace?.catalogue))), minItems: 1 },
             ...(office ? { aRelire: { type: 'boolean', description: 'Vrai : ne pas appliquer d\'office, laisser la personne décider.' } } : {}),
           },

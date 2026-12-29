@@ -453,6 +453,42 @@
 .relecture-demandee { display: grid; gap: var(--space-2); }
 .relecture-demandee blockquote { margin: 0; padding: var(--space-2) var(--space-3); background: var(--surface-muted); border-radius: var(--radius-md); }
 
+.changement > .ligne-regle { align-items: start; flex-wrap: nowrap; }
+.changement > .ligne-regle > .case { flex: none; }
+.revue-resume > p:first-child { font: var(--type-body); font-size: 16px; line-height: 25px; max-width: 62ch; }
+.reponses { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.reponses > button { display: grid; gap: 2px; align-content: start; min-height: 44px; padding: 10px 12px; text-align: left; border: 1px solid var(--field-border); border-radius: var(--radius-lg); background: var(--bg); color: var(--ink); }
+.reponses > button[data-hovered] { background: var(--surface-muted); }
+.reponses > button[data-selected] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.reponses small { color: var(--ink-secondary); }
+.ligne-de-bloc { display: grid; gap: var(--space-2); scroll-margin: 72px; min-width: 0; }
+.lignes-du-bloc > .ligne-de-bloc { padding-block: var(--space-3); border-top: 1px solid var(--hairline-soft); }
+.lignes-du-bloc > summary + .ligne-de-bloc { margin-top: var(--space-2); }
+.ligne-de-bloc.est-ecarter .ligne-titre { color: var(--ink-secondary); }
+.ligne-titre { font: var(--type-body-strong); }
+.ligne-titre small { font: var(--type-caption); color: var(--ink-secondary); }
+.retouche { display: grid; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-muted); }
+
+/* « Changements » : le trajet, ce qui attend, le brouillon à côté. */
+.trajet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-xl); overflow: hidden; }
+.trajet > li { display: grid; gap: 2px; align-content: start; padding: var(--space-3) var(--space-4); }
+.trajet > li + li { border-left: 1px solid var(--hairline); }
+.trajet > li[aria-current] { background: var(--accent-soft); }
+.trajet > li[aria-current] .aide { color: var(--ink); }
+.trajet strong { font: var(--type-heading); }
+.trajet-compte { font: var(--type-figure); }
+.changements-page { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: var(--space-8, 32px); align-items: start; }
+.proposition { display: grid; gap: var(--space-2); padding-block: var(--space-4); border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.changements-page .ligne-regle + .proposition { margin-top: var(--space-3); }
+.encart-brouillon { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-xl); background: var(--surface-detail); min-width: 0; }
+@media (max-width: 900px) { .changements-page { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .trajet { grid-template-columns: minmax(0, 1fr); }
+  .trajet > li { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; }
+  .trajet > li > .aide { grid-column: 1 / -1; }
+  .trajet > li + li { border-left: 0; border-top: 1px solid var(--hairline); }
+}
+
 /* Effet d'un changement. */
 .effet-tete { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
 .effet-ecran { display: grid; gap: var(--space-2); padding-block: var(--space-4); border-bottom: 1px solid var(--hairline); }

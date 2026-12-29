@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { clientRequetes, CLES, useFiche } from '../api/requetes';
+import { clientRequetes, CLES, requeteFiche, useFiche } from '../api/requetes';
 import { saisir, saisirABlanc, statut } from '../api/saisies';
 import { confirmer, Confirmation, ContexteElement, EtatSaisie, Propriete } from '../atelier/saisie';
 
@@ -105,6 +105,27 @@ it('une fiche à l\'écran, que notre propre saisie fait relire, est attendue av
   await saisir(module, op('Convention')); // l'objet a changé, la page ne l'a pas encore relu
   await saisirABlanc(element, { op: 'supprimerEntite' });
   expect(envois[1]).toMatchObject({ aBlanc: true, empreinteElement: 'e2' });
+});
+it('une lecture d\'avance partie avant une écriture, et revenue après, ne passe pas pour la fiche à jour', async () => {
+  const droits = { sorte: 'droitsApplication' };
+  clientRequetes.setQueryData(CLES.fiche(droits), { sorte: 'droitsApplication', empreinteElement: 'd1' });
+  await clientRequetes.invalidateQueries({ queryKey: CLES.fiche(droits) });
+  const vrai = globalThis.fetch;
+  let rendre = () => {};
+  let tard = true;
+  vi.stubGlobal('fetch', vi.fn(async (adresse: string, o: any) => {
+    if (!String(adresse).includes('sorte=droitsApplication')) return vrai(adresse, o);
+    const avant = tard ? 'd1' : 'd2';
+    if (tard) { tard = false; await new Promise<void>((r) => { rendre = r; }); }
+    return new Response(JSON.stringify({ sorte: 'droitsApplication', empreinteElement: avant }), { headers: { 'content-type': 'application/json' } });
+  }));
+  const lecture = clientRequetes.prefetchQuery(requeteFiche(droits)); // survol d'un lien
+  await waitFor(() => expect(tard).toBe(false));
+  await saisir(element, op('Autre'));
+  rendre();
+  await lecture;
+  await saisir(droits, { op: 'ajouterRoleApplication' });
+  expect(envois[1].empreinteElement).toBe('d2');
 });
 it('deux saisies partent l\'une après l\'autre, la seconde avec l\'empreinte rendue par la première', async () => {
   const u = userEvent.setup();

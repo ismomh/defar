@@ -36,14 +36,23 @@ export function useActionAssistant(): (e: Element, libelle: string) => Action | 
   return (e, libelle) => (w && !w.assistant ? null : { libelle: 'Demander à l\'assistant', icone: 'assistant', faire: () => confierALAssistant({ cible: { element: designation(e), libelle }, suite: false }) });
 }
 
-/** Copie une demande prête à coller dans l'agent de la personne ; à défaut de presse-papiers, la montre. */
+/** Copie un texte pour l'agent ; à défaut de presse-papiers, le montre. */
+async function copier(texte: string, suite: string) {
+  try {
+    await navigator.clipboard.writeText(texte);
+    message.poser({ ton: 'succes', titre: 'Demande copiée', texte: suite });
+  } catch { message.poser({ ton: 'attention', titre: 'La copie n\'est pas permise ici', texte: 'Sélectionnez la demande ci-dessous et copiez-la vous-même.', detail: { titre: 'Demande à copier', texte } }); }
+}
+/** Copie une demande prête à coller dans l'agent de la personne. */
 async function copierPourMonAgent(w: ProjetWeb, e: Element, libelle: string, demande = '') {
   const adresse = adresseDe(designation(e));
   const texte = demandePourAgent({ projet: w.libelle, id: w.id, libelle, adresse: adresse ? `${location.origin}/p/${w.id}/${adresse}` : `${location.origin}/p/${w.id}/`, demande });
-  try {
-    await navigator.clipboard.writeText(texte);
-    message.poser({ ton: 'succes', titre: 'Demande copiée', texte: 'Collez-la dans votre agent, puis dites ce que vous voulez. Sa proposition arrivera dans « Changements », et c\'est vous qui déciderez.' });
-  } catch { message.poser({ ton: 'attention', titre: 'La copie n\'est pas permise ici', texte: 'Sélectionnez la demande ci-dessous et copiez-la vous-même.', detail: { titre: 'Demande à copier', texte } }); }
+  await copier(texte, 'Collez-la dans votre agent, puis dites ce que vous voulez. Sa proposition arrivera dans « Changements », et c\'est vous qui déciderez.');
+}
+/** Copier un texte tel quel pour l'agent de la personne ; null si elle n'en a pas connecté. */
+export function useCopieDemande(): ((texte: string, suite: string) => Promise<void>) | null {
+  const w = useWeb();
+  return w?.agent === 'connecte' ? copier : null;
 }
 /** Copier une demande déjà rédigée pour l'agent de la personne ; null si elle n'en a pas connecté. */
 export function useCopieAgent(): ((e: Element, demande: string) => void) | null {

@@ -8,15 +8,17 @@ const M = { module: 'reservations' };
 const proposer = async (studio: Studio, demande: string, operation: object) => (await studio.api('/api/propositions', { demande, perimetre: [M], operations: [{ ...M, pourquoi: 'essai', ...operation }] })).id as string;
 const capturer = async (page: any, nom: string) => { if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/office-${nom}.png` }); };
 
-test('tout appliquer : ce qui est sans risque part, le reste dit pourquoi il attend', async ({ page, studio }) => {
+test('ajouter les simples : ce qui est sans risque part, le reste attend une réponse', async ({ page, studio }) => {
   await proposer(studio, 'Ajouter l\'étage d\'une salle', { op: 'ajouterAttribut', entite: 'Salle', attribut: 'etage', definition: { type: 'integer', label: 'Étage' } });
   await proposer(studio, 'Le demandeur gère les salles', { op: 'accorderFonctionnalite', role: 'demandeur', fonctionnalite: 'gerer-salles' });
   await proposer(studio, 'Noter une consigne d\'accès', { op: 'ajouterAttribut', entite: 'Salle', attribut: 'consigne', definition: { type: 'text', label: 'Consigne d\'accès', maxLength: 200 } });
   await studio.ouvrir(page, '#/propositions');
   await capturer(page, 'liste-avant');
-  await page.getByRole('button', { name: 'Tout appliquer au brouillon' }).click();
+  // Un droit accordé reste une question : la page ne l'offre pas d'un clic.
+  await expect(page.getByRole('article', { name: 'Le demandeur gère les salles' })).toContainText('pour vous');
+  await page.getByRole('button', { name: 'Ajouter les 2 simples au brouillon' }).click();
   await expect(page.getByText('2 propositions appliquées au brouillon')).toBeVisible();
-  await expect(page.getByText(/^À relire : elle touche un droit/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'À décider' }).getByRole('article')).toHaveCount(1);
   await verifier(page, 'propositions après application');
   await capturer(page, 'liste');
 });

@@ -10,7 +10,7 @@ export interface Groupe { titre: string | null; entrees: Entree[]; plus?: Entree
 /** Vues réunies sous une même entrée, avec leurs onglets. */
 export const ONGLETS: Record<string, { vue: string; libelle: string; href: string; aussi?: string[]; web?: boolean }[]> = {
   scenarios: [{ vue: 'scenarios', libelle: 'Scénarios', href: '#/modele/scenarios' }, { vue: 'essai', libelle: 'Jeu d\'essai', href: '#/modele/essai' }],
-  changements: [{ vue: 'propositions', libelle: 'Propositions', href: '#/propositions', aussi: ['revue', 'nouvelle'] }, { vue: 'brouillon', libelle: 'Brouillon', href: '#/brouillon', aussi: ['relecture', 'publier'] }, { vue: 'versions', libelle: 'Versions publiées', href: '#/versions', web: true }],
+  changements: [{ vue: 'propositions', libelle: 'Changements', href: '#/propositions', aussi: ['revue', 'nouvelle'] }, { vue: 'brouillon', libelle: 'Brouillon', href: '#/brouillon', aussi: ['relecture', 'publier'] }, { vue: 'versions', libelle: 'Versions publiées', href: '#/versions', web: true }],
   livraison: [{ vue: 'bon', libelle: 'Bon de livraison', href: '#/bon' }, { vue: 'livrees', libelle: 'Mise en service', href: '#/livrees', aussi: ['effet'] }, { vue: 'dossier', libelle: 'Dossier à imprimer', href: '#/dossier' }],
 };
 /** Entrée du menu qui porte une vue. */
@@ -52,7 +52,7 @@ export function menu({ projet, index, propositions = [], conversation, assistant
     ] },
     { titre: 'Changer', entrees: [
       ...(assistant ? [{ cle: 'assistant', libelle: conversation?.statut === 'en cours' ? 'Assistant, au travail' : 'Assistant', href: '#/assistant', icone: 'assistant' as const }] : []),
-      { cle: 'changements', libelle: 'Changements', href: attente || !projet?.brouillon ? '#/propositions' : '#/brouillon', icone: 'changements', ...(attente ? { compteur: attente, quoi: 'à relire', alerte: true } : {}) },
+      { cle: 'changements', libelle: 'Changements', href: '#/propositions', icone: 'changements', ...(attente ? { compteur: attente, quoi: 'à décider', alerte: true } : {}) },
     ] },
     { titre: 'Livrer', entrees: [{ cle: 'livraison', libelle: 'Livraison', href: '#/bon', icone: 'livraison' }] },
   ];

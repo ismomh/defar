@@ -12,7 +12,6 @@ test('annoter le schéma d\'une proposition, puis celui du brouillon', async ({ 
     { op: 'ajouterTransition', ...W, transition: { id: 'attendre', label: 'Mettre en attente', from: 'BROUILLON', to: 'EN_ATTENTE' }, pourquoi: 'Y passer.' },
   ] });
   await studio.ouvrir(page, `#/propositions/${p.id}`);
-  await page.getByRole('button', { name: 'Tout garder' }).click();
   const effet = page.getByRole('region', { name: 'Effet' });
   await effet.getByRole('radio', { name: /^Schémas/ }).click();
   const notes = effet.getByRole('region', { name: 'Notes pour le relecteur' });

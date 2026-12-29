@@ -1,7 +1,7 @@
 // Calculs de la revue d'un changement : ce que dessinent les schémas, ce que deviennent les choix, ce que dit une demande.
 import { describe, expect, it } from 'vitest';
 import { cibleDuTrait, ciblesDuDessin, poserLesNotes } from '../metier/annotations';
-import { apresRecalcul, attendUneDecision, choisir, chronologie, demandeDeRefaire, demandePourAgent, dessinDesObjetsChange, dessinDuCycleChange, dollars, enClair, groupesDeLaRelecture, morceauxDeReponse, nomDeLigne, secondes, statutDe } from '../metier/revue';
+import { apresRecalcul, apresRetouche, attendUneDecision, chronologie, compteDesNatures, demandeDeRefaire, demandeDeRetouche, demandePourAgent, dessinDesObjetsChange, dessinDuCycleChange, dollars, enClair, groupesDeLaRelecture, morceauxDeReponse, nomDeLigne, secondes, statutDe } from '../metier/revue';
 import { sujetsDesSchemas } from '../vues/changements/Effet';
 import { resumeDeLEffet } from '../vues/changements/EffetDonnees';
 import { exempleDe } from '../vues/changements/Nouvelle';
@@ -31,11 +31,17 @@ describe('schémas avant et après', () => {
 describe('choix', () => {
   it('un recalcul retire le choix des seules lignes changées', () => {
     expect(apresRecalcul({ 0: 'garder', 1: 'ecarter', 2: 'garder' }, [1])).toEqual({ 0: 'garder', 2: 'garder' });
-    expect(choisir({ 0: 'garder' }, [0, 2], 'ecarter')).toEqual({ 0: 'ecarter', 2: 'ecarter' });
+  });
+  it('une retouche garde le choix des lignes reprises, à leur nouveau rang', () => {
+    expect(apresRetouche({ 0: 'ecarter', 1: 'garder', 2: 'garder' }, [{ indice: 0, avant: null }, { indice: 1, avant: 0 }, { indice: 2, avant: 2 }])).toEqual({ 1: 'ecarter', 2: 'garder' });
   });
 });
 
 describe('mots', () => {
+  it('ce que fait une proposition se compte, et une demande de retouche dit quoi remplacer', () => {
+    expect(compteDesNatures({ ajout: 2, renommage: 1, modification: 1, suppression: 1 }).map((x) => x.texte)).toEqual(['2 ajouts', '2 modifications', '1 suppression']);
+    expect(demandeDeRetouche({ id: 'p4', demande: 'Motif' }, 'Dire pourquoi', 'obligatoire ')).toMatch(/p4, « Motif »[^]*Dire pourquoi[^]*obligatoire\n[^]*remplace: "p4"/);
+  });
   it('un résumé parle d\'objet et de cycle de vie, sans toucher aux noms du projet', () => {
     expect(enClair('Modification de l\'entité « Une entité » : ajoutée au workflow.')).toBe('Modification de l\'objet « Une entité » : ajoutée au cycle de vie.');
     expect(nomDeLigne({ sensibles: [{ titre: 'Portée élargie' }] })).toBe('Portée élargie');
