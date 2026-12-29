@@ -8,11 +8,12 @@ import type { Fiche, Operation } from '../api/types';
 import { Icone } from '../atelier/Icone';
 import { ChampChoix, ChampTexte, lireTexte } from '../atelier/champs';
 import { Fenetre, Formulaire } from '../atelier/saisie';
+import { aller } from '../cadre/route';
 import { SelonFiche } from '../gabarits';
 import { useMagasin } from '../magasin';
 import { regleACreer, type ReglePourQuoi } from './LienCreerRegle';
 import { MESSAGE_MEMBRE, MOTIF_MEMBRE } from './noms';
-import { A_DEVELOPPER, comparables, COMPARAISONS, definirRegle, elementRegle, manquesDeLaRegle, parametre, regleVide, saisieDeLaValeur, SIMPLE, sortesDeRegle, USAGES, valeurDeDepart, type NouvelleRegle } from './regles';
+import { A_DEVELOPPER, adresseComposer, comparables, COMPARAISONS, COMPOSEE, definirRegle, elementRegle, manquesDeLaRegle, parametre, regleVide, saisieDeLaValeur, SIMPLE, sortesDeRegle, USAGES, valeurDeDepart, type NouvelleRegle } from './regles';
 
 export default function FenetreRegle() {
   const p = useMagasin(regleACreer);
@@ -53,9 +54,10 @@ function Saisie({ p, choix, fonctionnalites, fermer }: { p: ReglePourQuoi; choix
     return { operations: [creation, ...(suite ? [suite as Operation] : [])] };
   };
   return (
-    <Formulaire<NouvelleRegle> sujet="Nouvelle règle" element={p.element} depart={depart} bouton="Créer la règle" fermer={fermer} op={op}
+    <Formulaire<NouvelleRegle> sujet="Nouvelle règle" element={p.element} depart={depart} bouton={(v) => (lire(v).sorte === COMPOSEE ? 'Créer et composer' : 'Créer la règle')} fermer={fermer} op={op}
+      apres={(v) => { if (lire(v).sorte === COMPOSEE) requestAnimationFrame(() => aller(adresseComposer(elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current })))); }}
       controler={(v) => { const l = lire(v); return { ...manquesDeLaRegle(l.complete, l.sorte, l.bibliotheque), nom: v.nom.trim() ? lireTexte(v.nom, { motif: MOTIF_MEMBRE, messageMotif: MESSAGE_MEMBRE }).erreur : null, fonctionnalite: v.fonctionnalite ? null : 'Choisissez où la ranger.' }; }}
-      ouvrir={(v) => (p.suite ? null : elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current }))}>
+      ouvrir={(v) => (p.suite || lire(v).sorte === COMPOSEE ? null : elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current }))}>
       {({ v, poser, erreurs }) => {
         const l = lire(v);
         const r = l.bibliotheque.find((x) => x.ref === l.sorte);

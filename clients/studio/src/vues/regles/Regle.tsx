@@ -1,12 +1,12 @@
 // Fiche et panneau d'une règle : ce qu'elle dit en phrase, son message, qui s'en sert. Jamais de formule à écrire.
 import { useFiche } from '../../api/requetes';
 import type { Element, Fiche as TypeFiche } from '../../api/types';
-import { Ligne, type Action } from '../../atelier/base';
+import { Ligne, LienBouton, type Action } from '../../atelier/base';
 import { confirmer, Propriete } from '../../atelier/saisie';
 import { Panneau } from '../../cadre/Panneau';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
-import { comparables, COMPARAISONS, elementRegle, NIVEAUX, parametre, phraseGuidee, saisieDeLaValeur, surParametre, surPhrase, USAGES, type Membre, type Usage } from '../../metier/regles';
+import { adresseComposer, comparables, COMPARAISONS, elementRegle, NIVEAUX, parametre, phraseGuidee, saisieDeLaValeur, seCompose, surParametre, surPhrase, USAGES, type Membre, type Usage } from '../../metier/regles';
 
 const operation = (f: TypeFiche, changements: Record<string, unknown>) => ({ op: 'modifierRegle', module: f.module, regle: f.nom, changements });
 const retour = (f: TypeFiche) => `#/modele/regles/${f.module}/${f.fonctionnalite}`;
@@ -30,7 +30,8 @@ function CeQuElleDit({ f }: { f: TypeFiche }) {
         <Propriete label="Le champ" type="choix" valeur={p.membre} options={comparables(membres).map((m) => ({ valeur: m.nom, libelle: m.label }))} op={(v) => (g) => surPhrase(g ?? f, 'membre', v)} />
         <Propriete label="Comparaison" type="choix" valeur={p.comparaison} options={COMPARAISONS} op={(v) => (g) => surPhrase(g ?? f, 'comparaison', v)} />
         <Propriete key={p.membre} label="Valeur" type={valeur.type} valeur={p.valeur} requis options={valeur.type === 'choix' ? valeur.options : []} op={(v) => (g) => surPhrase(g ?? f, 'valeur', v)} />
-      </> : def.expr !== undefined && <Ligne label="La condition" aide="Écrite par l'assistant, qui seul la modifie."><p>{f.phrase ?? 'Une expression du modèle'}</p></Ligne>}
+      </> : def.expr !== undefined && <Ligne label={['computation', 'approver'].includes(f.usage) ? 'Le calcul' : 'La condition'}><p>{f.phrase ?? 'Une expression du modèle'}</p></Ligne>}
+      {seCompose(f) && <p><LienBouton href={adresseComposer(elementRegle(f))} icone="regles">{def.toImplement ? 'Composer sans code' : def.expr !== undefined ? 'Composer et essayer' : 'Ajouter des conditions'}</LienBouton></p>}
       {(def.usage === 'validation' || def.message !== undefined) && <Propriete label="Message quand elle n'est pas respectée" valeur={def.message} requis={def.usage === 'validation'} op={(message) => operation(f, { message })} />}
       <Ligne label="À quoi elle sert"><p>{USAGES[f.usage as Usage] ?? f.usage ?? '—'}</p></Ligne>
       {f.cible && <Ligne label="Porte sur l'objet"><p><LienElement element={{ sorte: 'entite', module: f.cible.module, nom: f.cible.entite }}>{f.cible.label}</LienElement></p></Ligne>}

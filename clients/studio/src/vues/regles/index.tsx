@@ -1,4 +1,5 @@
 // « Fonctionnalités » : chaque fonctionnalité, ses écrans, son cycle, ses règles et ses droits ; et la fiche d'une règle.
+import { lazy, Suspense } from 'react';
 import { useFiche, useIndex } from '../../api/requetes';
 import type { Element } from '../../api/types';
 import { Bouton, pluriel, Silhouette, Vide } from '../../atelier/base';
@@ -13,6 +14,8 @@ import { fenetre, fermerFenetre } from './commun';
 import { Dupliquer } from './Dupliquer';
 import { AjouterAuMenu, FicheFonctionnalite } from './Fonctionnalite';
 import { FicheRegle } from './Regle';
+
+const Composer = lazy(() => import('./Composer'));
 
 function CreerFonctionnalite({ module: depart }: { module: string }) {
   const { data: index } = useIndex();
@@ -68,6 +71,7 @@ export default function Fonctionnalites() {
   const { data: index } = useIndex();
   if (!index) return <div className="page"><Silhouette annonce="Lecture des fonctionnalités…" /></div>;
   const e = r.element;
+  if (e?.sorte === 'regle' && r.requete.get('vue') === 'composer') return <Suspense fallback={<div className="page"><Silhouette /></div>}><Composer key={`${e.module}:${e.nom}`} element={e} /></Suspense>;
   const module = e?.module ?? index.modules[0]?.nom;
   const creer = () => (module ? fenetre.poser({ sorte: 'fonctionnalite', module }) : aller('#/modele/application'));
   const groupes: GroupeListe[] = index.modules.map((m) => ({ cle: m.nom, titre: m.label, lien: `#/modele/regles/${m.nom}`, lignes: (m.fonctionnalites ?? []).map((f) => ({ element: { sorte: 'fonctionnalite', module: m.nom, nom: f.nom }, titre: f.label, detail: pluriel(f.ecrans?.length ?? 0, 'écran') })) }));

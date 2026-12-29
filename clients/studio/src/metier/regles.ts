@@ -1,5 +1,7 @@
 // Règles nommées, côté calcul : la phrase guidée d'une condition, les sortes de règle qu'on peut créer sans formule, et
 // leur définition (docs/conception-edition-directe.md, décision 5).
+import { adresseDe } from '../../../../src/studio/adresses.js';
+import { A_COMPOSER, CALCUL_A_COMPOSER } from '../../../../src/studio/composeur-regle.js';
 import type { Construite } from '../api/saisies';
 import type { Element, Fiche } from '../api/types';
 import type { Option } from '../atelier/champs';
@@ -19,6 +21,10 @@ export const COMPARAISONS: Option[] = [{ valeur: '==', libelle: 'est' }, { valeu
 export const elementRegle = (x: { module?: any; fonctionnalite?: any; nom?: any; sorte?: string }): Element => ({ sorte: 'regle', module: x.module, fonctionnalite: x.fonctionnalite, nom: x.nom });
 /** Champs qu'une phrase compare : les attributs (une relation se compare par une règle de la bibliothèque). */
 export const comparables = (membres: Membre[] = []) => membres.filter((m) => m.type !== 'relation');
+
+/** Une règle se compose quand elle porte sur un objet : ce sont ses champs qu'on compare. */
+export const seCompose = (f: Fiche) => Boolean(f.cible) && Boolean(f.usage);
+export const adresseComposer = (e: Element) => `${adresseDe(e)}?vue=composer`;
 
 // ---- Phrase guidée ---------------------------------------------------------------------------------------------------
 
@@ -76,6 +82,8 @@ export function surParametre(f: Fiche | undefined, nom: string, valeur: unknown)
 // ---- Création --------------------------------------------------------------------------------------------------------
 
 export const SIMPLE = '@simple';
+/** Une règle à composer ligne par ligne : créée neutre, elle s'ouvre aussitôt dans le composeur. */
+export const COMPOSEE = '@composee';
 export const A_DEVELOPPER = '@developper';
 export interface NouvelleRegle { label: string; nom: string; fonctionnalite: string | null; usage: Usage; entite: string | null; sorte: string | null; membre: string | null; comparaison: '==' | '!='; valeur: any; avec: Record<string, string | null>; texte: string; message: string; description: string }
 export const regleVide = (usage: Usage, entite: string | null): NouvelleRegle => ({ label: '', nom: '', fonctionnalite: null, usage, entite, sorte: null, membre: null, comparaison: '==', valeur: null, avec: {}, texte: '', message: '', description: '' });
@@ -87,6 +95,7 @@ export function sortesDeRegle(choix: Fiche | undefined, usage: string, entite: s
   const bibliotheque: RegleBibliotheque[] = (choix?.bibliotheque ?? []).filter((r: RegleBibliotheque) => compatible(usage, r.usage) && (e || r.params.every((p) => r.ref === 'roleMembers' || !p.requis)));
   const sortes = [
     ...(BOOLEENS.has(usage) && comparables(membres).length ? [{ valeur: SIMPLE, libelle: `Un champ de « ${e.label} » est, ou n'est pas, une valeur` }] : []),
+    ...(e ? [{ valeur: COMPOSEE, libelle: ['computation', 'approver'].includes(usage) ? 'Un calcul ou un tableau de décision' : 'Plusieurs lignes, comparées comme on veut', detail: 'À composer juste après' }] : []),
     ...bibliotheque.map((r) => ({ valeur: r.ref, libelle: r.label, detail: r.source ? `Bibliothèque, ${r.source}` : 'Bibliothèque' })),
     { valeur: A_DEVELOPPER, libelle: 'Autre chose, dit avec des mots', detail: 'Un développeur l\'écrira' },
   ];
@@ -110,6 +119,7 @@ export function definirRegle(v: NouvelleRegle, sorte: string, bibliotheque: Regl
   else {
     if (v.description.trim()) def.description = v.description.trim();
     if (sorte === SIMPLE) def.expr = expressionDe({ membre: v.membre!, comparaison: v.comparaison, valeur: v.valeur });
+    else if (sorte === COMPOSEE) def.expr = structuredClone(['computation', 'approver'].includes(v.usage) ? CALCUL_A_COMPOSER : A_COMPOSER);
     else {
       const r = bibliotheque.find((x) => x.ref === sorte)!;
       def.rule = sorte;
