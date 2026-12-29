@@ -90,7 +90,7 @@ public record Contexte(Object donnees, Map<String, Object> params, Instant horlo
     }
 
     /** Contexte de la condition d'une mesure écrite sur ces données. */
-    Contexte avecSoi(Object mesurant) {
+    public Contexte pourLaMesureDe(Object mesurant) {
         return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, new Soi(mesurant));
     }
 }

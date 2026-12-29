@@ -660,7 +660,7 @@ public final class Evaluateur {
             throw a.erreur(ErreurEvaluation.MESURE_SANS_DONNEES, "« " + mesure.entite() + " » ne peut pas être mesuré : le contexte ne fournit pas de fonction « enregistrements »");
         }
         Object condition = a.n() < 3 ? Boolean.TRUE : a.args.get(2);
-        Contexte env = a.env.avecSoi(a.donnees);
+        Contexte env = a.env.pourLaMesureDe(a.donnees);
         if (mesure.fonction().equals("count")) {
             Long nombre = source.compter(mesure.entite(), condition, env);
             if (nombre != null) {

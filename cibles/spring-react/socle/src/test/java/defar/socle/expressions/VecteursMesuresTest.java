@@ -20,7 +20,7 @@ import defar.socle.vecteurs.Vecteurs;
  * Conformité des mots de la capacité {@code expressions/2} ({@code measure}, {@code self}, {@code workingDays},
  * {@code startOf}, {@code endOf}, {@code datePart}, {@code unique}, {@code normalize}) : tous les vecteurs de
  * {@code tests/vecteurs/mesures.json}, évalués en mémoire (les filtres sont aussi rejoués en base par
- * {@code VecteursFiltresSqlTest}, les mesures par {@code MesuresEnBaseTest}).
+ * {@code VecteursFiltresSqlTest}, les mesures par {@code MesuresALEssaiTest}).
  */
 class VecteursMesuresTest {
 

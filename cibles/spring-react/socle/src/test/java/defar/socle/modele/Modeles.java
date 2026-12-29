@@ -45,6 +45,11 @@ public final class Modeles {
         return charger("epreuve-reprise");
     }
 
+    /** Règles qui lisent d'autres enregistrements (capacité {@code expressions/2}). */
+    public static Modele epreuveRegles() {
+        return charger("epreuve-regles");
+    }
+
     /** epreuve-documents sans l'action assign de « soumettre » : numéro attribué à la création ({@code outils/modeles-numerotation.mjs}). */
     public static Modele numerotationCreation() {
         return charger("numerotation-creation");
