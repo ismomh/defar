@@ -138,6 +138,8 @@ export function phraseDeLActe(a, noms) {
     'agent-retire': () => (a.par ? `A retiré l'agent ${a.agent}${a.par.id === a.personne ? '' : `, ${deQui(qui)}`}` : `Agent ${a.agent} retiré d'office, ${deQui(qui)} : un jeton a servi deux fois`),
     'agent-lecture': () => `A lu le projet avec ${a.agent}`,
     'agent-proposition': () => `A proposé ${a.proposition} avec ${a.agent}`,
+    'agent-application': () => `A fait appliquer ${a.proposition} au brouillon par ${a.agent}`,
+    'agent-annulation': () => `A fait annuler ${a.proposition} par ${a.agent}`,
     'agent-retrait': () => `A retiré sa proposition ${a.proposition} avec ${a.agent}`,
     'agents-admis': () => 'A admis les agents extérieurs dans le studio',
     'agents-coupes': () => 'A coupé les agents extérieurs du studio',

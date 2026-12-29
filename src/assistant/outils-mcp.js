@@ -35,7 +35,10 @@ export const AIDES_MODES = {
   proposer: 'Proposer : l\'assistant prépare des changements que vous relirez',
 };
 /** Outils qui écrivent dans le registre des propositions ou dans le projet : jamais servis en mode Discuter. */
-export const OUTILS_QUI_ECRIVENT = ['proposer', 'refuser', 'accepter'];
+export const OUTILS_QUI_ECRIVENT = ['proposer', 'refuser', 'accepter', 'annuler'];
+
+/** Ajouté à la description de proposer quand la personne a autorisé l'application d'office (conception-application-d-office.md). */
+const AVEC_OFFICE = ' La personne a autorisé l\'application d\'office : si rien n\'y demande une relecture, la proposition est appliquée aussitôt au brouillon, jamais publiée. La réponse le dit sous « application » : appliquee, ou les raisons pour lesquelles elle attend. Une variante à comparer, ou un point dont vous doutez, se propose avec aRelire: true. annuler retire du brouillon une de vos propositions appliquées.';
 
 /** Mode vérifié (absent : « proposer ») ; TypeError pour une valeur inconnue. */
 export function verifierMode(mode) {
@@ -51,9 +54,10 @@ export const refusModeDiscuter = (nom) => `outil « ${nom} » refusé : la conve
  * Outils d'une session (ouvrirSession) : [{ name, description, inputSchema, executer }]. Avec
  * `decision: false` (moteurs du studio : c'est l'analyste qui décide dans le studio), l'outil accepter
  * n'est pas proposé. Avec `mode: 'discuter'`, aucun outil qui écrit (OUTILS_QUI_ECRIVENT) n'est servi :
- * la liste rendue porte son mode (propriété `mode`), et executerOutil refuse ces outils.
+ * la liste rendue porte son mode (propriété `mode`), et executerOutil refuse ces outils. `office` : la personne a autorisé
+ * l'application d'office de ce qui est proposé ({ empeche } : pas en ce moment, pour cette raison) ; annuler est alors servi.
  */
-export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, journal = true } = {}) {
+export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, journal = true, office = null } = {}) {
   verifierMode(mode);
   const lireElement = lecteurDElements();
   // Journal des saisies directes (décision 13 et section 13 de conception-edition-directe.md) : les réponses à proposer
@@ -162,7 +166,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
     },
     {
       name: 'proposer',
-      description: 'Propose des changements, sous forme d\'opérations typées, pour répondre à une demande de l\'analyste. Rien n\'est écrit : la plateforme applique les opérations sur une copie, calcule un résumé par changement, signale ce qui sort du périmètre déclaré, ce qui est supposé et ce qui supprime, et valide le résultat. Si des anomalies sont introduites, corrigez-les par une nouvelle proposition complète. Quand un point est ambigu, demandez un exemple concret à l\'analyste plutôt que de supposer.',
+      description: 'Propose des changements, sous forme d\'opérations typées, pour répondre à une demande de l\'analyste. Rien n\'est écrit : la plateforme applique les opérations sur une copie, calcule un résumé par changement, signale ce qui sort du périmètre déclaré, ce qui est supposé et ce qui supprime, et valide le résultat. Si des anomalies sont introduites, corrigez-les par une nouvelle proposition complète. Quand un point est ambigu, demandez un exemple concret à l\'analyste plutôt que de supposer.' + (office ? AVEC_OFFICE : ''),
       // Les opérations des types du catalogue (« job.planifier ») s'ajoutent à celles du noyau dès que la table
       // des types est chargée (session.types(), attendue au démarrage des serveurs et des moteurs).
       get inputSchema() {
@@ -172,13 +176,14 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
             demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
             perimetre: PERIMETRE,
             operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: sansRedites(schemaOperations(tableDesTypes(session.espace?.catalogue))), minItems: 1 },
+            ...(office ? { aRelire: { type: 'boolean', description: 'Vrai : ne pas appliquer d\'office, laisser la personne décider.' } } : {}),
           },
           required: ['demande', 'perimetre', 'operations'],
         };
       },
       // La réponse ne répète pas les opérations (l'assistant vient de les écrire) : une grosse proposition
       // resterait sinon illisible pour le client, qui n'y verrait plus la validité ni les anomalies.
-      executer: async (entree) => {
+      executer: async ({ aRelire, ...entree }) => {
         await session.types?.();
         verifierPourAssistant(entree, session.actualiser());
         const { version, ...proposee } = await session.proposer(entree);
@@ -187,7 +192,8 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
         const avant = session.espace;
         const { espace: apres } = appliquerOperations(avant, entree.operations.map(({ pourquoi, hypothese, ...op }) => op));
         const { lignes, ...p } = masquerProposition(proposee, avant, apres);
-        return joindreSaisies({ ...p, lignes: lignes.map(abregerLigne) });
+        const application = !office ? null : aRelire === true ? { appliquee: false, raisons: ['vous avez demandé qu\'elle soit relue'] } : office.empeche ? { appliquee: false, raisons: [office.empeche] } : await appliquerDOffice(session, proposee.id);
+        return joindreSaisies({ ...p, ...(application ? { application } : {}), lignes: lignes.map(abregerLigne) });
       },
     },
     {
@@ -220,6 +226,19 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
       executer: ({ id }) => session.refuser(id),
     },
     {
+      name: 'annuler',
+      description: 'Retire du brouillon une de vos propositions appliquées, sans toucher aux changements faits depuis. Refusé, sans rien écrire, si d\'autres changements s\'appuient dessus, ou si elle est publiée. À n\'appeler que si la personne le demande, ou pour corriger votre propre erreur.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      executer: async ({ id }) => {
+        if (office.empeche) throw new ErreurEdition(office.empeche);
+        if (session.proposition(id).source !== 'assistant' && !office.agent) throw new ErreurEdition(`la proposition ${id} n'est pas de vous : elle s'annule dans le studio`);
+        // Ce qu'une personne a accepté elle-même (un droit retiré, par exemple) ne se défait pas sans elle.
+        if (session.proposition(id).statut === 'acceptée' && !session.proposition(id).decision?.office) throw new ErreurEdition(`une personne a accepté ${id} elle-même : elle s'annule dans le studio`);
+        const { changements: _tenus, ...r } = await session.annuler(id);
+        return { ...r, statut: 'en attente', message: 'Retirée du brouillon. Elle reste visible dans le studio, à garder ou à écarter.' };
+      },
+    },
+    {
       name: 'questions_poser',
       description: 'Pose une ou plusieurs questions à l\'analyste quand un point de la demande est ambigu. Demandez un cas concret (« Donnez un exemple de… ») plutôt qu\'une confirmation fermée. Réponses possibles connues : 2 à 4 « choix », retenus d\'un clic. Entre deux écrans : une proposition par variante, citée dans son choix ; le studio les montre côte à côte. La réponse viendra dans une prochaine demande. Ne bloque pas : continuez avec l\'hypothèse la plus prudente, marquée hypothese: true.',
       inputSchema: {
@@ -234,9 +253,15 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
       },
     },
   ];
-  const servis = outils.filter((o) => (decision || o.name !== 'accepter') && (mode !== 'discuter' || !OUTILS_QUI_ECRIVENT.includes(o.name)));
+  const servis = outils.filter((o) => (decision || o.name !== 'accepter') && (office || o.name !== 'annuler') && (mode !== 'discuter' || !OUTILS_QUI_ECRIVENT.includes(o.name)));
   Object.defineProperty(servis, 'mode', { value: mode });
   return servis;
+}
+
+/** Ce que l'IA apprend de l'application d'office de sa proposition. */
+async function appliquerDOffice(session, id) {
+  const { appliquee, raisons, etape, hypotheses } = await session.appliquer(id);
+  return { appliquee, ...(appliquee ? { etape, ...(hypotheses ? { hypotheses } : {}) } : { raisons }) };
 }
 
 const enMot = (t) => (typeof t === 'string' ? t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : null);

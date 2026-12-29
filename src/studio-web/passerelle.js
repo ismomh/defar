@@ -1062,7 +1062,7 @@ export function creerPasserelle(config) {
     prevenirTous: () => { for (const p of new Set([...flux].map((f) => f.projet))) pousser(p, 'contexte', {}); },
   });
 
-  /** Appel d'un outil par un agent extérieur, dans le processus du projet. Proposer se fait à son tour, sans prendre la main : le brouillon ne change pas. */
+  /** Appel d'un outil par un agent extérieur, dans le processus du projet. Proposer se fait à son tour, sans prendre la main : le brouillon ne change pas. Avec l'application d'office, il change : la main est prise pour la personne, puis rendue si elle ne l'avait pas ; si une autre l'a, la proposition attend. */
   async function executerPourUnAgent(projet, personne, ecrit, donnees) {
     const lancer = async () => processus.demander((await processus.ouvrir(projet)).projet, 'agent', donnees);
     if (!ecrit) return lancer();
@@ -1072,7 +1072,19 @@ export function creerPasserelle(config) {
       const { tailleProjet } = registre.limites();
       if (tailleDuDossier(registre.dossierDuProjet(projet)) > tailleProjet * MO) throw new Refus(413, `ce projet a atteint sa taille maximale (${tailleProjet} Mo)`, 'projet-trop-grand');
       await revisions.terminer(projet);
-      return lancer();
+      if (!donnees.office) return lancer();
+      const avait = mains.lire(projet)?.id === personne.id;
+      try { mains.prendre(projet, personne); } catch (e) {
+        if (!(e instanceof Refus)) throw e;
+        donnees.office = { ...donnees.office, empeche: e.message };
+        return lancer();
+      }
+      try {
+        const r = await lancer();
+        // Ce qui était demandé à la publication n'est plus ce que l'on relirait.
+        if (r.appliquee || (donnees.outil === 'annuler' && !r.erreur)) publications.annuler(projet);
+        return r;
+      } finally { if (!avait) mains.rendre(projet, personne.id); resumes.prevoir(projet); }
     });
   }
   const agentsWeb = creerAgentsWeb({ config, registre, html, json, renvoyer, lireOctets, lireFormulaire, aUnMotDePasse, executer: executerPourUnAgent, creerProjet: (demande, personne, agent) => creerProjet(demande, personne, { agent }) });

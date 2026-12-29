@@ -159,6 +159,12 @@ Depuis l'étape 5 du chantier 13 (14 décembre 2026, [`conception-edition-direct
 
 Pendant une conversation en mode Proposer, le studio refuse les saisies (409, « L'assistant prépare des changements : vos saisies reprendront à la fin ») : les propositions de l'IA ne sont pas préparées sur un état qui change sous elle. En mode Discuter, elles restent permises. Une proposition acceptée dans le brouillon clôt l'étape de saisies en cours ; la suivante en ouvre une autre.
 
+## Appliquer d'office et annuler
+
+Conception : [`conception-application-d-office.md`](conception-application-d-office.md) (DA-47). Quand une personne l'autorise, `proposer` applique la proposition au brouillon et le dit dans `application` : `{ appliquee, raisons, etape, hypotheses }`. Si elle attend une relecture, `raisons` dit pourquoi. `aRelire: true` la laisse à la personne. L'outil `annuler` (`{ id }`) n'est servi qu'avec cette autorisation.
+
+Elle vient de la case de la conversation (`office: true` de `POST /api/conversation`), du droit d'un agent, ou de l'option `--office` de `npm run assistant`, que l'analyste passe lui-même. En mode Discuter, elle n'a pas d'effet.
+
 ## Accepter depuis un serveur MCP lancé à part
 
 Le serveur lancé par `npm run assistant -- <projet> --avec-decision` sert `accepter` : l'analyste lit les résumés dans son client MCP, et l'IA n'accepte que sur sa décision. Depuis le chantier 13 ([`conception-edition-directe.md`](conception-edition-directe.md), décision 13 et section 12 ; étapes 3 et 5 et relecture de l'étape 3), trois gardes font que **ce qui est écrit est ce qui a été montré** dans ce client, même quand l'analyste saisit dans le studio au même moment :
@@ -182,10 +188,10 @@ Une conversation du studio a un **mode**, choisi par l'analyste au-dessus de la 
 | `discuter` | Répond aux questions et explique d'après le modèle (« pourquoi cette erreur ? », « qui peut valider une réservation ? ») ; pour une évolution, dit ce qu'il faudrait changer et renvoie au mode Proposer. **Aucune modification.** | Lecture seule : `projet_resume`, `projet_fichiers`, `projet_lire`, `element_lire`, `catalogue_resume`, `catalogue_lire`, `reference_lire`, `projet_valider`, `scenarios_jouer` (en mémoire, rien n'est écrit), `questions_poser` |
 | `proposer` (défaut) | Prépare des propositions, comme avant les modes | Tous, sauf `accepter` |
 
-**C'est le serveur qui impose le mode, pas la consigne.** Les outils qui écrivent (`OUTILS_QUI_ECRIVENT` de `src/assistant/outils-mcp.js` : `proposer`, `refuser`, `accepter`) ne sont pas dans la liste que reçoit l'IA en mode Discuter (`creerOutils(session, { mode: 'discuter' })`), et leur appel est refusé avec le message « outil « proposer » refusé : la conversation est en mode Discuter (questions et explications, aucune modification). L'analyste peut passer en mode Proposer. » :
+**C'est le serveur qui impose le mode, pas la consigne.** Les outils qui écrivent (`OUTILS_QUI_ECRIVENT` de `src/assistant/outils-mcp.js` : `proposer`, `refuser`, `accepter`, `annuler`) ne sont pas dans la liste que reçoit l'IA en mode Discuter (`creerOutils(session, { mode: 'discuter' })`), et leur appel est refusé avec le message « outil « proposer » refusé : la conversation est en mode Discuter (questions et explications, aucune modification). L'analyste peut passer en mode Proposer. » :
 
 - moteurs `api` et `simule` : la boîte à outils en processus (`boiteAOutils({ mode })`) ne déclare pas ces outils au modèle et rend un résultat en erreur (`is_error`) à un appel qui les nomme quand même ; rien n'est enregistré ;
-- moteur `claude-code` : le serveur MCP est lancé avec `--mode discuter`, qui ne sert pas ces outils (`tools/list`) et répond à leur appel par une erreur JSON-RPC (-32602) avec le même message ; Claude Code reçoit en plus `--disallowedTools mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter`.
+- moteur `claude-code` : le serveur MCP est lancé avec `--mode discuter`, qui ne sert pas ces outils (`tools/list`) et répond à leur appel par une erreur JSON-RPC (-32602) avec le même message ; Claude Code reçoit en plus `--disallowedTools mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter,mcp__defar__annuler`.
 
 La consigne suit le mode (`consigneSysteme(mode)` : `CONSIGNE_DISCUTER` ou `CONSIGNE_SYSTEME`), et le message de l'analyste l'annonce (« Mode Discuter : répondez sans rien proposer ni modifier. », puis « Question de l'analyste : … »). **Passer de Discuter à Proposer** se fait par une suite : la conversation précédente est rappelée avec son mode (« Conversation précédente (mode Discuter) : … »), suivie de « Mode Proposer : l'analyste vous demande maintenant de préparer les propositions. ». Le mode vaut pour toute la conversation : on ne le change pas pendant que le moteur travaille. Le serveur MCP lancé à part sans `--mode` reste en Proposer.
 

@@ -6,10 +6,10 @@ import { appeler } from '../../api/client';
 import { clientRequetes, CLES, useConversation, useProjet, usePropositions } from '../../api/requetes';
 import type { Element } from '../../api/types';
 import { Alerte, Bouton, date, Marque, pluriel, Replie, Segmente, Silhouette, Vide } from '../../atelier/base';
-import { ChampTexte } from '../../atelier/champs';
+import { Case, ChampTexte } from '../../atelier/champs';
 import { Icone } from '../../atelier/Icone';
 import { useMagasin } from '../../magasin';
-import { AUTREMENT, compositeur, messageDesReponses, type Mode } from '../../metier/assistant';
+import { AUTREMENT, autoriserDOffice, compositeur, messageDesReponses, type Mode } from '../../metier/assistant';
 import { chronologie, dollars, morceauxDeReponse, secondes } from '../../metier/revue';
 import { useFermee } from '../changements/commun';
 import { Questions } from './Questions';
@@ -24,8 +24,8 @@ function CarteProposition({ id }: { id: string }) {
   const attente = !x || x.statut === 'en attente';
   return (
     <a className="carte-proposition" href={`#/propositions/${id}`}>
-      <span><strong>{x?.demande ?? `Proposition ${id}`}</strong><small>{x ? [pluriel(x.lignes, 'ligne'), x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : x.valide ? 'le modèle reste valide' : 'aucune anomalie introduite', x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à regarder de près` : 'aucun point signalé'].join(', ') : 'Prête à relire'}</small></span>
-      {attente ? <span className="carte-geste">Relire <Icone nom="droite" taille={14} /></span> : <Marque>{x.statut === 'refusée' ? 'écartée' : x.statut}</Marque>}
+      <span><strong>{x?.demande ?? `Proposition ${id}`}</strong><small>{x ? [pluriel(x.lignes, 'ligne'), x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : x.valide ? 'le modèle reste valide' : 'aucune anomalie introduite', x.retenue ? `à relire : ${x.retenue.join(' ; ')}` : x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à regarder de près` : 'aucun point signalé'].join(', ') : 'Prête à relire'}</small></span>
+      {attente ? <span className="carte-geste">Relire <Icone nom="droite" taille={14} /></span> : <Marque>{x.statut === 'refusée' ? 'écartée' : x.decision?.office ? 'appliquée au brouillon' : x.statut}</Marque>}
     </a>
   );
 }
@@ -47,7 +47,7 @@ function Fil({ c, moteur, lecture, reponses, repondre }: { c: any; moteur: any; 
   const meta = [`Le ${date(c.debut)}`, moteur?.nom === c.moteur && moteur?.libelle ? moteur.libelle : c.moteur, typeof c.duree === 'number' && `${c.duree} s`, dollars(c.cout) && `coût ${dollars(c.cout)}`, c.tours && pluriel(c.tours, 'tour'), `sur le ${c.cible === 'brouillon' ? 'brouillon' : 'projet'}`, c.suite && 'suite de la conversation précédente'].filter(Boolean).join(', ');
   return (
     <section className="fil" aria-label="Conversation">
-      <div className="fil-demande"><p>{c.demande}</p><p className="etiquettes"><Marque ton="accent">{discuter ? 'Discuter' : 'Proposer'}</Marque>{c.element && <Marque>Ciblé sur {c.element.libelle}</Marque>}</p></div>
+      <div className="fil-demande"><p>{c.demande}</p><p className="etiquettes"><Marque ton="accent">{discuter ? 'Discuter' : 'Proposer'}</Marque>{c.office && <Marque ton="hypothese">Appliquer d'office</Marque>}{c.element && <Marque>Ciblé sur {c.element.libelle}</Marque>}</p></div>
       <p className="aide" role="status"><strong>{enCours ? 'L\'assistant travaille' : { terminée: 'Terminé', arrêtée: 'Arrêté', échouée: 'Échec' }[c.statut as string] ?? c.statut}</strong>. {meta}.</p>
       {enCours && c.limites && <Avancee debut={c.debut} max={c.limites.dureeMax} />}
       {c.erreur && <Alerte ton={c.statut === 'arrêtée' ? 'attention' : 'erreur'} titre={c.statut === 'arrêtée' ? 'Conversation arrêtée' : 'L\'assistant n\'a pas pu finir'}><p>{c.erreur}</p></Alerte>}
@@ -91,16 +91,16 @@ export function Conversation({ focus }: { focus?: boolean }) {
     setRefus(null);
     setOccupe(true);
     try {
-      const r = await appeler('POST', '/api/conversation', { demande, suite, mode: s.mode, ...(comp.cible ? { element: cibleEnvoyee(comp.cible.element) } : {}) });
+      const r = await appeler('POST', '/api/conversation', { demande, suite, mode: s.mode, ...(s.mode === 'proposer' && comp.office ? { office: true } : {}), ...(comp.cible ? { element: cibleEnvoyee(comp.cible.element) } : {}) });
       clientRequetes.setQueryData(CLES.conversation, (avant: any) => ({ ...avant, conversation: r.conversation }));
-      compositeur.poser({ demande: '', suite: null, cible: null, mode: null, reponses: null });
+      compositeur.poser((x) => ({ office: x.office, demande: '', suite: null, cible: null, mode: null, reponses: null }));
     } catch (e) { setRefus((e as Error).message); } finally { setOccupe(false); }
   };
   const arreter = async () => { try { const r = await appeler('POST', '/api/conversation/arreter', {}); clientRequetes.setQueryData(CLES.conversation, (avant: any) => ({ ...avant, conversation: r.conversation })); } catch (e) { setRefus((e as Error).message); } };
   return (
     <div className="assistant">
       {!moteur.disponible && <Alerte ton="attention" titre="L'assistant n'est pas disponible"><p>{moteur.raison ?? `${moteur.libelle ?? moteur.nom} ne répond pas.`}</p></Alerte>}
-      {c ? <Fil c={c} moteur={moteur} lecture={Boolean(fermee)} reponses={suite || !comp.reponses ? reponses : {}} repondre={(rang, libelle) => { poser({ reponses: { conversation: c.id, choix: { ...reponses, [rang]: libelle } }, suite: true, cible: null }); setRefus(null); }} /> : <Vide titre="Aucune conversation"><p>{s.vide}</p></Vide>}
+      {c ? <Fil c={c} moteur={moteur} lecture={Boolean(fermee)} reponses={suite || !comp.reponses ? reponses : {}} repondre={(rang, libelle) => { poser({ reponses: { conversation: c.id, choix: { ...reponses, [rang]: libelle } }, suite: true, cible: null }); setRefus(null); }} /> : <Vide titre="Aucune conversation"><p>{(comp.office && s.mode === 'proposer' ? 'Écrivez une demande : l\'assistant lit le projet et applique ses changements au brouillon.' : s.vide)}</p></Vide>}
       <div ref={fin} />
       <form className="compositeur" noValidate aria-label="Écrire à l'assistant" onSubmit={(e) => { e.preventDefault(); void envoyer(); }} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void envoyer(); } }}>
         <div className="gestes">
@@ -108,10 +108,11 @@ export function Conversation({ focus }: { focus?: boolean }) {
           {c && !comp.cible && <Segmente label="Type de message" valeur={suite ? 'suite' : 'neuve'} changer={(v) => poser({ suite: v === 'suite' })} options={[{ valeur: 'neuve', libelle: 'Nouvelle demande' }, { valeur: 'suite', libelle: 'Suite de la conversation' }]} />}
         </div>
         {comp.cible && <p className="etiquettes"><span className="etiquette">Ciblé sur {comp.cible.libelle}<button type="button" aria-label="Retirer la cible" onClick={() => poser({ cible: null })}><Icone nom="fermer" taille={12} /></button></span></p>}
-        <ChampTexte key={focus ? 'panneau' : 'page'} label={s.aide} type="zone" valeur={comp.demande} changer={(demande) => { poser({ demande }); if (refus) setRefus(null); }} invite={s.indication} focus={focus} lecture={Boolean(fermee)} />
+        <ChampTexte key={focus ? 'panneau' : 'page'} label={comp.office && s.mode === 'proposer' ? 'Proposer : l\'assistant change le brouillon, vous relisez ce qui engage' : s.aide} type="zone" valeur={comp.demande} changer={(demande) => { poser({ demande }); if (refus) setRefus(null); }} invite={s.indication} focus={focus} lecture={Boolean(fermee)} />
+        {s.mode === 'proposer' && !fermee && <><Case label="Appliquer d'office au brouillon" valeur={comp.office} changer={autoriserDOffice} />{comp.office && <p className="aide">Ses propositions s'appliquent sans votre relecture, sauf ce qui touche un droit, une règle ou un circuit, supprime, ou fait échouer un scénario. Vous pouvez annuler chacune, et rien n'est publié sans vous.</p>}</>}
         {refus && <p className="est-faute" role="alert">{refus}</p>}
         <div className="gestes est-fin">{enCours && !fermee && <Bouton variante="danger" onPress={() => void arreter()}>Arrêter</Bouton>}<Bouton type="submit" variante="principal" isPending={occupe} empeche={raison}>Envoyer</Bouton></div>
-        <p className="aide">{s.explication} {moteur.limites && `Au plus ${moteur.limites.dureeMax} s et ${moteur.limites.coutMax} USD par conversation. `}L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez.</p>
+        <p className="aide">{comp.office && s.mode === 'proposer' ? '' : s.explication} {moteur.limites && `Au plus ${moteur.limites.dureeMax} s et ${moteur.limites.coutMax} USD par conversation. `}{comp.office && s.mode === 'proposer' ? 'L\'assistant ne peut ni publier, ni confirmer une hypothèse.' : 'L\'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c\'est vous qui décidez.'}</p>
       </form>
     </div>
   );

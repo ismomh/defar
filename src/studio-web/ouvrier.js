@@ -33,12 +33,12 @@ let sessionDesAgents = null;
 
 const COMMANDES = {
   /** Appel d'un outil par un agent extérieur (mcp.js), au nom de la personne qui l'a connecté. Les droits sont vus par la passerelle. */
-  agent: async ({ outil, entree, ecrire, acteur }) => {
+  agent: async ({ outil, entree, ecrire, office, acteur }) => {
     sessionDesAgents ??= ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'agent', tolerant: true, ecrivain: 'agent connecté' });
     await sessionDesAgents.types();
-    const { texte, erreur, resultat } = await avecActeur(acteur, () => executerPourAgent(creerOutilsAgent(sessionDesAgents, { ecrire, catalogue, agent: acteur }), outil, entree));
+    const { texte, erreur, resultat } = await avecActeur(acteur, () => executerPourAgent(creerOutilsAgent(sessionDesAgents, { ecrire, office, catalogue, agent: acteur }), outil, entree));
     if (QUI_PROPOSENT.includes(outil)) studio.veille.verifier();
-    return { texte, erreur, proposition: !erreur && outil === 'proposer' ? resultat.id : null };
+    return { texte, erreur, proposition: !erreur && outil === 'proposer' ? resultat.id : null, appliquee: !erreur && resultat.application?.appliquee === true };
   },
   /** Changements d'une version à l'autre, en phrases ; sans `avant`, depuis le brouillon ouvert. `importe` : `apres` vient d'une archive, sans le code du projet, qui reste. */
   comparer: ({ avant, apres, importe = false }) => ({ changements: comparer(lire(importe ? dossier : avant ?? brouillon()), lire(apres)).filter((c) => c.fichier !== 'renames.json' && !(importe && estImplementation(c.fichier))).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),

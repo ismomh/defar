@@ -57,7 +57,7 @@ export const consigneSysteme = (mode = 'proposer') => (mode === 'discuter' ? CON
  * et questions), pour qu'il puisse répondre aux questions de l'IA par une nouvelle demande, et suivie de
  * l'élément du modèle qu'elle vise s'il y en a un.
  */
-export function messageAnalyste({ demande, suite = null, brouillon = null, element = null, mode = 'proposer', saisies = null }) {
+export function messageAnalyste({ demande, suite = null, brouillon = null, element = null, mode = 'proposer', saisies = null, office = false }) {
   const parties = [];
   if (suite) {
     // La conversation précédente a pu être dans l'autre mode (passer de Discuter à Proposer est permis).
@@ -74,6 +74,7 @@ export function messageAnalyste({ demande, suite = null, brouillon = null, eleme
   if (typeof saisies === 'string' && saisies) parties.push(`${saisies}\n`);
   if (mode === 'discuter') parties.push('Mode Discuter : répondez sans rien proposer ni modifier.');
   else if (suite?.mode === 'discuter') parties.push('Mode Proposer : l\'analyste vous demande maintenant de préparer les propositions.');
+  if (office && mode !== 'discuter') parties.push('L\'analyste a autorisé l\'application d\'office pour cette conversation : ce que vous proposez s\'applique au brouillon, sauf ce qui demande sa relecture (la réponse de proposer le dit). Proposez donc par étapes valides, la suivante partant de la précédente. Dites à la fin ce qui est appliqué, ce qui attend et ce que vous avez supposé.');
   parties.push(`${mode === 'discuter' ? 'Question' : 'Demande'} de l'analyste : ${demande}`);
   // Élément visé depuis une vue du modèle (« Proposer un changement ») : décrit par le studio d'après le modèle.
   if (element?.texte) parties.push(`Élément visé par l'analyste : ${element.texte}. La ${mode === 'discuter' ? 'question' : 'demande'} porte d'abord sur lui.`);
@@ -101,7 +102,8 @@ export function abregerResultat(nom, texte, erreur) {
   const n = nomCourt(nom);
   let r;
   try { r = JSON.parse(texte); } catch { return `${String(texte ?? '').length} caractères`; }
-  if (n === 'proposer') return `proposition ${r.id} : ${r.lignes?.length ?? 0} ligne(s), ${r.valide ? 'valide' : `${r.introduites?.length ?? 0} anomalie(s) introduite(s)`}`;
+  if (n === 'proposer') return `proposition ${r.id} : ${r.lignes?.length ?? 0} ligne(s), ${r.valide ? 'valide' : `${r.introduites?.length ?? 0} anomalie(s) introduite(s)`}${r.application ? (r.application.appliquee ? ', appliquée au brouillon' : ', à relire') : ''}`;
+  if (n === 'annuler') return `proposition ${r.id} retirée du brouillon`;
   if (n === 'scenarios_jouer') return r.valide === false ? 'projet invalide' : `${r.joues} joué(s), ${r.reussis?.length ?? 0} réussi(s), ${r.echecs?.length ?? 0} en échec`;
   if (n === 'projet_valider') return r.valide ? 'projet valide' : `${(r.anomalies ?? []).filter((a) => a.gravite === 'erreur').length} erreur(s)`;
   if (n === 'refuser') return `${r.id} refusée`;

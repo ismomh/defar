@@ -17,6 +17,7 @@ import { Decision, SelonFiche } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
 import { choisir, demandeDeRefaire, enClair, nomDeLigne, phraseEffet, sansPoint, sorteDe, type Choix } from '../../metier/revue';
 import { Controle, DemanderRelecture, DetailChangements, oublierDecisions, poserDecisions, RelectureDemandee, useDecisions, useFermee, useFraiche, useRetardee } from './commun';
+import { annulerProposition, EtiquetteOffice } from './office';
 import { Effet, useApercuChangement, type Source } from './Effet';
 import { Rejeu } from './Rejeu';
 
@@ -111,7 +112,8 @@ function OuEnEst({ p, recalculer, occupe, fermee }: { p: any; recalculer: () => 
   return (
     <>
       {p.statut === 'acceptée' && (
-        <Alerte ton="succes" titre={`Acceptée le ${date(d.date)}${d.cible === 'brouillon' ? ` dans le brouillon ${d.brouillon ?? ''}${d.etape ? ` (étape ${d.etape})` : ''}` : ''}`} actions={<Bouton icone="jouer" onPress={() => void essayer()}>Essayer l'application</Bouton>}>
+        <Alerte ton="succes" titre={`Acceptée le ${date(d.date)}${d.cible === 'brouillon' ? ` dans le brouillon ${d.brouillon ?? ''}${d.etape ? ` (étape ${d.etape})` : ''}` : ''}`} actions={<><Bouton icone="jouer" onPress={() => void essayer()}>Essayer l'application</Bouton>{!fermee && d.cible === 'brouillon' && !d.publication && <Bouton icone="annuler" onPress={() => annulerProposition(p)}>Annuler la proposition</Bouton>}</>}>
+          {d.office && <p><EtiquetteOffice /> Vous n'avez pas relu ces lignes une à une.</p>}
           <p>{pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, {pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}.{d.valide === false ? ' Le projet a des erreurs après acceptation.' : ''}</p>
           {(d.ecrits?.length > 0 || d.supprimes?.length > 0) && <details className="technique"><summary>Fichiers écrits</summary>{d.ecrits?.length > 0 && <p>Écrits : <code>{d.ecrits.join(', ')}</code></p>}{d.supprimes?.length > 0 && <p>Supprimés : <code>{d.supprimes.join(', ')}</code></p>}</details>}
         </Alerte>)}
@@ -123,8 +125,9 @@ function OuEnEst({ p, recalculer, occupe, fermee }: { p: any; recalculer: () => 
       {recalcul && <p className="aide">Recalculée sur l'état actuel le {date(recalcul.date)} : {recalcul.lignes.length ? `${pluriel(recalcul.lignes.length, 'ligne changée', 'lignes changées')}, à relire ci-dessous` : 'aucune ligne ne change'}.</p>}
       {p.statut === 'en attente' && p.rejeu && <p className="aide">Mise à jour sur l'état actuel le {date(p.rejeu.date)}, lignes inchangées.</p>}
       {nouvelles.length > 0 && <Alerte ton="attention" titre={`Depuis votre relecture, ${pluriel(nouvelles.length, 'anomalie nouvelle', 'anomalies nouvelles')}`}><ul className="lignes">{nouvelles.map((a: any, i: number) => <li key={i}>{a.message}</li>)}</ul></Alerte>}
+      {p.statut === 'en attente' && p.retenue && <Alerte ton="attention" titre="Laissée à votre relecture"><p>Elle n'a pas été appliquée d'office : {p.retenue.raisons.join(' ; ')}.</p></Alerte>}
       {p.annulations?.length > 0 && <Alerte titre={p.annulations.length > 1 ? `Acceptée puis annulée ${p.annulations.length} fois` : 'Acceptée puis annulée'}>
-        {p.annulations.map((a: any, i: number) => <p key={i}>Acceptée le {date(a.decision?.date)} (étape {a.etape} du brouillon {a.brouillon}), annulée le {date(a.date)} par un retour à l'étape {a.retour}.</p>)}
+        {p.annulations.map((a: any, i: number) => <p key={i}>Acceptée le {date(a.decision?.date)} (étape {a.etape} du brouillon {a.brouillon}), annulée le {date(a.date)}{a.defaite ? '' : ` par un retour à l'étape ${a.retour}`}.</p>)}
         {p.statut === 'en attente' && <p>Elle s'applique à l'état rétabli : vous pouvez l'accepter de nouveau ou l'écarter.</p>}</Alerte>}
     </>
   );
