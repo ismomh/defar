@@ -117,7 +117,7 @@ export function groupesDeLaRelecture(changements: any[]): GroupeRelecture[] {
 const OUTILS: Record<string, string> = {
   projet_resume: 'Lit le résumé du projet', projet_fichiers: 'Liste les fichiers', projet_lire: 'Lit un fichier', element_lire: 'Lit un élément du modèle',
   catalogue_resume: 'Consulte le catalogue', catalogue_lire: 'Lit un module du catalogue', reference_lire: 'Lit la référence du métamodèle', operations_lire: 'Lit le mode d\'emploi des changements',
-  projet_valider: 'Valide le projet', scenarios_jouer: 'Joue des scénarios', proposer: 'Prépare une proposition', refuser: 'Retire une proposition', questions_poser: 'Pose des questions',
+  projet_valider: 'Valide le projet', scenarios_jouer: 'Joue des scénarios', proposer: 'Prépare une proposition', refuser: 'Retire une proposition', annuler: 'Annule une proposition appliquée', questions_poser: 'Pose des questions',
 };
 export interface EtapeAssistant { t: number; titre: string; detail: string; etat: 'fait' | 'encours' | 'refus' }
 const texteNu = (v: unknown) => String(v ?? '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();

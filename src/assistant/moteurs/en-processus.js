@@ -15,10 +15,11 @@ import { abregerEntree, abregerResultat } from './consigne.js';
  * du studio) est noté dans chaque proposition faite : le studio attribue ainsi les propositions à leur
  * conversation, et non à tout ce qui s'écrit dans le registre pendant qu'elle dure. `operations` : « completes » (le schéma
  * de toutes les opérations est servi d'office) ou « a-la-demande » (operations_lire), à l'essai au banc d'évaluation.
+ * `office` : l'analyste a autorisé l'application d'office pour cette conversation.
  */
-export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer', conversation = null, operations = 'completes' }) {
+export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer', conversation = null, operations = 'completes', office = false }) {
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant', conversation, ecrivain: 'assistant du studio' });
-  const servis = creerOutils(session, { decision: false, mode, journal: false });
+  const servis = creerOutils(session, { decision: false, mode, journal: false, office: office ? {} : null });
   // La table des types n'est complète qu'après types() : la liste se compose à sa première lecture.
   let outils = null;
   const lister = () => (outils ??= operations === 'a-la-demande' ? outilsALaDemande(servis, catalogue) : servis);

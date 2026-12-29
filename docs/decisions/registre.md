@@ -522,6 +522,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** `tests/generation-objet.test.js`, `tests/studio-generation.test.js`, `clients/studio/e2e/{generer,modeles-organisation}.spec.ts`.
 
+### DA-47 — Appliquer d'office au brouillon, et annuler une proposition
+- **Statut :** demandée par Ismaël le 29 déc. 2026 ; détail par délégation, à revoir par lui avec la demande de fusion. Décisions O1 à O8 de [`docs/conception-application-d-office.md`](../conception-application-d-office.md).
+- **Contexte :** relire une à une des propositions sans risque freine le travail avec un agent, et une proposition acceptée ne se retirait qu'en perdant toute la suite.
+- **Options :** (a) tout appliquer sans distinction ; (b) appliquer au brouillon, sauf une liste fermée ; (c) appliquer et publier.
+- **Recommandation et raison :** (b). La personne donne l'autorisation, ce qui engage reste relu, et la publication aussi.
+- **Conséquences :** ni le métamodèle, ni les applications ne changent. Un droit de plus pour un agent, un outil `annuler`, deux routes du studio. Une proposition publiée ne s'annule pas.
+- **Principes :** P-05 est respecté, sans changement : l'autorisation est donnée d'avance par la personne, son périmètre est explicite et tracé, et les modifications engageantes attendent sa relecture. G3 de DA-39 est amendée.
+- **Preuves attendues :** `tests/application-d-office.test.js`, `tests/studio-web-agents.test.js`, `clients/studio/e2e/office.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

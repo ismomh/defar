@@ -205,13 +205,14 @@ Conception : [`conception-agents-mcp.md`](conception-agents-mcp.md) (DA-39). Une
 
 1. Menu du compte, **Agents connectés** : copier l'adresse, `<adresse du studio>/mcp`.
 2. La donner à l'agent. Claude : réglages, « Connecteurs », connecteur personnalisé. Claude Code : `claude mcp add --transport http defar <adresse>/mcp`, puis `/mcp`. ChatGPT : mode développeur, nouvelle application avec OAuth.
-3. L'agent ramène au studio : se connecter, cocher les projets, choisir « Lire et proposer » ou « Lire seulement ».
+3. L'agent ramène au studio : se connecter, cocher les projets, choisir « Lire et proposer », « Lire, proposer et appliquer » ou « Lire seulement ».
 
 - **Qui peut :** le responsable d'un projet, et les membres qu'il autorise (« Membres », colonne « Assistant et agents »).
 - **Nouveau projet :** avec « Mes prochains projets » cochée (page « Agents connectés », « Changer »), un projet que la personne crée s'ouvre aussitôt à son agent, et l'agent peut en créer un à sa demande, vide ou depuis un modèle de départ. Sans la case, la personne coche chaque nouveau projet elle-même.
+- **Appliquer sans relire une à une :** avec « Lire, proposer et appliquer », les changements de l'agent vont aussitôt dans le brouillon, et il peut annuler les siens. Ce qui touche un droit, une règle ou un circuit, supprime, ou fait échouer un scénario attend toujours une personne ; publier aussi. Si une autre personne a la main, tout attend. Détail : [`conception-application-d-office.md`](conception-application-d-office.md).
 - **Agent sans page de connexion :** créer une clé sur la même page ; l'agent l'envoie dans `Authorization: Bearer <clé>`.
 - **Retirer :** la personne sur sa page, ou l'administrateur dans « Assistant et agents », où il peut aussi couper tous les agents. L'effet est immédiat. Perdre le droit sur un projet le ferme aussi à l'agent.
-- **Trace :** le journal garde les connexions, les propositions et, une fois par jour et par projet, les lectures.
+- **Trace :** le journal garde les connexions, les propositions, ce qui est appliqué ou annulé par un agent et, une fois par jour et par projet, les lectures.
 - **Serveur :** rien à régler. Le studio doit pouvoir sortir en https, pour lire la fiche d'un agent. Un pare-feu ou une protection contre les robots placés devant le studio doivent laisser passer `/mcp`, `/oauth/` et `/.well-known/`, que l'agent appelle sans navigateur.
 
 | Route | Qui |

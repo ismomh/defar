@@ -74,12 +74,14 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
      * changement », déjà retrouvé dans le modèle par decrireElement de src/studio/modele.js), la fiche garde
      * l'élément et son texte est joint à la demande transmise au moteur. `mode` : « proposer » (défaut) ou
      * « discuter » (questions et explications : le moteur ne reçoit aucun outil qui écrit) ; il est gardé
-     * dans la fiche, et une suite peut changer de mode (passer de Discuter à Proposer est permis).
+     * dans la fiche, et une suite peut changer de mode (passer de Discuter à Proposer est permis). `office` : l'analyste
+     * autorise, pour cette conversation, l'application d'office de ce qui ne demande pas de relecture.
      */
-    async demarrer({ demande, suite = false, element = null, mode = 'proposer' }) {
+    async demarrer({ demande, suite = false, element = null, mode = 'proposer', office = false }) {
       if (courante || demarrage) throw new ConversationEnCours();
       if (typeof demande !== 'string' || !demande.trim()) throw new TypeError('la demande est vide');
       const modeVerifie = verifierMode(mode);
+      const dOffice = office === true && modeVerifie === 'proposer';
       const reservation = { annule: false, mode: modeVerifie };
       demarrage = reservation;
       let dispo;
@@ -102,7 +104,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const id = `c${Math.max(0, ...ids().map(numero)) + 1}`;
       const debut = Date.now();
       const fiche = {
-        format: FORMAT_CONVERSATION, id, moteur: moteur.nom, mode: modeVerifie, demande: demande.trim(), suite: precedente?.id ?? null,
+        format: FORMAT_CONVERSATION, id, moteur: moteur.nom, mode: modeVerifie, ...(dOffice ? { office: true } : {}), demande: demande.trim(), suite: precedente?.id ?? null,
         statut: 'en cours', debut: new Date(debut).toISOString(), fin: null, duree: null,
         cible: brouillon ? 'brouillon' : 'projet', ...(brouillon ? { brouillon: brouillon.id } : {}), ...(element ? { element } : {}),
         ...(saisies?.brouillon ? { saisies: { brouillon: saisies.brouillon, rang: saisies.rang, transmises: saisies.lignes.length + saisies.autres } } : {}),
@@ -139,7 +141,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       const promesse = (async () => {
         try {
           const r = await moteur.lancer({
-            demande: fiche.demande, suite: precedente ? { ...precedente, mode: precedente.mode ?? 'proposer' } : null, brouillon, element, mode: modeVerifie, conversation: id, dossier: session.dossier, catalogue,
+            demande: fiche.demande, suite: precedente ? { ...precedente, mode: precedente.mode ?? 'proposer' } : null, brouillon, element, mode: modeVerifie, conversation: id, office: dOffice, dossier: session.dossier, catalogue,
             saisies: saisies ? texteDesSaisies(saisies) : null,
             signal: controleur.signal, evenement, limites: bornes,
           });

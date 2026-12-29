@@ -12,6 +12,7 @@ import { chargerTableDesTypes, definitionsDeLOperation, elementDuModule, schemaD
 import { clonerEspace, ecrireEspace, fichiersRetires, ouvrirEspace, validerEspace } from '../espace.js';
 import { sousVerrou, transaction } from '../ecriture.js';
 import { comparer } from '../comparaison.js';
+import { defaireChangement } from '../defaire.js';
 import Ajv from 'ajv/dist/2020.js';
 import { effetsDesLignes, empreinteEspace, empreintesEcrites, fichiersPerimes, lignesChangees, marquesDuRejeu, ouvrirRegistre, statutEnregistre } from './propositions.js';
 import { empreinteElement as empreinteDElement, empreintesFichiers } from '../empreintes.js';
@@ -21,13 +22,14 @@ import { attenteChangee } from '../etapes-scenario.js';
 import { jouerScenariosEspace, OPERATIONS_SUR_UN_SCENARIO, ressourcesMasquees, resumesPourLAssistant } from './scenarios.js';
 import { extraireRessource, sorteDeRessource } from '../ressources.js';
 import { inventaireDe } from '../documents.js';
-import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
+import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, etapesActives, etatsDeLEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
 import { releverSensibles } from '../sensibles.js';
 import { etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { controlerSelection, liensDActivation, refusApplication } from './liens-capacites.js';
+import { hypothesesDe, raisonsDeRelire, scenariosPerdus } from './office.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -858,6 +860,8 @@ function abreger(p) {
     aTrancher: p.lignes.filter((l) => l.signalements.length).length,
     valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
     annulations: p.annulations?.length ?? 0,
+    // Autorisée d'office, mais laissée à la relecture de l'analyste : pourquoi.
+    ...(p.statut === 'en attente' && p.retenue ? { retenue: p.retenue.raisons } : {}),
     // Péremption calculée (section 12) : la raison courte, et « à revoir » pour une proposition d'avant les empreintes
     // par fichier dont la base diffère de l'état courant ; recalculs faits sous le même identifiant.
     ...(p.peremption ? { peremption: p.peremption.texte } : {}),
@@ -1196,7 +1200,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
    * la proposition), puis les fichiers, l'étape du brouillon et la décision au registre s'écrivent dans une seule
    * intention. Seuls les fichiers que les opérations retirent sont supprimés.
    */
-  async function accepterDedans(id, indices = null, { brouillon: versBrouillon = false, version = null } = {}) {
+  async function accepterDedans(id, indices = null, { brouillon: versBrouillon = false, version = null, office = false } = {}) {
     await chargerTableDesTypes(catalogue);
     const p = trouver(id);
     if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
@@ -1249,9 +1253,9 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const ou = cible();
     const ecrire = () => {
       const ecrits = ecrireEspace(clonerEspace(nouveau), { supprimer: fichiersRetires(avant, nouveau), ecrivain });
-      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, avant, ecrivain }) : null;
+      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, ...(office ? { office: { hypotheses: hypothesesDe(p) } } : {}), catalogue, apres: nouveau, avant, ecrivain }) : null;
       const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
-      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), ...champActeur(), indices: choisis, renommagesConsignes: true, ...resultat } });
+      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), ...champActeur(), ...(office ? { office: true } : {}), indices: choisis, renommagesConsignes: true, ...resultat }, retenue: undefined });
       return resultat;
     };
     // Fichiers, étape du brouillon et décision : une seule intention (sans registre, une écriture sous verrou).
@@ -1260,6 +1264,86 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     if (!registre) enMemoire.clear();
     return resultat;
   }
+  // ---- Application d'office et annulation (docs/conception-application-d-office.md)
+  /**
+   * Applique d'office une proposition en attente, en entier et dans le brouillon, sur autorisation d'une personne (O2) :
+   * rejouée sur l'état actuel, puis acceptée si rien n'y demande une relecture (O3). Sinon elle attend, avec les raisons,
+   * notées au registre. Rend { id, appliquee, raisons, ...résultat de l'acceptation }.
+   */
+  async function appliquer(id) {
+    if (!registre) throw new ErreurEdition('appliquer d\'office demande une session avec registre');
+    const attendre = (raisons) => enSection(() => {
+      if (trouver(id)?.statut === 'en attente') marquer(id, { retenue: { date: new Date().toISOString(), raisons } });
+      return { id, appliquee: false, raisons };
+    });
+    const rejouee = await enSection(() => rejouerDedans(id));
+    const p = trouver(id);
+    if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
+    if (!rejouee.identique) return attendre([`le modèle a changé depuis : ${rejouee.raisons.texte}`]);
+    const raisons = raisonsDeRelire(p);
+    if (raisons.length) return attendre(raisons);
+    // Les scénarios se jouent hors du verrou : ils ne font que lire, et l'acceptation revoit que l'état n'a pas changé.
+    const depart = espace;
+    if (empreinteDe(depart) !== p.empreinte) return attendre(['le modèle a changé pendant la vérification']);
+    const apres = appliquerOperations(depart, p.operations.map(({ pourquoi, hypothese, ...op }) => op)).espace;
+    const perdus = await scenariosPerdus(depart, apres);
+    if (perdus.length) return attendre(perdus);
+    try {
+      return { id, appliquee: true, raisons: [], hypotheses: hypothesesDe(p), ...await enSection(() => accepterDedans(id, null, { brouillon: true, version: p.empreinte, office: true })) };
+    } catch (e) {
+      if (!(e instanceof ErreurEdition)) throw e;
+      return attendre([e.message]);
+    }
+  }
+
+  /**
+   * Annule une proposition acceptée dans le brouillon ouvert (O6) : ce qu'elle avait changé revient à l'état d'avant, dans
+   * une étape de plus, et les changements faits depuis restent. Refusée, sans rien écrire, si l'un d'eux touche la même
+   * chose ou s'appuie dessus. La proposition repasse « en attente », sa décision gardée dans `annulations`.
+   */
+  async function annulerDedans(id, { garde = null } = {}) {
+    if (!registre) throw new ErreurEdition('annuler une proposition demande une session avec registre');
+    garde?.();
+    const p = trouver(id);
+    if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+    if (p.statut !== 'acceptée') throw new ErreurEdition(`la proposition ${id} est ${p.statut} : seule une proposition acceptée s'annule`);
+    const refus = (message, code) => new ErreurEdition(`${message} : rien n'est annulé`, { code });
+    const fiche = brouillonOuvert(racine);
+    const etape = etapesActives(fiche).filter((e) => e.proposition === id && !e.defaite).at(-1);
+    if (!etape) throw refus(p.decision?.publication?.statut === 'publié' ? `la proposition ${id} est déjà publiée ; repartez plutôt d'une version antérieure du projet` : `la proposition ${id} n'est pas dans le brouillon ouvert`, 'annulation-hors-brouillon');
+    const etats = etatsDeLEtape(racine, etape, { catalogue });
+    if (!etats) throw refus('l\'état du brouillon avant cette proposition n\'a pas été gardé', 'annulation-hors-brouillon');
+    actualiser();
+    const avant = espace;
+    const retour = ` ; revenez plutôt à l'étape ${etape.precedente}, ce qui retire aussi la suite`;
+    // Un élément renommé depuis ne se reconnaît plus sous son nom d'alors.
+    const saisies = lireJournal(racine, fiche).lignes;
+    const suivantes = etapesActives(fiche).filter((e) => e.numero > etape.numero && !e.defaite);
+    const operations = suivantes.flatMap((e) => (e.saisies ? saisies.filter((l) => l.etape === e.numero && l.statut === 'active').flatMap((l) => [l.operation, ...(l.suite ?? [])])
+      : e.proposition ? (trouver(e.proposition)?.operations ?? []).filter((_, i) => !e.indices || e.indices.includes(i)) : []));
+    if (operations.some((o) => o?.op === 'renommer')) throw refus(`un élément a été renommé depuis cette proposition${retour}`, 'annulation-en-conflit');
+    const { fichiers, ressources, conflits } = defaireChangement(etats.apres, avant, etats.avant);
+    if (conflits.length) {
+      const lire = lecteurEspace(avant);
+      const lieux = [...new Set(conflits.map((c) => decrireLieu(c.fichier, c.chemin, lire)))];
+      throw refus(`d'autres changements ont touché la même chose depuis (${lieux.slice(0, 3).join(' ; ')}${lieux.length > 3 ? ` ; et ${lieux.length - 3} de plus` : ''})${retour}`, 'annulation-en-conflit');
+    }
+    const apres = { ...avant, fichiers, ressources };
+    const [va, vp] = await Promise.all([validerEspace(avant), validerEspace(apres)]);
+    const connues = new Set(va.anomalies.map(cleDAnomalie));
+    const cassees = vp.anomalies.filter((a) => a.gravite === 'erreur' && !connues.has(cleDAnomalie(a)));
+    if (cassees.length) throw refus(`d'autres changements s'appuient dessus (${cassees.slice(0, 2).map((a) => a.message).join(' ; ')}${cassees.length > 2 ? ` ; et ${cassees.length - 2} de plus` : ''})${retour}`, 'annulation-en-conflit');
+    const r = transaction(racine, () => {
+      ecrireEspace(clonerEspace(apres), { supprimer: fichiersRetires(avant, apres), ecrivain });
+      const e = enregistrerEtape(racine, { demande: `Annulation de « ${p.demande ? nomCourt(p.demande) : `Proposition ${id}`} »`, source: 'annulation', annule: etape.numero, catalogue, apres, avant, ecrivain });
+      const annulation = { date: e.etape.date, brouillon: fiche.id, etape: etape.numero, defaite: e.etape.numero, ...champActeur(), decision: p.decision ?? null };
+      marquer(id, { statut: 'en attente', decision: undefined, vues: undefined, annulations: [...(p.annulations ?? []), annulation] });
+      return e;
+    }, verrou);
+    espace = apres;
+    return { id, etape: r.etape.numero, defaite: etape.numero, changements: r.etape.changements, valide: vp.valide };
+  }
+
   function noterDemandeDeRevue(id, { date = new Date().toISOString(), fichier }) {
     const p = trouver(id);
     if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
@@ -1451,6 +1535,12 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
           const annulation = { date: retour.date, brouillon: retour.fiche.id, etape: e.numero, retour: retour.etape, decision: p.decision ?? null };
           marquer(e.proposition, { statut: 'en attente', decision: undefined, vues: undefined, annulations: [...(p.annulations ?? []), annulation] });
         }
+        // Une annulation défaite par ce retour : la proposition est de nouveau dans le brouillon, avec sa décision d'alors.
+        for (const id of retour.retablies) {
+          const p = trouver(id);
+          const derniere = p?.annulations?.findLast((a) => a.defaite);
+          if (derniere) marquer(id, { statut: 'acceptée', decision: derniere.decision, annulations: p.annulations.filter((a) => a !== derniere) });
+        }
         return retour;
       }, verrou);
       actualiser();
@@ -1572,6 +1662,9 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
      * brouillon ouvert, sinon dans le projet ; avec `brouillon: true`, un brouillon est ouvert au besoin.
      */
     accepter: (id, indices = null, options = {}) => enSection(() => accepterDedans(id, indices, options)),
+    appliquer,
+    /** Annule une proposition acceptée dans le brouillon ouvert, sans perdre la suite : voir annulerDedans. */
+    annuler: (id, options = {}) => enSection(() => annulerDedans(id, options)),
     /**
      * Note une demande de revue d'une proposition en attente (page de revue exportée par le studio) : elle
      * est dite « en revue » (attribut `revue`, pas un statut : elle reste acceptable ou refusable).

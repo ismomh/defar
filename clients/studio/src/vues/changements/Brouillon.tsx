@@ -14,6 +14,7 @@ import { enClair } from '../../metier/revue';
 import { Page } from '../../gabarits';
 import { BoutonPublier } from './BoutonPublier';
 import { useBrouillon, useFermee } from './commun';
+import { annulerProposition, EtiquetteOffice } from './office';
 
 const ouvrir = async () => { const f = await ecrireEnFile('/api/brouillon/ouvrir', { nom: 'Brouillon ouvert depuis le studio' }); message.poser({ ton: 'info', titre: `Brouillon ${f.id} ouvert`, texte: 'Vos changements porteront sur lui jusqu\'à sa publication ou son abandon.' }); };
 
@@ -80,10 +81,12 @@ function Etapes({ b, fermee }: { b: any; fermee: boolean }) {
     ...b.etapes.map((e: any) => {
       const annulee = e.statut === 'annulée';
       const depuis = e.precedente !== undefined && e.precedente !== e.numero - 1 ? `, depuis l'étape ${e.precedente}` : '';
-      const titre = e.saisies ? 'Vos saisies' : e.horsOutillage ? (e.reprise ? e.demande : 'Modifications faites hors des étapes') : <a href={`#/propositions/${e.proposition}`}>{e.demande ?? `Proposition ${e.proposition}`}</a>;
+      const annulable = !annulee && !e.defaite && e.proposition && !fermee;
+      const titre = e.annule ? e.demande : e.saisies ? 'Vos saisies' : e.horsOutillage ? (e.reprise ? e.demande : 'Modifications faites hors des étapes') : <a href={`#/propositions/${e.proposition}`}>{e.demande ?? `Proposition ${e.proposition}`}</a>;
       return { cle: `e${e.numero}`, quand: e.date, contenu: (
         <article className={annulee ? 'est-annulee' : undefined} aria-label={`Étape ${e.numero}`}>
-          <div className="ligne-regle"><div><h3>{titre} {annulee ? <Marque>Annulée</Marque> : e.numero === courante && actuel}</h3><p className="aide">Étape {e.numero}{depuis} · {date(e.date)}{!e.saisies && e.source ? ` · ${libelleOrigine(e.source)}` : ''}{annulee ? ` · annulée le ${date(e.annulee?.date)}, retour à l'étape ${e.annulee?.retour}` : ''}</p></div>{!annulee && <Retour n={e.numero} />}</div>
+          <div className="ligne-regle"><div><h3>{titre} {annulee || e.defaite ? <Marque>Annulée</Marque> : e.numero === courante && actuel} {e.office && !annulee && !e.defaite && <EtiquetteOffice />}</h3><p className="aide">Étape {e.numero}{depuis} · {date(e.date)}{!e.saisies && e.source ? ` · ${libelleOrigine(e.source)}` : ''}{annulee ? ` · annulée le ${date(e.annulee?.date)}, retour à l'étape ${e.annulee?.retour}` : e.defaite ? ` · annulée par l'étape ${e.defaite}` : ''}</p></div>{!annulee && <div className="gestes">{annulable && <Bouton petit variante="nu" empeche={occupe ? 'L\'assistant travaille : attendez sa fin pour annuler.' : null} onPress={() => annulerProposition({ id: e.proposition, demande: e.demande })}>Annuler<span className="sr"> la proposition {e.proposition}</span></Bouton>}<Retour n={e.numero} /></div>}</div>
+          {e.office?.hypotheses > 0 && !annulee && !e.defaite && <p className="aide">{pluriel(e.office.hypotheses, 'ligne supposée', 'lignes supposées')} : <a href={`#/propositions/${e.proposition}`}>à vérifier avant de publier</a>.</p>}
           {e.horsOutillage && !e.reprise && <p>Ces changements ne viennent ni d'une proposition ni d'une saisie : relisez-les avant de publier.</p>}
           {e.saisies ? <Saisies b={b} e={e} annulee={annulee} fermee={fermee} /> : e.changements?.length ? <Replie titre="Changements" niveau={4} resume={String(e.changements.length)} ouvert={false}><ul className="lignes">{e.changements.map((c: string, i: number) => <li key={i}>{enClair(c)}</li>)}</ul></Replie> : <p className="aide">Aucun changement du modèle.</p>}
         </article>) };

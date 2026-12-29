@@ -84,6 +84,7 @@ export function journalDesRenommages(dossierProjet, fiche, projet) {
   // Étapes « Saisies directes » (chantier 13, étape 5) : leurs opérations sont celles des saisies actives du journal.
   const saisies = fiche.etapes?.some((e) => e.saisies) ? lireJournal(dossierProjet, fiche).lignes : [];
   for (const e of etapesActives(fiche)) {
+    if (e.defaite) continue;
     const operations = e.saisies ? saisies.filter((l) => l.etape === e.numero && l.statut === 'active').flatMap((l) => [l.operation, ...(l.suite ?? [])])
       : (e.proposition ? registre.lire(e.proposition)?.operations ?? [] : []);
     const indices = Array.isArray(e.indices) && !e.saisies ? e.indices : operations.map((_, i) => i);
@@ -154,6 +155,8 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
       ...(e.saisies ? { saisies: true, lignes: e.lignes ?? 0, ...(e.close ? { close: e.close } : {}) } : {}),
       ...(e.horsOutillage ? { horsOutillage: true } : {}),
       ...(e.reprise ? { reprise: true } : {}),
+      // Appliquée d'office, défaite par une étape plus récente, ou étape qui en défait une autre.
+      ...(e.office ? { office: e.office } : {}), ...(e.defaite ? { defaite: e.defaite } : {}), ...(e.annule ? { annule: e.annule } : {}),
     };
   });
   const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;

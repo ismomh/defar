@@ -1,6 +1,7 @@
 // Agents extérieurs dans la passerelle (docs/conception-agents-mcp.md) : l'adresse MCP, la connexion d'un agent par OAuth,
 // la page « Agents connectés » de chacun, et les droits de chaque appel. Un agent agit au nom de la personne qui l'a
-// connecté : jamais plus qu'elle, jamais dans un projet qu'elle ne lui a pas ouvert, et sans accepter ni publier.
+// connecté : jamais plus qu'elle, jamais dans un projet qu'elle ne lui a pas ouvert, sans publier, et sans accepter, sauf ce
+// qu'elle l'a autorisé à appliquer d'office (docs/conception-application-d-office.md).
 import { readFileSync } from 'node:fs';
 import { creerOutilsAgent, descriptionsPourAgent, executerPourAgent, INSTRUCTIONS_AGENT, QUI_PROPOSENT, PROJET_CREER, SANS_PROJET } from '../assistant/outils-agent.js';
 import { chargerTableDesTypes } from '../operations-types.js';
@@ -61,13 +62,14 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
   async function appeler(acces, personne, nom, entree) {
     const siens = projetsDe(acces);
     if (nom === 'projets_lister') {
-      const projets = siens.map((p) => ({ projet: p.id, nom: p.libelle, droit: p.ecrire ? 'lire et proposer' : 'lire seulement', ...(p.archive ? { archive: true } : {}), adresse: `${config.adresse}/p/${p.id}/` }));
+      const projets = siens.map((p) => ({ projet: p.id, nom: p.libelle, droit: !p.ecrire ? 'lire seulement' : acces.office ? 'lire, proposer et appliquer' : 'lire et proposer', ...(p.archive ? { archive: true } : {}), adresse: `${config.adresse}/p/${p.id}/` }));
       return { texte: JSON.stringify({ projets, ...(projets.length ? {} : { message: `aucun projet ouvert à cet agent : la personne les choisit sur ${config.adresse}/agents` }) }), erreur: false };
     }
     if (nom === PROJET_CREER) return creer(acces, personne, entree);
-    if (!descriptionsPourAgent({ ecrire: true }).some((o) => o.name === nom)) return null;
+    if (!descriptionsPourAgent({ ecrire: true, office: true }).some((o) => o.name === nom)) return null;
     const refuser = (texte) => ({ texte, erreur: true });
     if ((QUI_PROPOSENT.includes(nom) || nom === 'operations_lire') && !acces.ecrire) return refuser(`cet accès permet de lire, pas de proposer : la personne peut le changer sur ${config.adresse}/agents`);
+    if (nom === 'annuler' && !acces.office) return refuser('cet agent ne peut pas annuler une proposition : la personne le fait dans le studio, page « Brouillon »');
     if (SANS_PROJET.includes(nom)) {
       await chargerTableDesTypes(config.catalogue);
       return executerPourAgent(creerOutilsAgent({}, { catalogue: config.catalogue }), nom, entree);
@@ -82,17 +84,18 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
     // Le nom de l'agent suit celui de la personne partout où le studio dit qui a fait quoi.
     const acteur = { id: personne.id, nom: `${personne.nom} (avec ${acces.nom})` };
     let r;
-    try { r = await executer(p.id, personne, propose, { outil: nom, entree: reste, ecrire: p.ecrire, acteur }); } catch (e) {
+    try { r = await executer(p.id, personne, propose, { outil: nom, entree: reste, ecrire: p.ecrire, office: propose && acces.office ? {} : null, acteur }); } catch (e) {
       if (!(e instanceof Refus)) throw e;
       return refuser(e.message);
     }
     const note = { par: personne, projet: p.id, agent: acces.nom };
     if (nom === 'proposer' && !r.erreur) {
-      registre.journaliser('agent-proposition', { ...note, proposition: r.proposition });
+      registre.journaliser(r.appliquee ? 'agent-application' : 'agent-proposition', { ...note, proposition: r.proposition });
       const lien = `${config.adresse}/p/${p.id}/#/propositions/${r.proposition}`;
-      return { texte: JSON.stringify({ lien, aFaire: 'Donnez ce lien à la personne : rien ne change dans le projet tant qu\'elle n\'a pas accepté dans le studio.', ...JSON.parse(r.texte) }), erreur: false };
+      return { texte: JSON.stringify({ lien, aFaire: r.appliquee ? 'Appliquée au brouillon, pas publiée. Dites à la personne ce qui a changé, avec ce lien : elle peut l\'annuler dans le studio.' : 'Donnez ce lien à la personne : rien ne change dans le projet tant qu\'elle n\'a pas accepté dans le studio.', ...JSON.parse(r.texte) }), erreur: false };
     }
     if (nom === 'refuser' && !r.erreur) registre.journaliser('agent-retrait', { ...note, proposition: String(reste.id) });
+    if (nom === 'annuler' && !r.erreur) registre.journaliser('agent-annulation', { ...note, proposition: String(reste.id) });
     const jour = `${acces.id} ${p.id} ${new Date().toISOString().slice(0, 10)}`;
     if (!propose && !lus.has(jour)) {
       if (lus.size > 5000) lus.clear();
@@ -132,7 +135,7 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
     agents.noterUsage(acces.id);
     const r = await repondre(texte, req.headers, {
       serveur: { name: 'studio-defar', title: 'Studio defar', version }, instructions: INSTRUCTIONS_AGENT,
-      outils: { lister: () => descriptionsPourAgent({ ecrire: acces.ecrire }), appeler: (nom, entree) => appeler(acces, personne, nom, entree) },
+      outils: { lister: () => descriptionsPourAgent({ ecrire: acces.ecrire, office: acces.office }), appeler: (nom, entree) => appeler(acces, personne, nom, entree) },
     });
     if (r.corps) return json(res, r.status, r.corps);
     res.writeHead(r.status, { 'cache-control': 'no-store' });
@@ -194,6 +197,8 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
   const compte = (personne) => ({ personne, motDePasse: aUnMotDePasse(personne) });
   /** Projets cochés dans un formulaire, parmi ceux que la personne peut ouvrir à un agent. */
   const suivants = (f) => f.get('suivants') === '1';
+  /** Droit choisi : lire, proposer, ou proposer et appliquer d'office. */
+  const droits = (f) => ({ ecrire: ['proposer', 'appliquer'].includes(f.get('droit')), office: f.get('droit') === 'appliquer' });
   const choisis = (f, personne) => { const possibles = projetsPossibles(personne.id).filter((p) => p.permis).map((p) => p.id); return f.getAll('projet').filter((p, i, t) => possibles.includes(p) && t.indexOf(p) === i); };
 
   /** Page où la personne accepte ou refuse un agent, puis retour chez lui. */
@@ -208,11 +213,11 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
     const montrer = (status, reste = {}) => html(res, status, pageAutoriser({ ...compte(personne), nom: d.client.nom, hote: d.hote, demande: q.toString(), projets: projetsPossibles(personne.id), ecrire: true, ...reste }));
     if (!f) return montrer(200);
     if (f.get('geste') !== 'autoriser') return revenir({ error: 'access_denied' }, false);
-    const [projets, ecrire] = [choisis(f, personne), f.get('droit') === 'proposer'];
-    const reste = { projetsChoisis: projets, suivants: suivants(f), ecrire };
+    const projets = choisis(f, personne);
+    const reste = { projetsChoisis: projets, suivants: suivants(f), ...droits(f) };
     if (!projets.length && !reste.suivants) return montrer(400, { ...reste, erreur: 'Choisissez au moins un projet.' });
     if (agents.lister(personne.id).length >= ACCES_MAX) return montrer(409, { ...reste, erreur: `Vous avez déjà ${ACCES_MAX} agents connectés, le maximum. Retirez-en un depuis « Agents connectés ».` });
-    return revenir({ code: codes.creer({ personne: personne.id, client: d.client.id, nom: d.client.nom, hote: d.hote, retour: d.retour, defi: d.defi, projets, suivants: reste.suivants, ecrire }) }, true);
+    return revenir({ code: codes.creer({ personne: personne.id, client: d.client.id, nom: d.client.nom, hote: d.hote, retour: d.retour, defi: d.defi, projets, suivants: reste.suivants, ...droits(f) }) }, true);
   }
 
   const FAITS = { retire: 'L\'agent est retiré. Il n\'a plus accès à rien.', change: 'Les accès de l\'agent sont changés.' };
@@ -227,7 +232,7 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
     const geste = f.get('geste');
     if (geste === 'cle') {
       if (!admis()) throw new Refus(403, 'les agents extérieurs ne sont pas admis dans ce studio', 'agents-coupes');
-      const saisie = { nom: nomDAgent(f.get('nom')), projets: choisis(f, personne), suivants: suivants(f), ecrire: f.get('droit') === 'proposer' };
+      const saisie = { nom: nomDAgent(f.get('nom')), projets: choisis(f, personne), suivants: suivants(f), ...droits(f) };
       const erreur = !saisie.nom ? 'Donnez un nom à cet agent.' : !saisie.projets.length && !saisie.suivants ? 'Choisissez au moins un projet.' : null;
       if (erreur) return vue(400, { saisie: { ...saisie, erreur } });
       let c;
@@ -247,8 +252,8 @@ export function creerAgentsWeb({ config, registre, html, json, renvoyer, lireOct
     }
     if (geste === 'modifier') {
       const projets = choisis(f, personne);
-      if (!projets.length && !suivants(f)) return vue(400, { modifier: { ...a, projets, suivants: false, ecrire: f.get('droit') === 'proposer', erreur: 'Choisissez au moins un projet, ou retirez l\'agent.' } });
-      agents.modifier(a.id, { projets, suivants: suivants(f), ecrire: f.get('droit') === 'proposer' });
+      if (!projets.length && !suivants(f)) return vue(400, { modifier: { ...a, projets, suivants: false, ...droits(f), erreur: 'Choisissez au moins un projet, ou retirez l\'agent.' } });
+      agents.modifier(a.id, { projets, suivants: suivants(f), ...droits(f) });
       registre.journaliser('agent-modifie', { par: personne, agent: a.nom });
       return renvoyer(res, '/agents?fait=change', {}, 303);
     }

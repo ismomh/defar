@@ -22,8 +22,8 @@ export default function Relecture() {
 }
 
 const Etape = ({ e }: { e: any }) => (
-  <li><strong>Étape {e.numero}</strong> : {e.saisies ? `saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})` : e.reprise ? e.demande : e.horsOutillage ? 'modifications faites hors des étapes' : <a href={`#/propositions/${e.proposition}`}>{e.demande ?? `proposition ${e.proposition}`}</a>}
-    <small className="sous-ligne">{[e.source || e.saisies ? origineEtape(e) : null, e.changementsInconnus ? 'changements non détaillés' : pluriel(e.changements, 'changement')].filter(Boolean).join(', ')}</small></li>
+  <li><strong>Étape {e.numero}</strong> : {e.saisies ? `saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})` : e.reprise || e.annule ? e.demande : e.horsOutillage ? 'modifications faites hors des étapes' : <a href={`#/propositions/${e.proposition}`}>{e.demande ?? `proposition ${e.proposition}`}</a>}
+    <small className="sous-ligne">{[e.source || e.saisies ? origineEtape(e) : null, e.office && 'appliquée d\'office', e.defaite && `annulée par l'étape ${e.defaite}`, e.changementsInconnus ? 'changements non détaillés' : pluriel(e.changements, 'changement')].filter(Boolean).join(', ')}</small></li>
 );
 const Changement = ({ c }: { c: any }) => <article className="changement est-fige"><h4>{sansPoint(c.resume)} {c.horsEtapes ? <Marque ton="modifie">Hors des étapes</Marque> : <small>{sorteDe({ changements: [c], operation: { op: '' } })}</small>}</h4><DetailChangements changements={[c]} /></article>;
 

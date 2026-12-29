@@ -5,8 +5,15 @@ import { aller, route } from '../cadre/route';
 import { creerMagasin } from '../magasin';
 
 export type Mode = 'discuter' | 'proposer';
-export interface Compositeur { demande: string; /** null : suite de la conversation affichée s'il y en a une. */ suite: boolean | null; cible: { element: Element; libelle: string } | null; mode: Mode | null; /** Choix retenus, par rang de question, pour une conversation. */ reponses: { conversation: string; choix: Record<number, string> } | null }
-export const compositeur = creerMagasin<Compositeur>({ demande: '', suite: null, cible: null, mode: null, reponses: null });
+export interface Compositeur { demande: string; /** null : suite de la conversation affichée s'il y en a une. */ suite: boolean | null; cible: { element: Element; libelle: string } | null; mode: Mode | null; /** Choix retenus, par rang de question, pour une conversation. */ reponses: { conversation: string; choix: Record<number, string> } | null; /** La personne autorise l'application d'office de ce qui ne demande pas de relecture. */ office: boolean }
+const CLE_OFFICE = 'defar-appliquer-d-office';
+/** Autorisation gardée par projet et pour cet onglet seulement : elle se redonne à chaque visite. */
+const autorise = () => { try { return sessionStorage.getItem(`${CLE_OFFICE}:${location.pathname}`) === '1'; } catch { return false; } };
+export const compositeur = creerMagasin<Compositeur>({ demande: '', suite: null, cible: null, mode: null, reponses: null, office: autorise() });
+export function autoriserDOffice(office: boolean) {
+  try { if (office) sessionStorage.setItem(`${CLE_OFFICE}:${location.pathname}`, '1'); else sessionStorage.removeItem(`${CLE_OFFICE}:${location.pathname}`); } catch { /* gardée dans la page seulement */ }
+  compositeur.poser((c) => ({ ...c, office }));
+}
 
 export interface ChoixDeReponse { libelle: string; /** Proposition qui montre cette variante. */ proposition?: string }
 export interface QuestionPosee { question: string; exemple?: string; choix?: ChoixDeReponse[] }

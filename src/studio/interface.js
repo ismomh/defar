@@ -41,7 +41,7 @@ const SIGNALEMENTS = {
   sensible: { classe: '', texte: 'Changement sensible', aide: 'change ce que des personnes voient, peuvent faire ou doivent respecter' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
-const ORIGINES = { assistant: 'Proposée par l\'assistant', agent: 'Proposée par un agent', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée', modele: 'Modèle de départ' };
+const ORIGINES = { assistant: 'Proposée par l\'assistant', agent: 'Proposée par un agent', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée', modele: 'Modèle de départ', annulation: 'Annulation d\'une proposition' };
 /** Origine d'une proposition dite à l'analyste (liste, revue, relecture) : jamais l'identifiant technique de la source. */
 const libelleOrigine = (source, acteur = null) => (source === 'agent' && acteur ? `Proposée par ${acteur.nom}` : source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
 /** Origine d'une étape du brouillon : « Saisies directes de l'analyste » pour une étape de saisies (chantier 13). */
@@ -54,6 +54,7 @@ const origineEtape = (e) => (e?.saisies ? ORIGINE_SAISIES : libelleOrigine(e?.so
 const titreEtape = (e) => (e?.saisies
   ? `Étape ${e.numero} · saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})`
   : e?.reprise ? `Étape ${e.numero} · ${{ archive: 'import d\'une archive', modele: 'modèle de départ' }[e.source] ?? 'reprise d\'une version'}`
+    : e?.annule ? `Étape ${e.numero} · annulation de l'étape ${e.annule}`
     : e?.horsOutillage ? `Étape ${e.numero} · modifications faites hors des étapes`
       : `Étape ${e.numero} · proposition ${e.proposition}`);
 /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */
@@ -184,12 +185,15 @@ function etatRevue(p, decisions = {}, entrainees = []) {
 function confirmationRetour({ etapes = [], courante, cible }) {
   const retirees = etapes.filter((e) => e.statut !== 'annulée' && e.numero > cible && e.numero <= courante).sort((a, b) => a.numero - b.numero);
   const n = retirees.length;
+  // Retirer l'annulation d'une étape gardée remet sa proposition dans le brouillon.
+  const remises = retirees.filter((e) => e.annule && e.annule <= cible).length;
+  const remise = remises ? ` ${remises > 1 ? 'Des propositions annulées reviennent' : 'Une proposition annulée revient'} dans le brouillon.` : '';
   const liste = retirees.map((e) => `étape ${e.numero}${e.proposition ? ` (proposition ${e.proposition})` : ''}`).join(', ');
   const texte = n === 0
     ? `Revenir à l'étape ${cible} ne retire aucune étape.`
     : n === 1
-      ? `Revenir à l'étape ${cible} retire la dernière étape : ${liste}. Elle reste consultable dans l'historique, et sa proposition repasse en attente.`
-      : `Revenir à l'étape ${cible} retire les ${n} dernières étapes : ${liste}. Elles restent consultables dans l'historique ; la proposition de l'étape ${retirees[0].numero} repasse en attente, les suivantes aussi, sauf celles dont un fichier qu'elles écrivent a changé depuis : elles deviennent périmées.`;
+      ? `Revenir à l'étape ${cible} retire la dernière étape : ${liste}. Elle reste consultable dans l'historique${retirees[0].annule ? '' : ', et sa proposition repasse en attente'}.${remise}`
+      : `Revenir à l'étape ${cible} retire les ${n} dernières étapes : ${liste}. Elles restent consultables dans l'historique ; la proposition de l'étape ${retirees[0].numero} repasse en attente, les suivantes aussi, sauf celles dont un fichier qu'elles écrivent a changé depuis : elles deviennent périmées.${remise}`;
   return { retirees: n, numeros: retirees.map((e) => e.numero), texte };
 }
 
