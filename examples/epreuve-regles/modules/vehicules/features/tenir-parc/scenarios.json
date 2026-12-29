@@ -1,0 +1,62 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "vehicule-inscrit-une-fois",
+      "label": "Un véhicule ne s'inscrit pas deux fois, même écrit autrement",
+      "covers": ["rules.vehiculeUneFois", "features.tenir-parc", "roles.gestionnaire"],
+      "steps": [
+        {
+          "label": "« kangoo  ELECTRIQUE » est déjà là",
+          "as": "fatou",
+          "create": "Vehicule",
+          "name": "doublon",
+          "with": { "nom": " kangoo  ELECTRIQUE", "places": 5 },
+          "expect": { "refused": "vehiculeUneFois" }
+        },
+        {
+          "label": "Un autre nom convient",
+          "as": "fatou",
+          "create": "Vehicule",
+          "name": "clio",
+          "with": { "nom": "Clio", "places": 5 },
+          "expect": { "values": { "sorties": 0, "derniereSortie": null } }
+        },
+        {
+          "label": "Awa ne tient pas le parc",
+          "as": "awa",
+          "create": "Vehicule",
+          "name": "interdit",
+          "with": { "nom": "Trafic", "places": 3 },
+          "expect": { "refused": "forbidden" }
+        }
+      ]
+    },
+    {
+      "id": "sorties-du-vehicule",
+      "label": "La fiche d'un véhicule compte ses réservations et dit son dernier jour réservé",
+      "covers": ["entities.Vehicule.attributes.sorties", "entities.Vehicule.attributes.derniereSortie", "screens.vehicule-detail"],
+      "steps": [
+        {
+          "label": "Le Kangoo a une réservation, jusqu'au 10 mai",
+          "as": "fatou",
+          "read": "kangoo",
+          "expect": { "values": { "sorties": 1, "derniereSortie": "2027-05-10" } }
+        },
+        {
+          "label": "Awa le réserve en juin",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "juin",
+          "with": { "objet": "Inventaire", "service": { "ref": "etudes" }, "vehicule": { "ref": "kangoo" }, "debut": "2027-06-07", "fin": "2027-06-08" }
+        },
+        {
+          "label": "Deux réservations, jusqu'au 8 juin",
+          "as": "fatou",
+          "read": "kangoo",
+          "expect": { "values": { "sorties": 2, "derniereSortie": "2027-06-08" } }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "reservant": {
+      "label": "Réservant",
+      "description": "Réserve un véhicule pour un service.",
+      "features": ["reserver-vehicule"],
+      "entities": { "Reservation": "write", "Vehicule": "read", "Service": "read" }
+    },
+    "gestionnaire": {
+      "label": "Gestionnaire",
+      "description": "Tient les véhicules et les jours fériés, et voit toutes les réservations.",
+      "features": ["reserver-vehicule", "tenir-parc"],
+      "entities": { "Reservation": "write", "Vehicule": "write", "Service": "read", "JourFerie": "write" }
+    }
+  }
+}

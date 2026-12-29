@@ -1,0 +1,36 @@
+{
+  "$schema": "https://fabrique.local/schemas/requirements/v1.json",
+  "statement": "Les services réservent les véhicules du parc. Un véhicule ne se prête pas deux fois le même jour. Chaque service a un nombre de jours ouvrés par mois ; les jours fériés ne comptent pas. Ni un véhicule ni un passager ne s'inscrit deux fois. On réserve pour l'année en cours ou la suivante.",
+  "requirements": [
+    {
+      "id": "E1",
+      "text": "Un véhicule ne se prête pas deux fois le même jour.",
+      "realizedBy": ["vehicules:rules.vehiculeLibre", "vehicules:features.reserver-vehicule"],
+      "verifiedBy": ["vehicules:vehicule-deja-pris"]
+    },
+    {
+      "id": "E2",
+      "text": "Un service ne dépasse pas ses jours ouvrés du mois ; les jours fériés ne comptent pas.",
+      "realizedBy": ["vehicules:rules.joursDuMois", "vehicules:entities.Reservation.attributes.joursOuvres"],
+      "verifiedBy": ["vehicules:jours-ouvres", "vehicules:jours-du-mois"]
+    },
+    {
+      "id": "E3",
+      "text": "Ni un véhicule ni un passager ne s'inscrit deux fois, même écrit autrement.",
+      "realizedBy": ["vehicules:rules.passagersDistincts", "vehicules:rules.vehiculeUneFois"],
+      "verifiedBy": ["vehicules:passagers-distincts", "vehicules:vehicule-inscrit-une-fois"]
+    },
+    {
+      "id": "E4",
+      "text": "On réserve pour l'année en cours ou la suivante.",
+      "realizedBy": ["vehicules:rules.anneeProche"],
+      "verifiedBy": ["vehicules:annee-proche"]
+    },
+    {
+      "id": "E5",
+      "text": "On voit les réservations du mois, et pour chaque véhicule leur nombre et son dernier jour réservé.",
+      "realizedBy": ["vehicules:rules.reservationsDuMois", "vehicules:entities.Vehicule.attributes.sorties"],
+      "verifiedBy": ["vehicules:reservations-du-mois", "vehicules:sorties-du-vehicule"]
+    }
+  ]
+}

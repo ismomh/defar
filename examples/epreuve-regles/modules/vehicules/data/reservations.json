@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Reservation",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "tournee",
+      "objet": "Tournée des antennes",
+      "service": { "ref": "logistique" },
+      "vehicule": { "ref": "kangoo" },
+      "debut": "2027-05-04",
+      "fin": "2027-05-10",
+      "annulee": false
+    },
+    {
+      "_ref": "ancienne",
+      "objet": "Livraison d'avril",
+      "service": { "ref": "logistique" },
+      "vehicule": { "ref": "minibus" },
+      "debut": "2027-04-12",
+      "fin": "2027-04-13",
+      "annulee": false
+    }
+  ]
+}

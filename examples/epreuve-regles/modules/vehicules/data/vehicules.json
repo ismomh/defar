@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Vehicule",
+  "kind": "sample",
+  "rows": [{ "_ref": "kangoo", "nom": "Kangoo électrique", "places": 5 }, { "_ref": "minibus", "nom": "Minibus", "places": 9 }]
+}

@@ -1,0 +1,241 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "vehicule-deja-pris",
+      "label": "Un véhicule déjà réservé se refuse, sauf si la première réservation est annulée",
+      "covers": ["rules.vehiculeLibre", "features.reserver-vehicule", "screens.reservation-detail", "roles.reservant"],
+      "steps": [
+        {
+          "label": "Le Kangoo est pris du 4 au 10 mai : le 10 est refusé",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "trop-tot",
+          "with": { "objet": "Salon", "service": { "ref": "etudes" }, "vehicule": { "ref": "kangoo" }, "debut": "2027-05-10", "fin": "2027-05-11" },
+          "expect": { "refused": "vehiculeLibre" }
+        },
+        {
+          "label": "Le 11, il est libre",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "salon",
+          "with": { "objet": "Salon", "service": { "ref": "etudes" }, "vehicule": { "ref": "kangoo" }, "debut": "2027-05-11", "fin": "2027-05-12" },
+          "expect": { "values": { "joursOuvres": 2 } }
+        },
+        {
+          "label": "Les mêmes jours, le minibus est libre",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "demenagement",
+          "with": { "objet": "Déménagement", "service": { "ref": "logistique" }, "vehicule": { "ref": "minibus" }, "debut": "2027-05-04", "fin": "2027-05-05" },
+          "expect": { "values": { "joursOuvres": 2 } }
+        },
+        {
+          "label": "Awa allonge la tournée jusqu'au 11 : elle rencontre le salon",
+          "as": "awa",
+          "update": "tournee",
+          "with": { "fin": "2027-05-11" },
+          "expect": { "refused": "vehiculeLibre" }
+        },
+        {
+          "label": "Une réservation ne se gêne pas elle-même",
+          "as": "awa",
+          "update": "tournee",
+          "with": { "objet": "Tournée des trois antennes" },
+          "expect": { "values": { "objet": "Tournée des trois antennes" } }
+        },
+        {
+          "label": "Le salon est annulé",
+          "as": "awa",
+          "update": "salon",
+          "with": { "annulee": true },
+          "expect": { "values": { "annulee": true } }
+        },
+        {
+          "label": "La tournée peut alors durer un jour de plus",
+          "as": "awa",
+          "update": "tournee",
+          "with": { "fin": "2027-05-11" },
+          "expect": { "values": { "joursOuvres": 5 } }
+        },
+        {
+          "label": "Le salon ne peut plus être rétabli",
+          "as": "awa",
+          "update": "salon",
+          "with": { "annulee": false },
+          "expect": { "refused": "vehiculeLibre" }
+        }
+      ]
+    },
+    {
+      "id": "jours-ouvres",
+      "label": "Les jours ouvrés laissent de côté les samedis, les dimanches et les jours fériés",
+      "covers": ["entities.Reservation.attributes.joursOuvres"],
+      "steps": [
+        {
+          "label": "Du mardi 4 au lundi 10 mai, sans le jeudi de l'Ascension : quatre jours",
+          "as": "awa",
+          "read": "tournee",
+          "expect": { "values": { "joursOuvres": 4 } }
+        },
+        {
+          "label": "Un samedi et un dimanche : aucun jour",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "week-end",
+          "with": {
+            "objet": "Déplacement du week-end",
+            "service": { "ref": "etudes" },
+            "vehicule": { "ref": "minibus" },
+            "debut": "2027-05-08",
+            "fin": "2027-05-09"
+          },
+          "expect": { "values": { "joursOuvres": 0 } }
+        },
+        { "label": "Fatou retire l'Ascension", "as": "fatou", "delete": "ascension" },
+        {
+          "label": "La tournée compte alors cinq jours",
+          "as": "awa",
+          "read": "tournee",
+          "expect": { "values": { "joursOuvres": 5 } }
+        }
+      ]
+    },
+    {
+      "id": "jours-du-mois",
+      "label": "Un service ne dépasse pas ses jours du mois ; chaque mois est compté à part",
+      "covers": ["rules.joursDuMois"],
+      "steps": [
+        {
+          "label": "Trois jours pour les études, sur cinq",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "trois",
+          "with": { "objet": "Relevés", "service": { "ref": "etudes" }, "vehicule": { "ref": "minibus" }, "debut": "2027-05-10", "fin": "2027-05-12" },
+          "expect": { "values": { "joursOuvres": 3 } }
+        },
+        {
+          "label": "Trois de plus : un de trop",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "trois-de-plus",
+          "with": { "objet": "Relevés, suite", "service": { "ref": "etudes" }, "vehicule": { "ref": "minibus" }, "debut": "2027-05-24", "fin": "2027-05-26" },
+          "expect": { "refused": "joursDuMois" }
+        },
+        {
+          "label": "Deux de plus : le compte est bon",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "deux-de-plus",
+          "with": { "objet": "Relevés, suite", "service": { "ref": "etudes" }, "vehicule": { "ref": "minibus" }, "debut": "2027-05-25", "fin": "2027-05-26" },
+          "expect": { "values": { "joursOuvres": 2 } }
+        },
+        {
+          "label": "Juin est un autre mois",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "juin",
+          "with": { "objet": "Relevés de juin", "service": { "ref": "etudes" }, "vehicule": { "ref": "minibus" }, "debut": "2027-06-01", "fin": "2027-06-04" },
+          "expect": { "values": { "joursOuvres": 4 } }
+        },
+        {
+          "label": "Les relevés de mai sont annulés : leurs jours reviennent au service",
+          "as": "awa",
+          "update": "trois",
+          "with": { "annulee": true },
+          "expect": { "values": { "annulee": true } }
+        },
+        {
+          "label": "Trois jours passent à nouveau",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "reprise",
+          "with": { "objet": "Relevés, reprise", "service": { "ref": "etudes" }, "vehicule": { "ref": "minibus" }, "debut": "2027-05-10", "fin": "2027-05-12" },
+          "expect": { "values": { "joursOuvres": 3 } }
+        }
+      ]
+    },
+    {
+      "id": "passagers-distincts",
+      "label": "Un passager ne s'inscrit pas deux fois, même écrit autrement",
+      "covers": ["rules.passagersDistincts"],
+      "steps": [
+        {
+          "label": "« Zoé Faye » et «  zoe  FAYE » sont la même personne",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "deux-zoe",
+          "with": {
+            "objet": "Visite",
+            "service": { "ref": "logistique" },
+            "vehicule": { "ref": "minibus" },
+            "debut": "2027-05-18",
+            "fin": "2027-05-18",
+            "passagers": [{ "nom": "Zoé Faye" }, { "nom": " zoe  FAYE" }]
+          },
+          "expect": { "refused": "passagersDistincts" }
+        },
+        {
+          "label": "Deux personnes différentes",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "visite",
+          "with": {
+            "objet": "Visite",
+            "service": { "ref": "logistique" },
+            "vehicule": { "ref": "minibus" },
+            "debut": "2027-05-18",
+            "fin": "2027-05-18",
+            "passagers": [{ "nom": "Zoé Faye" }, { "nom": "Zoé Fall" }]
+          },
+          "expect": { "values": { "joursOuvres": 1 } }
+        }
+      ]
+    },
+    {
+      "id": "annee-proche",
+      "label": "On réserve pour l'année en cours ou la suivante",
+      "covers": ["rules.anneeProche"],
+      "steps": [
+        {
+          "label": "En 2029, c'est trop loin",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "loin",
+          "with": { "objet": "Congrès", "service": { "ref": "logistique" }, "vehicule": { "ref": "minibus" }, "debut": "2029-01-08", "fin": "2029-01-09" },
+          "expect": { "refused": "anneeProche" }
+        },
+        {
+          "label": "En décembre 2026, c'est trop tard",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "tard",
+          "with": { "objet": "Bilan", "service": { "ref": "logistique" }, "vehicule": { "ref": "minibus" }, "debut": "2026-12-07", "fin": "2026-12-08" },
+          "expect": { "refused": "anneeProche" }
+        },
+        {
+          "label": "En décembre 2028, oui",
+          "as": "awa",
+          "create": "Reservation",
+          "name": "congres",
+          "with": { "objet": "Congrès", "service": { "ref": "logistique" }, "vehicule": { "ref": "minibus" }, "debut": "2028-12-04", "fin": "2028-12-05" },
+          "expect": { "values": { "joursOuvres": 2 } }
+        }
+      ]
+    },
+    {
+      "id": "reservations-du-mois",
+      "label": "La liste du mois ne montre que ce qui touche le mois en cours",
+      "covers": ["rules.reservationsDuMois", "screens.reservation-mois"],
+      "steps": [
+        {
+          "label": "En mai, la tournée, pas la livraison d'avril",
+          "as": "awa",
+          "list": "Reservation",
+          "screen": "reservation-mois",
+          "expect": { "contains": ["tournee"], "excludes": ["ancienne"] }
+        }
+      ]
+    }
+  ]
+}
