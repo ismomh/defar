@@ -52,7 +52,7 @@ export function creerAgents({ donnees }, { maintenant = Date.now, journaliser = 
   const signatureBonne = (texte, signature) => { const [a, b] = [Buffer.from(signer(texte)), Buffer.from(String(signature))]; return a.length === b.length && timingSafeEqual(a, b); };
 
   const lireAcces = (id) => { const { acces } = lire(); return typeof id === 'string' && Object.hasOwn(acces, id) && vivant(acces[id]) ? acces[id] : null; };
-  const vue = (id, a) => ({ id, personne: a.personne, nom: a.nom, sorte: a.sorte, hote: a.hote ?? null, projets: a.projets, suivants: a.suivants === true, ecrire: a.ecrire, cree: a.cree, vu: a.vu ?? null, expire: a.expire });
+  const vue = (id, a) => ({ id, personne: a.personne, nom: a.nom, sorte: a.sorte, hote: a.hote ?? null, projets: a.projets, suivants: a.suivants === true, ecrire: a.ecrire, office: a.ecrire && a.office === true, cree: a.cree, vu: a.vu ?? null, expire: a.expire });
 
   /** Jeton d'accès : signé et de courte durée, il ne s'écrit nulle part ; l'accès qu'il nomme se relit à chaque appel. */
   function jetonDAcces(id) {
@@ -74,9 +74,9 @@ export function creerAgents({ donnees }, { maintenant = Date.now, journaliser = 
     signer, signatureBonne,
 
     // ---- Connexion par OAuth (oauth.js)
-    connecter({ personne, nom, client, hote, projets, suivants = false, ecrire }) {
+    connecter({ personne, nom, client, hote, projets, suivants = false, ecrire, office = false }) {
       const secret = secretNeuf();
-      const id = ouvrir({ personne, nom, sorte: 'oauth', client, hote, projets, suivants, ecrire }, DUREE_ACCES, { jetons: [{ h: empreinte(secret) }] });
+      const id = ouvrir({ personne, nom, sorte: 'oauth', client, hote, projets, suivants, ecrire, office }, DUREE_ACCES, { jetons: [{ h: empreinte(secret) }] });
       return { id, ...jetons(id, `dfr_${id}_${secret}`) };
     },
     /**
@@ -112,9 +112,9 @@ export function creerAgents({ donnees }, { maintenant = Date.now, journaliser = 
     },
 
     // ---- Clé personnelle, pour un agent qui ne sait pas se connecter par OAuth
-    creerCle({ personne, nom, projets, suivants = false, ecrire }) {
+    creerCle({ personne, nom, projets, suivants = false, ecrire, office = false }) {
       const secret = secretNeuf();
-      const id = ouvrir({ personne, nom, sorte: 'cle', projets, suivants, ecrire }, DUREE_CLE, { h: empreinte(secret) });
+      const id = ouvrir({ personne, nom, sorte: 'cle', projets, suivants, ecrire, office }, DUREE_CLE, { h: empreinte(secret) });
       return { id, cle: `dfk_${id}_${secret}`, jusqua: maintenant() + DUREE_CLE };
     },
 
@@ -139,7 +139,7 @@ export function creerAgents({ donnees }, { maintenant = Date.now, journaliser = 
     acces: (id) => { const a = lireAcces(id); return a ? vue(id, a) : null; },
     /** Accès d'une personne, ou de toutes, les plus récents d'abord. */
     lister: (personne = null) => Object.entries(lire().acces).filter(([, a]) => vivant(a) && (!personne || a.personne === personne)).map(([id, a]) => vue(id, a)).sort((a, b) => b.cree - a.cree),
-    modifier(id, { projets, suivants = false, ecrire }) { changer((c) => { if (c.acces[id]) Object.assign(c.acces[id], { projets, suivants, ecrire }); }); },
+    modifier(id, { projets, suivants = false, ecrire, office = false }) { changer((c) => { if (c.acces[id]) Object.assign(c.acces[id], { projets, suivants, ecrire, office }); }); },
     /** Projet que cette personne vient de créer : il s'ouvre aux agents pour lesquels elle l'a demandé d'avance (`suivants`). */
     ouvrirLeNouveau(personne, projet) {
       if (this.lister(personne).some((a) => a.suivants)) changer((c) => { for (const a of Object.values(c.acces)) if (a.personne === personne && a.suivants && !a.projets.includes(projet)) a.projets.push(projet); });

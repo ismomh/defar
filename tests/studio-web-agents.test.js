@@ -155,6 +155,55 @@ test('chacun ne donne que ce qu\'il a', async () => {
   assert.ok(!(await appeler(lecture, { method: 'tools/list' })).corps.result.tools.some((t) => t.name === 'proposer'));
 });
 
+test('appliquer d\'office : au brouillon seulement, à son tour, et annulable', async () => {
+  assert.doesNotMatch((await awa.aller(`/oauth/autoriser?${demande()}`)).texte, /value="appliquer" checked/, 'jamais choisi d\'avance');
+  await awa.appeler('POST', `/studio/projets/${P}/main`, { action: 'rendre' });
+  const { access_token: jeton } = await connecter(awa, [P], { droit: 'appliquer' });
+  assert.equal((await outil(jeton, 'projets_lister')).projets[0].droit, 'lire, proposer et appliquer');
+  const { tools } = (await appeler(jeton, { method: 'tools/list' })).corps.result;
+  assert.ok(tools.some((t) => t.name === 'annuler') && !tools.some((t) => t.name === 'accepter'));
+  const versions = async () => (await awa.appeler('GET', `/studio/projets/${P}`)).corps;
+  const avant = (await versions()).version;
+  const note = (attribut, reste = {}) => ({ ...PROPOSITION, operations: [{ ...PROPOSITION.operations[0], attribut }], ...reste });
+
+  const p = await outil(jeton, 'proposer', note('consigne'));
+  assert.equal(p.application?.appliquee, true, JSON.stringify(p));
+  assert.match(p.aFaire, /pas publiée/);
+  const vue = (await awa.appeler('GET', `/p/${P}/api/propositions/${p.id}`)).corps;
+  assert.equal(vue.statut, 'acceptée');
+  assert.equal((await versions()).main, null, 'la main est rendue');
+  assert.deepEqual((await versions()).version, avant, 'rien n\'est publié');
+
+  // Ce qui demande une relecture attend, et l'agent sait pourquoi.
+  const droit = await outil(jeton, 'proposer', { ...PROPOSITION, perimetre: [{ module: 'reservations' }], operations: [{ op: 'accorderFonctionnalite', module: 'reservations', role: 'demandeur', fonctionnalite: 'gerer-salles', pourquoi: 'la demande' }] });
+  assert.equal(droit.application.appliquee, false);
+  assert.match(JSON.stringify(droit.application), /un droit/);
+
+  // Une autre personne a la main : la proposition attend, et rien ne s'annule sous ses yeux.
+  assert.equal((await moussa.appeler('POST', `/studio/projets/${P}/main`, { action: 'prendre' })).status, 200);
+  const attend = await outil(jeton, 'proposer', note('remarqueInterne'));
+  assert.equal(attend.application.appliquee, false);
+  assert.match(JSON.stringify(attend.application), /Moussa/);
+  assert.ok((await outil(jeton, 'annuler', { id: p.id })).erreur);
+  assert.equal((await moussa.appeler('POST', `/studio/projets/${P}/main`, { action: 'rendre' })).status, 200);
+
+  // L'annuler est réservé aux agents autorisés, et à ce que la personne a fait appliquer.
+  const { access_token: simple } = await connecter(awa, [P]);
+  assert.match((await outil(simple, 'annuler', { id: p.id })).erreur, /ne peut pas annuler/);
+  assert.equal((await outil(simple, 'proposer', note('autreNote'))).application, undefined);
+  // Ce que la personne a accepté elle-même ne se défait pas sans elle.
+  const lu = (await awa.appeler('GET', `/p/${P}/api/propositions/${droit.id}`)).corps;
+  assert.equal((await awa.appeler('POST', `/p/${P}/api/propositions/${droit.id}/accepter`, { indices: [0], brouillon: true, version: lu.version })).status, 200);
+  assert.match((await outil(jeton, 'annuler', { id: droit.id })).erreur, /accepté p\d+ elle-même/);
+  const annulee = await outil(jeton, 'annuler', { id: p.id });
+  assert.ok(!annulee.erreur, annulee.erreur);
+  assert.notEqual((await awa.appeler('GET', `/p/${P}/api/propositions/${p.id}`)).corps.statut, 'acceptée');
+  const oumar = await banc.connecter('oumar');
+  const journal = (await oumar.aller('/administration/journal')).texte;
+  assert.match(journal, /A fait appliquer p\d+ au brouillon par Agent/);
+  assert.match(journal, /A fait annuler p\d+ par Agent/);
+});
+
 test('un code et un jeton de renouvellement servent une fois', async () => {
   const q = demande();
   const page = await awa.envoyer('/oauth/autoriser', { demande: q.toString(), geste: 'autoriser', droit: 'lire', projet: P });

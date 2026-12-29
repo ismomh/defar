@@ -23,12 +23,13 @@ export const outilOperationsLire = (catalogue) => ({
 });
 
 /** Schéma de proposer sans la forme de chaque opération. */
-export function schemaAllegeDeProposer({ properties: { demande, perimetre } }) {
+export function schemaAllegeDeProposer({ properties: { demande, perimetre, aRelire } }) {
   return {
     type: 'object',
     properties: {
       demande, perimetre,
       operations: { type: 'array', minItems: 1, description: DESCRIPTION_OPERATIONS, items: { type: 'object', properties: { op: { type: 'string', description: 'Nom de l\'opération (operations_lire)' }, pourquoi: { type: 'string' }, hypothese: { type: 'boolean' } }, required: ['op', 'pourquoi'], additionalProperties: true } },
+      ...(aRelire ? { aRelire } : {}),
     },
     required: ['demande', 'perimetre', 'operations'],
   };

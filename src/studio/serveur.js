@@ -1529,6 +1529,27 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       if (vues && !vues.indisponible) await session.section(() => session.noter(m[1], { vues }));
       return { ...resultat, proposition: session.proposition(m[1]) };
     }
+    // Application d'office et annulation (docs/conception-application-d-office.md). Sur demande : ces propositions en
+    // attente, de la plus ancienne à la plus récente ; celles qui demandent une relecture restent, avec la raison.
+    if (methode === 'POST' && chemin === '/api/propositions/appliquer') {
+      const { ids } = await lireCorps(req);
+      if (!Array.isArray(ids) || !ids.length || ids.some((i) => typeof i !== 'string' || !/^p\d+$/.test(i))) throw new ErreurHttp(400, 'ids : les propositions à appliquer sont attendues');
+      const attendent = new Set(session.propositions().filter((p) => p.statut === 'en attente').map((p) => p.id));
+      const resultats = [];
+      for (const id of [...new Set(ids)].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))) {
+        if (!attendent.has(id)) { resultats.push({ id, appliquee: false, raisons: ['elle n\'attend plus de décision, ou elle est périmée'] }); continue; }
+        const { appliquee, raisons } = await session.appliquer(id);
+        resultats.push({ id, appliquee, raisons });
+      }
+      return { resultats };
+    }
+    m = /^\/api\/propositions\/(p\d+)\/annuler$/.exec(chemin);
+    if (methode === 'POST' && m) {
+      await lireCorps(req);
+      const garde = () => { if (conversations.enCours()) throw new ErreurHttp(409, 'une conversation de l\'assistant est en cours sur le brouillon : attendez sa fin ou arrêtez-la avant d\'annuler une proposition'); };
+      garde();
+      return session.annuler(m[1], { garde });
+    }
     // ---- Saisies directes de l'analyste
     if (methode === 'POST' && chemin === '/api/saisies') return saisir(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/ressources') return deposerRessource(req);
@@ -1590,7 +1611,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       try {
         // Élément visé (« Proposer un changement » depuis une vue du modèle) : retrouvé dans le modèle actuel.
         const element = corps.element === undefined || corps.element === null ? null : decrireElement(session.actualiser(), corps.element);
-        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true, element, mode: corps.mode }) } };
+        return { status: 202, corps: { conversation: await conversations.demarrer({ demande: corps.demande, suite: corps.suite === true, element, mode: corps.mode, office: corps.office === true }) } };
       } catch (e) {
         if (e instanceof ElementInconnu) throw new ErreurHttp(400, e.message);
         if (e instanceof ConversationEnCours) throw new ErreurHttp(409, e.message);

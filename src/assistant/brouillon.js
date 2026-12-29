@@ -119,9 +119,11 @@ export const etapeCourante = (fiche) => etapesActives(fiche).at(-1)?.numero ?? 0
  * par rapport à l'étape de départ, empreinte ; l'état de la copie de travail est gardé tel quel.
  * `apres` : l'espace de la copie après l'acceptation (en mémoire ; sinon relu sur le disque). Dans la transaction
  * de l'acceptation, l'instantané reprend les fichiers qu'elle prépare. Rend { fiche, etape }, ou null sans
- * brouillon ouvert.
+ * brouillon ouvert. `office` : la proposition a été appliquée d'office ({ hypotheses }). `annule` : numéro de l'étape
+ * que celle-ci défait (docs/conception-application-d-office.md, O6) ; elle est marquée `defaite`, et sa proposition sort
+ * de celles du brouillon.
  */
-export function enregistrerEtape(dossierProjet, { proposition, demande = null, source = null, indices = null, catalogue, apres: espaceApres = null, avant: espaceAvant = null, ecrivain } = {}) {
+export function enregistrerEtape(dossierProjet, { proposition = null, demande = null, source = null, indices = null, office = null, annule = null, catalogue, apres: espaceApres = null, avant: espaceAvant = null, ecrivain } = {}) {
   return transaction(dossierProjet, (tx) => {
     const fiche = brouillonOuvert(dossierProjet);
     if (!fiche) return null;
@@ -141,12 +143,14 @@ export function enregistrerEtape(dossierProjet, { proposition, demande = null, s
     const changements = existsSync(depart) ? comparer(ouvrirEspace(depart, { catalogue }), apres).map((c) => c.resume) : null;
     tx.copierDossier(copie, dossierEtape(dossierProjet, numero));
     const etape = {
-      numero, precedente, proposition, demande, source, ...(indices ? { indices } : {}),
+      numero, precedente, proposition, demande, source, ...(indices ? { indices } : {}), ...(office ? { office } : {}), ...(annule ? { annule } : {}),
       date: new Date().toISOString(), changements: changements ?? [], ...(changements ? {} : { changementsInconnus: true }),
       empreinte: empreinteEspace(apres), statut: 'active', ...champActeur(),
     };
-    fiche.etapes = [...etapes, etape];
-    if (!fiche.propositions.includes(proposition)) fiche.propositions.push(proposition);
+    fiche.etapes = [...(fiche.etapes ?? []).map((e) => (e.numero === annule ? { ...e, defaite: numero } : e)), etape];
+    const defaite = annule ? fiche.etapes.find((e) => e.numero === annule)?.proposition : null;
+    if (defaite) fiche.propositions = fiche.propositions.filter((p) => p !== defaite);
+    if (proposition && !fiche.propositions.includes(proposition)) fiche.propositions.push(proposition);
     tx.ecrireJson(meta, fiche);
     return { fiche, etape };
   }, { ecrivain });
@@ -224,7 +228,7 @@ export function verifierEtapesVues(fiche, vu) {
  * Revient à l'étape `numero` du brouillon ouvert (0 : le brouillon tel qu'à son ouverture) : la copie de
  * travail reprend exactement l'état gardé après cette étape, les étapes suivantes passent au statut
  * « annulée » (avec la date et l'étape de retour) et leurs propositions sortent de la liste du brouillon.
- * Rend { fiche, etape, annulees, date }. Les propositions annulées sont à remettre en attente par l'appelant.
+ * Rend { fiche, etape, annulees, retablies, date }. Les propositions annulées sont à remettre en attente par l'appelant.
  */
 export function revenirAEtape(dossierProjet, numero, { catalogue, ecrivain, vu = null } = {}) {
   return transaction(dossierProjet, (tx) => {
@@ -263,12 +267,15 @@ export function revenirAEtape(dossierProjet, numero, { catalogue, ecrivain, vu =
     annulerSaisiesDesEtapes(tx, dossierProjet, fiche, numerosAnnules, { date, retour: numero });
     if (cible?.saisies && !cible.close) cible.close = { date, par: 'retour' };
     fiche.etapes = (fiche.etapes ?? []).map((e) => (numerosAnnules.has(e.numero) ? { ...e, statut: 'annulée', annulee: { date, retour: numero } } : e));
-    const gardees = new Set(etapesActives(fiche).map((e) => e.proposition));
+    // L'annulation d'une étape gardée est elle-même annulée : cette étape compte de nouveau, avec sa proposition.
+    const retablies = fiche.etapes.filter((e) => e.statut !== 'annulée' && numerosAnnules.has(e.defaite));
+    for (const e of retablies) { delete e.defaite; if (e.proposition && !fiche.propositions.includes(e.proposition)) fiche.propositions.push(e.proposition); }
+    const gardees = new Set(etapesActives(fiche).filter((e) => !e.defaite).map((e) => e.proposition));
     const retirees = new Set(annulees.map((e) => e.proposition).filter((p) => !gardees.has(p)));
     fiche.propositions = fiche.propositions.filter((p) => !retirees.has(p));
     fiche.retours = [...(fiche.retours ?? []), { date, etape: numero, depuis: courante, annulees: annulees.map((e) => e.numero), ...champActeur(), ...(horsEtapes.length ? { horsEtapes } : {}) }];
     tx.ecrireJson(meta, fiche);
-    return { fiche, etape: numero, annulees: fiche.etapes.filter((e) => numerosAnnules.has(e.numero)), date };
+    return { fiche, etape: numero, annulees: fiche.etapes.filter((e) => numerosAnnules.has(e.numero)), retablies: retablies.map((e) => e.proposition).filter(Boolean), date };
   }, { ecrivain });
 }
 

@@ -471,7 +471,7 @@ describe('modes Discuter et Proposer', () => {
 
   test('moteur claude-code : interdits passés à claude, serveur MCP en mode Discuter qui refuse proposer', async () => {
     const args = argumentsClaude({ message: 'm', configMcp: '/x/mcp.json', mode: 'discuter' });
-    assert.equal(args[args.indexOf('--disallowedTools') + 1], 'mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter');
+    assert.equal(args[args.indexOf('--disallowedTools') + 1], 'mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter,mcp__defar__annuler');
     assert.equal(args[args.indexOf('--append-system-prompt') + 1], CONSIGNE_DISCUTER);
     assert.equal(argumentsClaude({ message: 'm', configMcp: '/x/mcp.json' })[args.indexOf('--disallowedTools') + 1], 'mcp__defar__accepter');
     // Fausse commande « claude » qui lance le vrai serveur MCP de sa configuration et tente d'y proposer.
@@ -510,7 +510,7 @@ ecrire({ type: 'result', subtype: 'success', result: 'Outils servis : ' + outils
       const refus = f.evenements.find((e) => e.type === 'resultat' && e.outil === 'proposer');
       assert.equal(refus.erreur, true);
       assert.match(refus.resume, /outil « proposer » refusé : la conversation est en mode Discuter/);
-      assert.equal(f.reponse, 'Outils servis : 10. Disallowed : mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter');
+      assert.equal(f.reponse, 'Outils servis : 10. Disallowed : mcp__defar__proposer,mcp__defar__refuser,mcp__defar__accepter,mcp__defar__annuler');
       assert.deepEqual(f.propositions, []);
       assert.deepEqual(propositionsDe(dossier), []);
     } finally { await studio.fermer(); }

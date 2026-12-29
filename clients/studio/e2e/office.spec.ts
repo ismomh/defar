@@ -1,0 +1,57 @@
+// Application d'office et annulation : appliquer sans relire une à une, savoir ce qui attend et pourquoi, annuler. Moteur simulé.
+import { expect, test, verifier, type Studio } from './outils';
+
+test.use({ aPart: 'office' });
+test.describe.configure({ mode: 'serial' });
+
+const M = { module: 'reservations' };
+const proposer = async (studio: Studio, demande: string, operation: object) => (await studio.api('/api/propositions', { demande, perimetre: [M], operations: [{ ...M, pourquoi: 'essai', ...operation }] })).id as string;
+const capturer = async (page: any, nom: string) => { if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/office-${nom}.png` }); };
+
+test('tout appliquer : ce qui est sans risque part, le reste dit pourquoi il attend', async ({ page, studio }) => {
+  await proposer(studio, 'Ajouter l\'étage d\'une salle', { op: 'ajouterAttribut', entite: 'Salle', attribut: 'etage', definition: { type: 'integer', label: 'Étage' } });
+  await proposer(studio, 'Le demandeur gère les salles', { op: 'accorderFonctionnalite', role: 'demandeur', fonctionnalite: 'gerer-salles' });
+  await proposer(studio, 'Noter une consigne d\'accès', { op: 'ajouterAttribut', entite: 'Salle', attribut: 'consigne', definition: { type: 'text', label: 'Consigne d\'accès', maxLength: 200 } });
+  await studio.ouvrir(page, '#/propositions');
+  await capturer(page, 'liste-avant');
+  await page.getByRole('button', { name: 'Tout appliquer au brouillon' }).click();
+  await expect(page.getByText('2 propositions appliquées au brouillon')).toBeVisible();
+  await expect(page.getByText(/^À relire : elle touche un droit/)).toBeVisible();
+  await verifier(page, 'propositions après application');
+  await capturer(page, 'liste');
+});
+
+test('annuler la première : la seconde reste', async ({ page, studio }) => {
+  await studio.ouvrir(page, '#/brouillon');
+  const etape = page.getByRole('article', { name: 'Étape 1' });
+  await expect(etape).toContainText('Appliquée d\'office');
+  await capturer(page, 'brouillon');
+  await etape.getByRole('button', { name: /^Annuler/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Annuler la proposition' }).click();
+  await expect(page.getByText('Proposition annulée')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Étape 3' })).toContainText('Annulation de');
+  await expect(etape).toContainText('annulée par l\'étape 3');
+  await verifier(page, 'brouillon après annulation');
+  await capturer(page, 'brouillon-annule');
+  const { attributes } = (await studio.api('/api/modele/element?sorte=entite&module=reservations&nom=Salle')).definition;
+  expect([attributes.etage, attributes.consigne?.label]).toEqual([undefined, 'Consigne d\'accès']);
+});
+
+test('l\'assistant, autorisé : sa proposition est déjà au brouillon, et la case reste cochée', async ({ page, studio }) => {
+  await studio.ouvrir(page, '#/assistant');
+  const main = page.getByRole('main');
+  const boite = main.getByRole('checkbox', { name: /Appliquer d'office/ });
+  await expect(boite).not.toBeChecked();
+  await main.getByText('Appliquer d\'office au brouillon').click();
+  await expect(boite).toBeChecked();
+  await main.getByRole('textbox').fill('Noter des observations');
+  await verifier(page, 'case de l\'assistant');
+  await capturer(page, 'assistant');
+  await main.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(main.getByText('appliquée au brouillon', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(boite).toBeChecked();
+  // Une ligne supposée s'applique, et le brouillon rappelle de la vérifier.
+  await studio.ouvrir(page, '#/brouillon');
+  await expect(page.getByText(/ligne supposée/)).toBeVisible();
+});

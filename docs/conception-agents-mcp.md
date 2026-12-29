@@ -12,7 +12,7 @@ L'assistant du studio demande une clé Anthropic payée par le studio, et n'acce
 |---|---|---|
 | G1 | **Une adresse** pour tout le studio, `<adresse>/mcp` ; la personne coche les projets | un agent n'a qu'un connecteur à régler |
 | G2 | L'agent agit au nom de **la personne qui le connecte**, jamais plus qu'elle ; ses droits sont relus à chaque appel | un membre retiré, un projet archivé ou une autorisation levée valent aussitôt |
-| G3 | L'agent **lit et propose** ; il n'accepte, ne publie et n'administre jamais | la relecture par une personne reste la règle du studio |
+| G3 | L'agent **lit et propose** ; il ne publie et n'administre jamais. Il n'accepte rien non plus, sauf si la personne choisit « Lire, proposer et appliquer » : ses changements vont alors au brouillon, dans les bornes de [`conception-application-d-office.md`](conception-application-d-office.md) (DA-47, 29 décembre 2026) | la relecture par une personne reste la règle, avant l'application ou avant la publication |
 | G4 | Dans un projet : le responsable, et les personnes qu'il autorise (colonne « Assistant et agents »). Un lecteur connecte un agent qui lit seulement | la même autorisation que l'assistant : c'est la même exposition du modèle |
 | G5 | Connexion par OAuth, faite par le studio lui-même ; à défaut, une **clé** de 90 jours, montrée une fois | l'adresse suffit à Claude et à ChatGPT ; certains agents n'acceptent qu'un en-tête |
 | G6 | Les outils sont ceux de l'assistant, sauf `accepter` et `questions_poser`, plus `projets_lister`, `projet_creer` (G10), `mode_d_emploi`, `operations_lire` et `propositions_lister` | un seul moteur de propositions ; l'agent pose ses questions dans sa propre conversation |
@@ -58,9 +58,9 @@ Pages dans le système Atelier, sans maquette préalable : Ismaël a demandé la
 - Ce que l'agent lit part chez son fournisseur, sous les conditions de l'abonnement de la personne : **contenu fictif ou public seulement**. Le studio ne peut pas le vérifier.
 - Le plafond de dépense du studio ne compte pas ces agents : chacun paie le sien.
 - 120 appels par minute et par agent, 1 Mo par message, 20 agents par personne.
-- Créer un projet est le seul geste d'un agent qui vaut sans relecture. Il est borné : la case, le nombre de projets par personne, un refus si elle a déjà un projet du même nom, une ligne au journal. L'agent ne supprime ni n'archive rien.
+- Créer un projet et, s'il y est autorisé, appliquer au brouillon sont les seuls gestes d'un agent qui valent sans relecture. La création est bornée : la case, le nombre de projets par personne, un refus si elle a déjà un projet du même nom, une ligne au journal. L'agent ne supprime ni n'archive aucun projet.
 - Le nom d'un agent est celui qu'il se donne ; la destination affichée est, elle, vérifiée.
-- Un texte du modèle pourrait contenir un ordre adressé à l'IA. La consigne dit de ne pas le suivre, et l'agent ne peut de toute façon que proposer.
+- Un texte du modèle pourrait contenir un ordre adressé à l'IA. La consigne dit de ne pas le suivre, et l'agent ne peut que proposer, ou toucher le brouillon s'il y est autorisé.
 - Un « skill » Claude n'est pas fourni : le serveur porte son mode d'emploi, valable pour tous les agents.
 
 ## 7. Preuves
