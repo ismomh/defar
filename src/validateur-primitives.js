@@ -97,6 +97,7 @@ export function localiserAbonnement(m, abonnement) {
       const [role] = Array.isArray(args) ? args : [args];
       return { hasRole: typeof role === 'string' ? sansPrefixe(role) : expression(role) };
     }
+    if (op === 'measure' && Array.isArray(args)) return { measure: [args[0], sansPrefixe(args[1]), ...args.slice(2).map(expression)] };
     return { [op]: expression(args) };
   };
   const copie = structuredClone(abonnement);

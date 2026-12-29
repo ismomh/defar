@@ -8,6 +8,7 @@
 // exigent (l'écran les demande), le contenu des règles citées et la valeur des paramètres.
 import { notificationsDesRemplacements } from '../resolution.js';
 import { traducteur } from './noms.js';
+import { lireMesure } from '../operateurs.js';
 
 const dit = (x) => `« ${x} »`;
 
@@ -68,24 +69,30 @@ export function obstacles(noms, w, t, apres) {
   const existe = (table, ref, mot, ancienne = {}) => { if (ref && !(ref in (table ?? {}))) manques.add(`${mot} ${dit(ancienne?.[ref]?.label ?? ref)} n'existe plus`); };
   const entite = noms.entiteDe(w.entity);
   const anciens = new Set(Object.keys(avant.entities[w.entity].members).map((m) => noms.suivreChemin(w.entity, [m])[0]));
-  const chemin = (texte) => {
-    let ici = entite;
+  const chemin = (texte, depart = entite) => {
+    let ici = depart;
     for (const [i, m] of texte.split('.').entries()) {
-      if (i === 0 && !anciens.has(m)) return;
+      if (m === 'id' || (i === 0 && depart === entite && !anciens.has(m))) return;
       const membre = apres.entities[ici]?.members[m];
       if (!membre) { manques.add(`le champ ${dit(texte)} n'existe plus`); return; }
       if (!membre.target) return;
       ici = membre.target;
     }
   };
-  const parcourir = (v) => {
-    if (Array.isArray(v)) v.forEach(parcourir);
+  const parcourir = (v, mesuree) => {
+    if (Array.isArray(v)) v.forEach((x) => parcourir(x, mesuree));
     else if (v && typeof v === 'object') {
       for (const [cle, x] of Object.entries(v)) {
-        if (cle === 'var' && typeof x === 'string') chemin(x);
+        const mesure = cle === 'measure' ? lireMesure(x) : null;
+        if (mesure) {
+          existe(apres.entities, mesure.entite, 'l\'objet', avant.entities);
+          if (apres.entities[mesure.entite] && mesure.champ) chemin(mesure.champ, mesure.entite);
+          if (apres.entities[mesure.entite]) parcourir(mesure.condition, mesure.entite);
+        } else if (cle === 'var' && typeof x === 'string') chemin(x, mesuree);
+        else if (cle === 'self' && typeof x === 'string') chemin(x);
         else if (cle === 'setting' && typeof x === 'string') existe(apres.settings, x, 'le paramètre', avant.settings);
         else if (cle === 'role' && typeof x === 'string') existe(apres.moduleRoles, x, 'le rôle', avant.moduleRoles);
-        else parcourir(x);
+        else parcourir(x, mesuree);
       }
     }
   };

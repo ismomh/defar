@@ -784,6 +784,13 @@ jour férié ajouté au même instant), une lecture par une relation de l'enregi
 transition, jugée avant l'écriture. Une reprise de données dont les contrôles lisent d'autres enregistrements fait
 attendre les autres jusqu'à la fin du lot. Test : `ControlesSimultanesTest`.
 
+**Mesures des règles** (`measure`, capacité `expressions/2` ; [`expressions.md`](../expressions.md), « Mesurer d'autres
+enregistrements »). `defar.socle.moteur.Mesures` donne à l'évaluateur les enregistrements d'un objet : la base écarte ce
+qu'elle sait juger de la condition (`self` y est une valeur liée), l'évaluateur rejuge le reste en mémoire. Un nombre dont
+toute la condition se traduit est compté en base. Une mesure d'un contrôle attend le même tour que ci-dessus.
+**Limite** : une somme, une liste, une plus petite ou plus grande valeur lisent en mémoire les enregistrements retenus ;
+sans condition qui les réduise, le coût croît avec la table. Tests : `VecteursMesuresTest`, `MesuresALEssaiTest`.
+
 Sans implémentation, l'appel échoue (`500`, `not-implemented`). En mode essai seulement, il n'échoue pas :
 l'absence est consignée (`GET /api/essai/non-implementes`) et le comportement par défaut de l'usage
 s'applique, comme dans le moteur de référence :

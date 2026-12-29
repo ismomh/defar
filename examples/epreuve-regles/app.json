@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-regles",
+  "label": "Véhicules de service",
+  "description": "Application d'épreuve, fictive, des règles qui lisent d'autres enregistrements : un véhicule ne se prête pas deux fois le même jour, un service ne dépasse pas ses jours du mois, et ni un véhicule ni un passager ne s'inscrit deux fois.",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "locale": { "language": "fr", "timezone": "Europe/Paris", "currency": "EUR" },
+  "modules": { "local": ["vehicules"] },
+  "roles": {
+    "agent": { "label": "Agent", "description": "Réserve un véhicule pour son service.", "includes": ["vehicules:reservant"] },
+    "gestionnaire": {
+      "label": "Gestionnaire du parc",
+      "description": "Tient la liste des véhicules et des jours fériés.",
+      "includes": ["vehicules:gestionnaire"]
+    }
+  },
+  "menu": [
+    {
+      "group": "Véhicules",
+      "items": ["vehicules:reservations", "vehicules:reservations-du-mois", "vehicules:parc", "vehicules:feries"]
+    }
+  ]
+}

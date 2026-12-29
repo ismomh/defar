@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "JourFerie",
+  "kind": "sample",
+  "rows": [
+    { "_ref": "ascension", "nom": "Ascension", "jour": "2027-05-06" },
+    { "_ref": "pentecote", "nom": "Lundi de Pentecôte", "jour": "2027-05-17" }
+  ]
+}

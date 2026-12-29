@@ -1,0 +1,1384 @@
+{
+  "format": "defar-modele/2",
+  "capabilities": [
+    "expressions/2"
+  ],
+  "app": {
+    "name": "epreuve-regles",
+    "label": "Véhicules de service",
+    "description": "Application d'épreuve, fictive, des règles qui lisent d'autres enregistrements : un véhicule ne se prête pas deux fois le même jour, un service ne dépasse pas ses jours du mois, et ni un véhicule ni un passager ne s'inscrit deux fois.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Europe/Paris",
+      "currency": "EUR"
+    },
+    "designSystem": {},
+    "target": {
+      "generator": "spring-react"
+    },
+    "auth": {
+      "provider": null,
+      "user": null
+    }
+  },
+  "modules": {
+    "vehicules": {
+      "name": "vehicules",
+      "label": "Véhicules",
+      "description": "Parc de véhicules de service, jours fériés et réservations des services.",
+      "version": "0.1.0",
+      "origin": "local"
+    }
+  },
+  "roles": {
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "description": "Réserve un véhicule pour son service.",
+      "includes": [
+        "vehicules:reservant"
+      ]
+    },
+    "gestionnaire": {
+      "name": "gestionnaire",
+      "label": "Gestionnaire du parc",
+      "description": "Tient la liste des véhicules et des jours fériés.",
+      "includes": [
+        "vehicules:gestionnaire"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Véhicules",
+      "items": [
+        {
+          "id": "vehicules:reservations",
+          "label": "Réservations",
+          "icon": "calendar",
+          "category": "Véhicules",
+          "screen": "vehicules:reservation-list",
+          "feature": "vehicules:reserver-vehicule"
+        },
+        {
+          "id": "vehicules:reservations-du-mois",
+          "label": "Réservations du mois",
+          "icon": "calendar",
+          "category": "Véhicules",
+          "screen": "vehicules:reservation-mois",
+          "feature": "vehicules:reserver-vehicule"
+        },
+        {
+          "id": "vehicules:parc",
+          "label": "Véhicules",
+          "icon": "file",
+          "category": "Véhicules",
+          "screen": "vehicules:vehicule-list",
+          "feature": "vehicules:tenir-parc"
+        },
+        {
+          "id": "vehicules:feries",
+          "label": "Jours fériés",
+          "icon": "file",
+          "category": "Véhicules",
+          "screen": "vehicules:ferie-list",
+          "feature": "vehicules:tenir-parc"
+        }
+      ]
+    }
+  ],
+  "enums": {},
+  "entities": {
+    "vehicules:Service": {
+      "module": "vehicules",
+      "name": "Service",
+      "label": {
+        "singular": "Service",
+        "plural": "Services"
+      },
+      "description": "Service qui réserve des véhicules, avec le nombre de jours ouvrés qui lui reviennent chaque mois.",
+      "display": "nom",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "Nom",
+          "required": true,
+          "unique": true,
+          "maxLength": 100
+        },
+        "joursParMois": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "joursParMois",
+          "label": "Jours par mois",
+          "required": true,
+          "min": 1
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vehicules:JourFerie": {
+      "module": "vehicules",
+      "name": "JourFerie",
+      "label": {
+        "singular": "Jour férié",
+        "plural": "Jours fériés"
+      },
+      "display": "nom",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "Nom",
+          "required": true,
+          "maxLength": 100
+        },
+        "jour": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "jour",
+          "label": "Jour",
+          "required": true,
+          "unique": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vehicules:Vehicule": {
+      "module": "vehicules",
+      "name": "Vehicule",
+      "label": {
+        "singular": "Véhicule",
+        "plural": "Véhicules"
+      },
+      "display": "nom",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "Nom",
+          "required": true,
+          "maxLength": 100
+        },
+        "places": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "places",
+          "label": "Places",
+          "required": true,
+          "min": 1
+        },
+        "sorties": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "sorties",
+          "label": "Réservations",
+          "computed": {
+            "expr": {
+              "measure": [
+                "count",
+                "vehicules:Reservation",
+                {
+                  "and": [
+                    {
+                      "==": [
+                        {
+                          "var": "vehicule"
+                        },
+                        {
+                          "self": "id"
+                        }
+                      ]
+                    },
+                    {
+                      "!": [
+                        {
+                          "var": "annulee"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "description": "Nombre de réservations non annulées"
+          }
+        },
+        "derniereSortie": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "derniereSortie",
+          "label": "Dernier jour réservé",
+          "computed": {
+            "expr": {
+              "measure": [
+                "max:fin",
+                "vehicules:Reservation",
+                {
+                  "and": [
+                    {
+                      "==": [
+                        {
+                          "var": "vehicule"
+                        },
+                        {
+                          "self": "id"
+                        }
+                      ]
+                    },
+                    {
+                      "!": [
+                        {
+                          "var": "annulee"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "description": "Plus grande date de fin des réservations non annulées"
+          }
+        }
+      },
+      "constraints": [],
+      "validations": [
+        "vehicules:vehiculeUneFois"
+      ],
+      "workflows": []
+    },
+    "vehicules:Reservation": {
+      "module": "vehicules",
+      "name": "Reservation",
+      "label": {
+        "singular": "Réservation",
+        "plural": "Réservations"
+      },
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "debut": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "debut",
+          "label": "Premier jour",
+          "required": true
+        },
+        "fin": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "fin",
+          "label": "Dernier jour",
+          "required": true
+        },
+        "annulee": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "annulee",
+          "label": "Annulée",
+          "default": false
+        },
+        "joursOuvres": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "joursOuvres",
+          "label": "Jours ouvrés",
+          "computed": {
+            "expr": {
+              "workingDays": [
+                {
+                  "var": "debut"
+                },
+                {
+                  "var": "fin"
+                },
+                {
+                  "measure": [
+                    "list:jour",
+                    "vehicules:JourFerie"
+                  ]
+                }
+              ]
+            },
+            "description": "Du lundi au vendredi, les deux jours compris, moins les jours fériés"
+          }
+        },
+        "service": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vehicules:Service",
+          "name": "service",
+          "label": "Service",
+          "required": true
+        },
+        "vehicule": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vehicules:Vehicule",
+          "name": "vehicule",
+          "label": "Véhicule",
+          "required": true
+        },
+        "passagers": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "vehicules:Passager",
+          "name": "passagers",
+          "label": "Passagers",
+          "composition": true,
+          "inverse": "_Reservation_passagers"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "expr",
+          "description": "Une réservation d'un seul jour commence et finit le même jour.",
+          "expr": {
+            ">=": [
+              {
+                "var": "fin"
+              },
+              {
+                "var": "debut"
+              }
+            ]
+          },
+          "message": "Le dernier jour ne peut pas précéder le premier"
+        }
+      ],
+      "validations": [
+        "vehicules:vehiculeLibre",
+        "vehicules:joursDuMois",
+        "vehicules:passagersDistincts",
+        "vehicules:anneeProche"
+      ],
+      "workflows": []
+    },
+    "vehicules:Passager": {
+      "module": "vehicules",
+      "name": "Passager",
+      "label": {
+        "singular": "Passager",
+        "plural": "Passagers"
+      },
+      "display": "nom",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "Nom",
+          "required": true,
+          "maxLength": 100
+        },
+        "_Reservation_passagers": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vehicules:Reservation",
+          "name": "_Reservation_passagers",
+          "label": "Réservation",
+          "hidden": true,
+          "inverse": "passagers"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "vehicules:vehiculeLibre": {
+      "module": "vehicules",
+      "name": "vehiculeLibre",
+      "feature": "vehicules:reserver-vehicule",
+      "usage": "validation",
+      "entity": "vehicules:Reservation",
+      "label": "Véhicule libre",
+      "description": "Aucune autre réservation non annulée du même véhicule n'a un jour en commun avec celle-ci.",
+      "message": "Ce véhicule est déjà réservé l'un de ces jours",
+      "kind": "expr",
+      "expr": {
+        "or": [
+          {
+            "var": "annulee"
+          },
+          {
+            "==": [
+              {
+                "measure": [
+                  "count",
+                  "vehicules:Reservation",
+                  {
+                    "and": [
+                      {
+                        "!=": [
+                          {
+                            "var": "id"
+                          },
+                          {
+                            "self": "id"
+                          }
+                        ]
+                      },
+                      {
+                        "==": [
+                          {
+                            "var": "vehicule"
+                          },
+                          {
+                            "self": "vehicule"
+                          }
+                        ]
+                      },
+                      {
+                        "!": [
+                          {
+                            "var": "annulee"
+                          }
+                        ]
+                      },
+                      {
+                        "<=": [
+                          {
+                            "var": "debut"
+                          },
+                          {
+                            "self": "fin"
+                          }
+                        ]
+                      },
+                      {
+                        ">=": [
+                          {
+                            "var": "fin"
+                          },
+                          {
+                            "self": "debut"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "vehicules:joursDuMois": {
+      "module": "vehicules",
+      "name": "joursDuMois",
+      "feature": "vehicules:reserver-vehicule",
+      "usage": "validation",
+      "entity": "vehicules:Reservation",
+      "label": "Jours du mois respectés",
+      "description": "Les jours ouvrés réservés par un service au cours d'un mois, celui du premier jour, ne dépassent pas ce qui lui revient.",
+      "message": "Le service dépasserait ses jours de véhicule pour ce mois",
+      "kind": "expr",
+      "expr": {
+        "or": [
+          {
+            "var": "annulee"
+          },
+          {
+            "<=": [
+              {
+                "+": [
+                  {
+                    "var": "joursOuvres"
+                  },
+                  {
+                    "measure": [
+                      "sum:joursOuvres",
+                      "vehicules:Reservation",
+                      {
+                        "and": [
+                          {
+                            "!=": [
+                              {
+                                "var": "id"
+                              },
+                              {
+                                "self": "id"
+                              }
+                            ]
+                          },
+                          {
+                            "==": [
+                              {
+                                "var": "service"
+                              },
+                              {
+                                "self": "service"
+                              }
+                            ]
+                          },
+                          {
+                            "!": [
+                              {
+                                "var": "annulee"
+                              }
+                            ]
+                          },
+                          {
+                            ">=": [
+                              {
+                                "var": "debut"
+                              },
+                              {
+                                "startOf": [
+                                  "month",
+                                  {
+                                    "self": "debut"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "<=": [
+                              {
+                                "var": "debut"
+                              },
+                              {
+                                "endOf": [
+                                  "month",
+                                  {
+                                    "self": "debut"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "var": "service.joursParMois"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "vehicules:passagersDistincts": {
+      "module": "vehicules",
+      "name": "passagersDistincts",
+      "feature": "vehicules:reserver-vehicule",
+      "usage": "validation",
+      "entity": "vehicules:Reservation",
+      "label": "Passagers distincts",
+      "description": "Deux passagers ne portent pas le même nom, sans tenir compte des majuscules, des accents ni des espaces.",
+      "message": "Le même passager est inscrit deux fois",
+      "kind": "expr",
+      "expr": {
+        "unique": [
+          {
+            "map": [
+              {
+                "var": "passagers"
+              },
+              {
+                "normalize": [
+                  {
+                    "var": "nom"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "vehicules:anneeProche": {
+      "module": "vehicules",
+      "name": "anneeProche",
+      "feature": "vehicules:reserver-vehicule",
+      "usage": "validation",
+      "entity": "vehicules:Reservation",
+      "label": "Année en cours ou suivante",
+      "description": "On ne réserve ni pour une année passée, ni plus loin que l'année prochaine.",
+      "message": "On réserve pour cette année ou la prochaine",
+      "kind": "expr",
+      "expr": {
+        "in": [
+          {
+            "-": [
+              {
+                "datePart": [
+                  "year",
+                  {
+                    "var": "debut"
+                  }
+                ]
+              },
+              {
+                "datePart": [
+                  "year",
+                  {
+                    "today": []
+                  }
+                ]
+              }
+            ]
+          },
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "vehicules:reservationsDuMois": {
+      "module": "vehicules",
+      "name": "reservationsDuMois",
+      "feature": "vehicules:reserver-vehicule",
+      "usage": "filter",
+      "entity": "vehicules:Reservation",
+      "label": "Réservations du mois en cours",
+      "description": "Au moins un jour de la réservation tombe dans le mois en cours.",
+      "kind": "expr",
+      "expr": {
+        "and": [
+          {
+            "<=": [
+              {
+                "var": "debut"
+              },
+              {
+                "endOf": [
+                  "month",
+                  {
+                    "today": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            ">=": [
+              {
+                "var": "fin"
+              },
+              {
+                "startOf": [
+                  "month",
+                  {
+                    "today": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "vehicules:vehiculeUneFois": {
+      "module": "vehicules",
+      "name": "vehiculeUneFois",
+      "feature": "vehicules:tenir-parc",
+      "usage": "validation",
+      "entity": "vehicules:Vehicule",
+      "label": "Véhicule inscrit une seule fois",
+      "description": "Aucun autre véhicule ne porte ce nom, sans tenir compte des majuscules, des accents ni des espaces.",
+      "message": "Un véhicule porte déjà ce nom",
+      "kind": "expr",
+      "expr": {
+        "==": [
+          {
+            "measure": [
+              "count",
+              "vehicules:Vehicule",
+              {
+                "and": [
+                  {
+                    "!=": [
+                      {
+                        "var": "id"
+                      },
+                      {
+                        "self": "id"
+                      }
+                    ]
+                  },
+                  {
+                    "==": [
+                      {
+                        "normalize": [
+                          {
+                            "var": "nom"
+                          }
+                        ]
+                      },
+                      {
+                        "normalize": [
+                          {
+                            "self": "nom"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          0
+        ]
+      }
+    }
+  },
+  "moduleRoles": {
+    "vehicules:reservant": {
+      "module": "vehicules",
+      "name": "reservant",
+      "label": "Réservant",
+      "description": "Réserve un véhicule pour un service.",
+      "features": [
+        "vehicules:reserver-vehicule"
+      ],
+      "entities": {
+        "vehicules:Reservation": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "vehicules:Vehicule": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "vehicules:Service": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "vehicules:gestionnaire": {
+      "module": "vehicules",
+      "name": "gestionnaire",
+      "label": "Gestionnaire",
+      "description": "Tient les véhicules et les jours fériés, et voit toutes les réservations.",
+      "features": [
+        "vehicules:reserver-vehicule",
+        "vehicules:tenir-parc"
+      ],
+      "entities": {
+        "vehicules:Reservation": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "vehicules:Vehicule": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "vehicules:Service": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "vehicules:JourFerie": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "features": {
+    "vehicules:reserver-vehicule": {
+      "module": "vehicules",
+      "name": "reserver-vehicule",
+      "label": "Réserver un véhicule",
+      "description": "Réserver un véhicule pour un service, sans prendre un jour déjà réservé ni dépasser les jours du mois.",
+      "screens": [
+        "vehicules:reservation-detail",
+        "vehicules:reservation-list",
+        "vehicules:reservation-mois"
+      ],
+      "menu": [
+        {
+          "id": "vehicules:reservations",
+          "label": "Réservations",
+          "icon": "calendar",
+          "category": "Véhicules",
+          "screen": "vehicules:reservation-list",
+          "feature": "vehicules:reserver-vehicule"
+        },
+        {
+          "id": "vehicules:reservations-du-mois",
+          "label": "Réservations du mois",
+          "icon": "calendar",
+          "category": "Véhicules",
+          "screen": "vehicules:reservation-mois",
+          "feature": "vehicules:reserver-vehicule"
+        }
+      ],
+      "api": []
+    },
+    "vehicules:tenir-parc": {
+      "module": "vehicules",
+      "name": "tenir-parc",
+      "label": "Tenir le parc",
+      "description": "Tenir la liste des véhicules, sans inscrire deux fois le même, et celle des jours fériés.",
+      "screens": [
+        "vehicules:ferie-detail",
+        "vehicules:ferie-list",
+        "vehicules:vehicule-detail",
+        "vehicules:vehicule-list"
+      ],
+      "menu": [
+        {
+          "id": "vehicules:parc",
+          "label": "Véhicules",
+          "icon": "file",
+          "category": "Véhicules",
+          "screen": "vehicules:vehicule-list",
+          "feature": "vehicules:tenir-parc"
+        },
+        {
+          "id": "vehicules:feries",
+          "label": "Jours fériés",
+          "icon": "file",
+          "category": "Véhicules",
+          "screen": "vehicules:ferie-list",
+          "feature": "vehicules:tenir-parc"
+        }
+      ],
+      "api": []
+    }
+  },
+  "screens": {
+    "vehicules:reservation-detail": {
+      "module": "vehicules",
+      "feature": "vehicules:reserver-vehicule",
+      "id": "reservation-detail",
+      "title": "Réservation",
+      "template": "form",
+      "entity": "vehicules:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Réservation"
+          }
+        },
+        {
+          "field": {
+            "bind": "objet"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "service"
+                }
+              },
+              {
+                "field": {
+                  "bind": "vehicule"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "debut"
+                }
+              },
+              {
+                "field": {
+                  "bind": "fin"
+                }
+              },
+              {
+                "field": {
+                  "bind": "joursOuvres"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "relation": "passagers",
+            "bind": [
+              "nom"
+            ],
+            "empty": "Aucun passager"
+          }
+        },
+        {
+          "field": {
+            "bind": "annulee"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "vehicules:reservation-list": {
+      "module": "vehicules",
+      "feature": "vehicules:reserver-vehicule",
+      "id": "reservation-list",
+      "title": "Réservations",
+      "template": "list",
+      "entity": "vehicules:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Réservations",
+            "subtitle": "Un véhicule ne se prête pas deux fois le même jour",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle réservation",
+                  "operation": "create",
+                  "screen": "vehicules:reservation-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "service",
+              "vehicule",
+              "debut",
+              "fin",
+              "joursOuvres",
+              "annulee"
+            ],
+            "sort": [
+              "-debut"
+            ],
+            "screen": "vehicules:reservation-detail",
+            "paged": true,
+            "search": [
+              "objet"
+            ],
+            "empty": "Aucune réservation"
+          }
+        }
+      ]
+    },
+    "vehicules:reservation-mois": {
+      "module": "vehicules",
+      "feature": "vehicules:reserver-vehicule",
+      "id": "reservation-mois",
+      "title": "Réservations du mois",
+      "template": "list",
+      "entity": "vehicules:Reservation",
+      "content": [
+        {
+          "heading": {
+            "title": "Réservations du mois",
+            "subtitle": "Celles dont un jour au moins tombe dans le mois en cours"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "objet",
+              "service",
+              "vehicule",
+              "debut",
+              "fin",
+              "joursOuvres",
+              "annulee"
+            ],
+            "sort": [
+              "debut"
+            ],
+            "screen": "vehicules:reservation-detail",
+            "paged": true,
+            "filter": "vehicules:reservationsDuMois",
+            "empty": "Aucune réservation ce mois-ci"
+          }
+        }
+      ]
+    },
+    "vehicules:ferie-detail": {
+      "module": "vehicules",
+      "feature": "vehicules:tenir-parc",
+      "id": "ferie-detail",
+      "title": "Jour férié",
+      "template": "form",
+      "entity": "vehicules:JourFerie",
+      "content": [
+        {
+          "heading": {
+            "title": "Jour férié"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "nom"
+                }
+              },
+              {
+                "field": {
+                  "bind": "jour"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "vehicules:ferie-list": {
+      "module": "vehicules",
+      "feature": "vehicules:tenir-parc",
+      "id": "ferie-list",
+      "title": "Jours fériés",
+      "template": "list",
+      "entity": "vehicules:JourFerie",
+      "content": [
+        {
+          "heading": {
+            "title": "Jours fériés",
+            "subtitle": "Ils ne comptent pas dans les jours réservés",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouveau jour férié",
+                  "operation": "create",
+                  "screen": "vehicules:ferie-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "nom",
+              "jour"
+            ],
+            "sort": [
+              "jour"
+            ],
+            "screen": "vehicules:ferie-detail",
+            "paged": true,
+            "empty": "Aucun jour férié"
+          }
+        }
+      ]
+    },
+    "vehicules:vehicule-detail": {
+      "module": "vehicules",
+      "feature": "vehicules:tenir-parc",
+      "id": "vehicule-detail",
+      "title": "Véhicule",
+      "template": "form",
+      "entity": "vehicules:Vehicule",
+      "content": [
+        {
+          "heading": {
+            "title": "Véhicule"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "nom"
+                }
+              },
+              {
+                "field": {
+                  "bind": "places"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "sorties"
+                }
+              },
+              {
+                "field": {
+                  "bind": "derniereSortie"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "vehicules:vehicule-list": {
+      "module": "vehicules",
+      "feature": "vehicules:tenir-parc",
+      "id": "vehicule-list",
+      "title": "Véhicules",
+      "template": "list",
+      "entity": "vehicules:Vehicule",
+      "content": [
+        {
+          "heading": {
+            "title": "Véhicules",
+            "subtitle": "Le parc et ses réservations",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouveau véhicule",
+                  "operation": "create",
+                  "screen": "vehicules:vehicule-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "nom",
+              "places",
+              "sorties",
+              "derniereSortie"
+            ],
+            "sort": [
+              "nom"
+            ],
+            "screen": "vehicules:vehicule-detail",
+            "paged": true,
+            "empty": "Aucun véhicule"
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [],
+  "events": {},
+  "subscriptions": [],
+  "timers": [],
+  "services": {},
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    }
+  },
+  "elements": [],
+  "seed": [],
+  "toImplement": []
+}

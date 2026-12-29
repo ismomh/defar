@@ -52,6 +52,8 @@ jobs:
           # Projet d'épreuve de la reprise de données (import/1 : contrôle à blanc, application tout ou rien) ;
           # aussi fabriqué sur spring-react par le job spring-react.
           npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --sortie sortie/reference/epreuve-reprise
+          # Projet d'épreuve des règles qui lisent d'autres enregistrements (expressions/2) ; aussi fabriqué sur spring-react.
+          npm run fabriquer -- examples/epreuve-regles --catalogue examples/catalogue --sortie sortie/reference/epreuve-regles
           # Répétition fictive du temps 1 du pilote (docs/pilote-temps-1.md) ; aussi fabriquée sur spring-react.
           npm run fabriquer -- examples/pilote-formulaires --catalogue examples/catalogue --sortie sortie/reference/pilote-formulaires
       - name: Bons de livraison
@@ -275,6 +277,7 @@ jobs:
           npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-cloisonnement
           npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-documents
           npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-reprise
+          npm run fabriquer -- examples/epreuve-regles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-regles
           npm run fabriquer -- examples/pilote-formulaires --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/pilote-formulaires
       - name: Bons de livraison
         if: always()

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "ferie-detail",
+  "title": "Jour férié",
+  "template": "form",
+  "entity": "JourFerie",
+  "content": [
+    { "heading": { "title": "Jour férié" } },
+    { "row": { "content": [{ "field": { "bind": "nom" } }, { "field": { "bind": "jour" } }] } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }
+        ]
+      }
+    }
+  ]
+}

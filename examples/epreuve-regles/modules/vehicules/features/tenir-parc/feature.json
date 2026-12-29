@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "tenir-parc",
+  "label": "Tenir le parc",
+  "description": "Tenir la liste des véhicules, sans inscrire deux fois le même, et celle des jours fériés.",
+  "menu": [
+    { "id": "parc", "label": "Véhicules", "icon": "file", "category": "Véhicules", "screen": "vehicule-list" },
+    { "id": "feries", "label": "Jours fériés", "icon": "file", "category": "Véhicules", "screen": "ferie-list" }
+  ]
+}

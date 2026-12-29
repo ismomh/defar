@@ -75,6 +75,12 @@ class VecteursFiltresSqlTest {
         return Vecteurs.lire("parametres.json", "filtres").stream().map(cas -> DynamicTest.dynamicTest((String) cas.get("nom"), () -> rejouer(cas)));
     }
 
+    /** Filtres de {@code mesures.json} (capacité {@code expressions/2}) : une date calculée est liée avant la requête. */
+    @TestFactory
+    Stream<DynamicTest> filtresDesDatesCalculeesEnBase() {
+        return Vecteurs.lire("mesures.json", "filtres").stream().map(cas -> DynamicTest.dynamicTest((String) cas.get("nom"), () -> rejouer(cas)));
+    }
+
     @SuppressWarnings("unchecked")
     private static void rejouer(Map<String, Object> casDuDepot) throws SQLException {
         Map<String, Object> cas = (Map<String, Object>) avecDesUuid(casDuDepot);

@@ -2,6 +2,7 @@
 // /api/regles/scenario) : les verdicts sont ceux du moteur de référence, et rien n'est écrit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
@@ -94,5 +95,37 @@ test('toutes les règles à expression des exemples s\'essaient', async () => {
         assert.ok(!r.signaux.some((s) => ['echec', 'filtre', 'incomplet'].includes(s.code)), `${projet} ${nom} : ${JSON.stringify(r.signaux)}`);
       }
     }
+  }
+});
+
+const vehicules = espaceDe('epreuve-regles');
+const REGLES = JSON.parse(vehicules.lire?.('modules/vehicules/features/reserver-vehicule/rules.json') ?? readFileSync(join(racine, 'examples/epreuve-regles/modules/vehicules/features/reserver-vehicule/rules.json'), 'utf8')).rules;
+const RESERVATION = { module: 'vehicules', entite: 'Reservation' };
+
+test('une règle qui regarde les autres fiches s\'essaie : « Et si… » la rejuge, et la fiche changée se voit des autres', async () => {
+  const voc = vocabulaireDeRegle(vehicules, RESERVATION);
+  assert.ok(['vehicules:Reservation', 'vehicules:JourFerie'].every((x) => voc.mesurables.includes(x)));
+  assert.ok(vocabulaireDeRegle(espaceDe('conges'), { module: 'conges', entite: 'DemandeConge' }).mesurables.includes('rh-socle:Agent'));
+  const arbre = arbreDe(REGLES.vehiculeLibre.expr, 'condition');
+  const r = await essayer(arbre, { ...RESERVATION, usage: 'validation' }, vehicules);
+  assert.ok(r.verdicts.length === 2 && r.verdicts.every((v) => v.verdict), JSON.stringify(r.verdicts));
+  assert.match(r.phrase, /nombre de « Réservations » où ce n'est pas la fiche jugée et Véhicule = Véhicule de la fiche jugée/);
+  assert.ok(['debut', 'fin', 'vehicule'].every((n) => r.choisi.si.some((x) => x.nom === n)));
+  const mesure = blocs(arbre).find((b) => b.n.v === 'autres');
+  assert.equal(r.choisi.blocs[mesure.chemin].texte, '0');
+  // La fiche choisie prend le véhicule et les jours de l'autre : les deux se gênent, et les deux verdicts le disent.
+  const autre = (await essayer(arbre, { ...RESERVATION, enregistrement: r.verdicts.find((v) => v.id !== r.choisi.id).id }, vehicules)).choisi.si;
+  const modifs = Object.fromEntries(['debut', 'fin', 'vehicule'].map((n) => [n, autre.find((x) => x.nom === n).valeur]));
+  const si = await essayer(arbre, { ...RESERVATION, modifs }, vehicules);
+  assert.deepEqual(si.verdicts.map((v) => v.verdict), [false, false]);
+  // L'essai n'a rien laissé derrière lui.
+  assert.ok((await essayer(arbre, RESERVATION, vehicules)).verdicts.every((v) => v.verdict));
+});
+
+test('les autres mots s\'essaient et se disent en phrase', async () => {
+  for (const nom of Object.keys(REGLES)) {
+    const r = await essayer(arbreDe(REGLES[nom].expr, 'condition'), { ...RESERVATION, usage: REGLES[nom].usage }, vehicules);
+    assert.ok(r.verdicts.every((v) => v.verdict !== null), `${nom} : ${JSON.stringify(r.verdicts)}`);
+    assert.doesNotMatch(r.phrase, /ne sait pas/, nom);
   }
 });

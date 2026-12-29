@@ -9,9 +9,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import defar.socle.expressions.Expression;
+import defar.socle.expressions.Operateurs;
 import defar.socle.json.ErreurJson;
 import defar.socle.json.Json;
 import defar.socle.modele.Entite.Comportements;
@@ -123,6 +125,7 @@ public final class ChargeurModele {
         verifierExports((Map<String, Object>) document, capacites, origine);
         verifierJournal((Map<String, Object>) document, capacites, origine);
         verifierDelais((Map<String, Object>) document, capacites, origine);
+        verifierMots((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
         if (racine.a("formerCircuits") != capacites.contains("formerCircuits/1")) {
@@ -351,6 +354,20 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : journal des modifications (behaviors.history) sans la capacité changes/1 : " + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Mots ajoutés aux expressions (docs/conception-regles-avancees.md, section 6) : refusés sans la capacité
+     * {@code expressions/2}. Même message que le moteur de référence.
+     */
+    private static void verifierMots(Map<String, Object> document, List<String> capacites, String origine) {
+        if (capacites.contains(Operateurs.CAPACITE_DES_MOTS)) {
+            return;
+        }
+        Set<String> usages = Operateurs.motsEmployes(document);
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : expressions sans la capacité " + Operateurs.CAPACITE_DES_MOTS + " : " + String.join(", ", usages));
         }
     }
 

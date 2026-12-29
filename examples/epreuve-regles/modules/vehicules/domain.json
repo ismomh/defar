@@ -1,0 +1,95 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "entities": {
+    "Service": {
+      "label": { "singular": "Service", "plural": "Services" },
+      "description": "Service qui réserve des véhicules, avec le nombre de jours ouvrés qui lui reviennent chaque mois.",
+      "display": "nom",
+      "attributes": {
+        "nom": { "type": "text", "required": true, "unique": true, "maxLength": 100 },
+        "joursParMois": { "label": "Jours par mois", "type": "integer", "required": true, "min": 1 }
+      }
+    },
+    "JourFerie": {
+      "label": { "singular": "Jour férié", "plural": "Jours fériés" },
+      "display": "nom",
+      "attributes": {
+        "nom": { "type": "text", "required": true, "maxLength": 100 },
+        "jour": { "type": "date", "required": true, "unique": true }
+      }
+    },
+    "Vehicule": {
+      "label": { "singular": "Véhicule", "plural": "Véhicules" },
+      "display": "nom",
+      "attributes": {
+        "nom": { "type": "text", "required": true, "maxLength": 100 },
+        "places": { "type": "integer", "required": true, "min": 1 },
+        "sorties": {
+          "label": "Réservations",
+          "type": "integer",
+          "computed": {
+            "description": "Nombre de réservations non annulées",
+            "expr": {
+              "measure": [
+                "count",
+                "Reservation",
+                { "and": [{ "==": [{ "var": "vehicule" }, { "self": "id" }] }, { "!": [{ "var": "annulee" }] }] }
+              ]
+            }
+          }
+        },
+        "derniereSortie": {
+          "label": "Dernier jour réservé",
+          "type": "date",
+          "computed": {
+            "description": "Plus grande date de fin des réservations non annulées",
+            "expr": {
+              "measure": [
+                "max:fin",
+                "Reservation",
+                { "and": [{ "==": [{ "var": "vehicule" }, { "self": "id" }] }, { "!": [{ "var": "annulee" }] }] }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "Reservation": {
+      "label": { "singular": "Réservation", "plural": "Réservations" },
+      "display": "objet",
+      "attributes": {
+        "objet": { "type": "text", "required": true, "maxLength": 200 },
+        "debut": { "label": "Premier jour", "type": "date", "required": true },
+        "fin": { "label": "Dernier jour", "type": "date", "required": true },
+        "annulee": { "label": "Annulée", "type": "boolean", "default": false },
+        "joursOuvres": {
+          "label": "Jours ouvrés",
+          "type": "integer",
+          "computed": {
+            "description": "Du lundi au vendredi, les deux jours compris, moins les jours fériés",
+            "expr": { "workingDays": [{ "var": "debut" }, { "var": "fin" }, { "measure": ["list:jour", "JourFerie"] }] }
+          }
+        }
+      },
+      "relations": {
+        "service": { "kind": "manyToOne", "target": "Service", "required": true },
+        "vehicule": { "label": "Véhicule", "kind": "manyToOne", "target": "Vehicule", "required": true },
+        "passagers": { "kind": "oneToMany", "target": "Passager", "composition": true }
+      },
+      "constraints": [
+        {
+          "rule": "expr",
+          "description": "Une réservation d'un seul jour commence et finit le même jour.",
+          "expr": { ">=": [{ "var": "fin" }, { "var": "debut" }] },
+          "message": "Le dernier jour ne peut pas précéder le premier"
+        }
+      ]
+    },
+    "Passager": {
+      "label": { "singular": "Passager", "plural": "Passagers" },
+      "display": "nom",
+      "attributes": { "nom": { "type": "text", "required": true, "maxLength": 100 } },
+      "behaviors": { "audit": false, "softDelete": false, "optimisticLock": false }
+    }
+  }
+}

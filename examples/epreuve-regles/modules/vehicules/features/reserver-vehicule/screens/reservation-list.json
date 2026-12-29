@@ -1,0 +1,36 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-list",
+  "title": "Réservations",
+  "template": "list",
+  "entity": "Reservation",
+  "content": [
+    {
+      "heading": {
+        "title": "Réservations",
+        "subtitle": "Un véhicule ne se prête pas deux fois le même jour",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle réservation",
+              "operation": "create",
+              "screen": "reservation-detail"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["objet", "service", "vehicule", "debut", "fin", "joursOuvres", "annulee"],
+        "sort": ["-debut"],
+        "screen": "reservation-detail",
+        "paged": true,
+        "search": ["objet"],
+        "empty": "Aucune réservation"
+      }
+    }
+  ]
+}

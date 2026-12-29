@@ -1,0 +1,16 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "reserver-vehicule",
+  "label": "Réserver un véhicule",
+  "description": "Réserver un véhicule pour un service, sans prendre un jour déjà réservé ni dépasser les jours du mois.",
+  "menu": [
+    { "id": "reservations", "label": "Réservations", "icon": "calendar", "category": "Véhicules", "screen": "reservation-list" },
+    {
+      "id": "reservations-du-mois",
+      "label": "Réservations du mois",
+      "icon": "calendar",
+      "category": "Véhicules",
+      "screen": "reservation-mois"
+    }
+  ]
+}

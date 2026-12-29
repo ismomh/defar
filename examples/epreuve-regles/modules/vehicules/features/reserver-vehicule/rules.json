@@ -1,0 +1,102 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "vehiculeLibre": {
+      "label": "Véhicule libre",
+      "description": "Aucune autre réservation non annulée du même véhicule n'a un jour en commun avec celle-ci.",
+      "usage": "validation",
+      "entity": "Reservation",
+      "expr": {
+        "or": [
+          { "var": "annulee" },
+          {
+            "==": [
+              {
+                "measure": [
+                  "count",
+                  "Reservation",
+                  {
+                    "and": [
+                      { "!=": [{ "var": "id" }, { "self": "id" }] },
+                      { "==": [{ "var": "vehicule" }, { "self": "vehicule" }] },
+                      { "!": [{ "var": "annulee" }] },
+                      { "<=": [{ "var": "debut" }, { "self": "fin" }] },
+                      { ">=": [{ "var": "fin" }, { "self": "debut" }] }
+                    ]
+                  }
+                ]
+              },
+              0
+            ]
+          }
+        ]
+      },
+      "message": "Ce véhicule est déjà réservé l'un de ces jours"
+    },
+    "joursDuMois": {
+      "label": "Jours du mois respectés",
+      "description": "Les jours ouvrés réservés par un service au cours d'un mois, celui du premier jour, ne dépassent pas ce qui lui revient.",
+      "usage": "validation",
+      "entity": "Reservation",
+      "expr": {
+        "or": [
+          { "var": "annulee" },
+          {
+            "<=": [
+              {
+                "+": [
+                  { "var": "joursOuvres" },
+                  {
+                    "measure": [
+                      "sum:joursOuvres",
+                      "Reservation",
+                      {
+                        "and": [
+                          { "!=": [{ "var": "id" }, { "self": "id" }] },
+                          { "==": [{ "var": "service" }, { "self": "service" }] },
+                          { "!": [{ "var": "annulee" }] },
+                          { ">=": [{ "var": "debut" }, { "startOf": ["month", { "self": "debut" }] }] },
+                          { "<=": [{ "var": "debut" }, { "endOf": ["month", { "self": "debut" }] }] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              { "var": "service.joursParMois" }
+            ]
+          }
+        ]
+      },
+      "message": "Le service dépasserait ses jours de véhicule pour ce mois"
+    },
+    "passagersDistincts": {
+      "label": "Passagers distincts",
+      "description": "Deux passagers ne portent pas le même nom, sans tenir compte des majuscules, des accents ni des espaces.",
+      "usage": "validation",
+      "entity": "Reservation",
+      "expr": { "unique": [{ "map": [{ "var": "passagers" }, { "normalize": [{ "var": "nom" }] }] }] },
+      "message": "Le même passager est inscrit deux fois"
+    },
+    "anneeProche": {
+      "label": "Année en cours ou suivante",
+      "description": "On ne réserve ni pour une année passée, ni plus loin que l'année prochaine.",
+      "usage": "validation",
+      "entity": "Reservation",
+      "expr": { "in": [{ "-": [{ "datePart": ["year", { "var": "debut" }] }, { "datePart": ["year", { "today": [] }] }] }, [0, 1]] },
+      "message": "On réserve pour cette année ou la prochaine"
+    },
+    "reservationsDuMois": {
+      "label": "Réservations du mois en cours",
+      "description": "Au moins un jour de la réservation tombe dans le mois en cours.",
+      "usage": "filter",
+      "entity": "Reservation",
+      "expr": {
+        "and": [
+          { "<=": [{ "var": "debut" }, { "endOf": ["month", { "today": [] }] }] },
+          { ">=": [{ "var": "fin" }, { "startOf": ["month", { "today": [] }] }] }
+        ]
+      }
+    }
+  }
+}

@@ -15,7 +15,7 @@ public final class SousEnsembleTraduisible {
 
     private static final Set<String> TRADUISIBLES = Set.of(
             "var", "==", "===", "!=", "!==", "<", "<=", ">", ">=", "in", "and", "or", "!", "!!",
-            Operateurs.REGLE, "today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE);
+            Operateurs.REGLE, "today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE, "startOf", "endOf", "datePart");
 
     /** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre applicatif est lié avant la requête). */
     private static final Set<String> CONSTANTS = Set.of("today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE);
@@ -37,7 +37,12 @@ public final class SousEnsembleTraduisible {
         if (expr instanceof List<?> liste) {
             return liste.stream().allMatch(SousEnsembleTraduisible::estConstante);
         }
-        return !Valeurs.estOperation(expr) || CONSTANTS.contains(Valeurs.operateur(expr));
+        if (!Valeurs.estOperation(expr)) {
+            return true;
+        }
+        String op = Valeurs.operateur(expr);
+        // Dates calculées avant la requête, si ce qu'elles lisent l'est aussi (« le début du mois en cours »).
+        return CONSTANTS.contains(op) || (Operateurs.DATES_CONSTANTES.contains(op) && estConstante(Valeurs.brut(expr)));
     }
 
     private static boolean estVariable(Object expr) {
@@ -55,6 +60,7 @@ public final class SousEnsembleTraduisible {
             case "hasRole" -> !args.isEmpty() && args.get(0) instanceof String;
             // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
             case Operateurs.PARAMETRE -> args.size() == 1 && args.get(0) instanceof String nom && !nom.isEmpty();
+            case "startOf", "endOf", "datePart" -> estConstante(args);
             default -> true;
         };
     }
@@ -86,7 +92,7 @@ public final class SousEnsembleTraduisible {
         if (!TRADUISIBLES.contains(op) || !formeTraduisible(op, args)) {
             hors.add(new Hors(op, chemin));
         }
-        if (op.equals("var") || op.equals(Operateurs.PARAMETRE)) {
+        if (op.equals("var") || op.equals(Operateurs.PARAMETRE) || op.equals(Operateurs.MESURE) || Operateurs.DATES_CONSTANTES.contains(op)) {
             return;
         }
         List<Object> cheminArgs = Operateurs.suite(chemin, op);

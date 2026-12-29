@@ -21,6 +21,7 @@ import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
 import { calculeDesDelais } from '../delais.js';
+import { CAPACITE_DES_MOTS, motsEmployes } from '../operateurs.js';
 import { designeUnTableauAExporter } from '../tableaux-exportes.js';
 import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
@@ -143,6 +144,11 @@ export function controlerModele(modele) {
     const usages = Object.entries(modele.screens ?? {}).filter(([, s]) => calculeDesDelais(s.content)).map(([ref]) => `écran ${ref}`);
     if (usages.length) throw new Error(`délais par étape (source « steps ») sans la capacité stepDurations/1 : ${usages.join(', ')}`);
   }
+  // Mots ajoutés aux expressions (docs/conception-regles-avancees.md, section 6).
+  if (!(modele.capabilities ?? []).includes(CAPACITE_DES_MOTS)) {
+    const usages = motsEmployes({ ...modele, capabilities: undefined });
+    if (usages.length) throw new Error(`expressions sans la capacité ${CAPACITE_DES_MOTS} : ${usages.join(', ')}`);
+  }
   // Reprise de données (docs/conception-reprise.md, section 11) : rubrique imports refusée sans la capacité import/1.
   if (Object.keys(modele.imports ?? {}).length && !(modele.capabilities ?? []).includes('import/1')) {
     throw new Error(`reprises de données sans la capacité import/1 : ${Object.keys(modele.imports).join(', ')}`);
@@ -198,6 +204,9 @@ function variablesDe(expr, vues = new Set()) {
       if (op === 'var') {
         const nom = Array.isArray(args) ? args[0] : args;
         if (typeof nom === 'string' && nom !== '') vues.add(nom.split('.')[0]);
+      } else if (op === 'measure') {
+        // Une mesure lit d'autres enregistrements : ce qui la change n'est pas connu ici.
+        vues.add(TOUT);
       } else {
         if (op === 'rule') vues.add(TOUT);
         variablesDe(args, vues);
@@ -601,6 +610,8 @@ export class Moteur {
       fuseau: this.fuseau,
       utilisateur,
       regles: (ref, valeurs, ctx) => this.appelerRegle(ref, valeurs, ctx.donnees, session),
+      // Ce que parcourt « measure » : les enregistrements vivants, sans filtre de droits (les règles voient tout).
+      enregistrements: (ref) => this.magasin.tous(ref).filter((x) => !x._deleted).map((x) => this.vue(ref, x)),
     };
     // Paramètres applicatifs : valeurs courantes, relues à chaque évaluation (effet immédiat, décision 6).
     const valeurs = parametres.valeursCourantes(this);
@@ -1058,7 +1069,8 @@ export class Moteur {
 
   /**
    * Membres enregistrés dont dépend un membre : lui-même, ou, pour un attribut calculé, ceux que lit
-   * son expression (de proche en proche) ; TOUT si le calcul est à implémenter ou appelle une règle.
+   * son expression (de proche en proche) ; TOUT si le calcul est à implémenter, appelle une règle ou mesure d'autres
+   * enregistrements.
    */
   dependances(ref, nom, vus = new Set()) {
     const m = this.modele.entities[ref].members[nom];

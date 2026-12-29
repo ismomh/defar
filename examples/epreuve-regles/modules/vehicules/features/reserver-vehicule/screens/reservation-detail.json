@@ -1,0 +1,26 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-detail",
+  "title": "Réservation",
+  "template": "form",
+  "entity": "Reservation",
+  "content": [
+    { "heading": { "title": "Réservation" } },
+    { "field": { "bind": "objet" } },
+    { "row": { "content": [{ "field": { "bind": "service" } }, { "field": { "bind": "vehicule" } }] } },
+    {
+      "row": { "content": [{ "field": { "bind": "debut" } }, { "field": { "bind": "fin" } }, { "field": { "bind": "joursOuvres" } }] }
+    },
+    { "table": { "relation": "passagers", "bind": ["nom"], "empty": "Aucun passager" } },
+    { "field": { "bind": "annulee" } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }
+        ]
+      }
+    }
+  ]
+}

@@ -54,8 +54,27 @@ Le reste suit JSON Logic : `and` et `or` rendent le premier opérande décisif, 
 | `daysBetween` | deux dates ou instants | Nombre de jours calendaires du premier au second, dans le fuseau de l'application ; `null` si un argument vaut `null` |
 | `currentUser` | — | Enregistrement de l'entité des utilisateurs (`auth.userEntity` du manifeste) lié à l'utilisateur connecté, ou `null` |
 | `hasRole` | nom d'un rôle du module | Vrai si l'utilisateur connecté a ce rôle |
+| `workingDays` | deux dates, et une liste de jours fériés facultative | Nombre de jours du lundi au vendredi, les deux dates comprises, moins les jours fériés de la liste ; `null` si une date vaut `null` ou si la seconde précède la première |
+| `startOf`, `endOf` | `"year"` ou `"month"`, une date ou un instant | Premier, dernier jour de l'année ou du mois de cette date |
+| `datePart` | `"year"` ou `"month"`, une date ou un instant | L'année, ou le mois de 1 à 12 |
+| `unique` | une liste | Vrai si aucune valeur renseignée n'y paraît deux fois |
+| `normalize` | un texte | Le texte en minuscules, sans accents ni espaces en trop, pour comparer deux saisies |
+| `measure` | une mesure, un objet, une condition facultative | Ce que valent ensemble les enregistrements d'un objet (« Mesurer d'autres enregistrements », ci-dessous) |
+| `self` | un chemin écrit en clair | Dans la condition d'une mesure, le membre de l'enregistrement jugé |
 
 L'horloge (`today`, `now`) est celle de l'application ; en mode essai elle peut être figée, ce qui rend les scénarios reproductibles.
+
+## Mesurer d'autres enregistrements
+
+`{ "measure": ["count", "Reservation", condition] }` rend une valeur prise dans les enregistrements d'un objet, celui de la règle ou un autre.
+
+- **Mesure** : `count`, le nombre ; `sum:champ`, la somme ; `min:champ` et `max:champ`, la plus petite et la plus grande valeur ; `list:champ`, les valeurs renseignées. Le champ peut traverser des relations vers un seul enregistrement (`sum:salle.capacite`). Sur aucun enregistrement, `count` et `sum` valent `0`, `min` et `max` valent `null`, `list` est vide.
+- **Objet** : une entité du module, ou exportée par une dépendance déclarée, écrite en clair.
+- **Condition** : `var` y lit l'enregistrement parcouru (et `id` son identifiant), `self` l'enregistrement jugé. « Une autre réservation du même véhicule » s'écrit `{ "and": [{ "!=": [{ "var": "id" }, { "self": "id" }] }, { "==": [{ "var": "vehicule" }, { "self": "vehicule" }] }] }`. Une mesure n'en contient pas une autre.
+- **Portée** : tous les enregistrements non supprimés, quels que soient les droits de la personne ; un contrôle doit voir ce qu'elle ne voit pas. La mesure ne rend qu'une valeur, mais une valeur affichée peut en dire plus que ses droits : on ne montre pas à tous un calcul sur des données réservées.
+- **Où** : validations, conditions, calculs. Jamais dans un filtre.
+
+Une application qui emploie l'un de ces huit mots requiert la capacité d'exécution `expressions/2` ; `dotnet-react`, en pause, la refuse. Vecteurs : `tests/vecteurs/mesures.json`.
 
 ## Règles nommées
 
@@ -87,6 +106,7 @@ Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, param
 - `==`, `!=`, `<`, `<=`, `>`, `>=` (dont la forme à trois arguments) ;
 - `in` : appartenance d'une variable à une liste littérale, ou sous-chaîne dans une variable texte (sans tenir compte de la casse, comme en mémoire : écart 5) ;
 - `and`, `or`, `!` ;
+- `startOf`, `endOf`, `datePart`, quand la date ne lit pas l'enregistrement (`{ "startOf": ["month", { "today": [] }] }`) : calculés avant la requête ;
 - `!!` sur une variable : « est renseigné », au sens de la vérité (écart 4) : une valeur vide, `false`, `0` et `""` ne le sont pas, en base comme en mémoire ;
 - `rule` vers une règle `filter` ou `condition` elle-même traduisible (elle est développée sur place), ou une règle « à implémenter » **d'usage `filter`** (son implémentation fournit le prédicat) ; un appel (`rule` + `with`) se suit jusqu'à la règle appelée.
 

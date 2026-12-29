@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { arbreDe, blocs, changerLigne, comparaisonDe, complet, expressionDe, lireA, lireLigne, memeExpression, poserA, utile } from '../src/studio/composeur-regle.js';
+import { arbreDe, blocs, changerLigne, comparaisonDe, complet, expressionDe, lireA, lireLigne, memeExpression, natureDe, nomCourt, objetDuBloc, objetIci, poserA, utile } from '../src/studio/composeur-regle.js';
 import { analyserTableau, rangUtile, selonDe, tableauDe } from '../src/studio/tableau-decision.js';
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,4 +105,51 @@ test('les chemins désignent les mêmes blocs partout', () => {
   const a = arbreDe({ some: [{ var: 'lignes' }, { '>': [{ var: 'montant' }, 100] }] }, 'condition');
   for (const b of blocs(a)) assert.equal(lireA(a, b.chemin), b.n);
   assert.equal(blocs(a).find((b) => b.n.chemin === 'montant').relation, 'lignes');
+});
+
+// ---- Les huit mots de plus (docs/conception-regles-avancees.md, section 6) -------------------------------------------
+
+const AUTRES = { '==': [{ measure: ['count', 'Demande', { and: [{ '!=': [{ var: 'id' }, { self: 'id' }] }, { '==': [{ var: 'salle' }, { self: 'salle' }] }, { '<=': [{ var: 'debut' }, { self: 'fin' }] }] }] }, 0] };
+
+test('une mesure se lit en blocs : ses champs sont ceux des autres fiches, « ici » ceux de la fiche jugée', () => {
+  const a = arbreDe(AUTRES, 'condition');
+  const m = a.lignes[0].a;
+  assert.deepEqual([m.v, m.mode, m.champ, m.objet, m.filtre.lignes.length], ['autres', 'count', null, 'Demande', 3]);
+  const lus = blocs(a).filter((b) => b.n.v === 'champ' || b.n.v === 'ici');
+  assert.ok(lus.every((b) => b.relation === '@Demande'));
+  const voc = { ...VOC, module: 'm' };
+  assert.equal(objetDuBloc(voc, 'm:Demande', '@Demande'), 'm:Demande');
+  assert.equal(objetDuBloc(voc, 'm:Demande', '@Demande.lignes'), 'm:Ligne');
+  assert.equal(objetIci(voc, 'm:Salle', '@Demande.lignes'), 'm:Salle');
+  assert.equal(objetIci(voc, 'm:Salle', 'lignes'), null);
+  assert.equal(natureDe({ v: 'ici', chemin: 'id' }, voc, 'm:Demande', 'm:Salle').cible, 'm:Salle');
+  assert.equal(natureDe({ v: 'autres', mode: 'max', champ: 'fin', objet: 'Demande', filtre: null }, voc, 'm:Salle').famille, 'date');
+  assert.deepEqual([nomCourt(voc, 'm:Demande'), nomCourt(voc, 'rh:Agent')], ['Demande', 'rh:Agent']);
+  // Une somme sans champ, ou une condition vide, reste à compléter.
+  assert.equal(complet({ v: 'autres', mode: 'sum', champ: null, objet: 'Demande', filtre: null }), false);
+  assert.equal(complet({ ...m, filtre: { c: 'groupe', mode: 'toutes', lignes: [] } }), false);
+});
+
+test('chaque mot nouveau fait l\'aller et le retour, et se dit « est vide »', () => {
+  const valeurs = [
+    { measure: ['count', 'Demande'] }, { measure: ['sum:jours', 'Demande', { var: 'urgent' }] }, { measure: ['list:debut', 'rh:Agent'] },
+    { workingDays: [{ var: 'debut' }, { var: 'fin' }] }, { workingDays: [{ var: 'debut' }, { var: 'fin' }, { measure: ['list:debut', 'Demande'] }] },
+    { startOf: ['month', { var: 'debut' }] }, { endOf: ['year', { today: [] }] }, { datePart: ['month', { var: 'debut' }] }, { normalize: [{ var: 'objet' }] },
+  ];
+  for (const e of valeurs) {
+    const a = arbreDe(e, 'valeur');
+    assert.ok(!blocs(a).some((b) => b.n.v === 'brut' || b.n.c === 'brut'), JSON.stringify(e));
+    assert.ok(memeExpression(expressionDe(a), e), JSON.stringify(e));
+    assert.equal(arbreDe({ '!': [e] }, 'condition').lignes[0].c, 'vide');
+  }
+  assert.equal(arbreDe({ unique: [{ map: [{ var: 'lignes' }, { var: 'montant' }] }] }, 'condition').lignes[0].c, 'sansDoublon');
+});
+
+test('« le même » se tape dans la condition d\'une mesure, et un texte simplifié se compare à un texte simplifié', () => {
+  assert.deepEqual(expressionDe(lireLigne('Salle est la même', VOC, 'm:Demande', 'm:Demande').ligne), { '==': [{ var: 'salle' }, { self: 'salle' }] });
+  assert.ok(lireLigne('Salle est la même', VOC, 'm:Demande').erreur);
+  assert.ok(lireLigne('Capacité est la même', VOC, 'm:Salle', 'm:Demande').erreur);
+  const l = changerLigne({ c: 'compare', op: '==', a: champ('objet'), b: cst('Été') }, { a: { v: 'normalise', de: champ('objet') } }, VOC, 'm:Demande');
+  assert.deepEqual(expressionDe(l), { '==': [{ normalize: [{ var: 'objet' }] }, { normalize: ['Été'] }] });
+  assert.deepEqual(changerLigne(l, { a: champ('objet') }, VOC, 'm:Demande').b, cst('Été'));
 });

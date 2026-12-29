@@ -1,7 +1,7 @@
 // Les blocs d'une règle : des lignes qu'on lit comme une phrase, faites d'étiquettes qu'on touche. À droite de chaque
 // ligne, ce qu'elle vaut pour l'essai choisi.
 import { useEffect, useState } from 'react';
-import { champDe, changerLigne, comparaisonDe, comparaisonsDe, lireLigne, natureDe, objetDuBloc, placesDe, TROU, vierge } from '../../../../../src/studio/composeur-regle.js';
+import { champDe, changerLigne, comparaisonDe, comparaisonsDe, familleDe, lireLigne, natureDe, objetDuBloc, objetIci, objetNomme, placesDe, TROU, versAutres, vierge } from '../../../../../src/studio/composeur-regle.js';
 import { tableauDe } from '../../../../../src/studio/tableau-decision.js';
 import { Bouton, BoutonIcone } from '../../atelier/base';
 import { Icone } from '../../atelier/Icone';
@@ -12,13 +12,18 @@ const MODES = { toutes: 'Toutes ces lignes sont vraies', une: 'Une de ces lignes
 const SIGNES: Record<string, string> = { '+': 'plus', '-': 'moins', '*': 'fois', '/': 'divisé par', '%': 'reste de', min: 'ou, plus petit,', max: 'ou, plus grand,' };
 const RESUMES: Record<string, (champ: string, lignes: string) => string> = { nombre: (_, l) => `Nombre de ${l}`, somme: (c, l) => `Somme de ${c} des ${l}`, cumul: (c, l) => `Somme de ${c} des ${l}`, min: (c, l) => `Plus petit ${c} des ${l}`, max: (c, l) => `Plus grand ${c} des ${l}` };
 
+const ECARTS: Record<string, string> = { daysBetween: 'jours', hoursBetween: 'heures', workingDays: 'jours ouvrés' };
+const MESURES: Record<string, (champ: string, objets: string) => string> = { count: (_, o) => `Nombre de ${o}`, sum: (c, o) => `Somme de ${c} des ${o}`, min: (c, o) => `Plus petit ${c} des ${o}`, max: (c, o) => `Plus grand ${c} des ${o}`, list: (c, o) => `${c} des ${o}` };
+const DATES = [{ valeur: 'startOf month', libelle: 'Premier jour du mois de' }, { valeur: 'endOf month', libelle: 'Dernier jour du mois de' }, { valeur: 'startOf year', libelle: 'Premier jour de l\'année de' }, { valeur: 'endOf year', libelle: 'Dernier jour de l\'année de' }];
+const PARTIES = [{ valeur: 'datePart month', libelle: 'Mois de' }, { valeur: 'datePart year', libelle: 'Année de' }];
+
 /** Choix court au milieu d'une phrase. */
 export function Court({ label, valeur, options, changer, lecture }: { label: string; valeur: string; options: { valeur: string; libelle: string }[]; changer: (v: string) => void; lecture?: boolean }) {
   return <select className="mot" aria-label={label} value={valeur} disabled={lecture} onChange={(e) => changer(e.target.value)}>{options.map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle}</option>)}</select>;
 }
 
 /** Ce que dit une valeur, en mots. */
-export function mots(n: Noeud, voc: VocabulaireDeRegle, objet: string | null, nature?: AChoisir['nature']): string {
+export function mots(n: Noeud, voc: VocabulaireDeRegle, objet: string | null, nature?: AChoisir['nature'], relation: string | null = null): string {
   switch (n?.v) {
     case 'champ': return champDe(voc, objet, n.chemin).label;
     case 'constante': return n.valeur === null ? 'vide' : nature?.valeurs?.find((x) => x.code === n.valeur)?.label ?? (typeof n.valeur === 'boolean' ? (n.valeur ? 'oui' : 'non') : typeof n.valeur === 'number' ? n.valeur.toLocaleString('fr') : /^\d{4}-\d\d-\d\d$/.test(n.valeur) ? n.valeur.split('-').reverse().join('/') : String(n.valeur));
@@ -27,7 +32,9 @@ export function mots(n: Noeud, voc: VocabulaireDeRegle, objet: string | null, na
     case 'now': return 'maintenant';
     case 'currentUser': return 'la personne connectée';
     case 'reglage': return voc.reglages.find((r) => r.nom === n.nom)?.label ?? n.nom;
-    case 'ecart': return n.op === 'daysBetween' ? 'jours' : 'heures';
+    case 'ici': return n.chemin === 'id' ? 'la fiche jugée' : `${champDe(voc, objetIci(voc, voc.objet, relation), n.chemin).label} de la fiche jugée`;
+    case 'autres': { const cible = objetNomme(voc, n.objet); return MESURES[n.mode]!(n.champ ? champDe(voc, cible, n.champ).label.toLowerCase() : '', (voc.objets[cible]?.pluriel ?? n.objet).toLowerCase()).replace(/^./, (x) => x.toUpperCase()); }
+    case 'ecart': return ECARTS[n.op]!;
     case 'resume': { const cible = objetDuBloc(voc, objet, n.relation); return RESUMES[n.mode](n.champ ? champDe(voc, cible, n.champ).label.toLowerCase() : '', champDe(voc, objet, n.relation).label.toLowerCase()); }
     case 'regle': return voc.regles.find((r) => r.ref === n.ref)?.label ?? n.ref;
     case 'trou': return 'Choisir…';
@@ -41,12 +48,28 @@ export function Valeur({ n, chemin, relation, titre, nature = null, avecValeur =
   const objet = objetDuBloc(c.voc, c.voc.objet, relation);
   const vu = relation === null && avecValeur ? c.vus[chemin] : undefined;
   const ouvrir = () => c.choisir({ titre, actuel: n, relation, nature, choisir: (x) => c.poser(chemin, x) });
-  const mot = mots(n, c.voc, objet, nature);
+  const mot = mots(n, c.voc, objet, nature, relation);
   const Etiquette = ({ children }: { children?: any }) => (
     <button type="button" className={`mot est-${n.v}`} disabled={c.lecture} onClick={ouvrir} aria-label={`${titre} : ${mot}${vu?.texte ? `, vaut ${vu.texte}` : ''}`}>{children ?? mot}{vu?.texte !== undefined && n.v !== 'trou' && <small>{vu.texte}</small>}</button>
   );
   if (n.v === 'constante' && n.valeur !== null && !c.lecture) return <Constante n={n} titre={titre} nature={nature} poser={(x) => c.poser(chemin, x)} autre={ouvrir} />;
-  if (n.v === 'ecart') return <span className="mots"><Etiquette /> de <Valeur n={n.de} chemin={`${chemin}/de`} relation={relation} titre="Du" nature={{ famille: 'date' }} avecValeur={false} /> à <Valeur n={n.a} chemin={`${chemin}/a`} relation={relation} titre="Au" nature={{ famille: 'date' }} avecValeur={false} /></span>;
+  if (n.v === 'ecart') return <span className="mots"><Etiquette /> de <Valeur n={n.de} chemin={`${chemin}/de`} relation={relation} titre="Du" nature={{ famille: 'date' }} avecValeur={false} /> à <Valeur n={n.a} chemin={`${chemin}/a`} relation={relation} titre="Au" nature={{ famille: 'date' }} avecValeur={false} />
+    {n.op === 'workingDays' && (n.feries ? <>, hors <Valeur n={n.feries} chemin={`${chemin}/feries`} relation={relation} titre="Jours fériés" avecValeur={false} />{!c.lecture && <BoutonIcone petit nom="Compter aussi les jours fériés" icone="fermer" onPress={() => { const { feries: _, ...sans } = n; c.poser(chemin, sans); }} />}</>
+      : !c.lecture && <Bouton petit variante="nu" onPress={() => c.choisir({ titre: 'Où sont les jours fériés ?', actuel: TROU, relation, nature: null, jours: true, choisir: (feries) => c.poser(chemin, { ...n, feries }) })}>Sans les jours fériés…</Bouton>)}</span>;
+  if (n.v === 'date') {
+    const options = n.op === 'datePart' ? PARTIES : DATES;
+    return <span className="mots est-calcul"><Court label="Quel jour ou quelle partie" valeur={`${n.op} ${n.unite}`} lecture={c.lecture} options={options} changer={(x) => { const [op, unite] = x.split(' '); c.poser(chemin, { ...n, op, unite }); }} /><Valeur n={n.de} chemin={`${chemin}/de`} relation={relation} titre="Date" nature={{ famille: 'date' }} avecValeur={false} />{vu?.texte && <small className="resultat">= {vu.texte}</small>}</span>;
+  }
+  if (n.v === 'normalise') return <span className="mots est-calcul"><Valeur n={n.de} chemin={`${chemin}/de`} relation={relation} titre={titre} nature={{ famille: 'texte' }} /> <small>sans tenir compte des majuscules ni des accents</small>{!c.lecture && <BoutonIcone petit nom="Tenir compte des majuscules et des accents" icone="fermer" onPress={() => c.poser(chemin, n.de)} />}</span>;
+  if (n.v === 'colonne' && n.liste.v === 'champ') return <span className="mots"><Valeur n={n.de} chemin={`${chemin}/de`} relation={relation ? `${relation}.${n.liste.chemin}` : n.liste.chemin} titre="Champ des lignes" /> des <b>{champDe(c.voc, objet, n.liste.chemin).label}</b></span>;
+  if (n.v === 'autres') {
+    return (
+      <span className="mots est-calcul est-autres"><span className="mots"><Etiquette />{n.filtre ? ' où' : !c.lecture && <Bouton petit variante="nu" onPress={() => c.poser(chemin, { ...n, filtre: { c: 'compare', op: '==', a: TROU, b: TROU } })}>Seulement certaines…</Bouton>}
+        {n.filtre && !c.lecture && <BoutonIcone petit nom="Prendre toutes les fiches" icone="fermer" onPress={() => c.poser(chemin, { ...n, filtre: null })} />}</span>
+        {n.filtre && <Groupe n={n.filtre.c === 'groupe' ? n.filtre : { c: 'groupe', mode: 'toutes', lignes: [n.filtre] }} chemin={`${chemin}/filtre`} relation={versAutres(relation, n.objet)} seul={n.filtre.c === 'groupe' ? null : n.filtre} />}
+      </span>
+    );
+  }
   if (n.v === 'calcul') {
     return (
       <span className="mots est-calcul">
@@ -112,12 +135,14 @@ const DES_LIGNES = [{ valeur: 'some', libelle: 'Au moins une ligne de' }, { vale
 export function Condition({ n, chemin, relation }: { n: Noeud; chemin: string; relation: string | null }) {
   const c = useComposition();
   const objet = objetDuBloc(c.voc, c.voc.objet, relation);
+  const jugee = objetIci(c.voc, c.voc.objet, relation);
+  if (jugee && n.c === 'compare' && n.op === '!=' && n.a.v === 'champ' && n.a.chemin === 'id' && n.b.v === 'ici' && n.b.chemin === 'id') return <p className="phrase-de-regle">Ce n'est pas la fiche jugée elle-même</p>;
   if (n.c === 'groupe') return <Groupe n={n} chemin={chemin} relation={relation} />;
   const l = comparaisonDe(n);
   if (l) {
     const places = placesDe(l.choix) as Record<string, string>;
-    const nature = natureDe(l.a, c.voc, objet) as AChoisir['nature'];
-    const changer = (x: Record<string, Noeud>) => c.poser(chemin, changerLigne(n, x, c.voc, objet));
+    const nature = natureDe(l.a, c.voc, objet, jugee) as AChoisir['nature'];
+    const changer = (x: Record<string, Noeud>) => c.poser(chemin, changerLigne(n, x, c.voc, objet, jugee));
     const cote = (cle: 'b' | 'min' | 'max', titre: string) => (l as any)[cle] && (l.choix === 'parmi' || l.choix === 'nonparmi' ? <Plusieurs n={(l as any)[cle]} chemin={`${chemin}${places[cle]}`} nature={nature} /> : <Valeur n={(l as any)[cle]} chemin={`${chemin}${places[cle]}`} relation={relation} titre={titre} nature={nature} />);
     return (
       <div className="phrase-de-regle">
@@ -145,6 +170,7 @@ export function Condition({ n, chemin, relation }: { n: Noeud; chemin: string; r
       </div>
     );
   }
+  if (n.c === 'sansDoublon') return <div className="phrase-de-regle">Aucun doublon dans <Valeur n={n.de} chemin={`${chemin}/de`} relation={relation} titre="Liste" />{!c.lecture && n.de.v === 'colonne' && n.de.de.v === 'champ' && <Bouton petit variante="nu" onPress={() => c.poser(`${chemin}/de/de`, { v: 'normalise', de: n.de.de })}>Sans tenir compte des majuscules…</Bouton>}</div>;
   const neg = n.c === 'non';
   const x = neg ? n.de : n;
   const ici = neg ? `${chemin}/de` : chemin;
@@ -165,8 +191,8 @@ function Regle({ n, chemin, relation }: { n: Noeud; chemin: string; relation: st
 /** Le premier membre d'une ligne : en changer revoit la comparaison et la valeur. */
 function ValeurDeGauche({ n, chemin, relation, changer }: { n: Noeud; chemin: string; relation: string | null; changer: (n: Noeud) => void }) {
   const c = useComposition();
-  if (!['champ', 'trou', 'today', 'now', 'reglage', 'currentUser'].includes(n.v)) return <Valeur n={n} chemin={chemin} relation={relation} titre="Ce qu'on compare" />;
-  const mot = mots(n, c.voc, objetDuBloc(c.voc, c.voc.objet, relation));
+  if (!['champ', 'trou', 'today', 'now', 'reglage', 'currentUser', 'ici'].includes(n.v)) return <Valeur n={n} chemin={chemin} relation={relation} titre="Ce qu'on compare" />;
+  const mot = mots(n, c.voc, objetDuBloc(c.voc, c.voc.objet, relation), undefined, relation);
   const vu = relation === null ? c.vus[chemin] : undefined;
   return <button type="button" className={`mot est-${n.v}`} disabled={c.lecture} aria-label={`Ce qu'on compare : ${mot}${vu?.texte ? `, vaut ${vu.texte}` : ''}`} onClick={() => c.choisir({ titre: 'Que comparer ?', actuel: n, relation, nature: null, premier: true, choisir: changer })}>{mot}{vu?.texte !== undefined && n.v !== 'trou' && <small>{vu.texte}</small>}</button>;
 }
@@ -187,15 +213,19 @@ function Vu({ chemin, relation }: { chemin: string; relation: string | null }) {
   return <span className={`vu ${v === undefined ? 'est-attente' : v ? 'est-vrai' : 'est-faux'}`} role="img" aria-label={v === undefined ? 'pas encore jugée' : v ? 'vraie pour cet essai' : 'fausse pour cet essai'}>{v === undefined ? '–' : v ? '✓' : '✕'}</span>;
 }
 
+export const AUTRE_FICHE = { c: 'compare', op: '!=', a: { v: 'champ', chemin: 'id' }, b: { v: 'ici', chemin: 'id' } };
 /** `seul` : la condition unique d'une liste, qu'une seconde ligne transforme en groupe. */
 function Groupe({ n, chemin, relation, seul = null }: { n: Noeud; chemin: string; relation: string | null; seul?: Noeud }) {
   const c = useComposition();
   const objet = objetDuBloc(c.voc, c.voc.objet, relation)!;
+  const jugee = objetIci(c.voc, c.voc.objet, relation);
   const [saisie, setSaisie] = useState(false);
   const listes = (c.voc.objets[objet]?.champs ?? []).filter((x) => x.plusieurs);
   const poser = (lignes: Noeud[]) => c.poser(chemin, { c: 'groupe', mode: n.mode, lignes });
   const ajouter = (l: Noeud) => poser([...n.lignes, l]);
-  const nouvelle = () => c.choisir({ titre: 'Que comparer ?', actuel: TROU, relation, nature: null, premier: true, choisir: (a) => ajouter(changerLigne({ c: 'compare', op: '==', a: TROU, b: TROU }, { a }, c.voc, objet)) });
+  const nouvelle = () => c.choisir({ titre: 'Que comparer ?', actuel: TROU, relation, nature: null, premier: true, choisir: (a) => ajouter(changerLigne({ c: 'compare', op: '==', a: TROU, b: TROU }, { a }, c.voc, objet, jugee)) });
+  // « Aucun doublon dans… » : les champs simples des lignes liées.
+  const sansDoublon = listes.flatMap((l) => (c.voc.objets[l.cible ?? '']?.champs ?? []).filter((x) => !x.plusieurs && !['file', 'image', 'boolean'].includes(x.type ?? '')).map((x) => ({ l, x })));
   const regles = c.voc.regles.filter((r) => ['condition', 'validation', 'filter'].includes(r.usage ?? ''));
   return (
     <div className="groupe-de-regle" role="group" aria-label={MODES[n.mode as keyof typeof MODES]}>
@@ -210,28 +240,30 @@ function Groupe({ n, chemin, relation, seul = null }: { n: Noeud; chemin: string
           <Bouton petit variante="nu" icone="plus" onPress={() => ajouter({ c: 'groupe', mode: n.mode === 'toutes' ? 'une' : 'toutes', lignes: [] })}>Un groupe</Bouton>
           {c.usage !== 'filter' && listes.map((x) => <Bouton key={x.nom} petit variante="nu" icone="plus" onPress={() => ajouter({ c: 'lignes', mode: 'some', relation: x.nom, ou: vierge('condition') })}>Les lignes de « {x.label} »</Bouton>)}
           {regles.length > 0 && relation === null && <select className="mot est-ajout" aria-label="Ajouter une règle déjà écrite" value="" onChange={(e) => { const r = regles.find((x) => x.ref === e.target.value); if (r) ajouter({ c: 'regle', ref: r.ref, avec: r.params.some((p) => p.requis) ? Object.fromEntries(r.params.filter((p) => p.requis).map((p) => [p.nom, TROU])) : null }); }}><option value="">+ Une règle…</option>{regles.map((r) => <option key={r.ref} value={r.ref}>{r.label}</option>)}</select>}
+          {jugee === objet && !n.lignes.some((l: Noeud) => l.b?.v === 'ici' && l.b.chemin === 'id') && <Bouton petit variante="nu" icone="plus" onPress={() => ajouter(AUTRE_FICHE)}>Pas la fiche elle-même</Bouton>}
+          {c.usage !== 'filter' && sansDoublon.length > 0 && <select className="mot est-ajout" aria-label="Ajouter une ligne sans doublon" value="" onChange={(e) => { const y = sansDoublon[Number(e.target.value)]; if (y) { const de = { v: 'champ', chemin: y.x.nom }; ajouter({ c: 'sansDoublon', de: { v: 'colonne', liste: { v: 'champ', chemin: y.l.nom }, de: familleDe(y.x.type) === 'texte' ? { v: 'normalise', de } : de } }); } }}><option value="">+ Sans doublon…</option>{sansDoublon.map((y, i) => <option key={`${y.l.nom}.${y.x.nom}`} value={i}>{y.x.label} des {y.l.label}</option>)}</select>}
           {c.voc.roles.length > 0 && relation === null && <Bouton petit variante="nu" icone="plus" onPress={() => ajouter({ c: 'role', role: c.voc.roles[0].nom })}>Un rôle</Bouton>}
           <Bouton petit variante="nu" icone="crayon" onPress={() => setSaisie((x) => !x)} aria-expanded={saisie}>Écrire</Bouton>
         </div>
       )}
-      {saisie && !c.lecture && <AuClavier objet={objet} ajouter={ajouter} />}
+      {saisie && !c.lecture && <AuClavier objet={objet} ici={jugee} ajouter={ajouter} />}
     </div>
   );
 }
 
 /** « fin est après début », tapé d'un trait : la ligne se range en blocs, ou dit ce qu'elle n'a pas compris. */
-function AuClavier({ objet, ajouter }: { objet: string; ajouter: (l: Noeud) => void }) {
+function AuClavier({ objet, ici, ajouter }: { objet: string; ici: string | null; ajouter: (l: Noeud) => void }) {
   const { voc } = useComposition();
   const [texte, setTexte] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
   const champs = voc.objets[objet]?.champs ?? [];
-  const envoyer = () => { const r = lireLigne(texte, voc, objet) as { ligne?: Noeud; erreur?: string }; if (r.erreur) { setErreur(r.erreur); return; } ajouter(r.ligne); setTexte(''); setErreur(null); };
+  const envoyer = () => { const r = lireLigne(texte, voc, objet, ici) as { ligne?: Noeud; erreur?: string }; if (r.erreur) { setErreur(r.erreur); return; } ajouter(r.ligne); setTexte(''); setErreur(null); };
   const exemple = champs.find((x) => x.valeurs?.length);
   return (
     <div className="au-clavier">
       <input className="champ-controle" autoFocus aria-label="Écrire une ligne" aria-invalid={erreur ? true : undefined} aria-describedby="au-clavier-aide" value={texte} placeholder={exemple ? `${exemple.label} est ${exemple.valeurs![0].label}` : `${champs[0]?.label ?? 'Champ'} est renseigné`} onChange={(e) => { setTexte(e.target.value); setErreur(null); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); envoyer(); } }} />
       <Bouton petit onPress={envoyer}>Ajouter la ligne</Bouton>
-      <p id="au-clavier-aide" className={erreur ? 'champ-erreur' : 'aide'} role={erreur ? 'alert' : undefined}>{erreur ?? 'Un champ, une comparaison, une valeur ou un autre champ. Entrée ajoute la ligne.'}</p>
+      <p id="au-clavier-aide" className={erreur ? 'champ-erreur' : 'aide'} role={erreur ? 'alert' : undefined}>{erreur ?? `Un champ, une comparaison, une valeur ou un autre champ${ici === objet ? ' ; « est le même » compare à la fiche jugée' : ''}. Entrée ajoute la ligne.`}</p>
     </div>
   );
 }

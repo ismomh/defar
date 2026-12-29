@@ -904,7 +904,7 @@ public final class Moteur {
         Utilisateur utilisateur = session.systeme() ? new Utilisateur(null, List.of()) : new Utilisateur(vueUtilisateur(session), session.roles());
         // Paramètres applicatifs : lus une fois par transaction (null sans paramètre dans le modèle).
         return new Contexte(donnees, params, maintenant(), fuseau, utilisateur, (ref, valeurs, ctx) -> appelerRegle(ref, valeurs, ctx.donnees(), session), null,
-                parametres.valeursALaDemande());
+                parametres.valeursALaDemande()).avecEnregistrements(new Mesures(this, session));
     }
 
     /** Évalue une expression ; un refus du contrat d'API levé par une règle appelée ressort tel quel. */
@@ -1081,7 +1081,7 @@ public final class Moteur {
     }
 
     /**
-     * Juge un enregistrement écrit. Une partie à implémenter qui lit alors d'autres enregistrements attend d'abord son
+     * Juge un enregistrement écrit. Une partie à implémenter ou une mesure (« measure ») qui lit alors d'autres enregistrements attend d'abord son
      * tour ({@link Magasin#attendreSonTourDeControle}) ; les contrôles qui n'en lisent pas ne prennent aucun verrou.
      */
     <T> T enControle(Supplier<T> controle) {
@@ -1098,7 +1098,7 @@ public final class Moteur {
         }
     }
 
-    private void avantDeLire() {
+    void avantDeLire() {
         if (Boolean.FALSE.equals(tourDeControle.get())) {
             magasin.attendreSonTourDeControle();
             tourDeControle.set(true);

@@ -45,7 +45,7 @@ class EvaluateurTest {
         assertEquals("operateur-inconnu", e.code());
         assertEquals(List.of("if", 2), e.chemin());
         assertEquals("l'opérateur « heuresEntre » n'existe ni dans JSON Logic ni dans la bibliothèque de la plateforme "
-                + "(hoursBetween, daysBetween, today, now, currentUser, hasRole)", e.getMessage());
+                + "(hoursBetween, daysBetween, today, now, currentUser, hasRole, workingDays, startOf, endOf, datePart, unique, normalize)", e.getMessage());
     }
 
     @Test

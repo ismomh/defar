@@ -1,0 +1,20 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-mois",
+  "title": "Réservations du mois",
+  "template": "list",
+  "entity": "Reservation",
+  "content": [
+    { "heading": { "title": "Réservations du mois", "subtitle": "Celles dont un jour au moins tombe dans le mois en cours" } },
+    {
+      "table": {
+        "bind": ["objet", "service", "vehicule", "debut", "fin", "joursOuvres", "annulee"],
+        "sort": ["debut"],
+        "screen": "reservation-detail",
+        "paged": true,
+        "filter": "reservationsDuMois",
+        "empty": "Aucune réservation ce mois-ci"
+      }
+    }
+  ]
+}

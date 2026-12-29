@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 import defar.socle.donnees.Fragment;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Requete;
+import defar.socle.expressions.Operateurs;
 import defar.socle.expressions.Temps;
 import defar.socle.expressions.Valeurs;
 import defar.socle.json.Blancs;
@@ -74,22 +75,26 @@ final class Validation {
     /** Chemins complets lus par une expression ({@code fournisseur.evaluation}), sans doublon ; les appels de règle ne comptent pas. */
     static Set<String> cheminsDe(Object expr) {
         Set<String> vus = new LinkedHashSet<>();
-        cheminsDe(expr, vus);
+        cheminsDe(expr, vus, false);
         return vus;
     }
 
-    private static void cheminsDe(Object expr, Set<String> vus) {
+    /** Dans la condition d'une mesure, seul « self » lit l'enregistrement. */
+    private static void cheminsDe(Object expr, Set<String> vus, boolean dansMesure) {
         if (expr instanceof List<?> liste) {
-            liste.forEach(element -> cheminsDe(element, vus));
+            liste.forEach(element -> cheminsDe(element, vus, dansMesure));
         } else if (expr instanceof Map<?, ?> objet) {
             objet.forEach((op, args) -> {
-                if ("var".equals(op)) {
+                if ("var".equals(op) && dansMesure) {
+                    return;
+                }
+                if ("var".equals(op) || (Operateurs.SOI.equals(op) && dansMesure)) {
                     Object nom = args instanceof List<?> liste ? (liste.isEmpty() ? null : liste.get(0)) : args;
                     if (nom instanceof String texte && !texte.isEmpty()) {
                         vus.add(texte);
                     }
                 } else {
-                    cheminsDe(args, vus);
+                    cheminsDe(args, vus, dansMesure || Operateurs.MESURE.equals(op));
                 }
             });
         }
@@ -105,6 +110,9 @@ final class Validation {
                     if (nom instanceof String texte && !texte.isEmpty()) {
                         vues.add(texte.split("\\.", -1)[0]);
                     }
+                } else if (Operateurs.MESURE.equals(op)) {
+                    // Une mesure lit d'autres enregistrements : ce qui la change n'est pas connu ici.
+                    vues.add(TOUT);
                 } else {
                     if ("rule".equals(op)) {
                         vues.add(TOUT);

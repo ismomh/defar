@@ -68,6 +68,7 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
     if (Array.isArray(n)) return n.map((x) => typeDe(x, portee)).find((t) => t?.enumeration) ?? null;
     const [op, args] = Object.entries(n)[0] ?? [];
     if (op === 'var') return portee.lireVariable(String(enListe(args)[0]));
+    if (op === 'self') return portee.soi?.lireVariable(String(enListe(args)[0])) ?? null;
     if (op === 'setting') return parametre(enListe(args)[0], portee.moduleFichier);
     if (op === 'if' || op === '?:') return enListe(args).filter((_, i, l) => i % 2 === 1 || i === l.length - 1).map((x) => typeDe(x, portee)).find((t) => t?.enumeration) ?? null;
     return null;
@@ -85,7 +86,13 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
       const ici = [...chemin, op];
       const arg = (i) => (Array.isArray(args) ? [...ici, String(i)] : ici);
       const liste = enListe(args);
-      if (op === 'var' || op === 'setting' || op === 'hasRole') continue;
+      if (op === 'var' || op === 'self' || op === 'setting' || op === 'hasRole') continue;
+      if (op === 'measure') {
+        // Condition d'une mesure : « var » y lit l'objet mesuré, « self » l'enregistrement où elle est écrite.
+        const mesuree = typeof liste[1] === 'string' ? porteeDe(resoudre(liste[1], portee.moduleFichier), portee.moduleFichier) : SANS(portee.moduleFichier);
+        if (liste.length > 2) expression(liste[2], arg(2), { ...mesuree, soi: portee }, null);
+        continue;
+      }
       if (op === 'rule') {
         // Paramètres d'une règle : leur type est celui que leur donne la règle appelée, qu'on ne déduit pas.
         if (estCompose(liste[1])) for (const [k, v] of Object.entries(liste[1])) expression(v, [...arg(1), k], portee, null);
