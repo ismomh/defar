@@ -693,13 +693,22 @@ export function renommerDansEspace(espace, cible) {
           case 'expression':
           case 'expression-regles':
             parcourirExpression(v, (type, chemin, details) => {
-              if (type === 'variable' && d.genre === 'expression' && cible.genre === 'membre' && entite) {
-                const nouveau = reecrireChemin(details.nom, entite);
+              // Condition d'une mesure (« measure ») : ses variables et ses règles parlent de l'objet mesuré.
+              const mesuree = type === 'variable-mesuree' ? details.entite : details.mesuree;
+              const lieu = mesuree ? resoudre(mesuree, moduleFichier) : d.genre === 'expression' ? entite : null;
+              if (type === 'mesure') {
+                const lue = resoudre(details.entite, moduleFichier);
+                const ici = [...c.chemin, ...chemin.map(String), 'measure'];
+                if (cible.genre === 'entite' && estCible(lue)) noter(fichier, [...ici, '1'], details.entite, nouvelleRef(details.entite));
+                const nouveau = cible.genre === 'membre' && details.champ ? reecrireChemin(details.champ, lue) : null;
+                if (nouveau) noter(fichier, [...ici, '0'], `${details.fonction}:${details.champ}`, `${details.fonction}:${nouveau}`);
+              } else if ((type === 'variable' || type === 'variable-mesuree') && cible.genre === 'membre' && lieu) {
+                const nouveau = reecrireChemin(details.nom, lieu);
                 if (!nouveau) return;
                 const argument = lire(v, chemin);
                 if (Array.isArray(argument)) noter(fichier, [...c.chemin, ...chemin.map(String), '0'], argument[0], nouveau);
                 else noter(fichier, [...c.chemin, ...chemin.map(String)], argument, nouveau);
-              } else if (type === 'regle' && cible.genre === 'membre' && d.genre === 'expression' && entiteCible(entite)) {
+              } else if (type === 'regle' && cible.genre === 'membre' && lieu && entiteCible(lieu)) {
                 for (const nom of champsDe(details.ref, moduleFichier)) {
                   if (details.params[nom] === cible.ancien) noter(fichier, [...c.chemin, ...chemin.map(String), 'rule', '1', nom], cible.ancien, cible.nouveau);
                 }

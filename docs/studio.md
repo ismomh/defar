@@ -527,8 +527,9 @@ Conception : [`conception-regles-avancees.md`](conception-regles-avancees.md). U
 - **Composer** (`clients/studio/src/metier/composeur/`, calcul pur `src/studio/composeur-regle.js`) : des lignes, des groupes, des lignes liées, des calculs ; « Écrire » range en blocs une ligne tapée. Annuler et refaire valent pour la page ; « Enregistrer » écrit une seule opération.
 - **Essayer** (`src/studio/essai-regle.js`) : le verdict de chaque enregistrement du jeu d'essai, ✓ ou ✕ devant chaque ligne, « Et si… », et ce qui ferait changer la réponse. Un contrôle essayé devient un scénario.
 - **Tableau de décision** (`src/studio/tableau-decision.js`) : le premier cas qui convient l'emporte ; les cas oubliés et ceux qui ne servent jamais se signalent et se corrigent d'un geste.
+- **Regarder les autres fiches** : « Le nombre d'autres réservations », la somme, le plus petit, le plus grand, avec leurs conditions ; jours ouvrés sans les jours fériés, début ou fin de mois, « Sans doublon… », comparaison sans majuscules ni accents ([`expressions.md`](expressions.md), « Mesurer d'autres enregistrements »).
 - **Limites** : une règle sans objet ne se compose pas ; une expression que les blocs ne savent pas dire est gardée et montrée telle quelle, sans se modifier ; un scénario ne se tire que d'un contrôle, joué à la création.
-- **Tests** : `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/composer-regle.spec.ts`.
+- **Tests** : `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/{composer-regle,composer-mots}.spec.ts`.
 
 ## Comment le studio s'est construit
 

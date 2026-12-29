@@ -186,6 +186,8 @@ Les expressions utilisent JSON Logic standard, complété par une **bibliothèqu
 - le validateur global refuse tout opérateur inconnu, pour que les expressions fonctionnent sur toutes les stacks ;
 - un besoin qui ne rentre pas dans la bibliothèque passe par `toImplement`, pas par un nouvel opérateur ad hoc.
 
+Une règle peut regarder **d'autres enregistrements** que celui qu'elle juge : `measure` en rend le nombre, la somme, la plus petite ou la plus grande valeur, ou la liste ; dans sa condition, `self` désigne l'enregistrement jugé. « Ce véhicule est-il déjà réservé ces jours-là ? » se dit donc sans développeur. `workingDays`, `startOf`, `endOf`, `datePart`, `unique` et `normalize` complètent la bibliothèque ([`expressions.md`](expressions.md), « Opérateurs de la plateforme » ; décision DA-46). Exemple : `examples/epreuve-regles`.
+
 À côté de `rule`, l'opérateur spécial `setting` lit la valeur courante d'un **paramètre applicatif** (`{ "setting": "seuilValidationDrh" }`, voir « Paramètres applicatifs » plus bas).
 
 ### Exemple
@@ -1117,7 +1119,7 @@ Un autre module qui dépend de `reservations` s'abonnerait à `reservations:Rese
 - ~~Trancher sur le type générique « nomenclature »~~ : hors noyau, module du catalogue si besoin.
 - ~~Rédiger les premiers JSON Schema (`app`, `module`, `domain`)~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Écrire le validateur global, avec le contrôle des opérateurs JSON Logic~~ : fait, voir [`validateur.md`](validateur.md).
-- Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (amorcée : `hoursBetween`, `daysBetween`, `today`, `now`).
+- Définir la bibliothèque initiale d'opérateurs JSON Logic de la plateforme (faite ; huit mots de plus le 29 décembre 2026, DA-46).
 - ~~Rédiger les JSON Schema `feature` et `roles`~~ : fait, voir [`schemas.md`](schemas.md).
 - ~~Modéliser les événements et les abonnements~~ : noyau, voir section 10.
 - ~~Configurer le transport des événements dans le manifeste (mémoire, Kafka, RabbitMQ, webhooks)~~ : abandonné, publier vers un tiers passe par un abonnement `callService` ([`conception-primitives.md`](conception-primitives.md), section 16).

@@ -4,16 +4,17 @@ export const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isA
 
 /**
  * Chemins complets lus par une expression (« fournisseur.evaluation »), sans doublon ; les appels de règle
- * ne comptent pas (les règles voient tout, par construction).
+ * ne comptent pas (les règles voient tout, par construction). Dans la condition d'une mesure, seul « self » lit l'enregistrement.
  */
-export function cheminsDe(expr, vus = new Set()) {
-  if (Array.isArray(expr)) expr.forEach((e) => cheminsDe(e, vus));
+export function cheminsDe(expr, vus = new Set(), dansMesure = false) {
+  if (Array.isArray(expr)) expr.forEach((e) => cheminsDe(e, vus, dansMesure));
   else if (estObjet(expr)) {
     for (const [op, args] of Object.entries(expr)) {
-      if (op === 'var') {
+      if (op === 'var' && dansMesure) continue;
+      if (op === 'var' || (op === 'self' && dansMesure)) {
         const nom = Array.isArray(args) ? args[0] : args;
         if (typeof nom === 'string' && nom !== '') vus.add(nom);
-      } else cheminsDe(args, vus);
+      } else cheminsDe(args, vus, dansMesure || op === 'measure');
     }
   }
   return vus;

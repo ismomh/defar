@@ -143,7 +143,7 @@ export function verifierTypesDesParametres(v, m, entite, expr, fichier, base, { 
     if (!estObjet(e) || Object.keys(e).length !== 1) return;
     const [op] = Object.keys(e);
     const args = e[op];
-    if (op === 'var' || op === 'setting') return;
+    if (op === 'var' || op === 'self' || op === 'setting') return;
     if ((COMPARAISONS.has(op) || op === 'in') && Array.isArray(args)) {
       let operandes = args;
       // in : un paramètre cherché dans une liste écrite (chaque élément compte) ; une sous-chaîne n'est pas vue.
@@ -158,6 +158,7 @@ export function verifierTypesDesParametres(v, m, entite, expr, fichier, base, { 
         }
       }
     }
+    if (op === 'measure' && Array.isArray(args)) { parcourir(args[2], [...chemin, op, 2], true); return; } // « var » y lit l'objet mesuré
     if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
       parcourir(args[0], [...chemin, op, 0], dansListe);
       args.slice(1).forEach((a, i) => parcourir(a, [...chemin, op, i + 1], true));

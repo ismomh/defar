@@ -40,7 +40,7 @@ button.mot:hover:not(:disabled), select.mot:hover:not(:disabled) { background: v
 .quand, .selon, .selon > section { display: grid; gap: var(--space-2); min-width: 0; }
 .dedans { display: inline-block; max-width: 100%; }
 .ajouts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.mot.est-ajout { width: 116px; border-color: transparent; background: none; color: var(--link); font: var(--type-caption); }
+.mot.est-ajout { width: 142px; border-color: transparent; background: none; color: var(--link); font: var(--type-caption); }
 .au-clavier { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); width: min(560px, 100%); }
 .au-clavier > p { grid-column: 1 / -1; }
 .valeur-calculee { display: grid; gap: var(--space-3); justify-items: start; min-width: 0; }
@@ -84,3 +84,4 @@ button.mot:hover:not(:disabled), select.mot:hover:not(:disabled) { background: v
 
 @media (max-width: 960px) { .composeur { grid-template-columns: minmax(0, 1fr); } .composeur-essai { border-left: 0; border-top: 1px solid var(--hairline); } }
 @media (max-width: 720px) { .mot, .mot-autre, .verdicts button, .bascules button, .choisir li button { min-height: 40px; } .mot-autre { width: 40px; } .ligne-de-regle { grid-template-columns: minmax(0, 1fr) 20px auto; } .ligne-de-regle > .et { grid-column: 1 / -1; line-height: 1; } .ligne-de-regle > .et:empty { display: none; } }
+.mots.est-autres { display: grid; gap: var(--space-2); }

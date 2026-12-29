@@ -532,13 +532,13 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves attendues :** `tests/icones.test.js`, `clients/web/src/rendu/icones.test.tsx`, `clients/studio/e2e/icones.spec.ts`.
 
 ### DA-46 — Composer des règles avancées sans code
-- **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout, avec les mots nouveaux »), sur la maquette [UX-RG](../design/maquettes/UX-RG/README.md). Composeur, essai et tableau de décision réalisés le 29 déc. 2026 ; les huit mots nouveaux suivent.
+- **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout, avec les mots nouveaux »), sur la maquette [UX-RG](../design/maquettes/UX-RG/README.md). Réalisée le 29 déc. 2026 : composeur, essai et tableau de décision, puis les huit mots nouveaux dans les deux moteurs et le composeur.
 - **Contexte :** la phrase guidée disait 13 des 99 règles à expression des exemples ; les autres ne se modifiaient que par l'assistant, et rien ne montrait ce que donne une règle.
 - **Options :** (a) le composeur et l'essai seuls ; (b) les mêmes, et huit mots de plus dans le langage du modèle ; (c) aussi des réactions sur plusieurs enregistrements.
 - **Recommandation et raison :** (b) : sept des onze parties codées à la main dans les exemples se disent alors sans développeur ; (c) demande sa propre conception.
 - **Conséquences :** trois routes du studio qui n'écrivent rien (`/api/regles/vocabulaire`, `/essai`, `/scenario`) ; l'enregistrement passe par les opérations existantes. Les huit mots changent le métamodèle ([`conception-regles-avancees.md`](../conception-regles-avancees.md), section 6) ; `dotnet-react`, en pause, les refuse.
 - **Principes :** aucun n'est modifié ; la bibliothèque d'opérateurs reste fermée.
-- **Preuves attendues :** `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/composer-regle.spec.ts`, vecteurs de conformité des huit mots.
+- **Preuves attendues :** `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/composer-regle.spec.ts`, `tests/vecteurs/mesures.json` dans les deux moteurs, `examples/epreuve-regles` conforme sur les deux cibles, `clients/studio/e2e/composer-mots.spec.ts`.
 
 ### DA-47 — Appliquer d'office au brouillon, et annuler une proposition
 - **Statut :** demandée par Ismaël le 29 déc. 2026 ; détail par délégation, à revoir par lui avec la demande de fusion. Décisions O1 à O8 de [`docs/conception-application-d-office.md`](../conception-application-d-office.md).

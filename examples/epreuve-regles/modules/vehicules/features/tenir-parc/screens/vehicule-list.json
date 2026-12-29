@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "vehicule-list",
+  "title": "Véhicules",
+  "template": "list",
+  "entity": "Vehicule",
+  "content": [
+    {
+      "heading": {
+        "title": "Véhicules",
+        "subtitle": "Le parc et ses réservations",
+        "content": [
+          {
+            "button": { "primary": true, "icon": "plus", "content": "Nouveau véhicule", "operation": "create", "screen": "vehicule-detail" }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["nom", "places", "sorties", "derniereSortie"],
+        "sort": ["nom"],
+        "screen": "vehicule-detail",
+        "paged": true,
+        "empty": "Aucun véhicule"
+      }
+    }
+  ]
+}

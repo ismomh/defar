@@ -272,6 +272,7 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 
 - **`screen`** et **`scenarios`** (étape `aggregate`) : attribut `source`, de seule valeur `steps`, qui demande `measure`.
 - **`primitives`** (`$defs/resolved`) : la capacité `stepDurations/1`.
+- **`primitives`** (`$defs/resolved`) : la capacité `expressions/2` (huit mots de plus dans les expressions, DA-46). Les schémas ne décrivent pas les opérateurs : le validateur les tient.
 
 Étape 3 du même document (22 décembre 2026), lignes répétées d'un document :
 

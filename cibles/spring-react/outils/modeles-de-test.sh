@@ -39,6 +39,8 @@ for (const persona of Object.keys(api.traiter({ methode: 'GET', chemin: '/api/es
   }
 }
 " "$CIBLE/socle/src/test/resources/defar/epreuve-reprise"
+# Projet d'épreuve des règles qui lisent d'autres enregistrements (defar-modele/2, expressions/2 ; MesuresALEssaiTest).
+node bin/resoudre.js examples/epreuve-regles -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-regles"
 # Références séquentielles : numéro attribué à la création (epreuve-documents sans assign) et enfant de composition
 # numéroté (epreuve-cloisonnement, LigneMateriel.code), comme tests/numerotation.test.js (NumerotationALEssaiTest).
 node "$CIBLE/outils/modeles-numerotation.mjs" "$CIBLE/socle/src/test/resources/defar"

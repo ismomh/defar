@@ -37,7 +37,7 @@ export function vocabulaireDeRegle(espace, { module, entite } = {}) {
   const objets = {};
   const depart = resoudre(entite, module);
   const file = [depart];
-  while (file.length) {
+  const suivre = () => { while (file.length) {
     const e = file.shift();
     const ref = `${e.module}:${e.nom}`;
     const def = lire(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
@@ -59,10 +59,16 @@ export function vocabulaireDeRegle(espace, { module, entite } = {}) {
       champs.push({ nom, label: d.label ?? libelleParDefaut(nom), type: 'relation', cible: `${t.module}:${t.nom}`, ...(VERS_UN.has(d.kind) ? {} : { plusieurs: true }), ...(d.required ? { requis: true } : {}) });
     }
     objets[ref] = { label, pluriel: def.label?.plural ?? `${label}s`, champs };
-  }
+  } };
+  suivre();
   const ref = `${depart.module}:${depart.nom}`;
   if (!objets[ref]) throw new DemandeInvalide(`règle : l'objet « ${entite} » n'existe pas`, 404);
   const manifeste = lire(`modules/${module}/module.json`) ?? {};
+  // Objets dont une règle peut mesurer les fiches : ceux du module, et ceux que ses dépendances exportent.
+  const exportes = (manifeste.dependsOn ?? []).flatMap((x) => { const e = lire(`modules/${x.module}/module.json`)?.exports?.entities ?? []; return (Array.isArray(e) ? e.map((y) => (typeof y === 'string' ? y : y?.name)) : Object.keys(e)).filter(Boolean).map((nom) => ({ module: x.module, nom })); });
+  const aMesurer = [...Object.keys(lire(`modules/${module}/domain.json`)?.entities ?? {}).map((nom) => ({ module, nom })), ...exportes];
+  file.push(...aMesurer);
+  suivre();
   const reglages = Object.entries(lire(`modules/${module}/settings.json`)?.settings ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom), type: d?.type ?? null }));
   const regles = (manifeste.features ?? []).flatMap((f) => Object.entries(lire(`modules/${module}/features/${f}/rules.json`)?.rules ?? {}))
     .filter(([, d]) => d?.entity && `${resoudre(d.entity, module).module}:${resoudre(d.entity, module).nom}` === ref && !Object.values(d.params ?? {}).some((p) => p?.required))
@@ -70,7 +76,7 @@ export function vocabulaireDeRegle(espace, { module, entite } = {}) {
   const bibliotheque = bibliothequeDuModule(espace, module).map(({ ref: r, label, usage, description, params }) => ({ ref: r, label, usage, description, params }));
   const personne = lire('app.json')?.auth?.user?.entity ?? null;
   return {
-    objet: ref, objets, reglages, regles: [...regles, ...bibliotheque], personnes: typeof personne === 'string' ? personne : null,
+    objet: ref, module, objets, mesurables: aMesurer.map((x) => `${x.module}:${x.nom}`).filter((x) => objets[x]), reglages, regles: [...regles, ...bibliotheque], personnes: typeof personne === 'string' ? personne : null,
     roles: Object.entries(lire(`modules/${module}/roles.json`)?.roles ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom })),
   };
 }
@@ -127,7 +133,9 @@ function dependsDesRegles(expr, modele, vues = new Set()) {
     return [...champs, ...(def.expr === undefined ? [{ currentUser: [] }] : [def.expr, ...dependsDesRegles(def.expr, modele, vues)])];
   });
 }
-const variables = (expr) => (Array.isArray(expr) ? expr.flatMap(variables) : estObjet(expr) ? Object.entries(expr).flatMap(([k, x]) => (k === 'var' && typeof x === 'string' ? [x.split('.')[0]] : ['map', 'filter', 'reduce', 'some', 'all', 'none'].includes(k) && Array.isArray(x) ? variables(x[0]) : variables(x))) : []);
+/** Champs de la fiche jugée que lit la condition d'une mesure (« self »). */
+const soi = (expr) => (Array.isArray(expr) ? expr.flatMap(soi) : estObjet(expr) ? Object.entries(expr).flatMap(([k, x]) => (k === 'self' ? variables({ self: Array.isArray(x) ? x[0] : x }) : soi(x))) : []);
+const variables = (expr) => (Array.isArray(expr) ? expr.flatMap(variables) : estObjet(expr) ? Object.entries(expr).flatMap(([k, x]) => ((k === 'var' || k === 'self') && typeof x === 'string' ? [x.split('.')[0]] : k === 'measure' && Array.isArray(x) ? soi(x[2]) : ['map', 'filter', 'reduce', 'some', 'all', 'none'].includes(k) && Array.isArray(x) ? variables(x[0]) : variables(x))) : []);
 
 const PROCHE = { integer: 1, decimal: 1, amount: 1, percent: 1 };
 const BUDGET_MS = 150;
@@ -172,8 +180,12 @@ export async function essayerRegle(espace, corps, { catalogue } = {}) {
     if (m.kind === 'relation') { if (moteur.magasin.lire(m.target, v)) changes[nom] = v; continue; }
     try { changes[nom] = moteur.normaliser(d.ref, { [nom]: v })[nom]; } catch { /* une saisie en cours */ }
   }
-  const vueDe = (enr, plus = {}) => moteur.vue(d.ref, enr === choisi ? { ...enr, ...changes, ...plus } : enr, session);
-  const calculer = (expr, vue) => { try { return { valeur: moteur.evaluer(expr, vue, session) }; } catch (e) { return { echec: e.message }; } };
+  // Une mesure (« combien d'autres réservations ? ») parcourt les fiches telles que l'essai les change.
+  let choisiChange = choisi && { ...choisi, ...changes };
+  const vueDe = (enr, plus = {}) => { choisiChange = choisi && { ...choisi, ...changes, ...plus }; return essaye.vue(d.ref, enr === choisi ? choisiChange : enr, session); };
+  const magasin = Object.create(moteur.magasin, { tous: { value: (ref) => (ref === d.ref && choisi ? moteur.magasin.tous(ref).map((x) => (x.id === choisi.id ? choisiChange : x)) : moteur.magasin.tous(ref)) } });
+  const essaye = Object.create(moteur, { magasin: { value: magasin } });
+  const calculer = (expr, vue) => { try { return { valeur: essaye.evaluer(expr, vue, session) }; } catch (e) { return { echec: e.message }; } };
   const juger = (vue) => {
     if (qualifiee === null) return { verdict: null, texte: 'à compléter' };
     const r = calculer(qualifiee, vue);
@@ -182,7 +194,7 @@ export async function essayerRegle(espace, corps, { catalogue } = {}) {
   };
 
   // Champs que la règle lit, de proche en proche à travers les calculs : ce qu'on dit d'un essai, et ce qu'on peut changer.
-  const racines = [...new Set(blocs(d.arbre).filter((b) => b.relation === null && b.n.v === 'champ').map((b) => b.n.chemin.split('.')[0]).concat(blocs(d.arbre).filter((b) => b.relation === null && (b.n.v === 'resume' || b.n.c === 'lignes')).map((b) => b.n.relation.split('.')[0])).concat(variables(appelees)))].filter((n) => entite.members[n]);
+  const racines = [...new Set(blocs(d.arbre).filter((b) => (b.relation === null && b.n.v === 'champ') || (b.n.v === 'ici' && b.relation?.startsWith('@'))).map((b) => b.n.chemin.split('.')[0]).concat(blocs(d.arbre).filter((b) => b.relation === null && (b.n.v === 'resume' || b.n.c === 'lignes')).map((b) => b.n.relation.split('.')[0])).concat(variables(appelees)))].filter((n) => entite.members[n]);
   const lus = [...new Set(racines.flatMap((n) => moteur.dependances(d.ref, n)))].filter((n) => entite.members[n]);
   const changeables = Object.entries(entite.members).filter(([, m]) => !m.computed && m.type !== 'file' && m.type !== 'image' && (m.kind === 'attribute' || VERS_UN.has(m.relation)));
   const aChanger = changeables.filter(([n]) => lus.includes(n));
@@ -208,7 +220,7 @@ export async function essayerRegle(espace, corps, { catalogue } = {}) {
     try { expr = expression(d.module, expressionDe(n)); } catch { continue; }
     const r = calculer(expr, vue);
     if (r.echec) { vus[chemin] = { echec: r.echec }; continue; }
-    vus[chemin] = n.c ? { vrai: estVrai(r.valeur) } : { texte: dire(r.valeur, n.v === 'champ' ? membre(d.ref, n.chemin) : null), ...(typeof r.valeur === 'number' ? { nombre: r.valeur } : {}) };
+    vus[chemin] = n.c ? { vrai: estVrai(r.valeur) } : { texte: n.v === 'date' && n.op === 'datePart' ? String(r.valeur ?? 'vide') : dire(r.valeur, n.v === 'champ' ? membre(d.ref, n.chemin) : null), ...(typeof r.valeur === 'number' ? { nombre: r.valeur } : {}) };
   }
   const brute = { ...choisi, ...changes };
   const si = aChanger.map(([nom, m]) => ({

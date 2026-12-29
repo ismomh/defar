@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Service",
+  "kind": "sample",
+  "rows": [{ "_ref": "etudes", "nom": "Études", "joursParMois": 5 }, { "_ref": "logistique", "nom": "Logistique", "joursParMois": 12 }]
+}
