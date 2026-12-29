@@ -93,6 +93,9 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterGroupeMenu` | `groupe`, `icone`, `depuis` (module) ou `entrees` (`module:entrée`), `position` — complète un groupe existant |
 | `modifierGroupeMenu` | `groupe`, `changements` (`group`, `icon`, `items` si le groupe ne reprend pas un module) |
 | `supprimerGroupeMenu` | `groupe` |
+| `ajouterIcone` | `icone` (`projet-…`), `label`, `dessin` (`viewBox`, `attrs`, `shapes`), `couleursPropres` : icône du projet, écrite dans `icons.json` ([`icones.md`](icones.md)) ; réservée à l'analyste, comme les deux suivantes |
+| `modifierIcone` | `icone`, `changements` (`label`, `dessin`, `couleursPropres`) ; son nom ne change jamais |
+| `supprimerIcone` | `icone`, qui ne sert plus nulle part |
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
 | `reglerCourriels` | `contenu` : `notice` (les courriels ne citent rien de la demande) ou `full` (défaut, `email` retiré d'`app.json`) |
 | `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
@@ -196,6 +199,7 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `ajouterComposant`, `retirerComposant`, `deplacerComposant`, `modifierComposant` | `ecran-inconnu`, `position-perimee` (composant ou conteneur attendu) |
 | `modifierEnregistrement`, `supprimerEnregistrement`, `supprimerPersona` | `jeu-inconnu`, `position-perimee`, `parametres-invalides` (plus aucune valeur), `persona-inconnu`, `dernier-persona` (le jeu d'essai porte encore des données) |
 | `modifierEntreeMenu`, `supprimerEntreeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` | `entree-menu-inconnue`, `ecran-inconnu`, `groupe-inconnu`, `groupe-existant`, `parametres-invalides` |
+| `ajouterIcone`, `modifierIcone`, `supprimerIcone` | `icone-existante`, `icone-inconnue`, `icone-invalide` (forme refusée par le schéma, trop lourde), `icone-utilisee` (elle sert encore) ; `icones-reservees` pour une opération générique sur `icons.json` |
 | `ajouter`, `remplacer`, `supprimer` | `activation-reservee` (garde des capacités, sur `app.json`) |
 
 ## Capacités

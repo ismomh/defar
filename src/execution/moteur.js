@@ -39,7 +39,7 @@ export { isoDe };
 
 /** Rubriques de premier niveau d'un modèle résolu, par format (docs/modele-resolu.md). */
 const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'entities', 'rules', 'moduleRoles', 'features', 'screens',
-  'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement'];
+  'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement', 'icons'];
 const RUBRIQUES = {
   'defar-modele/1': new Set(RUBRIQUES_1),
   'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings', 'documents', 'imports']),

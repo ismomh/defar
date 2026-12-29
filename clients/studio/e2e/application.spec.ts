@@ -33,7 +33,9 @@ test('menu : un groupe ajouté, réglé, ordonné, supprimé', async ({ page, st
   const d = page.getByRole('dialog', { name: 'Ajouter un groupe au menu' });
   await d.getByRole('textbox', { name: /^Nom/ }).fill('Raccourcis');
   await choisir(page, d, /Ce qu'il montre/, /^Mes demandes/);
-  await choisir(page, d, /Icône/, 'Maison');
+  await d.getByRole('button', { name: /^Icône/ }).click();
+  await page.getByRole('button', { name: 'Maison', exact: true }).first().dblclick();
+  await expect(d.getByRole('button', { name: 'Icône : Maison. Changer' })).toBeVisible();
   await d.getByRole('button', { name: 'Ajouter le groupe' }).click();
   const g = page.getByRole('region', { name: 'Groupe « Raccourcis »' });
   await expect(g).toBeVisible();
@@ -53,15 +55,6 @@ test('menu : un groupe ajouté, réglé, ordonné, supprimé', async ({ page, st
   await page.getByRole('menuitem', { name: 'Supprimer le groupe…' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
   await expect(f).toHaveCount(0);
-});
-
-test('icône d\'un groupe : choisie sur son dessin', async ({ page, studio }) => {
-  await studio.ouvrir(page, '#/modele/application');
-  await verifier(page, 'application');
-  await page.getByRole('button', { name: 'Icône de « Pilotage »' }).click();
-  await page.getByRole('menuitemradio', { name: 'Graphique' }).click();
-  await expect(page.getByRole('button', { name: 'Icône de « Pilotage » : Graphique' })).toBeVisible();
-  expect((await studio.api(app)).menu.find((g: any) => g.groupe === 'Pilotage').icone).toBe('chart');
 });
 
 test('connexion et courriels', async ({ page, studio }) => {

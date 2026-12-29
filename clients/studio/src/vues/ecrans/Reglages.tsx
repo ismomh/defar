@@ -10,6 +10,7 @@ import {
   type AvecChoix, type Composant, type Geste, type GesteVue, type Largeur, type VueDeListe,
 } from '../../metier/ecrans';
 import { largeurDe } from '../../../../../src/studio/agencement-ecran.js';
+import { ProprieteIcone } from '../../metier/ChoixIcone';
 import { LienCreerRegle } from '../../metier/LienCreerRegle';
 import { LienElement } from '../../metier/Liens';
 import { avecActuel } from '../../metier/cycles';
@@ -119,9 +120,10 @@ export function useEcransAOuvrir(f: Fiche, garder?: unknown): Option[] {
 /** Réglages propres au composant : ce que montre un tableau, ce que compte un graphique, comment se présente un champ. */
 function Propres({ f, c, reglages }: { f: Fiche; c: Composant; reglages: Reglage[] }) {
   const type = typeDe(c)!;
-  return <>{reglages.map((r) => (
-    <Propriete key={r.cle} label={r.label} type={r.type} valeur={r.valeur} options={r.options} vide={r.vide} ajouter={r.ajouter} aide={r.aide} requis={r.requis}
-      op={(v) => (x) => { const e = r.ecrire(v); return 'erreur' in e ? e : surComposant(x ?? f, c.pointeur, type, { geste: 'reglage', ...e }); }} />
+  const op = (r: Reglage) => (v: any) => (x: Fiche | undefined) => { const e = r.ecrire(v); return 'erreur' in e ? e : surComposant(x ?? f, c.pointeur, type, { geste: 'reglage', ...e }); };
+  return <>{reglages.map((r) => (r.type === 'icone'
+    ? <Ligne key={r.cle} label={r.label}><ProprieteIcone labelCache label={r.label} sujet={libelleDe(c).texte ?? libelleDe(c).type} usage={type === 'button' || type === 'dropdown' ? 'bouton' : 'menu'} valeur={r.valeur} element={elementEcran(f)} op={op(r)} /></Ligne>
+    : <Propriete key={r.cle} label={r.label} type={r.type} valeur={r.valeur} options={r.options} vide={r.vide} ajouter={r.ajouter} aide={r.aide} requis={r.requis} op={op(r)} />
   ))}</>;
 }
 

@@ -11,6 +11,8 @@
 //
 // Dans le studio (rendreAvecReperes), chaque composant du modèle garde son repère (`data-noeud`, reperes.js), et les
 // onglets et les étapes cachés sont là aussi, `hidden` : la page dit quel bloc est sous la souris et ouvre le bon onglet.
+import { dessinDe } from '../icones/index.js';
+import { svgDe } from '../icones/dessin.js';
 import { arobaseDeLien, decouperListe, echapper } from '../maquettes/html.js';
 import { REPERE } from '../maquettes/reperes.js';
 
@@ -65,10 +67,24 @@ const initiales = (nom) => String(nom ?? '').split(/\s+/).filter(Boolean).slice(
 
 /** Vrai pendant rendreAvecReperes : le rendu est synchrone, un seul à la fois. */
 let reperes = false;
+/** Dessins des icônes propres au projet (nom → dessin résolu), le temps d'un rendu. */
+let dessins = {};
+let rang = 0;
 /** Rendu statique où chaque composant du modèle porte son pointeur, tous les onglets présents (studio). */
-export function rendreAvecReperes(noeud) {
+export function rendreAvecReperes(noeud, { icones } = {}) {
   reperes = true;
-  try { return rendreStatique(noeud); } finally { reperes = false; }
+  try { return rendreAvecIcones(noeud, icones); } finally { reperes = false; }
+}
+/** Rendu statique avec les icônes du projet. */
+export function rendreAvecIcones(noeud, icones) {
+  dessins = icones ?? {};
+  try { return rendreStatique(noeud); } finally { dessins = {}; }
+}
+/** Dessin d'une icône, formes d'une liste fermée (src/icones/dessin.js) ; rien pour un nom inconnu. */
+function icone(nom, taille = 16) {
+  const d = !nom ? null : Object.hasOwn(dessins, nom) ? dessins[nom] : dessinDe(String(nom));
+  // Un masque est nommé dans toute la page : son rang le garde unique, d'un écran à l'autre d'une page exportée.
+  return d ? svgDe(d, { taille, classe: 'w-icone', id: d.mask ? `w-icone-${++rang}` : undefined }) : '';
 }
 function reperer(html, repere) {
   if (!html) return html;
@@ -210,15 +226,15 @@ const COMPOSANTS = {
   segmented: (c) => `<div class="w-champ" role="group"${c.label ? ` aria-label="${attr(c.label)}"` : ''}>${c.label ? `<span class="w-libelle">${attr(c.label)}</span>` : ''}<div class="w-segments">${liste(c.items).map((o) => `<span class="w-segment${o.marque ? ' est-coche' : ''}">${echapper(o.texte)}${o.marque ? '<span class="w-masque"> (choisi)</span>' : ''}</span>`).join('')}</div></div>`,
   checkbox: (c) => `<span class="w-option"><span class="w-case${c.checked ? ' est-coche' : ''}" aria-hidden="true"></span>${attr(c.label)}<span class="w-masque">${c.checked ? ' (coché)' : ' (non coché)'}</span></span>`,
   switch: (c) => `<span class="w-option"><span class="w-interrupteur${c.checked ? ' est-coche' : ''}" aria-hidden="true"></span>${attr(c.label)}<span class="w-masque">${c.checked ? ' (activé)' : ' (désactivé)'}</span></span>`,
-  button: (c) => `<span class="w-bouton${c.primary ? ' est-principal' : c.danger ? ' est-danger' : c.ghost ? ' est-discret' : ''}">${texte(typeof c.content === 'string' ? c.content : '') || attr(c.label)}</span>`,
-  dropdown: (c) => `<span class="w-bouton${c.ghost ? ' est-discret' : ''}">${attr(c.label || 'Menu')}<span class="w-signe" aria-hidden="true">▾</span></span>`,
+  button: (c) => `<span class="w-bouton${c.primary ? ' est-principal' : c.danger ? ' est-danger' : c.ghost ? ' est-discret' : ''}">${icone(c.icon)}${texte(typeof c.content === 'string' ? c.content : '') || attr(c.label)}</span>`,
+  dropdown: (c) => `<span class="w-bouton${c.ghost ? ' est-discret' : ''}">${icone(c.icon)}${attr(c.label || 'Menu')}<span class="w-signe" aria-hidden="true">▾</span></span>`,
   badge: (c) => `<span class="w-pastille est-${variante(c.variant)}">${typeof c.content === 'string' ? texte(c.content) : contenu(c)}</span>`,
   alert: (c) => `<div class="w-alerte est-${variante(c.variant ?? 'info')}">${c.title ? `<strong>${attr(c.title)}</strong> ` : ''}${contenu(c)}</div>`,
   toast: (c) => `<div class="w-alerte est-${variante(c.variant ?? 'info')}">${c.title ? `<strong>${attr(c.title)}</strong> ` : ''}${contenu(c)}${actions(c)}</div>`,
-  empty: (c) => `<div class="w-cadre">${c.title ? `<strong>${attr(c.title)}</strong>` : ''}${c.content ? `<span>${contenu(c)}</span>` : ''}${actions(c)}</div>`,
+  empty: (c) => `<div class="w-cadre">${icone(c.icon, 24)}${c.title ? `<strong>${attr(c.title)}</strong>` : ''}${c.content ? `<span>${contenu(c)}</span>` : ''}${actions(c)}</div>`,
   placeholder: (c) => `<div class="w-cadre">${attr(c.label ?? c.kind ?? '')}</div>`,
   avatar: (c) => `<span class="w-option"><span class="w-avatar" aria-hidden="true">${echapper(initiales(c.name))}</span>${attr(c.name)}</span>`,
-  icon: () => '',
+  icon: (c) => icone(c.name, Math.min(96, Math.max(12, Number(c.size) || 20))),
   note: () => '',
   specs: () => '',
   // Pastille d'une vue avant / après (vues-ecrans.js) : la nature du changement par une classe connue, son numéro.
@@ -229,7 +245,7 @@ const COMPOSANTS = {
   // Étiquettes « Réservé à » et « Affiché sous condition » des aperçus (studio, src/maquettes/html.js, etiqueter).
   'defar-etiquette': (c) => `<span class="w-etiquette"${c.title ? ` title="${attr(c.title)}"` : ''}>${texte(typeof c.content === 'string' ? c.content : '')}</span>`,
   'defar-conditionne': (c) => `<div class="w-conditionne">${contenu(c)}</div>`,
-  kpi: (c) => `<div class="w-indicateur"><span class="w-libelle">${attr(c.label)}</span><span class="w-valeur">${attr(c.value)}</span>${c.trend ? `<span class="w-aide">${attr(c.trend)}</span>` : ''}</div>`,
+  kpi: (c) => `<div class="w-indicateur"><span class="w-libelle">${icone(c.icon)}${attr(c.label)}</span><span class="w-valeur">${attr(c.value)}</span>${c.trend ? `<span class="w-aide">${attr(c.trend)}</span>` : ''}</div>`,
   progress: (c) => {
     const max = Number(c.max ?? 100) || 100;
     const v = Math.min(max, Math.max(0, Number(c.value ?? 0) || 0));
@@ -249,7 +265,7 @@ const COMPOSANTS = {
     const lignes = (Array.isArray(c.content) ? c.content : typeof c.content === 'string' ? c.content.split('\n') : []).filter((l) => typeof l === 'string' && l.trim());
     return `<ul class="w-liste">${lignes.map((l) => {
       const [titre, ...reste] = cellules(l).map(cellule);
-      return `<li${titre.marque ? ' class="est-choisie"' : ''}><span class="w-liste-titre">${titre.html}</span>${reste.map((x) => `<span class="w-aide">${x.html}</span>`).join('')}</li>`;
+      return `<li${titre.marque ? ' class="est-choisie"' : ''}><span class="w-liste-titre">${icone(c.icon)}${titre.html}</span>${reste.map((x) => `<span class="w-aide">${x.html}</span>`).join('')}</li>`;
     }).join('')}</ul>`;
   },
   timeline: (c) => {

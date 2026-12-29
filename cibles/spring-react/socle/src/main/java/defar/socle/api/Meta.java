@@ -343,6 +343,10 @@ final class Meta {
         sortie.put("entities", entites);
         sortie.put("enums", enumerations);
         sortie.put("workflows", modele.workflows().stream().filter(w -> entites.containsKey(w.get("entity"))).map(Meta::workflow).toList());
+        // Dessins des icônes de l'application (docs/icones.md) : les mêmes pour tous, sans dire où ils servent.
+        if (!modele.icones().isEmpty()) {
+            sortie.put("icons", modele.icones());
+        }
         // Paramètres applicatifs que l'utilisateur peut modifier (entrée de menu /parametres) : clé absente si le
         // modèle n'en déclare aucun, pour qu'un modèle sans paramètre serve les mêmes métadonnées.
         if (moteur.parametres().presents()) {

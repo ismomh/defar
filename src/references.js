@@ -257,6 +257,7 @@ export function sorteDeFichier(chemin) {
   if (chemin === 'trial.json') return { sorte: 'trial', module: null };
   if (chemin === 'requirements.json') return { sorte: 'requirements', module: null };
   if (chemin === 'signoffs.json') return { sorte: 'signoffs', module: null };
+  if (chemin === 'icons.json') return { sorte: 'icons', module: null };
   if (chemin === 'renames.json') return { sorte: 'renames', module: null };
   if (chemin === 'lifecycle-templates.json') return { sorte: 'modelesDeCycle', module: null };
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
