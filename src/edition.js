@@ -13,6 +13,7 @@ import { ajvPartage, valider as validerSchema } from './schemas.js';
 import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, operationDeType, tableDesTypes } from './operations-types.js';
 import { CAPACITES_DU_NOYAU, NOTIONS_DU_COEUR, capaciteActive, contrainteProposee } from './capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
+import { defautDuModele, FICHIER_MODELES, SCHEMA_MODELES } from './modeles-cycle.js';
 import { respecte } from './versions.js';
 import { ErreurDepot, placerDepot } from './depots.js';
 import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
@@ -2966,6 +2967,23 @@ const OPERATIONS = {
     const ds = (app.designSystem ??= {});
     fusionner(ds, structuredClone(changements));
     if (!Object.keys(ds).length) delete app.designSystem;
+  },
+  // ---- Modèles de cycle de vie du projet (docs/conception-generer-depuis-un-objet.md, G6 et G7)
+  enregistrerModeleCycle(espace, { modele, definition }) {
+    verifierNom(modele, 'modèle de cycle de vie');
+    verifierObjet(definition, 'la définition du modèle', 'parametres-invalides');
+    const defaut = defautDuModele(modele, definition);
+    if (defaut) echec(`ce modèle de cycle de vie ne tient pas : ${defaut}`, 'modele-de-cycle-invalide');
+    const autre = Object.entries(espace.fichiers.get(FICHIER_MODELES)?.templates ?? {}).find(([n, m]) => n !== modele && m.label.trim().toLowerCase() === definition.label.trim().toLowerCase());
+    if (autre) echec(`un modèle de ce projet s'appelle déjà « ${autre[1].label} »`, 'modele-de-cycle-existant');
+    if (!espace.fichiers.has(FICHIER_MODELES)) espace.fichiers.set(FICHIER_MODELES, { $schema: SCHEMA_MODELES, templates: {} });
+    espace.fichiers.get(FICHIER_MODELES).templates[modele] = structuredClone(definition);
+  },
+  supprimerModeleCycle(espace, { modele }) {
+    const doc = espace.fichiers.get(FICHIER_MODELES);
+    if (!doc?.templates?.[modele]) echec(`ce projet n'a pas de modèle de cycle de vie « ${modele} »`, 'modele-de-cycle-inconnu');
+    delete doc.templates[modele];
+    if (!Object.keys(doc.templates).length) espace.fichiers.delete(FICHIER_MODELES);
   },
   approuverDocument(espace, { document: refDoc, scenario, enregistrement, persona, valeurs, empreintes, par, instant }) {
     exigerDocuments(espace, 'Approuver un document');

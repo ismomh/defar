@@ -5,6 +5,7 @@ import { creerMagasin } from '../../magasin';
 /** Fenêtre ouverte par-dessus la page. `cycle` : le cycle qu'on modifie. */
 export type FenetreCycles =
   | { sorte: 'cycle'; module: string; entite?: string; fonctionnalite?: string }
+  | { sorte: 'garder'; cycle: Element }
   | { sorte: 'etat'; cycle: Element }
   | { sorte: 'transition'; cycle: Element; de?: string; vers?: string; carte?: string | true }
   // Posés dans le dessin, près du bloc ou du trait nommé par `carte`, ou là où l'on a cliqué (Gestes.tsx).

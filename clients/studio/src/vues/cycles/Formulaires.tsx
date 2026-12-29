@@ -11,7 +11,10 @@ import { SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
 import { base, circuitsDe, elementDuCycle, libelleEtat, liste, optionsApprobateurs, optionsEtats, optionsRoles, transitionsDe } from '../../metier/cycles';
 import { nomDeChamp, nomDObjet, nomEnTirets, valeursDuTexte } from '../../metier/noms';
+import { useModeles } from '../../metier/modelesDeCycle';
+import { adresseGenerer } from '../objets/Invitation';
 import { fenetre, fermerFenetre } from './commun';
+import { GarderCommeModele } from './Modeles';
 
 const requis = (v: string) => (v.trim() ? null : 'Ce champ est obligatoire.');
 /** Ouvre ce qui vient d'être créé, une fois la fenêtre fermée. */
@@ -39,8 +42,21 @@ export function CreerCycle({ module: depart, entite, fonctionnalite }: { module:
         {index.modules.length > 1 && <ChampChoix label="Module" valeur={module} options={index.modules.map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(x) => { setModule(x); setObjet(null); }} />}
         <ChampChoix label="Objet qui suit ce cycle" valeur={objet} options={objets.map((o) => ({ valeur: o.nom, libelle: o.label }))} changer={setObjet} focus={!objet} />
       </div>
+      {objet && <PartirDUnModele module={module} objet={objet} />}
       {objet && <SelonFiche key={`${module}:${objet}`} frais requete={requete}>{(f) => <FormulaireCycle f={f} application={application.data!} dans={module === depart ? fonctionnalite : undefined} />}</SelonFiche>}
     </>
+  );
+}
+
+/** Les modèles d'abord : la page « Générer » montre le cycle et ses rôles avant d'écrire. */
+function PartirDUnModele({ module, objet }: { module: string; objet: string }) {
+  const { data } = useModeles();
+  if (!data?.modeles.length) return null;
+  return (
+    <section className="partir-modele"><h3>Partir d'un modèle</h3>
+      <ul>{data.modeles.map((m) => <li key={m.nom}><a href={adresseGenerer(module, objet, { modele: m.nom, sansEcrans: true })} onClick={fermerFenetre} title={m.definition.description}>{m.definition.label}</a></li>)}</ul>
+      <h3>Ou l'écrire soi-même</h3>
+    </section>
   );
 }
 
@@ -211,6 +227,7 @@ export function Fenetres() {
   // Une carte se montre dans le dessin, pas dans une fenêtre.
   if (!o || ('carte' in o && o.carte)) return null;
   if (o.sorte === 'cycle') return <Fenetre titre="Nouveau cycle de vie" fermer={fermerFenetre}><CreerCycle module={o.module} entite={o.entite} fonctionnalite={o.fonctionnalite} /></Fenetre>;
+  if (o.sorte === 'garder') return <Fenetre titre="Garder ce cycle comme modèle" fermer={fermerFenetre}><GarderCommeModele cycle={o.cycle} /></Fenetre>;
   return (
     <Fenetre key={JSON.stringify(o)} titre={TITRES[o.sorte as Ordinaire]} fermer={fermerFenetre}>
       <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} />

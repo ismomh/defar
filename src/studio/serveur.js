@@ -20,6 +20,9 @@ import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
+import { composerLaGeneration, preparerLaGeneration, resultatDeLaGeneration } from './generation.js';
+import { ecrireModelesDeLOrganisation, fichierDeLOrganisation, lireModelesDeLOrganisation } from '../modeles-organisation.js';
+import { modeleDuCycle, modelesProposes, MODELES_FOURNIS } from '../modeles-cycle.js';
 import { copierEcran, ecransACorriger, reglagesDeLEcran } from './reglages-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { annoterBrouillon, changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
@@ -762,6 +765,60 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
   }
 
+  /**
+   * POST /api/objets/generer/preparer (src/studio/generation.js) : ce que donneraient les choix de la page « Générer… »,
+   * sans rien écrire. POST /api/objets/generer { demande, empreinteElement } : les mêmes choix, composés de nouveau sur
+   * l'état relu et écrits en une seule saisie, gardée par la fiche de l'objet.
+   */
+  async function preparerUneGeneration(corps) {
+    const espace = session.actualiser();
+    try {
+      const r = await preparerLaGeneration(espace, corps, lireModelesDeLOrganisation(), { catalogue });
+      return { ...r, empreinteElement: empreinteElement(espace, { sorte: 'entite', module: r.module, nom: r.entite }) };
+    } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+  async function genererDepuis({ demande, empreinteElement: attendue }) {
+    let genere = null;
+    try {
+      const r = await saisir({ element: { sorte: 'entite', module: demande?.module, nom: demande?.entite }, empreinteElement: attendue ?? null }, (espace) => {
+        genere = composerLaGeneration(espace, demande, lireModelesDeLOrganisation());
+        return genere.operations;
+      });
+      return { ...r, genere: resultatDeLaGeneration(genere, demande.module) };
+    } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
+  /**
+   * GET /api/modeles-de-cycle : ceux du projet et de l'organisation, et si la personne peut changer ces derniers
+   * (`gere`). Dans le Studio Web, la passerelle dit `gere` et écrit le fichier elle-même, pour un administrateur.
+   */
+  function modelesDeCycle() {
+    const organisation = lireModelesDeLOrganisation();
+    return {
+      modeles: modelesProposes(session.actualiser(), organisation), gere: Boolean(fichierDeLOrganisation()) && !acteurs,
+      masques: (organisation?.hidden ?? []).filter((n) => Object.hasOwn(MODELES_FOURNIS, n)).map((nom) => ({ nom, label: MODELES_FOURNIS[nom].label })),
+    };
+  }
+  /** GET /api/modeles-de-cycle/extrait?module=…&fonctionnalite=… : le modèle qu'on tirerait d'un cycle, et ce qu'il laisse. */
+  function modeleExtrait(req) {
+    const { module, fonctionnalite } = Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams);
+    const r = modeleDuCycle(session.actualiser(), { module, fonctionnalite });
+    if (!r) throw new ErreurHttp(404, 'ce cycle de vie n\'existe pas dans le modèle actuel');
+    return r;
+  }
+  function modelesDeLOrganisation(geste) {
+    const fichier = fichierDeLOrganisation();
+    if (!fichier) throw new ErreurHttp(409, 'ce studio n\'a pas de fichier de modèles d\'organisation (DEFAR_MODELES_DE_CYCLE)', { code: 'sans-organisation' });
+    ecrireModelesDeLOrganisation(fichier, geste);
+    return modelesDeCycle();
+  }
+
   /** De quoi régler un écran jusqu'au bout, ou le copier (src/studio/reglages-ecran.js) : rien n'est écrit. */
   function ecranLu(req, lire) {
     try { return lire(session.actualiser(), Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams)); } catch (e) {
@@ -1334,7 +1391,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * (confirmation d'une suppression, décision 6), rien n'est écrit : la réponse chiffre « Utilisé par » de `cible`
    * (l'élément supprimé ; par défaut celui de la fiche) et nomme les anomalies hors des surfaces.
    */
-  async function saisir(corps) {
+  async function saisir(corps, composer = null) {
     const element = elementDeSaisie(corps.element);
     const cible = corps.cible === undefined || corps.cible === null ? element : elementDeSaisie(corps.cible, 'l\'élément visé');
     const attendue = corps.empreinteElement ?? null;
@@ -1343,7 +1400,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (!aBlanc) gardeSaisie();
     let r;
     try {
-      r = await session.saisir({ operation: corps.operation, suite: corps.suite ?? null, element, empreinteElement: attendue, aBlanc, cible: aBlanc ? cible : null }, { garde: aBlanc ? null : gardeSaisie, verifier: verificationPartagee });
+      r = await session.saisir({ operation: corps.operation, suite: corps.suite ?? null, composer, element, empreinteElement: attendue, aBlanc, cible: aBlanc ? cible : null }, { garde: aBlanc ? null : gardeSaisie, verifier: verificationPartagee });
     } catch (e) {
       if (!(e instanceof SaisieDepassee)) throw e;
       const fiche = await ficheDe(e.espace, element, empreinteEspace(e.espace));
@@ -1497,6 +1554,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const corps = await lireCorps(req);
       return depuisLExistant((espace, o) => lireLExistant(espace, corps, o));
     }
+    if (methode === 'POST' && chemin === '/api/objets/generer/preparer') return preparerUneGeneration(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/objets/generer') return genererDepuis(await lireCorps(req));
+    if (methode === 'GET' && chemin === '/api/modeles-de-cycle') return modelesDeCycle();
+    if (methode === 'GET' && chemin === '/api/modeles-de-cycle/extrait') return modeleExtrait(req);
+    if (methode === 'POST' && chemin === '/api/modeles-de-cycle/organisation') return modelesDeLOrganisation(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/objets/preparer') {
       const corps = await lireCorps(req);
       return depuisLExistant((espace, o) => preparerObjet(espace, corps, o));

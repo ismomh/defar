@@ -11,6 +11,7 @@ import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { phraseContrainte, sensDe, texteDuSens, TYPES } from '../../metier/objets';
 import { elementObjet, fenetre } from './commun';
+import { adresseGenerer, Invitation } from './Invitation';
 import { AjouterAttribut, AjouterContrainte, AjouterRelation } from './Formulaires';
 
 const COMPORTEMENTS: [string, string, string, string][] = [
@@ -20,6 +21,7 @@ const COMPORTEMENTS: [string, string, string, string][] = [
 ];
 
 export const actionsDeLObjet = (f: TypeFiche, assistant: Action[], vers?: string): (Action | null)[] => [
+  { libelle: 'Générer…', icone: 'plus', href: adresseGenerer(f.module!, f.nom!) },
   { libelle: 'Expliquer un droit', icone: 'info', href: adresseDe({ sorte: 'explication', objet: `${f.module}:${f.nom}` })! },
   ...assistant,
   f.attributs.length + f.relations.length > 1 ? { libelle: 'Régler plusieurs attributs…', icone: 'coche', faire: () => fenetre.poser({ sorte: 'plusieurs', element: elementObjet(f) }) } : null,
@@ -164,7 +166,8 @@ export function FicheObjet({ element }: { element: Element }) {
         <Fiche element={element} nom={f.label!} sorte={f.catalogue ? `Objet du catalogue, en lecture · ${module(f.module)}` : `Objet · ${module(f.module)}`} etat={f.definition?.referenceList && <Marque>Liste de référence</Marque>} liste={{ href: `#/modele/objets/${f.module}`, libelle: 'Objets gérés' }}
           titre={f.catalogue ? f.label : <Propriete seul type="titre" label="Nom de l'objet" valeur={f.label} requis op={op((singular) => ({ label: { singular } }))} />}
           phrase={!f.catalogue && <Propriete seul type="zone" label="Description" valeur={f.definition?.description} invite="Dire ce que cet objet représente" op={op((description) => ({ description }))} />}
-          principale={!f.catalogue && <LienBouton href={schema} icone="schema">Voir dans le schéma</LienBouton>} actions={f.catalogue ? undefined : actionsDeLObjet(f, assistant(element, f.label!))}>
+          principale={!f.catalogue && <><LienBouton href={schema} icone="schema">Voir dans le schéma</LienBouton><LienBouton href={adresseGenerer(f.module!, f.nom!)} icone="plus">Générer…</LienBouton></>} actions={f.catalogue ? undefined : actionsDeLObjet(f, assistant(element, f.label!))}>
+          <Invitation f={f} />
           <Attributs f={f} actif={actif} />
           <Relations f={f} actif={actif} />
           {!f.catalogue && (

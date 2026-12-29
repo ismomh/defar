@@ -107,6 +107,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const cheminRenommages = join(dossier, 'renames.json');
   if (existsSync(cheminRenommages)) lire(cheminRenommages, 'renames', 'renames.json');
 
+  // Modèles de cycle de vie du projet (docs/conception-generer-depuis-un-objet.md, G7) : facultatif, hors du modèle résolu.
+  const cheminModeles = join(dossier, 'lifecycle-templates.json');
+  if (existsSync(cheminModeles)) {
+    const modeles = lire(cheminModeles, 'lifecycle-templates', 'lifecycle-templates.json');
+    projet.modelesDeCycle = { document: modeles.valide ? modeles.document : null, fichier: 'lifecycle-templates.json' };
+  }
+
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
     const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json`, events: `${affiche}/events.json` };
     fichiers.notifications = `${affiche}/notifications.json`;

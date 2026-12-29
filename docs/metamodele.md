@@ -36,6 +36,10 @@ L'utilisateur principal est un **analyste** (non développeur) qui spécifie l'a
 
 Décidé le 4 décembre 2026 : les éléments sont désignés par leur **nom** (entité, attribut, règle, transition, écran…), sans identifiant technique caché, pour que les fichiers restent lisibles par un développeur, dans un diff ou par l'IA. **Renommer** est une opération à part entière de l'outillage : elle met à jour d'un bloc toutes les références (y compris dans les autres modules du projet) et laisse une trace dans `renames.json`, à la racine du projet, pour les noms dont dépend une base en service (entité, attribut ou relation, paramètre applicatif, document). Ce fichier n'est écrit que par le renommage et se versionne avec le projet ; une cible y lit quelles données garder sous leur nouveau nom. Le journal de l'opération, plus complet, permet de rejouer le renommage lors d'une intégration et de faire suivre commentaires et tickets. Renommer un élément exporté est un changement cassant pour les modules qui en dépendent. Un renommage fait à la main dans les fichiers est vu comme une suppression suivie d'un ajout ; le validateur signale alors les références cassées.
 
+### Modèles de cycle de vie
+
+Un projet peut garder ses **modèles de cycle de vie** dans `lifecycle-templates.json`, à la racine (DA-44) : des points de départ copiés à la création d'un cycle, jamais liés à lui. Ils ne décrivent pas l'application et n'entrent pas dans le modèle résolu. Voir [`schemas.md`](schemas.md), « Modèles de cycle de vie ».
+
 ### Organisation interne d'un module
 
 - Le **domaine** (entités, attributs, relations, contraintes) est partagé au niveau du module.

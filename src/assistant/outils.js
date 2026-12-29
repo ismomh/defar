@@ -172,6 +172,9 @@ const PARAMETRES = {
   lierExigence: { identifiant: texte('Numéro de l\'exigence ou de l\'hypothèse'), element: texte('Élément qui la réalise, « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)'), scenario: texte('Ou scénario qui la vérifie, « module:identifiant »') },
   delierExigence: { identifiant: NOM, element: texte('Élément à délier'), scenario: texte('Ou scénario à délier') },
   ajouterHypothese: { identifiant: texte('Numéro de l\'hypothèse (ex. H4), libre parmi les exigences et hypothèses'), texte: texte('L\'hypothèse, en une phrase ; elle naît « à confirmer »'), origine: { type: 'string', enum: ['assistant', 'analyst'], description: 'Qui la prend : l\'assistant écrit toujours assistant' } },
+  // Modèles de cycle de vie du projet (docs/conception-generer-depuis-un-objet.md).
+  enregistrerModeleCycle: { modele: texte('Nom du modèle (minuscules, tirets) ; un modèle du projet de ce nom est remplacé'), definition: objet('Voir le schéma lifecycle-templates') },
+  supprimerModeleCycle: { modele: NOM },
   // Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11).
   nommerEtape: { module: MODULE, fonctionnalite: texte('Fonctionnalité du cycle'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape dans le circuit (0 = première)' }, libelle: texte('Libellé attendu de l\'étape à ce rang (désignation gardée)'), nom: { type: ['string', 'null'], description: 'Nom de l\'étape (minuscules, tirets), cité par un document « circuit.nom » ; null le retire' } },
   ajouterDocument: { module: MODULE, document: texte('Nom du document (minuscules, tirets)'), label: texte('Libellé du document'), description: { type: 'string' }, entite: texte('Entité dont un enregistrement remplit le document'), gabarit: texte('Gabarit PDF à champs du module, « templates/<nom>.pdf », déjà déposé par l\'analyste'), specimens: texte('Registre des spécimens de signature, « Entité.attribut » (attribut image réservé au rendu)') },
@@ -262,6 +265,7 @@ const OBLIGATOIRES = {
   ajouterGroupeMenu: ['groupe'], definirAuthentification: ['fournisseur'],
   ajouterEvenement: ['module', 'evenement', 'label'], ajouterAbonnement: ['module', 'fonctionnalite', 'abonnement', 'evenement', 'reaction'],
   ajouterApi: ['module', 'fonctionnalite', 'api'], definirSimulation: ['module', 'service', 'operation', 'reponse'], migrerElements: ['module', 'type'],
+  enregistrerModeleCycle: ['modele', 'definition'], supprimerModeleCycle: ['modele'],
   confirmerHypothese: ['identifiant'], rejeterHypothese: ['identifiant'],
   modifierEntite: ['module', 'entite', 'changements'], modifierRelation: ['module', 'entite', 'relation', 'changements'],
   ajouterContrainte: ['module', 'entite', 'contrainte'], modifierContrainte: ['module', 'entite', 'position', 'attendue', 'changements'], retirerContrainte: ['module', 'entite', 'position', 'attendue'],
@@ -359,7 +363,8 @@ function alleger(s) {
   return { ...reste, properties: proprietes, required: required.filter((k) => k !== 'pourquoi'), ...(anyOf ? { anyOf: anyOf.map(alleger) } : {}) };
 }
 
-const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json', 'icons.json']);
+const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json', 'icons.json', 'lifecycle-templates.json']);
+const OPERATIONS_MODELES_DE_CYCLE = new Set(['enregistrerModeleCycle', 'supprimerModeleCycle']);
 const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese', 'supprimerExigence', 'deplacerExigence', 'modifierEnonce', 'modifierHypothese', 'supprimerHypothese']);
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'supprimerPersona', 'definirHorloge']);
@@ -394,6 +399,7 @@ export function cibleDe(op, espace = null) {
   // avec un module, elle touche aussi son module.json (dansPerimetre exige alors les deux).
   if (op.op === 'activerCapacite' || op.op === 'desactiverCapacite') return { module: null, fichier: 'app.json' };
   if (OPERATIONS_BESOIN.has(op.op)) return { module: null, fichier: 'requirements.json' };
+  if (OPERATIONS_MODELES_DE_CYCLE.has(op.op)) return { module: null, fichier: 'lifecycle-templates.json' };
   if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
   if (op.op === 'modifierRegle' || op.op === 'supprimerRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
   if (OPERATIONS_SCENARIO.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
@@ -935,7 +941,7 @@ export function elementDeLaFiche(element) {
   return element?.sorte === 'membre' ? { sorte: 'entite', module: element.module, nom: element.entite } : element;
 }
 
-const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'modifierVersionCatalogue', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierSystemeDeDesign', 'deposerLogo', 'deposerPolice', 'reglerCourriels']);
+const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'modifierVersionCatalogue', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierSystemeDeDesign', 'deposerLogo', 'deposerPolice', 'reglerCourriels', ...OPERATIONS_MODELES_DE_CYCLE]);
 const OPERATIONS_REACTION = new Set(['ajouterEvenement', 'modifierEvenement', 'supprimerEvenement', 'ajouterAbonnement', 'modifierAbonnement', 'supprimerAbonnement', 'ajouterNotification', 'modifierNotification', 'supprimerNotification']);
 const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication']);
 /**
@@ -1285,16 +1291,19 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
    * suppression). Rend { ecrit, avant, apres, resumes, valide, anomalies, introduites, corrigees, brouillon, etape,
    * ligne, ecriture, pile }.
    */
-  async function saisirDedans({ operation, suite = null, element, empreinteElement: attendue = null, aBlanc = false, cible = null }, { garde = null, verifier = validerEspace } = {}) {
+  async function saisirDedans({ operation, suite = null, composer = null, element, empreinteElement: attendue = null, aBlanc = false, cible = null }, { garde = null, verifier = validerEspace } = {}) {
     const table = await chargerTableDesTypes(catalogue);
     if (!registre) throw new ErreurEdition('les saisies directes demandent une session avec registre');
     garde?.();
+    // `composer` : un geste dont le serveur calcule lui-même les opérations sur l'état relu (« Générer… »), sans la limite ni
+    // la garde de la fiche ouverte qui valent pour des opérations reçues de la page.
+    if (composer) { actualiser(); [operation, ...suite] = await composer(espace); }
     const op = operationDeSaisie(operation);
     // `suite` : la ou les opérations qui suivent dans un même geste (ex. l'attribut qui prend la liste qu'on vient de
     // créer ; l'écran, son entrée de menu et ses accès après la fiche qu'il ouvre), écrites dans la même ligne du journal, si bien qu'annuler et refaire défont et refont le geste entier (relecture de
     // l'étape 9, remarque 12).
     const suites = suite == null ? [] : [suite].flat().map(operationDeSaisie);
-    if (suites.length > SUITE_MAX) throw new ErreurEdition(`cette saisie porte trop d'opérations (${SUITE_MAX + 1} au plus) : elle n'est pas faite`, { code: 'parametres-invalides' });
+    if (!composer && suites.length > SUITE_MAX) throw new ErreurEdition(`cette saisie porte trop d'opérations (${SUITE_MAX + 1} au plus) : elle n'est pas faite`, { code: 'parametres-invalides' });
     const ops = [op, ...suites];
     verifierEntree({ operations: ops.map((o) => ({ ...o, pourquoi: POURQUOI_SAISIE })) }, table);
     const inconnus = ops.flatMap((o) => parametresInconnus(o, table));
@@ -1305,10 +1314,10 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     // Garde de la fiche ouverte (celle de l'entité pour un membre), puis l'opération doit porter sur l'élément gardé.
     const courante = empreinteDElement(avant, elementDeLaFiche(element));
     if (courante !== attendue) throw new SaisieDepassee(avant, element, courante);
-    if (suites.some((o) => !operationDansElement(o, element, avant))) {
+    if (!composer && suites.some((o) => !operationDansElement(o, element, avant))) {
       throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
     }
-    if (!operationDansElement(op, element, avant) && !(aBlanc && cible && operationDansElement(op, cible, avant))) {
+    if (!composer && !operationDansElement(op, element, avant) && !(aBlanc && cible && operationDansElement(op, cible, avant))) {
       throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
     }
     const { espace: modifie, journal } = appliquerOperations(avant, ops);

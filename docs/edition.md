@@ -502,6 +502,17 @@ appliquerOperations(espace, [
 - **Comparaison** : phrases de `src/phrases-reprises.js`, les mêmes que le bon et la fiche du studio (« La colonne « Date de la demande » remplit « Date de la demande d'origine » : au format jour/mois/année (17/02/2025). », « Le rôle « Reprise des données » peut désormais lancer la reprise « … ». »).
 - **Vérification** : `tests/edition-reprises.test.js` (liste, aller-retour qui reconstruit la reprise `demandes` d'`epreuve-reprise` à l'identique, phrases, suppression, renommage, refus, activation, dépôt réservé à l'analyste).
 
+## Modèles de cycle de vie
+
+Fichier `lifecycle-templates.json` à la racine du projet (DA-44). `modele` est son nom, en minuscules et tirets.
+
+| Opération | Effet |
+| --- | --- |
+| `enregistrerModeleCycle { modele, definition }` | crée le modèle, ou le remplace en entier |
+| `supprimerModeleCycle { modele }` | le retire ; les cycles déjà créés avec lui ne changent pas |
+
+« Générer » n'a pas d'opération à elle : `genererDepuisObjet` (`src/generation-objet.js`) compose celles qui existent. Extraction d'un modèle depuis un cycle : `modeleDuCycle` (`src/modeles-cycle.js`).
+
 ## Comparaison et résumés
 
 `comparer(avant, apres, { journal })` renvoie la liste des changements : `{ nature, bloc, fichier, chemin, resume, details?, technique? }`, avec `nature` parmi `ajout`, `suppression`, `modification`, `renommage`. Les résumés sont calculés à partir des métadonnées et de leurs libellés, de façon déterministe, jamais rédigés par l'IA. Ils parlent du modèle (libellés des entités, attributs, rôles, états, composants), jamais de pointeurs JSON, avec de vrais pluriels :

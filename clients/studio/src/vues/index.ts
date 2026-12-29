@@ -12,6 +12,7 @@ import { fenetre as fenetreDocuments } from './documents/commun';
 import { fenetre as fenetreDroits } from './droits/commun';
 import { fenetre as fenetreEcrans } from './ecrans/commun';
 import { fenetre } from './objets/commun';
+import { adresseGenerer } from './objets/Invitation';
 import { fenetre as fenetreParametres } from './parametres/commun';
 import { fenetre as fenetreReprises } from './reprises/commun';
 import { fenetre as fenetreRegles } from './regles/commun';
@@ -39,6 +40,10 @@ inscrireActions({
 const depuisLExistant = (source: string) => () => { const module = moduleOuvert(); aller(module ? `#/modele/objets/${module}?depuis=${source}` : '#/modele/application'); };
 inscrireActions(
   { libelle: 'Créer un objet depuis un tableau', mots: 'excel csv tableur coller importer colonnes', icone: 'liste', ecrit: true, faire: depuisLExistant('tableau') },
+  {
+    libelle: 'Générer depuis un objet', mots: 'écrans menu cycle droits modèle fiche liste automatique', icone: 'ecrans', ecrit: true,
+    faire: () => { const r = route.lire(); const e = [r.panneau, r.element].find((x) => x?.sorte === 'entite'); const module = moduleOuvert(); if (e) aller(adresseGenerer(e.module!, e.nom!)); else aller(module ? `#/modele/objets/${module}` : '#/modele/application'); },
+  },
   { libelle: 'Créer un objet depuis un formulaire PDF', mots: 'champs importer document', icone: 'documents', ecrit: true, faire: depuisLExistant('formulaire') },
 );
 
@@ -59,6 +64,8 @@ inscrireActions({
     fenetreCycles.poser({ sorte: 'cycle', module });
   },
 });
+
+inscrireActions({ libelle: 'Voir les modèles de cycle de vie', mots: 'template organisation réutiliser workflow', icone: 'cycles', faire: () => aller('#/modele/cycles?vue=modeles') });
 
 // ---- Écrans, fonctionnalités et règles (lot S4) -------------------------------------------------------------------
 const moduleOuvert = () => route.lire().element?.module ?? clientRequetes.getQueryData<Index>(CLES.index)?.modules[0]?.nom;

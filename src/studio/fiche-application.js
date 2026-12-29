@@ -221,7 +221,7 @@ export function objetsDuJeuDEssai(espace) {
 }
 
 /** Personnes du jeu d'essai qui peuvent se connecter (objet des utilisateurs) : [{ login, label }]. */
-function personnesDeLEssai(espace) {
+export function personnesDeLEssai(espace) {
   const u = objet(espace.fichiers.get('app.json')).auth?.user;
   if (typeof u?.entity !== 'string' || !u.entity.includes(':')) return null;
   const [module, nom] = u.entity.split(':');

@@ -513,6 +513,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** `tests/edition-liste-fermee.test.js`, `tests/suggestions-besoin.test.js`, `clients/studio/e2e/{besoin-outils,besoin-lire}.spec.ts`.
 
+### DA-44 — Générer depuis un objet, et modèles de cycle de vie
+- **Statut :** validée par Ismaël le 28 déc. 2026 (« Tout coder »), avec la maquette [UX-GO](../design/maquettes/UX-GO/README.md) ; réalisée. Décisions G1 à G8 de [`docs/conception-generer-depuis-un-objet.md`](../conception-generer-depuis-un-objet.md).
+- **Contexte :** après avoir décrit un objet, il fallait créer un à un ses écrans, son cycle, son menu et ses droits, et réécrire le même circuit de validation d'un projet à l'autre.
+- **Options :** (a) la génération seule ; (b) avec des modèles propres au projet ; (c) avec aussi ceux de l'organisation.
+- **Recommandation et raison :** (c), choix d'Ismaël. Un modèle est **copié, jamais lié** : une application en service ne change pas sans qu'on le décide.
+- **Conséquences :** un fichier facultatif de plus à la racine d'un projet (`lifecycle-templates.json`), absent du modèle résolu : aucune application ne change. Deux opérations typées (`enregistrerModeleCycle`, `supprimerModeleCycle`). Les modèles de l'organisation vivent hors des projets, écrits par les seuls administrateurs du Studio Web, sans brouillon ni relecture.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/generation-objet.test.js`, `tests/studio-generation.test.js`, `clients/studio/e2e/{generer,modeles-organisation}.spec.ts`.
+
 ### DA-45 — Choisir toute icône, et importer les siennes
 - **Statut :** **validée par Ismaël le 28 déc. 2026** (« Tout coder »), sur la maquette [UX-IC](../design/maquettes/UX-IC/README.md) ; réalisée ensuite. (DA-44 : génération depuis un objet, autre chantier.)
 - **Contexte :** le studio proposait 20 icônes au menu et 35 aux boutons, d'après leur nom ; deux d'entre elles n'avaient aucun dessin dans les applications.

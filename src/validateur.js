@@ -21,6 +21,7 @@ import {
   indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude, entitesSuivies,
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
+import { verifierModelesDeCycle } from './modeles-cycle.js';
 import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from './validateur-capacites.js';
 import { libelleDEtape } from './delais.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
@@ -146,6 +147,7 @@ class Verification {
     verifierEssai(this);
     verifierSimulations(this);
     verifierBesoin(this);
+    verifierModelesDeCycle(this);
     this.releve = verifierCapacites(this);
     verifierRolesReserves(this);
     verifierCloisonnement(this);

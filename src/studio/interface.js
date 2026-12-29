@@ -13,6 +13,7 @@ const OPERATIONS = {
   supprimerRelation: 'Supprimer une relation', ajouterEnumeration: 'Ajouter une liste de valeurs', ajouterValeurEnumeration: 'Ajouter une valeur à une liste',
   accorderFonctionnalite: 'Donner accès à une fonctionnalité', retirerFonctionnalite: 'Retirer l\'accès à une fonctionnalité', renommer: 'Renommer',
   ajouter: 'Ajout dans un fichier', remplacer: 'Remplacement dans un fichier', supprimer: 'Suppression dans un fichier',
+  enregistrerModeleCycle: 'Garder un modèle de cycle de vie', supprimerModeleCycle: 'Supprimer un modèle de cycle de vie',
   confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
   ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
   modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', supprimerEtat: 'Supprimer un état', supprimerCycle: 'Supprimer un cycle de vie', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',

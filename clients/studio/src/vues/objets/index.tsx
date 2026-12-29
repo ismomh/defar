@@ -12,6 +12,7 @@ import { useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens
 import { useVueSchema } from '../../schema';
 import { creerDepuis, fenetre } from './commun';
 import DepuisExistant, { type Source } from './DepuisExistant';
+import Generer from './Generer';
 import { FicheObjet } from './Fiche';
 import { CreerListe, Fenetres } from './Formulaires';
 import { actionsDeLaListe, Valeurs } from './Panneaux';
@@ -88,6 +89,8 @@ export default function Objets() {
   if (!module) return <div className="page"><Vide titre="Ce projet n'a pas encore de module"><p>Un module regroupe les objets, les écrans et les droits d'un même sujet. Créez le premier sur la page <a href="#/modele/application">Application</a>.</p></Vide></div>;
   const depuis = r.requete.get('depuis');
   if (deModule && (depuis === 'tableau' || depuis === 'formulaire')) return <DepuisExistant key={`${module}:${depuis}`} module={module} source={depuis as Source} />;
+  const objet = r.requete.get('generer');
+  if (deModule && objet) return <Generer key={r.adresse} module={module} entite={objet} modele={r.requete.get('modele')} sansEcrans={r.requete.get('sans') === 'ecrans'} />;
   const schema = vue === 'schema' && deModule;
   if (schema) return <><SchemaDesObjets key={module} module={module} panneau={r.panneau} choix={segmente('schema')} /><Fenetres schema /></>;
   const groupes: GroupeListe[] = index.modules.map((m) => ({ cle: m.nom, titre: m.label, lien: `#/modele/objets/${m.nom}`, lignes: (m.entites ?? []).map((o) => ({ element: { sorte: 'entite', module: m.nom, nom: o.nom }, titre: o.label })) }));

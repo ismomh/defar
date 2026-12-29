@@ -80,6 +80,8 @@ test('importer : un SVG piégé perd son code, sert au menu, puis se gère dans 
   await capture(page, 'icones-import');
   await d.getByRole('button', { name: 'Ajouter et choisir' }).click();
   await expect(page.getByRole('button', { name: 'Icône de « Fournisseurs » : Emblème du magasin' })).toBeVisible();
+  // Le menu montre le choix aussitôt : l'écriture suit l'import, à son tour.
+  await expect.poll(async () => (await studio.api(app)).icones.projet[0]?.usages.length).toBe(1);
   const { icones } = await studio.api(app);
   expect(icones.projet.map((i: any) => [i.nom, i.label, i.ownColors, i.shapes.length, i.usages.length])).toEqual([['projet-embleme-du-magasin', 'Emblème du magasin', true, 3, 1]]);
   expect(JSON.stringify(icones.projet)).not.toMatch(/script|onclick|onload|href|exemple\.test/);

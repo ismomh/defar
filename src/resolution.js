@@ -5,6 +5,7 @@
 // Format décrit dans docs/modele-resolu.md.
 import { REGLES_PLATEFORME } from './regles.js';
 import { traducteurCharge } from './types.js';
+import { libelleParDefaut } from './noms.js';
 import { extensionDuTransport } from './ressources.js';
 import { dessinsDuModele } from './icones/index.js';
 import { champsDesRangees, cheminDuGabarit, inventaireDe, inventaireResolu } from './documents.js';
@@ -55,11 +56,7 @@ const A_UN = new Set(['manyToOne', 'oneToOne']);
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const sansVide = (objet) => Object.fromEntries(Object.entries(objet).filter(([, v]) => v !== undefined));
 
-/** « nomComplet » → « Nom complet » : libellé d'un membre qui n'en déclare pas. */
-export function libelleParDefaut(nom) {
-  const mots = nom.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return mots.charAt(0).toUpperCase() + mots.slice(1);
-}
+export { libelleParDefaut };
 
 export class ErreurResolution extends Error {
   constructor(message) {

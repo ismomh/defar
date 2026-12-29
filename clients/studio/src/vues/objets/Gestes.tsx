@@ -13,6 +13,7 @@ import { auPluriel, nomDeChamp, nomDObjet } from '../../metier/noms';
 import { optionsDeType, PhraseDuSens, type Sens } from '../../metier/objets';
 import type { CarteSchema, GestesSchema } from '../../schema';
 import { elementObjet, fenetre, fermerFenetre, nomsPris, type FenetreObjets, type SchemaObjets } from './commun';
+import { adresseGenerer } from './Invitation';
 import { CreerObjet, definirObjet, operationsDeRelation, Relier } from './Formulaires';
 
 const requis = (v: string) => (v.trim() ? null : 'Ce champ est obligatoire.');
@@ -167,6 +168,7 @@ export function useGestesDesObjets(module: string, d: SchemaObjets | undefined) 
           return [
             { libelle: 'Ajouter un attribut', barre: 'Attribut', icone: 'plus', touche: 'A', surPlace: 'ligne' },
             { libelle: 'Créer un objet lié', barre: 'Objet lié', icone: 'objets', touche: 'L', faire: () => lier(c.id) },
+            { libelle: 'Générer écrans et cycle…', icone: 'ecrans', faire: () => aller(adresseGenerer(module, n.nom)) },
             { libelle: 'Renommer', barre: 'icone', icone: 'crayon', touche: 'F2', surPlace: 'nom' },
             { libelle: 'Supprimer…', barre: 'icone', icone: 'corbeille', danger: true, touche: 'Suppr', faire: () => void confirmer({ titre: `Supprimer l'objet « ${n.label} » ?`, element: e, op: { op: 'supprimerEntite', module, entite: n.nom }, vers: adresseDePage(route.lire()) }) },
           ];

@@ -6,8 +6,8 @@ import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteDocument, empreinteDossier, empreinteImplementations } from '../empreintes.js';
 import { jouerLesScenarios } from './besoin.js';
 
-/** Fichiers dont un résultat ne dépend pas : le besoin, les approbations, et les scénarios (suivis un à un). */
-const HORS_DU_MODELE = /^(requirements\.json|signoffs\.json|modules\/[^/]+\/features\/[^/]+\/scenarios\.json)$/;
+/** Fichiers dont un résultat ne dépend pas : le besoin, les approbations, les modèles de cycle de vie, et les scénarios (suivis un à un). */
+const HORS_DU_MODELE = /^(requirements\.json|signoffs\.json|lifecycle-templates\.json|modules\/[^/]+\/features\/[^/]+\/scenarios\.json)$/;
 
 const empreinteDuModele = (espace) => [
   empreinteEspace({ fichiers: new Map([...espace.fichiers].filter(([f]) => !HORS_DU_MODELE.test(f))), ressources: espace.ressources }),
