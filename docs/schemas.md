@@ -287,3 +287,7 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`app`** : capacité `changes` sous `activations`.
 - **`scenarios`** : constat `changes`, liste d'entrées ou `{ "last": [...] }`, comme `history`.
 - **`primitives`** (`$defs/resolved`) : la capacité `changes/1`.
+
+## Modèles de cycle de vie
+
+`lifecycle-templates.schema.json` (DA-44) : `templates`, un modèle par nom. Un modèle est autonome : il ne cite ni objet, ni rôle, ni règle du projet. Ses `actors` sont des places à tenir, attribuées à l'emploi (le premier est celui qui crée la fiche) ; ses `states` commencent par le départ. Le même format sert au fichier de l'organisation, qui y ajoute `hidden`, les modèles fournis qu'elle ne propose plus. Le fichier n'entre pas dans le modèle résolu.

@@ -74,7 +74,7 @@ export function MiniCycle({ definition: d }: { definition: DefinitionModele }) {
           <g key={`${l.de}>${l.vers}`}>
             <path d={arriere ? `M${x1} ${y1}C${x1} ${bas + 24} ${x2} ${bas + 24} ${x2} ${y2}` : `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`} />
             <path d={arriere ? `M${x2 - 4} ${y2 + 7}L${x2} ${y2}L${x2 + 4} ${y2 + 7}` : `M${x2 - 7} ${y2 - 4}L${x2} ${y2}L${x2 - 7} ${y2 + 4}`} />
-            {l.visas > 1 && <text className="mini-visas" x={x1 + 4} y={y1 - 14}>{l.visas} visas</text>}
+            {l.visas > 1 && <text className="mini-visas" x={a.x + L} y={a.y - 6}>{l.visas} visas</text>}
           </g>
         );
       })}

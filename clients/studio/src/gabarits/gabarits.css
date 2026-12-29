@@ -862,7 +862,7 @@
 .mini-cycle rect { fill: var(--bg); stroke: var(--field-border); }
 .mini-cycle .est-depart rect { stroke: var(--accent); fill: var(--accent-soft); }
 .mini-cycle text { font: var(--type-caption); fill: var(--ink); text-anchor: middle; }
-.mini-cycle .mini-visas { text-anchor: start; fill: var(--ink-secondary); }
+.mini-cycle .mini-visas { text-anchor: end; fill: var(--ink-secondary); }
 .invitation { margin-top: var(--space-5); }
 .generer .creation-paire { align-items: start; }
 .partir-modele { display: grid; gap: var(--space-2); }
