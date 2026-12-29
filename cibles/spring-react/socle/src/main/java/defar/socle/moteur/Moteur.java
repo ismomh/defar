@@ -106,6 +106,9 @@ public final class Moteur {
      */
     private final ThreadLocal<Boolean> chargementEnCours = ThreadLocal.withInitial(() -> false);
 
+    /** Validation en cours sur le fil : {@code false} tant qu'aucune partie à implémenter n'y a lu les données ; {@code null} hors validation. */
+    private final ThreadLocal<Boolean> tourDeControle = new ThreadLocal<>();
+
     private final Validation validation = new Validation(this);
     private final Ecriture ecriture = new Ecriture(this, validation);
     private final Lecture lecture = new Lecture(this);
@@ -1078,6 +1081,31 @@ public final class Moteur {
     }
 
     /**
+     * Juge un enregistrement écrit. Une partie à implémenter qui lit alors d'autres enregistrements attend d'abord son
+     * tour ({@link Magasin#attendreSonTourDeControle}) ; les contrôles qui n'en lisent pas ne prennent aucun verrou.
+     */
+    <T> T enControle(Supplier<T> controle) {
+        Boolean precedent = tourDeControle.get();
+        tourDeControle.set(false);
+        try {
+            return controle.get();
+        } finally {
+            if (precedent == null) {
+                tourDeControle.remove();
+            } else {
+                tourDeControle.set(precedent);
+            }
+        }
+    }
+
+    private void avantDeLire() {
+        if (Boolean.FALSE.equals(tourDeControle.get())) {
+            magasin.attendreSonTourDeControle();
+            tourDeControle.set(true);
+        }
+    }
+
+    /**
      * Accès aux données offert aux parties à implémenter d'un module : sans filtre de droits ; les
      * écritures (réservées aux réactions et aux API par leur interface) se font au nom du système.
      */
@@ -1095,11 +1123,13 @@ public final class Moteur {
             @Override
             public Map<String, Object> lire(String ref, String id) {
                 Entite entite = designee(ref);
+                avantDeLire();
                 Map<String, Object> enr = magasin.lire(entite, id);
                 return enr == null || supprime(enr) ? null : vue(entite, enr, Session.SYSTEME);
             }
 
             private Requete requete(Entite entite, Object filtre) {
+                avantDeLire();
                 Requete requete = new Requete(modele, entite);
                 if (filtre != null) {
                     requete.si(traducteur(Session.SYSTEME).traduire(Filtre.de(Expression.de(filtre), Map.of()), requete.jointures(),
