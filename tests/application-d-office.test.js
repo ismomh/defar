@@ -12,6 +12,7 @@ import { ouvrirSession } from '../src/assistant/outils.js';
 import { empreinteEspace } from '../src/assistant/propositions.js';
 import { defaireChangement } from '../src/defaire.js';
 import { ouvrirEspace } from '../src/espace.js';
+import { composerRevue } from '../src/studio/blocs-revue.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -46,6 +47,39 @@ describe('appliquer d\'office', () => {
     assert.equal(p.statut, 'acceptée');
     assert.equal(p.decision.office, true);
     assert.deepEqual(etapesActives(brouillonOuvert(d)).map((e) => e.office), [{ hypotheses: 1 }]);
+  });
+
+  test('réunir un rôle neuf dans un rôle applicatif existant attend un accord, qui nomme ce rôle et les personnes concernées', async () => {
+    const s = session();
+    const r = await proposerEtAppliquer(s, {
+      demande: 'Consulter les salles', perimetre: [M, { ...M, role: 'consultant' }, { application: true }],
+      operations: [
+        { op: 'ajouterRole', ...M, role: 'consultant', label: 'Consultant', entites: { Salle: 'read' }, pourquoi: 'essai' },
+        { op: 'exporter', ...M, genre: 'role', element: 'consultant', pourquoi: 'essai' },
+        { op: 'modifierRoleApplication', role: 'directeur', inclure: ['reservations:consultant'], pourquoi: 'essai' },
+      ],
+    });
+    assert.equal(r.appliquee, false);
+    assert.match(r.raisons.join(), /un droit/);
+    const p = s.proposition(r.id);
+    const q = composerRevue(s.actualiser(), p).questions[2];
+    assert.equal(q.question, '« Directeur » réunit aussi le rôle « Consultant » : est-ce voulu ?');
+    assert.equal(q.precision, 'Ce rôle est porté par Ibrahima Sow dans le jeu d\'essai.');
+  });
+
+  test('une version que l\'IA corrige d\'elle-même ne se dit pas demandée par la personne', async () => {
+    const s = session();
+    const { id } = await s.proposer(demande('Une note', attribut('note')));
+    await s.proposer({ ...demande('Une note', attribut('remarque')), remplace: id });
+    const seule = await s.appliquer(id);
+    assert.equal(seule.appliquee, false);
+    assert.match(seule.raisons.join(), /version corrigée par l'assistant/);
+    assert.doesNotMatch(seule.raisons.join(), /vous avez demandée/);
+    await s.demanderRetouche(id, { texte: 'Plus court' });
+    await s.proposer({ ...demande('Une note', attribut('rem')), remplace: id });
+    assert.match((await s.appliquer(id)).raisons.join(), /retouche que vous avez demandée/);
+    await s.proposer({ ...demande('Une note', attribut('mot')), remplace: id });
+    assert.match((await s.appliquer(id)).raisons.join(), /version corrigée par l'assistant/, 'une retouche déjà faite ne couvre pas la version suivante');
   });
 
   test('un droit, une suppression, un débordement ou une erreur attendent quelqu\'un, et la liste dit pourquoi', async () => {

@@ -4,7 +4,8 @@
 // d'approbation, l'attente d'un scénario, un scénario supprimé. Module pur : deux espaces en entrée, des phrases en sortie.
 //
 // Ce que la proposition crée elle-même n'est pas signalé (`depart`, l'état avant toutes ses lignes) : donner accès à un
-// écran qui n'existait pas n'ouvre rien d'existant. Une condition durcie ou ajoutée ne l'est pas non plus.
+// écran qui n'existait pas n'ouvre rien d'existant. Une seule exception : tout rôle de module réuni dans un rôle applicatif
+// qui existait est signalé, même né dans la proposition, car des personnes le portent déjà (DA-49). Une condition durcie ou ajoutée ne l'est pas non plus.
 import { isDeepStrictEqual } from 'node:util';
 import { decrireContrainte, decrireDroits } from './comparaison.js';
 import { attenteChangee } from './etapes-scenario.js';
@@ -208,8 +209,8 @@ function rolesApplicatifs(c, a, b, depart, sortir) {
     if (rb === undefined) { sortir({ nature: 'droit', sens: 'moins', titre: `Le rôle applicatif ${quel} est supprimé`, avant: 'Des personnes peuvent le porter.', apres: 'Plus personne ne le porte.', pourquoi: 'Les personnes qui le portaient perdent ce qu\'il ouvrait.', ref }); continue; }
     const [ia, ib] = [liste(ra.includes), liste(rb.includes)];
     const dit = (x, r) => guillemets(x.L.role(...(r.includes(':') ? r.split(':') : ['', r])));
-    const connu = (r) => c.depart.lire(`modules/${r.split(':')[0]}/roles.json`)?.roles?.[r.split(':')[1]] !== undefined;
-    for (const r of ib.filter((x) => !ia.includes(x) && connu(x))) sortir({ nature: 'droit', sens: 'plus', titre: `${quel} réunit aussi le rôle ${dit(c.apres, r)}`, avant: 'Sans les droits de ce rôle.', apres: `Avec tous les droits de ${dit(c.apres, r)}.`, pourquoi: 'Des personnes pourront faire ce qu\'elles ne pouvaient pas.', ref });
+    // Même un rôle de module né dans la proposition : les personnes qui portent ce rôle applicatif, elles, existaient (DA-49).
+    for (const r of ib.filter((x) => !ia.includes(x))) sortir({ nature: 'droit', sens: 'plus', titre: `${quel} réunit aussi le rôle ${dit(c.apres, r)}`, avant: 'Sans les droits de ce rôle.', apres: `Avec tous les droits de ${dit(c.apres, r)}.`, pourquoi: 'Des personnes pourront faire ce qu\'elles ne pouvaient pas.', ref });
     for (const r of ia.filter((x) => !ib.includes(x))) sortir({ nature: 'droit', sens: 'moins', titre: `${quel} ne réunit plus le rôle ${dit(c.avant, r)}`, avant: `Avec tous les droits de ${dit(c.avant, r)}.`, apres: 'Sans les droits de ce rôle.', pourquoi: 'Des personnes ne pourront plus faire ce qu\'elles faisaient.', ref });
   }
 }

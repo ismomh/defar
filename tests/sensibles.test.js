@@ -198,6 +198,25 @@ describe('changements sensibles dans une proposition', () => {
     ]);
     assert.deepEqual(p.lignes.map((l) => l.signalements.includes('sensible')), [false, true]);
   });
+  // Limite 9 : ce rôle naît dans la proposition, mais les personnes qui le recevront, elles, existaient avant.
+  const NEUF = [
+    { op: 'ajouterRole', module: 'acces', role: 'archiviste', label: 'Archiviste', entites: { DemandeAcces: 'read' } },
+    { op: 'exporter', module: 'acces', genre: 'role', element: 'archiviste' },
+  ];
+  const reunir = (role) => ({ op: 'modifierRoleApplication', role, inclure: ['acces:archiviste'] });
+  test('un rôle né dans la proposition, réuni dans un rôle applicatif qui existait, est signalé', async () => {
+    const [nom, def] = Object.entries(espace.fichiers.get('app.json').roles)[0];
+    const p = await proposer([...NEUF, reunir(nom)]);
+    const [s, ...reste] = p.lignes.at(-1).sensibles ?? [];
+    assert.deepEqual(reste, []);
+    assert.equal(s.etiquette, 'Droit élargi');
+    assert.equal(s.titre, `« ${def.label} » réunit aussi le rôle « Archiviste »`);
+    assert.deepEqual(p.lignes.slice(0, 2).map((l) => l.sensibles), [undefined, undefined], 'créer le rôle n\'ouvre rien à personne');
+  });
+  test('réuni dans un rôle applicatif né dans la même proposition, il ne l\'est pas', async () => {
+    const p = await proposer([...NEUF, { op: 'ajouterRoleApplication', role: 'archives', label: 'Archives', inclut: ['acces:archiviste'] }]);
+    assert.deepEqual(p.lignes.flatMap((l) => l.sensibles ?? []), []);
+  });
   test('un scénario tenu à l\'écart ne passe ni à l\'assistant ni à la page exportée', () => {
     const e = clonerEspace(espace);
     const f = [...e.fichiers.keys()].find((x) => x.endsWith('demander-materiel/scenarios.json'));

@@ -156,21 +156,26 @@ export function creerRejeu({ catalogue } = {}) {
 
 /**
  * Effet sur le jeu d'essai des changements de portée et de droits, ligne par ligne : combien d'enregistrements chaque
- * persona voit, avant et après cette ligne seule. { indice: [{ objet, personnes: [{ nom, avant, apres }] }] } ; une
- * ligne qui ne s'applique pas seule, ou dont l'effet est nul, n'y est pas.
+ * persona voit, avant et après cette ligne seule. { indice: [{ objet, personnes: [{ nom, avant, apres }] }] }. Une ligne
+ * qui ne s'applique pas seule (elle réunit un rôle que crée une autre) se compare à la proposition entière sans elle.
  */
 export async function effetsSurLeJeuDEssai(espace, proposition, { catalogue } = {}) {
   const effets = {};
   const visees = proposition.lignes.filter((l) => l.sensibles?.some((s) => ['portee', 'droit'].includes(s.nature)));
   if (!visees.length) return effets;
-  const base = await contexteDExecution(espace, catalogue);
-  if (!base.valide || !base.moteur) return effets;
+  const actuel = await contexteDExecution(espace, catalogue);
+  if (!actuel.valide || !actuel.moteur) return effets;
   for (const l of visees) {
     const modules = [...new Set(l.sensibles.filter((s) => ['portee', 'droit'].includes(s.nature)).map((s) => s.ref?.module))];
     const { espace: seul, entraines } = composer(espace, proposition.operations, [l.indice]);
-    if (entraines.length) continue;
-    const apres = await contexteDExecution(seul, catalogue);
-    if (!apres.valide || !apres.moteur) continue;
+    let base = actuel;
+    let apres = entraines.length ? null : await contexteDExecution(seul, catalogue);
+    if (!apres?.valide) {
+      const toutes = [...proposition.operations.keys()];
+      base = await contexteDExecution(composer(espace, proposition.operations, toutes.filter((j) => j !== l.indice)).espace, catalogue);
+      apres = await contexteDExecution(composer(espace, proposition.operations, toutes).espace, catalogue);
+    }
+    if (!base.valide || !base.moteur || !apres.valide || !apres.moteur) continue;
     // Rôle applicatif (sans module) : tous les modules du projet.
     const locaux = [...espace.fichiers.keys()].map((f) => /^modules\/([^/]+)\/domain\.json$/.exec(f)?.[1]).filter(Boolean);
     const objets = [];

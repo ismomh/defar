@@ -96,6 +96,18 @@ function pertes(espace, op) {
   return n ? `${pluriel(n, 'enregistrement')} du jeu d'essai ${n > 1 ? 'en ont' : 'en a'} une valeur, qui disparaît avec.` : 'Aucun enregistrement du jeu d\'essai ne s\'en sert.';
 }
 
+/** Personnes du jeu d'essai qui portent le rôle applicatif dont les droits changent : c'est à elles que la question s'adresse. */
+function porteurs(espace, l) {
+  const roles = new Set((l.sensibles ?? []).filter((x) => x.ref?.sorte === 'roleApplicatif').map((x) => x.ref.nom));
+  if (!roles.size) return null;
+  const noms = Object.entries(espace.fichiers.get('trial.json')?.personas ?? {}).filter(([, p]) => (Array.isArray(p?.roles) ? p.roles : []).some((r) => roles.has(r))).map(([id, p]) => String(p.label ?? id).split(',')[0]);
+  const quel = roles.size > 1 ? 'Ces rôles sont portés' : 'Ce rôle est porté';
+  if (!noms.length) return roles.size > 1 ? 'Personne ne porte ces rôles dans le jeu d\'essai.' : 'Personne ne porte ce rôle dans le jeu d\'essai.';
+  const montres = noms.slice(0, 5);
+  const reste = noms.length - montres.length;
+  return `${quel} par ${reste ? `${montres.join(', ')} et ${reste} de plus` : [montres.slice(0, -1).join(', '), montres.at(-1)].filter(Boolean).join(' et ')} dans le jeu d'essai.`;
+}
+
 /**
  * Question que pose une ligne à trancher, avec ses deux réponses en toutes lettres : { question, precision?, oui, non }.
  * « Oui » fait toujours ce que la proposition demande, « Non » laisse toujours le projet comme il est.
@@ -111,7 +123,8 @@ export function questionDeLaLigne(espace, l) {
     return { question: `Faut-il supprimer ${article}${retire[1].replace(motif, '')} ?`, ...(precision ? { precision } : {}), oui: { titre: 'Oui, supprimer', detail: 'N\'existera plus dans l\'application' }, non: { titre: 'Non, garder', detail: 'Rien ne change sur ce point' } };
   }
   if (signale('attente modifiée') || l.sensibles?.some((x) => x.nature === 'attente')) return { question: `Le résultat attendu a-t-il vraiment changé ?`, precision: `${un ?? titre}.`, oui: { titre: 'Oui, il a changé', detail: 'Le scénario attendra le nouveau résultat' }, non: { titre: 'Non, garder l\'ancien', detail: 'Le scénario ne change pas' } };
-  if (l.sensibles?.length) return { question: un ? `${un} : est-ce voulu ?` : 'Ces changements sensibles sont-ils voulus ?', ...(un ? {} : { precision: `${titre}.` }), oui: { titre: 'Oui, faire ce changement', detail: 'Comme décrit dans « Après »' }, non: { titre: 'Non, ne rien changer', detail: 'Reste comme dans « Avant »' } };
+  const qui = porteurs(espace, l);
+  if (l.sensibles?.length) return { question: un ? `${un} : est-ce voulu ?` : 'Ces changements sensibles sont-ils voulus ?', ...(un && !qui ? {} : { precision: [un ? null : `${titre}.`, qui].filter(Boolean).join(' ') }), oui: { titre: 'Oui, faire ce changement', detail: 'Comme décrit dans « Après »' }, non: { titre: 'Non, ne rien changer', detail: 'Reste comme dans « Avant »' } };
   if (signale('suppression')) return { question: 'Faut-il faire ce retrait ?', precision: `${titre}.`, oui: { titre: 'Oui, retirer', detail: 'N\'existera plus dans l\'application' }, non: { titre: 'Non, garder', detail: 'Rien ne change sur ce point' } };
   if (signale('ajouté par hypothèse')) return { question: 'Cette supposition est-elle juste ?', precision: `Votre demande ne le disait pas : ${auMilieu(titre)}.`, oui: { titre: 'Oui, c\'est bien ça', detail: 'Le changement est fait' }, non: { titre: 'Non, sans cela', detail: 'Rien ne change sur ce point' } };
   return { question: 'Voulez-vous aussi ce changement ?', precision: `Il va au-delà de votre demande : ${auMilieu(titre)}.`, oui: { titre: 'Oui, le faire aussi', detail: 'Le changement est fait' }, non: { titre: 'Non, m\'en tenir à ma demande', detail: 'Rien ne change sur ce point' } };

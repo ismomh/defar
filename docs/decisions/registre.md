@@ -558,6 +558,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
 - **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
 
+### DA-49 — Un rôle ajouté à un rôle applicatif existant se relit toujours
+- **Statut :** **validée par Ismaël le 31 déc. 2026**, sur l'analyse des dix limites du studio (limite 9).
+- **Contexte :** une proposition qui créait un rôle puis le réunissait dans « Agent » passait d'office : le rôle étant neuf, rien n'était signalé, alors que tous les agents gagnaient ses droits. Une version que l'IA corrigeait d'elle-même était dite « demandée » par la personne.
+- **Options :** (a) signaler tout rôle réuni dans un rôle applicatif qui existait ; (b) seulement si le rôle neuf donne un droit sur un objet qui existait ; (c) signaler tout droit, même sur ce que la proposition crée.
+- **Recommandation et raison :** (a). La règle se dit en une phrase et ne dépend pas d'un calcul des droits. Restent dispensés la création d'un rôle applicatif entier et le droit donné, sur un objet que la proposition crée, à un rôle de module déjà réuni.
+- **Conséquences :** des propositions appliquées d'office jusqu'ici attendent une réponse ; celles déjà appliquées ne changent pas. La question nomme les personnes du jeu d'essai qui portent le rôle, et l'effet se calcule aussi pour une ligne qui dépend d'une autre. Ni le métamodèle, ni les opérations, ni les applications ne changent. Complète O3 de DA-47.
+- **Principes :** P-05 est respecté : ce qui engage attend une personne.
+- **Preuves attendues :** `tests/sensibles.test.js`, `tests/application-d-office.test.js`, `tests/studio-revue-sensible.test.js`, `clients/studio/e2e/office.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

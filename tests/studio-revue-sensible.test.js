@@ -90,6 +90,23 @@ test('effet sur le jeu d\'essai : enregistrements visibles par personne, avant e
   });
 });
 
+test('effet sur le jeu d\'essai : un rôle né dans la proposition et réuni dans un rôle existant, sans quoi la ligne ne s\'applique pas seule', async () => {
+  await avecStudio(async ({ appeler }) => {
+    const p = (await appeler('POST', '/api/propositions', {
+      demande: 'Consulter les demandes', perimetre: [{ module: 'acces' }, { module: 'acces', role: 'archiviste' }, { application: true }],
+      operations: [
+        { op: 'ajouterRole', module: 'acces', role: 'archiviste', label: 'Archiviste', entites: { DemandeMateriel: 'read' }, pourquoi: 'essai' },
+        { op: 'definirPortee', module: 'acces', role: 'archiviste', portee: 'all', pourquoi: 'essai' },
+        { op: 'exporter', module: 'acces', genre: 'role', element: 'archiviste', pourquoi: 'essai' },
+        { op: 'modifierRoleApplication', role: 'correspondant-moyens', inclure: ['acces:archiviste'], pourquoi: 'essai' },
+      ],
+    })).corps;
+    const { effets } = (await appeler('GET', `/api/propositions/${p.id}/effets`)).corps;
+    const demandes = effets[3].find((o) => /Demandes? de matériel/.test(o.objet));
+    assert.deepEqual(demandes.personnes.map((x) => [x.nom, x.apres]), [['Théo Picard', 6], ['Véra Lemoine', 6]]);
+  });
+});
+
 test('page exportée : avant et après d\'un changement sensible, sans aucun résultat de scénario', async () => {
   await avecStudio(async ({ appeler, dossier }) => {
     const p = (await appeler('POST', '/api/propositions', PROPOSITION)).corps;

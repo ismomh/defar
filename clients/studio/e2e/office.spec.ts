@@ -57,3 +57,22 @@ test('l\'assistant, autorisé : sa proposition est déjà au brouillon, et la ca
   await studio.ouvrir(page, '#/brouillon');
   await expect(page.getByText(/ligne supposée/)).toBeVisible();
 });
+
+test('un rôle neuf réuni dans un rôle existant : la question nomme ce rôle et les personnes qui le portent', async ({ page, studio }) => {
+  const { id } = await studio.api('/api/propositions', {
+    demande: 'Un consultant voit les salles', perimetre: [M, { ...M, role: 'consultant' }, { application: true }],
+    operations: [
+      { op: 'ajouterRole', ...M, role: 'consultant', label: 'Consultant', entites: { Salle: 'read' }, pourquoi: 'essai' },
+      { op: 'exporter', ...M, genre: 'role', element: 'consultant', pourquoi: 'essai' },
+      { op: 'modifierRoleApplication', role: 'directeur', inclure: ['reservations:consultant'], pourquoi: 'essai' },
+    ],
+  });
+  await studio.ouvrir(page, `#/propositions/${id}`);
+  const question = page.getByRole('article', { name: '« Directeur » réunit aussi le rôle « Consultant »' });
+  await expect(question).toContainText('est-ce voulu ?');
+  await expect(question).toContainText('Ce rôle est porté par Ibrahima Sow dans le jeu d\'essai.');
+  await expect(question).toContainText('Effet sur le jeu d\'essai.');
+  await question.scrollIntoViewIfNeeded();
+  await verifier(page, 'question du rôle');
+  await capturer(page, 'role-existant');
+});
