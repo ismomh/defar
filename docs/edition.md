@@ -202,6 +202,8 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `ajouterIcone`, `modifierIcone`, `supprimerIcone` | `icone-existante`, `icone-inconnue`, `icone-invalide` (forme refusée par le schéma, trop lourde), `icone-utilisee` (elle sert encore) ; `icones-reservees` pour une opération générique sur `icons.json` |
 | `ajouter`, `remplacer`, `supprimer` | `activation-reservee` (garde des capacités, sur `app.json`) |
 
+**Charge utile d'un événement** (`charge`, ou `payload` à la modification) : `from` est un attribut ou une relation de l'entité, ou un chemin qui traverse des relations (`demandeur.matricule`, `demandeur.structure.code`), modules du catalogue compris. L'édition et le validateur suivent les chemins par la même fonction (`src/chemins.js`, DA-51) : un chemin refusé par l'un l'est par l'autre.
+
 ## Capacités
 
 Opérations des capacités activables ([`conception-capacites.md`](conception-capacites.md), section 9 ; capacités du noyau et du catalogue : [`metamodele.md`](metamodele.md), « Capacités activables ») :

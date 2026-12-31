@@ -558,6 +558,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
 - **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
 
+### DA-51 — Une seule logique pour suivre un chemin entre l'édition et le validateur
+- **Statut :** **validée par Ismaël le 31 déc. 2026**, sur l'analyse des dix limites du studio (limite 4).
+- **Contexte :** la charge d'un événement pouvait lire « demandeur.matricule » dans un fichier du modèle, que le validateur et les deux moteurs acceptent, mais `ajouterEvenement` et `modifierEvenement` le refusaient.
+- **Options :** (a) corriger le contrôle de l'opération ; (b) une fonction unique, employée par les deux.
+- **Recommandation et raison :** (b), pour que l'écart ne revienne pas.
+- **Conséquences :** `src/chemins.js`. Aucun projet valide ne change de comportement ; un chemin inconnu reste refusé avec le même code.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/chemins.test.js`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

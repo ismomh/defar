@@ -1,6 +1,7 @@
 // Validateur global : cohérence entre les fichiers d'un projet (section 9 de la spec).
 // Chaque fichier a déjà été validé contre son JSON Schema au chargement ; seuls les modules
 // valides sont examinés ici, pour ne pas produire d'erreurs en cascade.
+import { estMembre, problemeDuChemin } from './chemins.js';
 import { verifierCourriels } from './validateur-courriels.js';
 import { verifierEnTete } from './validateur-en-tete.js';
 import { tableauAExporter } from './tableaux-exportes.js';
@@ -367,7 +368,7 @@ class Verification {
   // ---------------------------------------------------------------- domaine
 
   membre(entite, nom) {
-    return Object.hasOwn(entite.attributes ?? {}, nom) || Object.hasOwn(entite.relations ?? {}, nom);
+    return estMembre(entite, nom);
   }
 
   /**
@@ -1575,24 +1576,7 @@ class Verification {
    * problème, ou null s'il est valide (ou invérifiable : cible d'une relation introuvable, déjà signalée).
    */
   problemeDeChemin(m, entiteDepart, nomDepart, chemin) {
-    let entite = entiteDepart;
-    let nomEntite = nomDepart;
-    let module = m;
-    const segments = chemin.split('.');
-    for (const [i, segment] of segments.entries()) {
-      if (!this.membre(entite, segment)) return `« ${segment} » n'est ni un attribut ni une relation de « ${nomEntite} »`;
-      if (i === segments.length - 1) return null;
-      // Un attribut de type reference se traverse comme une relation vers un seul élément.
-      const attribut = entite.attributes?.[segment];
-      const cible = entite.relations?.[segment]?.target ?? (attribut?.type === 'reference' ? attribut.reference : null);
-      if (!cible) return `« ${segment} » est un attribut de « ${nomEntite} » : le chemin « ${chemin} » ne peut pas aller plus loin`;
-      const [prefixe, nomCible] = cible.includes(':') ? cible.split(':') : [module.nom, cible];
-      if (prefixe !== module.nom) module = this.examinable(prefixe);
-      entite = module?.domain?.entities?.[nomCible];
-      nomEntite = cible;
-      if (!entite) return null;
-    }
-    return null;
+    return problemeDuChemin({ module: m.nom, entite: entiteDepart, nomEntite: nomDepart, chemin, domaineDe: (nom) => (nom === m.nom ? m : this.examinable(nom))?.domain });
   }
 
   // ---------------------------------------------------------------- cycles

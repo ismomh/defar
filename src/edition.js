@@ -1,6 +1,7 @@
 // Opérations d'édition typées sur un espace de travail (voir docs/edition.md). Les opérations sont des
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
+import { estMembre, problemeDuChemin } from './chemins.js';
 import { renommerCodeDansEspace } from './codes.js';
 import { cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
@@ -16,6 +17,7 @@ import { lireCatalogueDisponible } from './projet.js';
 import { defautDuModele, FICHIER_MODELES, SCHEMA_MODELES } from './modeles-cycle.js';
 import { respecte } from './versions.js';
 import { ErreurDepot, placerDepot } from './depots.js';
+import { lecteurAvecCatalogue } from './phrases-cloisonnement.js';
 import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
 import { defautDeLIcone, PREFIXE_DU_PROJET } from './icones/dessin.js';
 import { iconesDuProjet, usagesDesIcones } from './icones/index.js';
@@ -63,8 +65,6 @@ function entite(espace, module, nom) {
   if (!e) echec(`l'entité « ${nom} » n'existe pas dans le module « ${module} »`, 'entite-inconnue');
   return e;
 }
-
-const estMembre = (e, nom) => Object.hasOwn(e.attributes ?? {}, nom) || Object.hasOwn(e.relations ?? {}, nom);
 
 /** Fusionne des changements dans un objet : une valeur null retire la propriété. */
 function fusionner(objet, changements) {
@@ -232,15 +232,20 @@ function verifierObjet(valeur, quoi, code = undefined) {
   if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) echec(`${quoi} doit être un objet`, code);
 }
 
-/** Charge utile d'un événement : { champ: { type, from?, required? } } ; `e` : l'entité de l'événement, ou null. */
-function verifierCharge(e, nomEntite, charge) {
+/**
+ * Charge utile d'un événement : { champ: { type, from?, required? } } ; `e` : l'entité de l'événement, ou null. `from` suit
+ * les mêmes chemins que le validateur (« demandeur.matricule »), modules du catalogue compris.
+ */
+function verifierCharge(espace, module, e, nomEntite, charge) {
+  const lire = lecteurAvecCatalogue(espace);
   if (!charge || typeof charge !== 'object' || Array.isArray(charge)) echec('la charge utile est un objet { champ: { type, from?, required? } }', 'charge-invalide');
   for (const [champ, def] of Object.entries(charge)) {
     if (!/^[a-z][A-Za-z0-9]*$/.test(champ)) echec(`le champ « ${champ} » de la charge utile s'écrit en camelCase`, 'charge-invalide');
     if (!def || typeof def !== 'object' || typeof def.type !== 'string') echec(`le champ « ${champ} » de la charge utile a un type (text, date, enum…)`, 'charge-invalide');
     if (def.from !== undefined) {
       if (!e) echec(`le champ « ${champ} » est tiré de l'enregistrement (from) : l'événement doit être rattaché à une entité`, 'charge-invalide');
-      if (!estMembre(e, def.from)) echec(`le champ « ${champ} » est tiré de « ${def.from} », qui n'est ni un attribut ni une relation de « ${nomEntite} »`, 'charge-invalide');
+      const probleme = typeof def.from === 'string' ? problemeDuChemin({ module, entite: e, nomEntite, chemin: def.from, domaineDe: (m) => lire(`modules/${m}/domain.json`) }) : '« from » est un texte';
+      if (probleme) echec(`le champ « ${champ} » est tiré de « ${def.from} » : ${probleme}`, 'charge-invalide');
     }
   }
 }
@@ -1998,7 +2003,7 @@ const OPERATIONS = {
       e = domaine(espace, module).entities[nomEntite];
       if (!e) echec(`l'entité « ${nomEntite} » n'existe pas dans le module « ${module} »`, 'entite-inconnue');
     }
-    if (charge !== undefined) verifierCharge(e, nomEntite, charge);
+    if (charge !== undefined) verifierCharge(espace, module, e, nomEntite, charge);
     if (!Number.isInteger(version) || version < 1) echec('la version d\'un événement est un entier à partir de 1', 'charge-invalide');
     (doc.events ??= {})[evenement] = {
       ...(label ? { label } : {}), ...(description ? { description } : {}), version,
@@ -2023,7 +2028,7 @@ const OPERATIONS = {
     verifierChangements(changements, ['label', 'description', 'version', 'payload'], 'd\'un événement', {
       entity: 'l\'entité d\'un événement ne change pas : créez-en un autre',
     });
-    if (changements.payload) verifierCharge(e.entity ? domaine(espace, module).entities[e.entity] : null, e.entity, changements.payload);
+    if (changements.payload) verifierCharge(espace, module, e.entity ? domaine(espace, module).entities[e.entity] : null, e.entity, changements.payload);
     if (changements.version !== undefined && (!Number.isInteger(changements.version) || changements.version < 1)) echec('la version d\'un événement est un entier à partir de 1', 'charge-invalide');
     fusionner(e, structuredClone(changements));
   },
