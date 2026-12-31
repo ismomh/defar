@@ -1,6 +1,6 @@
 // Liste d'un écran, fiche à côté et retour : sur les données de la galerie, dans un vrai routeur.
 import { App as Antd } from 'antd';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COMMANDES } from '../galerie/donnees';
 import { PageDeGalerie, routeurDeGalerie } from '../galerie/Page';
@@ -83,6 +83,23 @@ describe('liste et fiche à côté', () => {
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
     expect(lieu()).toBe('/e/atelier/commande-list?page=2');
   }, 20_000);
+
+  it("nomme le lien d'une ligne sans première valeur d'après l'enregistrement, en tableau comme en lignes serrées", async () => {
+    const objet = premiere.objet;
+    (premiere as Record<string, unknown>).objet = null;
+    try {
+      const { lieu } = ouvrir('/e/atelier/commande-list');
+      const lien = await ligne(String(premiere._display));
+      expect(screen.queryByRole('link', { name: '—' })).toBeNull();
+      fireEvent.click(lien);
+      await waitFor(() => expect(lieu()).toContain(premiere.id));
+      cleanup();
+      window.innerWidth = 390;
+      ouvrir('/e/atelier/commande-list');
+      await ligne(String(premiere._display));
+      expect(document.querySelector('.df-serrees')).toBeTruthy();
+    } finally { (premiere as Record<string, unknown>).objet = objet; }
+  });
 
   it('retient une saisie non enregistrée au changement de ligne', async () => {
     const { lieu } = ouvrir(`/e/atelier/commande-list?ouvert=${premiere.id}`);

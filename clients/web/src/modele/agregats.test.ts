@@ -25,6 +25,23 @@ describe('mise en forme des agrégats', () => {
     expect(t({ key: 'max:livraison', kind: 'measure', function: 'max', label: 'L', type: 'date' }, '2027-01-20')).toBe('20/01/2027');
   });
 
+  it('écrit un montant comme une liste : les décimales de la devise, et les centimes quand il y en a', () => {
+    const t = (plus: object, v: unknown, entite: 'atelier:Commande' | null = null, meta = META) => espaces(texteDeCellule(meta, { key: 'm', kind: 'measure', function: 'sum', path: 'total', label: 'M', type: 'amount', currency: 'XOF', scale: 2, ...plus }, v, REGION, entite));
+    expect(t({}, 6_000_000)).toBe('6 000 000 F CFA');
+    expect(t({}, 21_476.55)).toBe('21 476,55 F CFA');
+    expect(t({ currency: 'EUR' }, 12_500)).toBe('12 500,00 €');
+    // Une moyenne : deux décimales au plus, aucune quand elle tombe juste.
+    expect(t({ function: 'avg', scale: 4 }, 12_500)).toBe('12 500 F CFA');
+    expect(t({ function: 'avg', scale: 4 }, 12_500.3333)).toBe('12 500,33 F CFA');
+    // Sans devise connue, le nombre seul ; un groupe par montant se lit comme une mesure.
+    expect(t({ currency: undefined }, 1_000)).toBe('1 000 F CFA');
+    expect(t({ kind: 'group', function: undefined }, 6_000_000)).toBe('6 000 000 F CFA');
+    // Une échelle écrite dans le modèle vaut partout, dans une liste comme ici.
+    const commande = META.entities['atelier:Commande']!;
+    const declaree = { ...META, entities: { ...META.entities, 'atelier:Commande': { ...commande, members: { ...commande.members, total: { ...commande.members.total!, type: 'amount', scale: 2 } } } } } as typeof META;
+    expect(t({}, 6_000_000, 'atelier:Commande', declaree)).toBe('6 000 000,00 F CFA');
+  });
+
   it('écrit un délai en minutes, en heures ou en jours, et une moyenne vide « — »', () => {
     expect([0, 0.75, 1, 5.5, 23.99, 24, 34.87, 76.2].map(texteDeDuree)).toEqual(['0 min', '45 min', '1 h', '5 h 30', '23 h 59', '1 j', '1 j 11 h', '3 j 4 h']);
     const col = { key: 'avg:duration', kind: 'measure', function: 'avg', label: 'Délai (moyenne)', type: 'decimal', scale: 2, unit: 'hours' } as const;

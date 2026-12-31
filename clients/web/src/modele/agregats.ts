@@ -3,8 +3,9 @@
 // = séries).
 import type { Agregat, ColonneDAgregat, Membre, MetaApplication, Reference } from '../api/types';
 import { formaterDate } from '../formats/dates';
-import { formaterNombre } from '../formats/nombres';
+import { decimalesDeDevise, formaterMontant, formaterNombre } from '../formats/nombres';
 import type { DonneesDeGraphique } from '../rendu/graphique';
+import { resoudreChemin } from './modele';
 import { texteDeValeur, type Regionalisation } from './valeurs';
 
 /** Libellé d'un groupe vide. */
@@ -55,6 +56,22 @@ function membreDe(col: ColonneDAgregat): Membre {
   } as unknown as Membre;
 }
 
+/**
+ * Montant d'un agrégat, écrit comme dans une liste. Le serveur sert toujours une échelle, deux décimales pour un montant qui
+ * n'en déclare pas : elle borne l'écriture, elle ne l'impose que si le modèle la déclare (« 6 000 000 F CFA », et
+ * « 21 476,55 F CFA » s'il y a des centimes). Une moyenne garde deux décimales au plus.
+ */
+function texteDeMontant(meta: MetaApplication, entite: Reference | null, col: ColonneDAgregat, valeur: number, region: Regionalisation): string {
+  const devise = col.currency ?? region.devise;
+  const declaree = entite && col.path ? resoudreChemin(meta, entite, col.path).membre?.scale : undefined;
+  if (declaree !== undefined && col.function !== 'avg') return formaterMontant(valeur, devise, region.langue, declaree);
+  return formaterMontant(valeur, devise, region.langue, undefined, decimalesDAgregat(col, devise));
+}
+
+/** Décimales au plus d'une mesure : l'échelle servie, sauf la moyenne d'un montant, à deux (ou à celles de sa devise). */
+export const decimalesDAgregat = (col: ColonneDAgregat, devise: string | null | undefined): number | undefined =>
+  (col.type === 'amount' && col.function === 'avg' ? Math.max(2, decimalesDeDevise(col.currency ?? devise)) : col.scale ?? (col.type === 'integer' ? 0 : undefined));
+
 /** Période d'un regroupement par granularité : « 2027 », « février 2027 », « 03/02/2027 ». */
 export function texteDePeriode(granularite: string, valeur: string, langue: string): string {
   if (granularite === 'month') {
@@ -66,12 +83,13 @@ export function texteDePeriode(granularite: string, valeur: string, langue: stri
   return valeur;
 }
 
-/** Texte d'une cellule d'agrégat : groupe vide « Non renseigné », mesure vide « — ». */
-export function texteDeCellule(meta: MetaApplication, col: ColonneDAgregat, valeur: unknown, region: Regionalisation): string {
+/** Texte d'une cellule d'agrégat : groupe vide « Non renseigné », mesure vide « — ». `entite` : celle de l'agrégat, pour lire ce que le modèle déclare. */
+export function texteDeCellule(meta: MetaApplication, col: ColonneDAgregat, valeur: unknown, region: Regionalisation, entite: Reference | null = null): string {
   if (valeur === null || valeur === undefined || valeur === '') return col.kind === 'group' ? NON_RENSEIGNE : '—';
   if (col.granularity && typeof valeur === 'string') return texteDePeriode(col.granularity, valeur, region.langue);
   if (col.unit === 'hours' && estNombre(valeur)) return texteDeDuree(valeur);
   if (col.type === 'decimal' && estNombre(valeur)) return formaterNombre(valeur, region.langue, col.scale);
+  if (col.type === 'amount' && estNombre(valeur)) return texteDeMontant(meta, entite, col, valeur, region);
   return texteDeValeur(meta, membreDe(col), valeur, region) || '—';
 }
 
@@ -99,9 +117,9 @@ export function donneesDeGraphique(meta: MetaApplication, agregat: Agregat, regi
   const valeurs = new Map<string, number>();
   for (const rangee of agregat.rows) {
     const c = cleDeGroupe(rangee[premier.key]);
-    if (!categories.some((x) => x.cle === c)) categories.push({ cle: c, texte: texteDeCellule(meta, premier, rangee[premier.key], region) });
+    if (!categories.some((x) => x.cle === c)) categories.push({ cle: c, texte: texteDeCellule(meta, premier, rangee[premier.key], region, agregat.entity) });
     const s = second ? cleDeGroupe(rangee[second.key]) : '';
-    if (!series.some((x) => x.cle === s)) series.push({ cle: s, texte: second ? texteDeCellule(meta, second, rangee[second.key], region) : mesure.label, valeur: second ? rangee[second.key] : null });
+    if (!series.some((x) => x.cle === s)) series.push({ cle: s, texte: second ? texteDeCellule(meta, second, rangee[second.key], region, agregat.entity) : mesure.label, valeur: second ? rangee[second.key] : null });
     const v = rangee[mesure.key];
     valeurs.set(`${c}|${s}`, estNombre(v) ? v : 0);
   }

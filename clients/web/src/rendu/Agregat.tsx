@@ -7,7 +7,7 @@ import { Alert, Button, Card, Empty, Statistic, Table } from 'antd';
 import { estErreurApi } from '../api/client';
 import type { Agregat, ParametresDAgregat, Reference } from '../api/types';
 import { useApplication, useSocle } from '../contexte';
-import { cleDeGroupe, donneesDeGraphique, estNumerique, metaDeLaSource, texteDeCellule } from '../modele/agregats';
+import { cleDeGroupe, decimalesDAgregat, donneesDeGraphique, estNumerique, metaDeLaSource, texteDeCellule } from '../modele/agregats';
 import { resoudreChemin } from '../modele/modele';
 import { cles } from '../outils';
 import { useEcran, useExportable } from './contexte';
@@ -136,7 +136,7 @@ export function TableauAgrege({ c }: { c: Composant }) {
           title: titres.length === colonnes.length ? titres[k] : col.label,
           align: estNumerique(col) ? 'right' as const : undefined,
           onCell: k === 0 && deuxGroupes ? (_r: unknown, i?: number) => ({ rowSpan: fusion[i ?? 0] }) : undefined,
-          render: (_v: unknown, r: Record<string, unknown>) => texteDeCellule(meta, col, r[col.key], region),
+          render: (_v: unknown, r: Record<string, unknown>) => texteDeCellule(meta, col, r[col.key], region, agregat?.entity),
         }))}
         footer={agregat?.truncated ? () => <span className="df-discret">{`${rangees.length} premiers groupes sur ${agregat.total}`}</span> : undefined}
       />
@@ -153,7 +153,7 @@ export function IndicateurAgrege({ c }: { c: Composant }) {
   const brute = colonne ? lecture.agregat?.rows[0]?.[colonne.key] : undefined;
   let valeur: ReactNode = '—';
   if (lecture.erreur) valeur = <span className="df-discret" title={estErreurApi(lecture.erreur) ? lecture.erreur.detail : undefined}>indisponible</span>;
-  else if (colonne) valeur = texteDeCellule(meta, colonne, brute ?? null, region);
+  else if (colonne) valeur = texteDeCellule(meta, colonne, brute ?? null, region, lecture.agregat?.entity);
   return (
     <Card className="df-indicateur" size="small" data-id={texte(c, 'id')}>
       <Statistic title={texte(c, 'label')} valueRender={() => valeur} loading={lecture.chargement} prefix={icone(texte(c, 'icon'), false)} />
@@ -182,7 +182,7 @@ export function GraphiqueAgrege({ c }: { c: Composant }) {
           valeurs={booleen(c, 'values')}
           hauteur={nombre(c, 'height')}
           unite={texte(c, 'unit') ?? (mesure?.unit === 'hours' ? 'h' : undefined)}
-          decimales={mesure?.scale ?? (mesure?.type === 'integer' ? 0 : undefined)}
+          decimales={mesure ? decimalesDAgregat(mesure, region.devise) : undefined}
           vide={lecture.critereActif ? 'Aucun résultat pour ces critères' : texte(c, 'empty')}
         />
       )}

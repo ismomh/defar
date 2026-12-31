@@ -36,19 +36,19 @@ export function deviseValide(devise: string | undefined | null): devise is strin
 /**
  * Montant avec sa devise (« 12 500 F CFA ») ; sans devise connue, le nombre seul. Avec l'échelle du
  * modèle, le montant a exactement ce nombre de décimales ; sans elle, celles de la devise au moins,
- * et jamais de centimes cachés (21 476,55 F CFA ne s'écrit pas 21 477 F CFA).
+ * et jamais de centimes cachés (21 476,55 F CFA ne s'écrit pas 21 477 F CFA). `auPlus` borne alors les décimales.
  */
-export function formaterMontant(valeur: unknown, devise: string | undefined | null, langue = 'fr', decimales?: number): string {
+export function formaterMontant(valeur: unknown, devise: string | undefined | null, langue = 'fr', decimales?: number, auPlus = 6): string {
   if (!estNombre(valeur)) return '';
-  if (!deviseValide(devise)) return formaterNombre(valeur, langue, decimales ?? 6);
+  if (!deviseValide(devise)) return formaterNombre(valeur, langue, decimales ?? auPlus);
   const options: Intl.NumberFormatOptions = { style: 'currency', currency: devise };
   if (decimales !== undefined) {
     options.minimumFractionDigits = decimales;
     options.maximumFractionDigits = decimales;
   } else {
-    const usuelles = decimalesDeDevise(devise);
+    const usuelles = Math.min(decimalesDeDevise(devise), auPlus);
     options.minimumFractionDigits = usuelles;
-    options.maximumFractionDigits = Math.max(usuelles, 6);
+    options.maximumFractionDigits = auPlus;
   }
   return formateur(langue, options).format(valeur);
 }

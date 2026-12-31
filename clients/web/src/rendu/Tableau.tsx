@@ -13,8 +13,8 @@ import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
 import { expressionAvancee, type FiltreAvance } from '../modele/filtreAvance';
-import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
-import { texteDeValeur } from '../modele/valeurs';
+import { colonnesLiees, designation, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
+import { estVide, texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
 import { DOSSIERS_AU_PLUS, parPaquets, repartir, transitionsGroupees, type ActionGroupee } from '../modele/actionsGroupees';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
@@ -794,6 +794,9 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
       </Link>
     );
   };
+  /** Première cellule d'une ligne : vide, elle ferait un lien sans nom ; il porte alors le nom de l'enregistrement. */
+  const premiereCellule = (ligne: Enregistrement, col: Colonne, contenu: ReactNode) =>
+    lienDeLigne(ligne, d.cible(ligne.id) && estVide(valeurAuChemin(ligne, col.chemin)) ? designation(d.entite ? meta.entities[d.entite] : undefined, ligne) || contenu : contenu);
   const boutonDActions = (ligne: Enregistrement) => (
     <Button
       type="text"
@@ -867,7 +870,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   if (d.erreur) corps = <Panne d={d} />;
   else if (d.chargement) corps = <Squelette lignes={d.taille} />;
   else if (d.partagee || enCartes) {
-    corps = <LignesSerrees d={d} groupes={groupes} enTeteDeGroupe={enTeteDeGroupe} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} cases={choix.cases ? caseDeLigne : null} caseDeGroupe={choix.cases ? (g) => <CaseDeGroupe g={g} choix={choix} /> : null} />;
+    corps = <LignesSerrees d={d} groupes={groupes} enTeteDeGroupe={enTeteDeGroupe} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={premiereCellule} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} cases={choix.cases ? caseDeLigne : null} caseDeGroupe={choix.cases ? (g) => <CaseDeGroupe g={g} choix={choix} /> : null} />;
   } else {
     corps = (
       <Table<LigneDeTableau>
@@ -918,7 +921,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
             render: (_: unknown, ligne: LigneDeTableau) => {
               if (estDeGroupe(ligne)) return rang > 0 ? null : ligne.suite ? <SuiteDeGroupe g={ligne.groupe} /> : enTeteDeGroupe(ligne.groupe);
               const contenu = <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
-              return rang === 0 ? lienDeLigne(ligne, contenu) : contenu;
+              return rang === 0 ? premiereCellule(ligne, col, contenu) : contenu;
             },
           })),
           ...(avecMenu && (d.lignes.length || groupes) ? [{
@@ -1114,7 +1117,7 @@ interface ProprietesDeLignesSerrees {
   classeDeLigne(id: string): string;
   auClic(id: string): (e: MouseEvent<HTMLElement>) => void;
   auClicDroit(ligne: Enregistrement): (e: MouseEvent<HTMLElement>) => void;
-  lien(ligne: Enregistrement, contenu: ReactNode): ReactNode;
+  lien(ligne: Enregistrement, col: Colonne, contenu: ReactNode): ReactNode;
   actions: ((ligne: Enregistrement) => ReactNode) | null;
   pages: ReactNode;
   cases: ((ligne: Enregistrement) => ReactNode) | null;
@@ -1136,7 +1139,7 @@ function LignesSerrees({ d, groupes, enTeteDeGroupe, colonnes, classeDeLigne, au
     <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined} onContextMenu={auClicDroit(ligne)}>
       <div className="df-serree-tete">
         {cases?.(ligne)}
-        {titre ? lien(ligne, valeur(titre, ligne)) : null}
+        {titre ? lien(ligne, titre, valeur(titre, ligne)) : null}
         {chiffre ? <span className="df-serree-chiffre"><span className="df-masque">{chiffre.libelle} : </span>{valeur(chiffre, ligne)}</span> : null}
         {actions?.(ligne)}
       </div>
@@ -1192,12 +1195,14 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
       <ul className="df-liste-d-elements">
         {d.lignes.map((e) => {
           const adresse = d.cible(e.id);
-          const nom = titre ? texteDeValeur(meta, titre.resolu.membre, valeurAuChemin(e, titre.chemin), region) : e._display ?? '';
+          // Sans valeur à montrer, l'élément porte le nom de l'enregistrement, comme la première colonne d'un tableau.
+          const sansTitre = !titre || estVide(valeurAuChemin(e, titre.chemin));
+          const nom = sansTitre ? designation(d.entite ? meta.entities[d.entite] : undefined, e) : texteDeValeur(meta, titre.resolu.membre, valeurAuChemin(e, titre.chemin), region);
           const corps = (
             <>
               {avecAvatar ? <Avatar className="df-liste-avatar">{initiales(nom)}</Avatar> : nomDIcone ? <span className="df-liste-icone">{icone(nomDIcone)}</span> : null}
               <span className="df-liste-texte">
-                <span className="df-liste-titre">{valeur(titre, e)}</span>
+                <span className="df-liste-titre">{(titre && sansTitre && adresse && nom) || valeur(titre, e)}</span>
                 {sousTitre && aDroite.length > 0 ? <span className="df-liste-sous-titre">{valeur(sousTitre, e)}</span> : null}
               </span>
               <span className="df-liste-droite">{aDroite.length > 0 ? aDroite.map((col) => <span key={col.chemin}>{valeur(col, e)}</span>) : valeur(sousTitre, e)}</span>

@@ -328,12 +328,16 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
   sans le droit de créer affiche « Accès refusé » sans interroger le serveur.
 - Session perdue (401) : retour à la connexion, avec un message qui le dit, puis à la page demandée.
 - Une étape d'approbation sans approbateur possible est signalée « Bloquée ».
+- Dans une liste, une ligne dont la première colonne est vide s'ouvre par un lien au nom de l'enregistrement (`_display`),
+  jamais par un tiret.
 
 ### Nombres, montants, dates
 
 - Nombres : au plus l'échelle du modèle, sans zéros forcés (« 50 », « 12,5 ») ; la saisie arrondit à l'échelle.
 - Montants : l'échelle du modèle si elle est donnée ; sinon, au moins les décimales usuelles de la devise,
-  et jamais de centimes masqués (21 476,55 F CFA).
+  et jamais de centimes masqués (21 476,55 F CFA). Un total d'un tableau de bord s'écrit de même (« 6 000 000 F CFA ») :
+  l'échelle servie avec une mesure borne les décimales, elle ne les impose que si le modèle la déclare. Une moyenne de
+  montants garde deux décimales au plus.
 - Dates et instants : saisis et affichés dans le fuseau de l'application, jamais celui du navigateur
   (23:30 le 12 janvier à Dakar reste 2027-01-12T23:30:00Z, même pour un navigateur à Tokyo).
 

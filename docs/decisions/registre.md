@@ -558,6 +558,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
 - **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
 
+### DA-52 — Montants d'un tableau de bord, et lien d'une ligne sans première valeur
+- **Statut :** **validée par Ismaël le 31 déc. 2026**, sur l'analyse des dix limites du studio (limite 7).
+- **Contexte :** un total s'écrivait « 6 000 000,00 F CFA » et une moyenne avec quatre décimales, quand une liste écrit « 6 000 000 F CFA » ; une ligne dont la première colonne est vide s'ouvrait par un tiret.
+- **Options :** (a) changer l'échelle servie par le contrat ; (b) la lire, dans le client, comme une borne et non comme un nombre de décimales à montrer.
+- **Recommandation et raison :** (b) : le contrat et les deux moteurs ne changent pas.
+- **Conséquences :** un montant agrégé suit la devise et montre ses centimes réels ; une échelle déclarée au modèle s'applique comme dans une liste ; une moyenne garde deux décimales au plus. Le lien d'une ligne porte le nom de l'enregistrement quand la première colonne est vide.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `clients/web/src/modele/agregats.test.ts`, `clients/web/src/rendu/Liste.test.tsx`, `clients/web/e2e/montants-achats.spec.ts`, `clients/web/e2e/liens-de-liste-achats.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
