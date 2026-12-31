@@ -109,7 +109,7 @@ P-13, P-14, P-20 : aucun n'est modifié. La décision reste humaine, nominative 
 Précisions prises en codant :
 
 - Les cases paraissent si l'analyste a permis une action **et** que la personne a pu en faire une sur une ligne déjà chargée ; elles restent ensuite, d'une page à l'autre. Seule la `table` principale d'un écran en porte, pas le composant `list`.
-- Les textes évitent l'accord avec l'objet, dont le modèle ne dit pas le genre : « Sélection : 4 », « Viser : enregistré pour 3 sur 4 demandes d'achat ».
+- Les textes évitent l'accord avec l'objet, dont le modèle ne dit pas le genre : « Sélection : 4 », « Viser : enregistré pour 3 sur 4 demandes d'achat ». Quand l'action envoie des demandes dans un circuit, le texte ajoute « , en attente d'approbation » ou « , dont 2 en attente d'approbation » (DA-50).
 - Quand des champs sont exigés, ils sont d'abord validés à blanc sur le premier dossier : une valeur refusée se corrige avant qu'un seul dossier parte.
 - Réponses 502, 503 et 504 : la demande a pu aboutir, elles comptent comme une réponse perdue. Une erreur 500 est un refus, et arrête le traitement.
 - « Mes tâches » ne sert ni la version ni les droits des dossiers : ils sont lus au moment de confirmer. Une tâche reçue deux fois pour le même dossier (en son nom et en remplacement) ne donne qu'une décision.

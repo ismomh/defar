@@ -3,7 +3,7 @@
 import { App as Antd } from 'antd';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { COMMANDES } from '../galerie/donnees';
+import { COMMANDES, META_DE_GALERIE } from '../galerie/donnees';
 import { PageDeGalerie, routeurDeGalerie } from '../galerie/Page';
 import { affichage } from '../theme/affichage';
 
@@ -50,6 +50,31 @@ describe('sélection', () => {
     expect(envois).toEqual([s1, s2].map((c) => ({ id: c.id, transition: 'valider', corps: expect.objectContaining({ _version: 1 }) as unknown })));
     await waitFor(() => expect(within(barre()).getByText('1')).toBeTruthy());
     expect(action(/^Valider$/)).toHaveProperty('disabled', true);
+  });
+
+  it("dit ce qui attend maintenant un accord, quand l'action envoie des demandes", async () => {
+    // La même liste, avec une transition groupée hors de tout circuit : elle en ouvre un, sauf pour un dossier sur trois.
+    const transition = META_DE_GALERIE.workflows.flatMap((w) => w.transitions).find((t) => t.id === 'valider')!;
+    const avant = transition.approval;
+    delete transition.approval;
+    try {
+      ouvrir((appel) => {
+        const id = /([^/]+)\/transitions\//.exec(appel)?.[1];
+        return id ? Promise.resolve(new Response(JSON.stringify({ id, _approval: id === s3.id ? null : { transition: 'accorder', steps: [], canDecide: false } }), { status: 200, headers: { 'content-type': 'application/json' } })) : undefined;
+      });
+      const envoyer = async (...l: typeof soumises) => {
+        await cocher(...l);
+        fireEvent.click(action(/^Valider/));
+        await confirmer('Valider');
+      };
+      await envoyer(s1, s2);
+      await screen.findByText("Valider : enregistré pour 2 commandes, en attente d'approbation");
+      await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull());
+      await envoyer(s1, s2, s3);
+      await screen.findByText("Valider : enregistré pour 3 commandes, dont 2 en attente d'approbation");
+    } finally {
+      transition.approval = avant;
+    }
   });
 
   it('se vide quand un critère change, et suit la personne d\'une page à l\'autre', async () => {

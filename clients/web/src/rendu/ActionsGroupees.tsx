@@ -5,9 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Modal, Tooltip } from 'antd';
 import { CloseOutlined, LoadingOutlined } from '@ant-design/icons';
 import { estErreurApi } from '../api/client';
-import type { Reference, Valeurs } from '../api/types';
+import type { Enregistrement, Reference, Valeurs } from '../api/types';
 import { useApplication, useSocle } from '../contexte';
 import { apresRelecture, compter, traiter, type ActionGroupee, type Bilan, type Dossier, type DossierLaisse, type Verification } from '../modele/actionsGroupees';
+import { enAttenteDApprobation, suiteEnAttente } from '../modele/issueDActe';
 import { corpsDEcriture, estVide } from '../modele/valeurs';
 import { cles, traitementEnCours } from '../outils';
 import { GardeDuTraitement } from './GardeDuTraitement';
@@ -46,6 +47,8 @@ export function ActionsGroupees({ nombre, actions, libelle, preparer, vider, fai
   const [cours, setCours] = useState<{ action: ActionGroupee; n: number; sur: number; arret: boolean } | null>(null);
   const [rendu, setRendu] = useState<{ action: ActionGroupee; bilan: Bilan } | null>(null);
   const continuer = useRef(true);
+  /** Dossiers qui attendent un accord depuis que la personne les a envoyés. */
+  const attendent = useRef(new Set<string>());
   const montee = useRef(true);
   // Un traitement dure plus d'un dessin : il parle toujours à la liste du moment.
   const liste = useRef({ fait, finir });
@@ -76,10 +79,16 @@ export function ActionsGroupees({ nombre, actions, libelle, preparer, vider, fai
     }
   };
 
+  const noter = (a: ActionGroupee, d: Dossier, apres: Enregistrement) => { if (enAttenteDApprobation(a.transition, apres)) attendent.current.add(d.id); };
+  const suiteDe = (b: Bilan) => suiteEnAttente(b.faits.filter((d) => attendent.current.has(d.id)).length, b.faits.length);
+
   const verifier = async (a: ActionGroupee, d: Dossier): Promise<Verification> => {
     try {
       const attribut = meta.workflows.find((w) => w.entity === a.entite && w.transitions.includes(a.transition))?.stateField;
-      return apresRelecture(await api.lire(a.entite, d.id), d, a, attribut);
+      const relu = await api.lire(a.entite, d.id);
+      const etat = apresRelecture(relu, d, a, attribut);
+      if (etat === 'fait') noter(a, d, relu);
+      return etat;
     } catch {
       return 'inconnu';
     }
@@ -87,15 +96,16 @@ export function ActionsGroupees({ nombre, actions, libelle, preparer, vider, fai
 
   const conclure = async (action: ActionGroupee, bilan: Bilan) => {
     const enregistres = `${action.transition.label} : enregistré pour ${compter(meta, action.entite, bilan.faits.length)}`;
+    const suite = suiteDe(bilan);
     const entier = bilan.arret === null && bilan.refuses.length === 0;
     void memoire.invalidateQueries({ queryKey: cles.donnees(cle) });
     if (!montee.current) {
       // La page est quittée : il reste à dire où l'on s'est arrêté.
-      message.warning(`${enregistres} sur ${action.possibles.length}`, 10);
+      message.warning(`${enregistres} sur ${action.possibles.length}${suite}`, 10);
       return;
     }
     setCours(null);
-    if (entier) message.success(enregistres);
+    if (entier) message.success(`${enregistres}${suite}`);
     else setRendu({ action, bilan });
     await liste.current.finir(action, nonAboutis(bilan));
   };
@@ -104,12 +114,13 @@ export function ActionsGroupees({ nombre, actions, libelle, preparer, vider, fai
     const membres = meta.entities[action.entite]?.members ?? {};
     const values = corpsDEcriture(meta, membres, valeurs, Object.keys(valeurs));
     continuer.current = true;
+    attendent.current = new Set();
     setAConfirmer(null);
     setCours({ action, n: 0, sur: action.possibles.length, arret: false });
     const liberer = traitementEnCours.commencer();
     let dits = 0;
     const bilan = await traiter(action.possibles, {
-      envoyer: (d) => api.declencher(action.entite, d.id, action.transition.id, { values, _version: d.version }),
+      envoyer: async (d) => { noter(action, d, await api.declencher(action.entite, d.id, action.transition.id, { values, _version: d.version })); },
       verifier: (d) => verifier(action, d),
       continuer: () => continuer.current,
       avancer: (b) => {
@@ -163,7 +174,7 @@ export function ActionsGroupees({ nombre, actions, libelle, preparer, vider, fai
         </div>
       ) : null}
       {aConfirmer ? <Confirmation action={aConfirmer} lancer={(v) => void lancer(aConfirmer, v)} fermer={() => setAConfirmer(null)} /> : null}
-      {rendu ? <CompteRendu {...rendu} verifier={reverifier} fermer={() => setRendu(null)} /> : null}
+      {rendu ? <CompteRendu suite={suiteDe(rendu.bilan)} {...rendu} verifier={reverifier} fermer={() => setRendu(null)} /> : null}
     </>
   );
 }
@@ -264,11 +275,11 @@ const TITRES_D_ARRET: Record<Exclude<Bilan['arret'], null | 'personne'>, string>
   panne: "Le traitement s'est arrêté",
 };
 
-function CompteRendu({ action, bilan, verifier, fermer }: { action: ActionGroupee; bilan: Bilan; verifier(): Promise<void>; fermer(): void }) {
+function CompteRendu({ action, bilan, suite, verifier, fermer }: { action: ActionGroupee; bilan: Bilan; suite: string; verifier(): Promise<void>; fermer(): void }) {
   const { meta } = useApplication();
   const [relit, setRelit] = useState(false);
   const { faits, refuses, aVerifier, restants, arret } = bilan;
-  const resultat = `${action.transition.label} : enregistré pour ${faits.length} sur ${compter(meta, action.entite as Reference, action.possibles.length)}`;
+  const resultat = `${action.transition.label} : enregistré pour ${faits.length} sur ${compter(meta, action.entite as Reference, action.possibles.length)}${suite}`;
   const titre = arret === null || arret === 'personne' ? resultat : TITRES_D_ARRET[arret];
   return (
     <Modal

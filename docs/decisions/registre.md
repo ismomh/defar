@@ -558,6 +558,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
 - **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
 
+### DA-50 — Le message après une action dit qui attend et qui décide
+- **Statut :** **validée par Ismaël le 31 déc. 2026**, sur l'analyse des dix limites du studio (limite 5) ; mots exacts par délégation.
+- **Contexte :** l'auteur qui envoyait sa demande lisait « votre accord est enregistré », alors qu'il n'accordait rien ; la dernière personne à accorder, elle, ne lisait que « action enregistrée ».
+- **Options :** (a) un message neutre pour tous ; (b) distinguer l'envoi, l'accord, le dernier accord et le refus, d'après la transition et le circuit servis.
+- **Recommandation et raison :** (b). Le client sait déjà si la transition se décide dans un circuit ; rien n'est à deviner.
+- **Conséquences :** client web seul ; ni le modèle, ni le contrat, ni les moteurs ne changent. Les applications déjà livrées prennent le nouveau texte à leur prochaine version.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `clients/web/src/modele/issueDActe.test.ts`, `clients/web/src/rendu/ActionsGroupees.test.tsx`, `clients/web/e2e/messages-de-decision.spec.ts` et `messages-de-decision-documents.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

@@ -7,6 +7,8 @@ import { Alert, App, Button, Dropdown, Form, Modal, Tooltip } from 'antd';
 import { estErreurApi } from '../api/client';
 import type { Enregistrement, FormatDExport, Valeurs } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
+import { titreDe } from '../ecrans/Approbation';
+import { texteDIssue } from '../modele/issueDActe';
 import { ecransDeLEntite, estFormulaire, tableauAExporter, tableauPrincipal, transitionDe } from '../modele/modele';
 import { estVide } from '../modele/valeurs';
 import { telecharger } from '../outils';
@@ -214,7 +216,7 @@ interface ProprietesDeTransition {
 
 /** Déclenche une transition du workflow : confirmation, saisie des attributs exigés, retour. */
 export function BoutonDeTransition({ transition, apparence, libelle = '', contenu = null, ecranCible, finie }: ProprietesDeTransition) {
-  const { meta } = useApplication();
+  const { meta, session } = useApplication();
   const ecran = useEcran();
   const assistant = useAssistant();
   const { modal, message } = App.useApp();
@@ -267,14 +269,15 @@ export function BoutonDeTransition({ transition, apparence, libelle = '', conten
       // Création suivie de la transition, dans la même transaction : rien n'est créé au moindre refus.
       const cree = await f.enregistrer({ transition, exiges: valeurs, dejaValide: assistant !== null });
       if (!cree) return false;
-      message.success(`${nom} : action enregistrée`);
+      message.success(texteDIssue({ nom, transition: definition?.transition, apres: cree }));
       if (!cree._allowed) retourALaListe();
       else apresCreation(cree);
       return true;
     }
     const resultat = await f.declencher(transition, valeurs);
     if (!resultat) return false;
-    message.success(resultat._approval ? `${nom} : votre accord est enregistré` : `${nom} : action enregistrée`);
+    const pour = enr?._approval ? titreDe(enr._approval, session.login)?.pour : null;
+    message.success(texteDIssue({ nom, transition: definition?.transition, avant: enr, apres: resultat, pour }));
     // L'enregistrement a quitté la liste de l'écran, ou n'est plus visible : on revient à la liste.
     // En vue partagée, la liste ouvre d'elle-même la ligne suivante.
     const suivra = ecran.panneau?.traitee?.() ?? false;
