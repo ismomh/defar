@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import { adresseDe } from '../../../../../src/studio/adresses.js';
 import { useFiche, useIndex } from '../../api/requetes';
+import type { Construite } from '../../api/saisies';
 import type { Element, Fiche } from '../../api/types';
 import { Bouton } from '../../atelier/base';
-import { ChampChoix, ChampTexte, lireTexte } from '../../atelier/champs';
+import { Case, ChampChoix, ChampTexte, lireTexte } from '../../atelier/champs';
 import { confirmer, Fenetre, Formulaire } from '../../atelier/saisie';
 import { SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
@@ -17,21 +18,45 @@ import { fenetre, fermerFenetre } from './commun';
 
 const obligatoire = (v: unknown) => (v ? null : 'Ce champ est obligatoire.');
 
-function CreerRole({ module: depart }: { module: string }) {
+type NouveauRole = { module: string; label: string; fonctionnalite: string | null; copie: string | null; application: boolean };
+/** Un rôle se crée avec ses droits (copiés d'un autre, au besoin) et avec le rôle de l'application qui le donne aux personnes. */
+function CreerRole({ module: depart, copie = null }: { module: string; copie?: string | null }) {
   const { data: index } = useIndex();
   const modules = index?.modules ?? [];
   const m = (nom: string) => modules.find((x) => x.nom === nom);
-  const nomDe = (v: { module: string; label: string }) => nomEnTirets(v.label, (m(v.module)?.roles ?? []).map((r) => r.nom));
+  const nomDe = (v: NouveauRole) => nomEnTirets(v.label, (m(v.module)?.roles ?? []).map((r) => r.nom));
+  const nomApplicatif = (v: NouveauRole) => nomEnTirets(v.label, (index?.rolesApplicatifs ?? []).map((r) => r.nom));
+  const [source, setSource] = useState<Element | null>(copie ? elementRole(depart, copie) : null);
+  const modele = useFiche(source);
+  const porteur = (modele.data?.utilisePar ?? []).find((x: any) => x.sorte === 'roleApplicatif');
+  const applicatif = useFiche(porteur ? { sorte: 'roleApplicatif', nom: porteur.nom } : null);
+  const operations = (v: NouveauRole): Construite => {
+    const [role, d] = [nomDe(v), v.copie ? modele.data?.definition : null];
+    if (v.copie && !d) return { erreur: 'les droits du rôle à copier ne sont pas encore lus : recommencez' };
+    const cle = `${v.module}:${role}`;
+    const autres = (applicatif.data?.definition?.includes ?? []).filter((x: string) => x !== `${v.module}:${v.copie}` && !x.startsWith(`${v.module}:`));
+    return { operations: [
+      { op: 'ajouterRole', module: v.module, role, label: v.label.trim(), ...(d ? { fonctionnalites: d.features ?? [], ...(d.entities ? { entites: d.entities } : {}) } : v.fonctionnalite ? { fonctionnalites: [v.fonctionnalite] } : {}) },
+      ...(d?.scope !== undefined ? [{ op: 'definirPortee', module: v.module, role, portee: d.scope }] : []),
+      ...(d?.for?.structure ? [{ op: 'conditionnerRole', module: v.module, role, structure: d.for.structure, includeDescendants: d.for.includeDescendants === true }] : []),
+      ...Object.keys(d?.settings ?? {}).map((parametre) => ({ op: 'accorderParametre', module: v.module, role, parametre })),
+      ...(v.application ? [{ op: 'ajouterRoleApplication', role: nomApplicatif(v), label: v.label.trim(), inclut: [cle, ...(d ? autres : [])] }, { op: 'exporter', module: v.module, genre: 'role', element: role }] : []),
+    ] };
+  };
   return (
-    <Formulaire sujet="Nouveau rôle" element={{ sorte: 'droits', module: depart }} bouton="Créer le rôle" fermer={fermerFenetre} depart={{ module: depart, label: '', fonctionnalite: null as string | null }}
-      controler={(v) => ({ label: obligatoire(v.label.trim()) })}
-      op={(v) => ({ operations: [{ op: 'ajouterRole', module: v.module, role: nomDe(v), label: v.label.trim() }, ...(v.fonctionnalite ? [{ op: 'accorderFonctionnalite', module: v.module, role: nomDe(v), fonctionnalite: v.fonctionnalite }] : [])] })}
-      ouvrir={(v) => elementRole(v.module, nomDe(v))}>
-      {({ v, poser, erreurs }) => <>
-        <ChampTexte label="Nom" requis valeur={v.label} erreur={erreurs.label} invite="Demandeur" changer={(label) => poser({ label })} />
-        {modules.length > 1 && <ChampChoix label="Module" valeur={v.module} options={modules.map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(module) => poser({ module, fonctionnalite: null })} />}
-        <ChampChoix label="Ouvre d'abord" valeur={v.fonctionnalite} vide="Rien pour l'instant" options={(m(v.module)?.fonctionnalites ?? []).map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(fonctionnalite) => poser({ fonctionnalite })} aide="Les autres fonctionnalités et l'accès aux objets se règlent sur sa fiche." />
-      </>}
+    <Formulaire<NouveauRole> sujet="Nouveau rôle" element={{ sorte: 'droits', module: depart }} bouton="Créer le rôle" fermer={fermerFenetre} depart={{ module: depart, label: '', fonctionnalite: null, copie, application: true }}
+      controler={(v) => ({ label: obligatoire(v.label.trim()) })} op={operations} ouvrir={(v) => elementRole(v.module, nomDe(v))}>
+      {({ v, poser, erreurs }) => {
+        const roles = m(v.module)?.roles ?? [];
+        return <>
+          <ChampTexte label="Nom" requis valeur={v.label} erreur={erreurs.label} invite="Demandeur" changer={(label) => poser({ label })} />
+          {modules.length > 1 && <ChampChoix label="Module" valeur={v.module} options={modules.map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(module) => { setSource(null); poser({ module, fonctionnalite: null, copie: null }); }} />}
+          {roles.length > 0 && <ChampChoix label="Mêmes droits que" valeur={v.copie} vide="Aucun rôle : partir de rien" options={roles.map((r) => ({ valeur: r.nom, libelle: r.label }))} changer={(c) => { setSource(c ? elementRole(v.module, c) : null); poser({ copie: c }); }} aide="Ses droits sont copiés, puis se changent à part." />}
+          {!v.copie && <ChampChoix label="Ouvre d'abord" valeur={v.fonctionnalite} vide="Rien pour l'instant" options={(m(v.module)?.fonctionnalites ?? []).map((x) => ({ valeur: x.nom, libelle: x.label }))} changer={(fonctionnalite) => poser({ fonctionnalite })} aide="Les autres fonctionnalités et l'accès aux objets se règlent sur sa fiche." />}
+          <Case label="Le donner aux personnes sous le même nom" valeur={v.application} changer={(application) => poser({ application })} />
+          <p className="aide">{v.application ? 'Crée aussi le rôle de l\'application, celui qu\'on donne aux personnes.' : 'Personne n\'aura ces droits tant qu\'un rôle de l\'application ne le réunit pas.'}</p>
+        </>;
+      }}
     </Formulaire>
   );
 }
@@ -123,7 +148,7 @@ export function Fenetres() {
   if (!o) return null;
   return (
     <Fenetre titre={TITRES[o.sorte]} fermer={fermerFenetre}>
-      {o.sorte === 'role' ? <CreerRole module={o.module} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : o.sorte === 'plusieurs' ? <ReglerPlusieurs d={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
+      {o.sorte === 'role' ? <CreerRole module={o.module} copie={o.copie} /> : o.sorte === 'renommer' ? <Renommer role={o.role} libelle={o.libelle} /> : <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'acces' ? <DonnerAcces f={f} /> : o.sorte === 'plusieurs' ? <ReglerPlusieurs d={f} /> : <CreerRoleApplicatif d={f} depuis={o.sorte === 'roleApplicatif' ? o.depuis : undefined} />)}</SelonFiche>}
     </Fenetre>
   );
 }

@@ -3,7 +3,7 @@
 // seule et calcul pur : rien n'y est rédigé, rien n'y est gardé.
 import { decrireContrainte } from '../comparaison.js';
 import { enumerer, guillemets, libelles, pluriel } from '../lieux.js';
-import { REPLI_EXPRESSION } from '../maquettes/lecture.js';
+import { lireExpression, REPLI_EXPRESSION } from '../maquettes/lecture.js';
 import { lecteurAvecCatalogue, libellesDesStructures, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
 import { libelleParDefaut } from '../resolution.js';
 import { schemaDuModele } from './graphes.js';
@@ -45,7 +45,7 @@ function objetsDuModule(espace, module) {
   const parId = new Map(noeuds.map((n) => [n.id, n]));
   const objets = noeuds.filter((n) => !n.voisin).map((n) => ({
     id: n.id, label: n.label, pluriel: n.pluriel, ...(n.liste ? { liste: true } : {}),
-    champs: n.attributs.map((a) => ({ label: a.label, type: a.type, ...(a.obligatoire ? { obligatoire: true } : {}) })),
+    champs: n.attributs.map((a) => ({ label: a.label, type: a.type, ...(a.obligatoire ? { obligatoire: true } : {}), ...(a.calcule ? { note: 'calculé' } : a.numero ? { note: 'numéro donné par l\'application' } : {}) })),
     liens: liens.filter((l) => l.source === n.id).map((l) => {
       const cible = parId.get(l.cible);
       const plusieurs = /ToMany$/.test(l.sorte ?? '');
@@ -165,13 +165,36 @@ function droitsDuProjet(espace, lire, L, idsObjets) {
   return { roles: roles.map(({ label, notes }) => ({ label, notes })), lignes };
 }
 
-/** Règles d'un objet : contraintes du domaine et règles de validation, chacune en une phrase. */
-function reglesDeLObjet(espace, L, module, nom, label) {
+/** Ce que dit une règle nommée du modèle résolu : son expression en phrase, sinon sa description ; null si rien ne l'explique. */
+function regleExpliquee(modele, module, nom, entite) {
+  const r = modele?.rules?.[`${module}:${nom}`];
+  const expr = r?.kind === 'expr' ? r.expr : r?.kind === 'call' ? { rule: [r.rule, ...(r.with && Object.keys(r.with).length ? [r.with] : [])] } : null;
+  const lue = expr ? lireExpression(expr, { modele, entite: `${module}:${entite}`, module, repli: REPLI_EXPRESSION }) : null;
+  if (lue && lue !== REPLI_EXPRESSION && lue !== 'pas encore composée') return lue;
+  return r?.description ? r.description.replace(/\.$/, '') : null;
+}
+
+/**
+ * Règles d'un objet : contraintes du domaine, règles de validation, puis les conditions que citent les circuits et les
+ * gestes, chacune avec ce qu'elle veut dire : « si Montant élevé » ne se signe pas sans son seuil.
+ */
+function reglesDeLObjet(espace, L, module, nom, label, modele) {
   const contraintes = liste(espace.fichiers.get(`modules/${module}/domain.json`)?.entities?.[nom]?.constraints).map((c) => majuscule(c.message ?? decrireContrainte(L, module, nom, c)));
-  const regles = reglesDeLEntite(espace, module, nom).filter((r) => r.sorte === 'regle').map((r) => (r.message && r.message !== r.texte ? `${r.texte} : ${guillemets(r.message)}` : r.texte));
-  const textes = [...new Set([...contraintes, ...regles])];
+  const regles = reglesDeLEntite(espace, module, nom).filter((r) => r.sorte === 'regle').map((r) => {
+    const dit = regleExpliquee(modele, module, r.nom, nom);
+    const enPhrases = modele?.rules?.[`${module}:${r.nom}`]?.kind === 'toImplement';
+    const message = r.message && r.message !== r.texte && !dit?.includes(r.message) ? `${enPhrases ? '. Message :' : ', sinon'} ${guillemets(r.message)}` : '';
+    return `${r.texte}${dit && dit !== r.texte ? ` : ${dit}` : ''}${message}`;
+  });
+  const conditions = liste(espace.fichiers.get(`modules/${module}/module.json`)?.features).flatMap((f) => Object.entries(espace.fichiers.get(`modules/${module}/features/${f}/rules.json`)?.rules ?? {}))
+    .filter(([, r]) => r?.usage === 'condition' && (r.entity === nom || r.entity === `${module}:${nom}`))
+    .map(([n, r]) => { const dit = regleExpliquee(modele, module, n, nom); return dit ? `${r.label ?? n} : ${dit}` : null; }).filter(Boolean);
+  const textes = [...new Set([...contraintes, ...regles, ...conditions])];
   return textes.length ? [{ objet: label, textes }] : [];
 }
+
+/** Ce qui manque à une demande du besoin : rien ne la réalise, ou rien ne la prouve ; null quand elle a les deux. */
+const manqueDe = (e) => (!liste(e.realizedBy).length && !liste(e.verifiedBy).length ? 'ouverte' : !liste(e.verifiedBy).length ? 'sans-preuve' : null);
 
 /** Le dossier d'un espace ; `modele` (résolu, ou null si le projet a des erreurs) sert à dire les conditions en phrase. */
 export function dossierDeLApplication(espace, { modele = null } = {}) {
@@ -183,9 +206,9 @@ export function dossierDeLApplication(espace, { modele = null } = {}) {
   const ids = new Map(modules.flatMap((m) => m.objets.map((o) => [o.id, o.label])));
   const cycles = cyclesDuProjet(espace, L, modele);
   const droits = droitsDuProjet(espace, lire, L, ids);
-  const regles = modules.flatMap((m) => m.objets.flatMap((o) => reglesDeLObjet(espace, L, m.module, o.id.split(':')[1], o.label)));
+  const regles = modules.flatMap((m) => m.objets.flatMap((o) => reglesDeLObjet(espace, L, m.module, o.id.split(':')[1], o.label, modele)));
   const doc = espace.fichiers.get('requirements.json');
-  const besoin = { enonce: doc?.statement ?? null, exigences: liste(doc?.requirements).map(({ id, text }) => ({ id, texte: text })) };
+  const besoin = { enonce: doc?.statement ?? null, exigences: liste(doc?.requirements).map((e) => ({ id: e.id, texte: e.text, ...(manqueDe(e) ? { manque: manqueDe(e) } : {}) })) };
   const decisions = liste(doc?.assumptions).filter((h) => h.status === 'toConfirm').map((h) => h.text);
   const comptes = { objets: ids.size, circuits: cycles.reduce((n, c) => n + c.circuits.length, 0), roles: droits.roles.length };
   const parts = [[comptes.objets, 'objet'], [comptes.circuits, 'circuit d\'approbation', 'circuits d\'approbation'], [comptes.roles, 'rôle']].filter(([n]) => n).map(([n, ...mots]) => pluriel(n, ...mots));

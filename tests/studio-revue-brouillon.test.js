@@ -12,7 +12,7 @@ import { demarrerStudio } from '../src/studio/serveur.js';
 import { ouvrirEspace } from '../src/espace.js';
 import { comparer } from '../src/comparaison.js';
 import { brouillonOuvert, dossierBrouillon } from '../src/assistant/brouillon.js';
-import { journalDesRenommages, relectureDuBrouillon } from '../src/studio/revue-brouillon.js';
+import { contenuDeLApplication, journalDesRenommages, relectureDuBrouillon } from '../src/studio/revue-brouillon.js';
 import { nomFichierRevueBrouillon, POLITIQUE } from '../src/studio/revue.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -79,6 +79,24 @@ async function dansLeBrouillon(appeler, ...propositions) {
 }
 
 describe('revue d\'un brouillon entier : API du studio', () => {
+  test('les demandes du besoin se relisent d\'un bloc, et l\'application n\'est résumée qu\'à sa première version', async () => {
+    const dossier = copie();
+    await avecStudio(dossier, async ({ appeler }) => {
+      await dansLeBrouillon(appeler, { demande: 'Écrire le besoin', perimetre: [], operations: ['Réserver une salle', 'Valider une réservation'].map((texte, i) => ({ op: 'ajouterExigence', identifiant: `E${i + 1}`, texte, pourquoi: 'besoin' })) });
+      const { corps } = await appeler('GET', '/api/brouillon/relecture');
+      const besoin = corps.changements.filter((c) => c.fichier === 'requirements.json');
+      assert.ok(besoin.length > 1);
+      assert.deepEqual([...new Set(besoin.map((c) => JSON.stringify([c.groupe.elementLabel, c.groupe.element])))], [JSON.stringify(['Besoin', { sorte: 'exigence' }])]);
+      assert.equal(corps.contenu, null);
+    });
+    const projet = ouvrirEspace(copie(), { catalogue: CATALOGUE });
+    const rempli = ouvrirEspace(copie(), { catalogue: CATALOGUE });
+    const domaine = projet.fichiers.get('modules/reservations/domain.json');
+    domaine.entities = {};
+    const contenu = contenuDeLApplication(projet, rempli);
+    assert.deepEqual([contenu.objets, contenu.ecrans > 3, contenu.circuits], [['Types de salle', 'Salles', 'Réservations'], true, 1]);
+  });
+
   test('la relecture de deux propositions acceptées est la différence finale entre le projet et la copie de travail', async () => {
     const dossier = copie();
     await avecStudio(dossier, async ({ appeler }) => {

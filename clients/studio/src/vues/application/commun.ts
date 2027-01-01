@@ -14,7 +14,9 @@ export const modulesSans = (f: Fiche, nom: string, elements: string[]): any[] =>
 /** Capacités rangées par l'usage que l'application en a, dans l'ordre du serveur ; les plus utilisées d'abord. */
 export const groupesDeCapacites = (capacites: any[]) => ({
   utilisees: capacites.filter((c) => c.activee && c.usages > 0).sort((a, b) => b.usages - a.usages),
-  pretes: capacites.filter((c) => c.activee && !c.usages),
+  pretes: capacites.filter((c) => c.activee && !c.usages && !(c.level === 'onDemand' && c.verifiee)),
+  /** Ajoutées par quelqu'un, et dont rien ne se sert : à retirer, ou à utiliser. */
+  sansEmploi: capacites.filter((c) => c.activee && !c.usages && c.level === 'onDemand' && c.verifiee),
   aActiver: capacites.filter((c) => !c.activee),
 });
 

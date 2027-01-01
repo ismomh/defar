@@ -3,7 +3,9 @@
 // raisons d'un refus. Lecture seule, servie à la page par GET /api/scenarios/vocabulaire ; les scénarios n'y sont pas.
 import { libelleParDefaut } from '../resolution.js';
 import { resoudre } from '../references.js';
+import { decrireContrainte } from '../comparaison.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
+import { libelles } from '../lieux.js';
 import { champsDe, enregistrementsDe, nommant, objetsDuJeuDEssai } from './fiche-application.js';
 import { lexiqueDuScenario, RAISONS_DE_REFUS } from './phrases-scenario.js';
 
@@ -31,9 +33,16 @@ function membresDe(lire, module, nom, champs) {
   return [...propres, ...relations.filter(([r]) => parNom.has(r)).map(([r]) => ({ nom: r, champ: r })), ...plusLoin];
 }
 
+/** Refus propres à un objet : ses contraintes, sous le code que rend l'application, puis les règles qui le contrôlent. */
+function refusDe(L, module, nom, definition, regles) {
+  const parCode = new Map();
+  for (const c of definition?.constraints ?? []) parCode.set(c.rule, [...(parCode.get(c.rule) ?? []), (c.message ?? decrireContrainte(L, module, nom, c)).replace(/\.$/, '')]);
+  return [...[...parCode].map(([valeur, phrases]) => ({ valeur, libelle: phrases.join(', ou ') })), ...regles];
+}
+
 /**
  * Vocabulaire des étapes d'un scénario du module : { personas, objets, avis, raisons, noms }.
- * `personas` : [{ valeur, libelle, roles (rôles du module qu'elle porte) }] ; `objets` : [{ ref (tel qu'il s'écrit dans le scénario), cle, label, champs, membres, transitions, enregistrements }] ;
+ * `personas` : [{ valeur, libelle, roles (rôles du module qu'elle porte) }] ; `objets` : [{ ref (tel qu'il s'écrit dans le scénario), cle, label, champs, membres, transitions, enregistrements, refus (raisons propres à l'objet) }] ;
  * `noms` : tous les noms donnés par le jeu d'essai, pour qu'une étape n'en reprenne pas un.
  */
 export function vocabulaireDuScenario(espace, module) {
@@ -52,6 +61,12 @@ export function vocabulaireDuScenario(espace, module) {
     if (typeof d.stateField === 'string') etats.set(cle, d.stateField);
     transitions.set(cle, [...(transitions.get(cle) ?? []), ...(d.transitions ?? []).filter((t) => t?.id && !t.system).map((t) => ({ valeur: t.id, libelle: t.label ?? libelleParDefaut(t.id) }))]);
   }
+  const L = libelles(lire);
+  const cleDe = (ref) => { const e = resoudre(ref, module); return `${e.module}:${e.nom}`; };
+  // Les raisons d'un refus : celles du moteur, puis les règles nommées qui contrôlent ou conditionnent. Une règle qui porte
+  // sur un objet ne se propose que pour lui : une raison sans rapport ferait un scénario qui échoue toujours.
+  const regles = [...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json'))
+    .flatMap(([, d]) => Object.entries(objet(d?.rules)).filter(([, r]) => ['validation', 'condition'].includes(r?.usage)).map(([n, r]) => ({ valeur: n, libelle: `la règle « ${x.regle(n)} » n'est pas respectée`, objet: r.entity ? cleDe(r.entity) : null })));
   const noms = [];
   const objets = tous.map((o) => {
     const def = lire(`modules/${o.module}/domain.json`)?.entities?.[o.nom];
@@ -65,11 +80,8 @@ export function vocabulaireDuScenario(espace, module) {
       const valeur = v._ref ?? (cle !== undefined ? { entity: ref, key: cle } : null);
       return valeur === null ? [] : [{ valeur, libelle: String(v[nommant(def)] ?? cle ?? v._ref) }];
     });
-    return { ref, cle: `${o.module}:${o.nom}`, label: o.label, champs, membres: membresDe(lire, o.module, o.nom, champs), transitions: transitions.get(`${o.module}:${o.nom}`) ?? [], enregistrements };
+    return { ref, cle: `${o.module}:${o.nom}`, label: o.label, champs, membres: membresDe(lire, o.module, o.nom, champs), transitions: transitions.get(`${o.module}:${o.nom}`) ?? [], enregistrements, refus: refusDe(L, o.module, o.nom, def, regles.filter((r) => r.objet === `${o.module}:${o.nom}`).map(({ objet: _o, ...r }) => r)) };
   }).filter(Boolean);
-  // Les raisons d'un refus : celles du moteur, puis les règles nommées qui contrôlent ou conditionnent.
-  const regles = [...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json'))
-    .flatMap(([, d]) => Object.entries(objet(d?.rules)).filter(([, r]) => ['validation', 'condition'].includes(r?.usage)).map(([n]) => ({ valeur: n, libelle: `la règle « ${x.regle(n)} » n'est pas respectée` })));
   const avis = Object.entries(objet(lire(`modules/${module}/notifications.json`)?.notifications)).map(([n]) => ({ valeur: n, libelle: x.notification(n) }));
   // Les rôles du module que donne chaque personne : la page propose qui peut faire une action.
   const applicatifs = objet(lire('app.json')?.roles);
@@ -78,6 +90,6 @@ export function vocabulaireDuScenario(espace, module) {
     personas: Object.entries(objet(lire('trial.json')?.personas)).map(([p, d]) => ({ valeur: p, libelle: x.persona(p), roles: rolesDe(d) })),
     objets, noms,
     avis: [...['approval-requested', 'approval-reminder'].map((v) => ({ valeur: v, libelle: x.notification(v) })), ...avis],
-    raisons: [...RAISONS_DE_REFUS, ...regles, { valeur: true, libelle: 'quelle que soit la raison' }],
+    raisons: [...RAISONS_DE_REFUS, ...regles.filter((r) => !r.objet).map(({ objet: _o, ...r }) => r), { valeur: true, libelle: 'quelle que soit la raison' }],
   };
 }

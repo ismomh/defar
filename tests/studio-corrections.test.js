@@ -79,3 +79,22 @@ test('rien n\'est proposé quand la réponse n\'est pas sûre', async () => {
   assert.ok(anomalies.length);
   assert.deepEqual(anomalies.map((a) => correctionDe(depart, a)).filter(Boolean), []);
 });
+
+test('un message que plus rien n\'envoie se retire d\'un clic, sauf si un scénario l\'attend', async () => {
+  const { phrases } = await corriger(apres(projet('suivi-achats'), [{ op: 'ajouterNotification', module: 'achats', notification: 'oubli', definition: { label: 'Oublié', entity: 'DemandeAchat', subject: 'x' } }]));
+  assert.ok(phrases.includes('Retirer le message « Oublié », que plus rien n\'envoie.'), phrases.join('\n'));
+  const espace = projet('suivi-achats');
+  const w = [...espace.fichiers].filter(([f]) => f.endsWith('/workflow.json'));
+  for (const [f, d] of w) for (const t of d.transitions) if (t.onComplete) espace.fichiers.set(f, { ...espace.fichiers.get(f), transitions: espace.fichiers.get(f).transitions.map((x) => (x.id === t.id ? { ...x, onComplete: undefined } : x)) });
+  const oublies = (await validerEspace(espace)).anomalies.filter((a) => a.code === 'notification-inutilisee');
+  assert.ok(oublies.length > 0 && oublies.every((a) => correctionDe(espace, a) === null));
+});
+
+test('une exigence qui citait un élément retiré s\'en délie, et reste', async () => {
+  const espace = apres(projet('conges'), [{ op: 'lierExigence', identifiant: 'E1', element: 'conges:features.saisir-demandes.workflow.transitions.annuler' }, { op: 'supprimerTransition', module: 'conges', fonctionnalite: 'saisir-demandes', transition: 'annuler' }]);
+  const a = (await validerEspace(espace)).anomalies.find((x) => x.code === 'reference-inconnue' && x.fichier === 'requirements.json');
+  const c = correctionDe(espace, a);
+  assert.match(c.phrase, /« annuler », qui n'existe plus, réalise E1/);
+  const ensuite = apres(espace, c.operations);
+  assert.ok(!(await validerEspace(ensuite)).anomalies.some((x) => x.code === 'reference-inconnue' && x.fichier === 'requirements.json'));
+});

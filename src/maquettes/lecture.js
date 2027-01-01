@@ -4,7 +4,14 @@
 // docs/studio.md ; docs/conception-studio-echelle.md, section 9). Le studio s'en sert aussi (gardes de
 // transition, conditions d'étape, fiche d'une règle).
 
-const OPERATEURS = { '==': '=', '===': '=', '!=': '≠', '!==': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥' };
+import { familleDe, motDeComparaison } from '../comparaisons-dites.js';
+
+const COMPARATEURS = new Set(['==', '===', '!=', '!==', '<', '<=', '>', '>=']);
+/** Opérateurs dont la valeur a toujours la même famille, quels que soient leurs arguments. */
+const FAMILLE_RENDUE = { today: 'date', startOf: 'date', endOf: 'date', now: 'instant', currentUser: 'objet', '+': 'nombre', '-': 'nombre', '*': 'nombre', '/': 'nombre', '%': 'nombre', daysBetween: 'nombre', hoursBetween: 'nombre', workingDays: 'nombre', datePart: 'nombre' };
+const JOUR = /^(\d{4})-(\d\d)-(\d\d)$/;
+/** « 1 500 000 », « 2,5 » : un nombre comme on l'écrit en français. */
+const nombreLu = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 10 });
 
 /** Libellé d'un chemin d'attribut (« salle.capacite » → « Salle › Capacité »). */
 export function libelleDeChemin(modele, entite, chemin) {
@@ -125,10 +132,27 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     try { return `${dit} où ${lire(condition, ref)}`; } finally { jugee = avant; }
   };
   const duJour = (x, ent) => { const t = lire(x, ent); return t === "aujourd'hui" ? "d'aujourd'hui" : `de ${t}`; };
+  /** Famille de ce que vaut une expression (nombre, date…), ou null : elle choisit les mots de la comparaison. */
+  const familleLue = (x, ent) => {
+    if (typeof x === 'number') return 'nombre';
+    if (typeof x === 'boolean') return 'oui';
+    if (typeof x === 'string') return JOUR.test(x) ? 'date' : null;
+    if (x === null || typeof x !== 'object' || Array.isArray(x)) return null;
+    const [op] = Object.keys(x);
+    if (op === 'var' || op === 'self') {
+      const m = membreDuChemin(modele, op === 'self' ? jugee : ent, cheminDeVar(x[op]));
+      return m?.kind === 'relation' ? 'objet' : familleDe(m?.type);
+    }
+    if (op === 'setting') { const nom = String([].concat(x.setting)[0]); return familleDe(modele?.settings?.[nom.includes(':') ? nom : `${moduleDe}:${nom}`]?.type); }
+    if (op === 'if' || op === 'min' || op === 'max') return familleLue([].concat(x[op])[op === 'if' ? 1 : 0], ent);
+    if (op === 'measure') return /^count$/.test(x.measure?.[0]) ? 'nombre' : null;
+    return FAMILLE_RENDUE[op] ?? null;
+  };
   const lire = (x, ent = entite) => {
     if (x === null) return 'vide';
-    if (typeof x === 'string') return `« ${x} »`;
-    if (typeof x !== 'object') return String(x);
+    if (typeof x === 'string') return JOUR.test(x) ? x.replace(JOUR, '$3/$2/$1') : `« ${x} »`;
+    if (typeof x === 'boolean') return x ? 'oui' : 'non';
+    if (typeof x !== 'object') return nombreLu(x);
     if (Array.isArray(x)) return `[${x.map((v) => lire(v, ent)).join(', ')}]`;
     const cles = Object.keys(x);
     if (cles.length !== 1) illisible();
@@ -149,7 +173,7 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
       const parametres = Array.isArray(x.rule) && x.rule[1] && typeof x.rule[1] === 'object' && !Array.isArray(x.rule[1]) ? Object.entries(x.rule[1]) : [];
       return `règle « ${libelleDeRegle(modele, q)} »${parametres.length ? ` (${parametres.map(([k, v]) => `${k} : ${l(v)}`).join(', ')})` : ''}`;
     }
-    if (OPERATEURS[op] && a.length === 2) {
+    if (COMPARATEURS.has(op) && a.length === 2) {
       // Code d'énumération comparé à un attribut : on montre son libellé.
       const [g, d] = a;
       const code = (v, autre) => {
@@ -158,7 +182,8 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
         const libelle = m?.type === 'enum' ? modele.enums?.[m.enum]?.values?.find((e) => e.code === v)?.label : null;
         return libelle ? `« ${libelle} »` : l(v);
       };
-      return `${code(g, d)} ${OPERATEURS[op]} ${code(d, g)}`;
+      if (g === null || d === null) { const autre = l(g === null ? d : g); if (/^[!=]/.test(op)) return `${autre} ${op.startsWith('!') ? 'est renseigné' : 'est vide'}`; }
+      return `${code(g, d)} ${motDeComparaison(op, familleLue(g, ent) ?? familleLue(d, ent))} ${code(d, g)}`;
     }
     if ((op === '<' || op === '<=') && a.length === 3) return `${l(a[1])} entre ${l(a[0])} et ${l(a[2])}`;
     if (op === 'and' && a.length) return a.map(l).join(' et ');

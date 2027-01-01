@@ -1,6 +1,6 @@
 // Panneau du circuit d'approbation en cours sur un enregistrement (_approval) : étapes, statuts,
 // approbateurs attendus, qui a décidé et quand.
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Card, Steps } from 'antd';
 import { FlagFilled, WarningFilled } from '@ant-design/icons';
 import type { Acteur, Approbation, EtapeDApprobation, StatutDEtape, TransitionDeWorkflow } from '../api/types';
@@ -32,6 +32,18 @@ export function titreDe(approbation: Approbation, login: string | null): { etape
     if (absent) return { etape, pour: absent };
   }
   return attendues[0] ? { etape: attendues[0], pour: null } : null;
+}
+
+/**
+ * Ce qu'une action vient de faire, à la suite de son nom. Un accord se dit à qui décide une étape ; qui dépose une
+ * demande ouvre le circuit : on lui dit qui doit décider, pas qu'il a donné son accord.
+ */
+export function bilanDe(transition: string, avant: Approbation | null, apres: Approbation | null): string {
+  if (!apres) return 'action enregistrée';
+  if (avant?.transition === transition) return 'votre accord est enregistré';
+  if (avant) return 'action enregistrée';
+  const attendus = [...new Set(apres.steps.filter((e) => e.status === 'pending').flatMap((e) => (e.approvers?.length ? e.approvers.map((a) => a.label) : [e.label])))];
+  return attendus.length ? `c'est fait. Décision attendue de ${attendus.slice(0, 3).join(', ')}${attendus.length > 3 ? '…' : ''}` : 'action enregistrée';
 }
 
 /**
@@ -69,6 +81,8 @@ export function detailDEtape(etape: EtapeDApprobation, fuseau: string): string {
       if (Array.isArray(etape.approvers) && etape.approvers.length === 0) return `Bloquée : aucun approbateur ne peut décider${depuis}`;
       return `${noms ? `En attente de ${noms}` : 'En attente de décision'}${depuis}`;
     }
+    case 'waiting':
+      return etape.expected === false ? 'Pas nécessaire ici' : STATUTS.waiting.libelle;
     default:
       return STATUTS[etape.status]?.libelle ?? '';
   }
@@ -103,7 +117,9 @@ export function BandeauDeDecision({ approbation, login, actions }: { approbation
     );
   }
   if (!approbation.canDecide) return null;
+  // Une étape dont cette demande n'a pas besoin ne compte pas dans le chemin qui reste.
   const faites = approbation.steps.filter((e) => e.status === 'approved' || e.status === 'skipped').length;
+  const enTout = approbation.steps.filter((e) => e.expected !== false).length;
   return (
     <section className="df-decision" aria-label="Votre décision est attendue">
       <span className="df-decision-repere"><FlagFilled aria-hidden /></span>
@@ -122,10 +138,13 @@ export function BandeauDeDecision({ approbation, login, actions }: { approbation
           </p>
         ) : null}
       </div>
-      <span className="df-decision-avancement">{faites} étape{faites > 1 ? 's' : ''} sur {approbation.steps.length}</span>
+      <span className="df-decision-avancement">{faites} étape{faites > 1 ? 's' : ''} sur {enTout}</span>
     </section>
   );
 }
+
+/** En dessous, le nom d'une étape et de qui décide se coupe. */
+const LARGEUR_D_UNE_ETAPE = 190;
 
 /** Le circuit et ses étapes. `enColonne` : à droite d'une fiche en pleine page, les étapes l'une sous l'autre. */
 export function PanneauDApprobation({ approbation, login, enColonne = false }: { approbation: Approbation; login: string | null; enColonne?: boolean }) {
@@ -136,6 +155,19 @@ export function PanneauDApprobation({ approbation, login, enColonne = false }: {
     if (titre?.pour && titre.etape === e) return `Étape qui vous attend, en remplacement de ${titre.pour.label}${e.since ? `, depuis le ${formaterInstant(e.since, region.fuseau)}` : ''}`;
     return <>{detailDEtape(e, region.fuseau)}{remplacantsDEtape(e).map((r) => <span key={r} className="df-etape-remplacant">{r}</span>)}</>;
   };
+  // Dans une fiche étroite, à côté de sa liste, des étapes de front couperaient leurs mots : elles se lisent de haut en bas.
+  const cadre = useRef<HTMLDivElement>(null);
+  const [etroit, setEtroit] = useState(false);
+  const nombre = approbation.steps.length;
+  useLayoutEffect(() => {
+    const c = cadre.current;
+    if (!c) return undefined;
+    const mesurer = () => { if (c.clientWidth) setEtroit(c.clientWidth < nombre * LARGEUR_D_UNE_ETAPE); };
+    mesurer();
+    const observateur = new ResizeObserver(mesurer);
+    observateur.observe(c);
+    return () => observateur.disconnect();
+  }, [nombre]);
   const courante = approbation.steps.findIndex((e) => e.status === 'pending');
   return (
     <Card className="df-approbation" size="small" title={<>Circuit d'approbation <span className="df-carte-sous-titre">{approbation.label}</span></>}>
@@ -145,12 +177,15 @@ export function PanneauDApprobation({ approbation, login, enColonne = false }: {
           Ouvert par la reprise de données. Auteur d'origine déclaré par le fichier : {approbation.declaredAuthor.label}, qui ne peut pas approuver cette demande.
         </p>
       ) : null}
-      <Steps
-        size="small"
-        orientation={enColonne ? 'vertical' : 'horizontal'}
-        current={courante === -1 ? approbation.steps.length : courante}
-        items={approbation.steps.map((e) => ({ title: e.label, status: STATUTS[e.status]?.etat ?? 'wait', content: detail(e) }))}
-      />
+      <div ref={cadre}>
+        <Steps
+          size="small"
+          responsive={false}
+          orientation={enColonne || etroit ? 'vertical' : 'horizontal'}
+          current={courante === -1 ? approbation.steps.length : courante}
+          items={approbation.steps.map((e) => ({ title: e.label, status: STATUTS[e.status]?.etat ?? 'wait', content: detail(e) }))}
+        />
+      </div>
     </Card>
   );
 }

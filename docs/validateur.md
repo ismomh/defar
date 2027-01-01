@@ -127,6 +127,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `entite-regle-incompatible` | partout | Une règle du module portant sur une entité est appelée sur la même entité |
 | `parametre-inconnu`, `parametre-manquant` | partout | Paramètres passés déclarés par la règle, paramètres obligatoires fournis |
 | `cycle-regles` | rules.json | Les règles du module ne s'appellent pas en boucle |
+| `cycle-de-calculs` | domain.json | Un attribut calculé ne se sert pas de lui-même sur la même fiche, seul, par un autre calcul ou par une règle. Un calcul qui passe par une autre fiche (le niveau du supérieur) est admis : il finit avec les données |
+| `condition-constante` | tous | Une condition (`when`) dépend d'une donnée : un texte, un nombre ou `true` vaut toujours la même chose. Le nom d'une règle s'écrit `{ "rule": "nom" }`, et le message le dit |
 | `regle-jamais-appliquee` ⚠ | rules.json | Une règle du module s'applique : règle de validation portant sur une entité (appliquée d'office), règle appelée, exportée ou ouverte à la surcharge |
 | `evenement-inconnu` | élément, subscriptions.json | L'événement émis ou écouté est déclaré dans events.json du module |
 | `entite-evenement-incoherente` | élément | Un workflow n'émet que des événements de son entité (pas un événement sans entité) |

@@ -123,3 +123,23 @@ test('listes de valeurs : créée avec un attribut, complétée, libellé modifi
   await page.keyboard.press('Escape');
   await verifier(page, 'liste de valeurs');
 });
+
+test('relier un objet propose de le montrer à qui en a besoin', async ({ page, studio }) => {
+  // Un objet neuf, que personne ne voit encore.
+  await studio.ouvrir(page, '#/modele/objets/reservations');
+  await page.getByRole('button', { name: 'Créer un objet' }).first().click();
+  await page.getByRole('dialog').getByRole('textbox', { name: /^Nom/ }).fill('Bâtiment');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer l\'objet' }).click();
+  await expect(page.getByRole('button', { name: 'Ajouter une relation', exact: true })).toBeVisible();
+  await studio.ouvrir(page, '#/modele/objets/reservations/Salle');
+  await expect(page.getByRole('table', { name: 'Relations de Salle' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ajouter une relation', exact: true }).click();
+  const f = page.getByRole('form', { name: 'Nouvelle relation' });
+  await choisir(page, f, 'Objet à relier', 'Bâtiment');
+  await expect(f.getByRole('checkbox', { name: /Laisser « Demandeur », .* consulter « Bâtiments »/ })).toBeChecked();
+  await verifier(page, 'lecture de l\'objet relié');
+  await f.getByRole('button', { name: 'Relier', exact: true }).click();
+  await enregistre(page);
+  const role = await studio.api('/api/modele/element?sorte=role&module=reservations&nom=demandeur');
+  expect(role.definition.entities.Batiment).toBe('read');
+});

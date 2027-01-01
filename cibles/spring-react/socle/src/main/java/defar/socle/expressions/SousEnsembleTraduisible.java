@@ -15,7 +15,7 @@ public final class SousEnsembleTraduisible {
 
     private static final Set<String> TRADUISIBLES = Set.of(
             "var", "==", "===", "!=", "!==", "<", "<=", ">", ">=", "in", "and", "or", "!", "!!",
-            Operateurs.REGLE, "today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE, "startOf", "endOf", "datePart");
+            Operateurs.REGLE, "today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE, "startOf", "endOf", "datePart", "daysBetween");
 
     /** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre applicatif est lié avant la requête). */
     private static final Set<String> CONSTANTS = Set.of("today", "now", "currentUser", "hasRole", Operateurs.PARAMETRE);
@@ -42,7 +42,7 @@ public final class SousEnsembleTraduisible {
         }
         String op = Valeurs.operateur(expr);
         // Dates calculées avant la requête, si ce qu'elles lisent l'est aussi (« le début du mois en cours »).
-        return CONSTANTS.contains(op) || (Operateurs.DATES_CONSTANTES.contains(op) && estConstante(Valeurs.brut(expr)));
+        return CONSTANTS.contains(op) || ((Operateurs.DATES_CONSTANTES.contains(op) || op.equals("daysBetween")) && estConstante(Valeurs.brut(expr)));
     }
 
     private static boolean estVariable(Object expr) {
@@ -61,6 +61,8 @@ public final class SousEnsembleTraduisible {
             // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
             case Operateurs.PARAMETRE -> args.size() == 1 && args.get(0) instanceof String nom && !nom.isEmpty();
             case "startOf", "endOf", "datePart" -> estConstante(args);
+            // daysBetween : chaque date est un champ, ou connue avant la requête ; la base compte les jours qui les séparent.
+            case "daysBetween" -> args.size() == 2 && args.stream().allMatch(date -> estVariable(date) || estConstante(date));
             default -> true;
         };
     }

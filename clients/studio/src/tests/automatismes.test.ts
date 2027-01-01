@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ajouterReaction, changerMoment, creerTraitement, dessinDeLaChaine, ecrireHoraire, lireHoraire, REACTION_VIDE, reactionsDe, suitesDe, supprimerTraitement, declencheursDe, type Chaine } from '../metier/automatismes';
+import { ajouterReaction, changerMoment, creerNumero, creerTraitement, dessinDeLaChaine, ecrireHoraire, lireHoraire, REACTION_VIDE, reactionsDe, suitesDe, supprimerTraitement, declencheursDe, type Chaine, textePourUnNumero } from '../metier/automatismes';
 
 describe('automatismes', () => {
   it('un horaire se lit et se réécrit sans rien perdre', () => {
@@ -13,12 +13,23 @@ describe('automatismes', () => {
     const partage = supprimerTraitement({ ...f, traitement: { ...f.traitement, evenementPartage: true } }) as any;
     expect(JSON.stringify(partage)).not.toContain('supprimerAbonnement');
   });
+  it('le numéro de l\'objet se reconnaît, jamais celui d\'un autre', () => {
+    const objet = (label: string) => ({ label: 'Demande de mission', textes: [{ nom: 'n', label, oter: ['required'] }] });
+    for (const l of ['Numéro', 'N° de demande', 'Référence', 'Numéro de la demande de mission']) expect(textePourUnNumero(objet(l))).toBe('n');
+    for (const l of ['Numéro de commande', 'Référence du fournisseur', 'Nom']) expect(textePourUnNumero(objet(l))).toBeNull();
+    const c: any = { module: 'm', objets: [{ nom: 'Demande', membres: ['n'], ...objet('Numéro') }] };
+    const { operations } = creerNumero(c, { nom: '', objet: 'Demande', format: 'N-{n:4}', attribut: 'n' });
+    expect(operations).toEqual([
+      { op: 'modifierAttribut', module: 'm', entite: 'Demande', attribut: 'n', changements: { required: null } },
+      { op: 'definirReferenceSequentielle', module: 'm', entite: 'Demande', attribut: 'n', format: 'N-{n:4}' },
+    ]);
+  });
   it('un nom déjà pris n\'est jamais réemployé', () => {
     const pris = { elements: ['prevenir'], reactions: ['prevenir'], evenements: ['Prevenir'], messages: ['prevenir'] };
-    const ops = ajouterReaction({ module: 'm', fonctionnalite: 'f', evenement: 'E', objet: null, titre: 'Prévenir', pris, sorte: 'message' }, { ...REACTION_VIDE, role: 'chef', objetMessage: 'Bonjour' });
+    const ops = ajouterReaction({ module: 'm', fonctionnalite: 'f', evenement: 'E', titre: 'Prévenir', pris, sorte: 'message' }, { ...REACTION_VIDE, a: { role: 'chef' }, objetMessage: 'Bonjour' });
     expect(JSON.stringify(ops)).toContain('prevenir-2');
     const c: any = { module: 'm', fonctionnalites: [{ nom: 'f' }], pris, objets: [], roles: [{ nom: 'chef' }] };
-    expect(creerTraitement(c, { ...REACTION_VIDE, nom: 'Prévenir', fonctionnalite: 'f', objet: null, condition: null, role: 'chef', objetMessage: 'x' }, 'message').element.nom).toBe('prevenir-2');
+    expect(creerTraitement(c, { ...REACTION_VIDE, nom: 'Prévenir', fonctionnalite: 'f', objet: null, condition: null, a: { role: 'chef' }, objetMessage: 'x' }, 'message').element.nom).toBe('prevenir-2');
   });
   it('la chaîne : ce qui déclenche un événement, ce qui y réagit, et rien qui ne pende', () => {
     const c: Chaine = {

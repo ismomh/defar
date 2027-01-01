@@ -343,7 +343,7 @@ const COMPOSANTS = {
         items: {
           type: 'object', required: ['label', 'status'],
           properties: {
-            label: { type: 'string' }, status: { enum: ['waiting', 'pending', 'approved', 'skipped', 'rejected', 'cancelled'] },
+            label: { type: 'string' }, status: { enum: ['waiting', 'pending', 'approved', 'skipped', 'rejected', 'cancelled'] }, expected: { const: false },
             by: REF('Utilisateur'), at: { type: 'string' }, since: { type: 'string' },
             dueAt: { type: 'string', format: 'date-time' }, late: { type: 'boolean' }, approvers: { type: 'array', items: REF('Utilisateur') },
           },
@@ -539,7 +539,7 @@ function cheminsCommuns() {
       ],
       post: op('conditions', "Conditions d'affichage d'un écran", {
         requestBody: { content: json(objet) },
-        responses: { 200: reponse('Valeur de chaque règle citée par un when', { type: 'object', required: ['conditions'], properties: { conditions: { type: 'object', additionalProperties: { type: 'boolean' } } } }), default: PROBLEME },
+        responses: { 200: reponse('Valeur de chaque règle citée par un when, et des membres calculés que montre l\'écran', { type: 'object', required: ['conditions'], properties: { conditions: { type: 'object', additionalProperties: { type: 'boolean' } }, computed: { type: 'object', additionalProperties: true } } }), default: PROBLEME },
       }),
     },
     '/api/screens/{module}/{screen}/export': {

@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { arbreDe, blocs, changerLigne, comparaisonDe, complet, expressionDe, lireA, lireLigne, memeExpression, natureDe, nomCourt, objetDuBloc, objetIci, poserA, utile } from '../src/studio/composeur-regle.js';
+import { operateursNonTraduisibles } from '../src/evaluation.js';
 import { analyserTableau, rangUtile, selonDe, tableauDe } from '../src/studio/tableau-decision.js';
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,6 +78,20 @@ test('écrire une ligne au clavier', () => {
   assert.match(lire('type est férié'), /n'est ni un champ, ni une valeur de « Type » : Congé annuel, Maladie/);
   assert.match(lire('jours > début'), /pas de même nature/);
   assert.match(lire('couleur est rouge'), /Aucun champ/);
+});
+
+test('un délai s\'écrit comme on le dit', () => {
+  const lire = (t) => { const r = lireLigne(t, VOC, 'm:Demande'); return r.erreur ?? expressionDe(r.ligne); };
+  const depuis = { daysBetween: [{ var: 'fin' }, { today: [] }] };
+  const jusqua = { daysBetween: [{ today: [] }, { var: 'debut' }] };
+  for (const t of ['quinze jours après la fin', '15 jours après fin', 'fin est passée depuis 15 jours', 'Fin remonte à au moins quinze jours']) assert.deepEqual(lire(t), { '>=': [depuis, 15] }, t);
+  assert.deepEqual(lire('exactement 2 semaines après la fin'), { '==': [depuis, 14] });
+  assert.deepEqual(lire('fin est passée depuis plus de 15 jours'), { '>': [depuis, 15] });
+  assert.deepEqual(lire('5 jours avant le début'), { '<=': [0, jusqua, 5] });
+  assert.deepEqual(lire('début est dans moins de 5 jours'), { '<=': [0, jusqua, 4] });
+  assert.match(lire('15 jours après objet'), /Aucun champ/);
+  // La base sait tout cela : la règle peut choisir les fiches d'un traitement planifié.
+  for (const t of ['15 jours après la fin', '5 jours avant le début']) assert.deepEqual(operateursNonTraduisibles(lire(t)), [], t);
 });
 
 const cas = (...cases) => ({ cases, alors: cst('Chef') });

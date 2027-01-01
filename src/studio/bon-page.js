@@ -72,7 +72,7 @@ ${echecs}
 ${tableau(['Vérification', 'Ce que cela prouve', 'Résultat'], b.verifications.map((v) => [echapper(v.titre), echapper(v.preuve), pastille(v.etat, v.bilan)]))}
 ${reserves}
 ${b.structures ? `<h2>Qui voit quelles structures</h2>${tableau(['Rôle', 'Structures'], b.structures.lignes.map((l) => [echapper(l.role), echapper(l.texte)]))}` : ''}
-${b.parties.length ? `<h2>Règles à développer</h2>${tableau(['Règle', 'Origine', 'Résultat'], b.parties.map((p) => [echapper(p.label), echapper(p.detail), pastille(p.etat, p.texte)]))}` : ''}
+${[['Règles à développer', b.parties.filter((p) => !p.catalogue)], ['Règles venues du catalogue', b.parties.filter((p) => p.catalogue)]].map(([titre, l]) => (l.length ? `<h2>${titre}</h2>${tableau(['Règle', 'Origine', 'Résultat'], l.map((p) => [echapper(p.label), echapper(p.detail), pastille(p.etat, p.texte)]))}` : '')).join('\n')}
 <h2>Ce que ce bon ne couvre pas</h2>
 ${liste([...b.limites, ...b.autresLimites])}
 ${b.limitesCloisonnement.length ? `<h3>Limites du cloisonnement par structure</h3>${liste(b.limitesCloisonnement)}` : ''}

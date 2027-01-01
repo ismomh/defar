@@ -50,7 +50,7 @@
           }
         },
         "source": { "description": "Source de données sur laquelle s'appuie la règle (ex. sirh, annuaire), sans en connaître l'implémentation.", "type": "string", "minLength": 1 },
-        "message": { "description": "Message affiché quand une règle de validation n'est pas respectée.", "type": "string", "minLength": 1 },
+        "message": { "description": "Message affiché quand une règle de validation, ou la condition d'une transition, n'est pas respectée.", "type": "string", "minLength": 1 },
         "rule": { "$ref": "#/$defs/ruleRef" },
         "with": {
           "description": "Valeurs des paramètres de la règle appelée (JSON Logic).",

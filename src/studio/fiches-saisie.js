@@ -116,6 +116,53 @@ export function bibliothequeDuModule(espace, module) {
   return sortie;
 }
 
+/**
+ * Approbateurs qu'une règle du catalogue trouve à partir d'une personne de l'objet (« le responsable hiérarchique de
+ * Demandeur ») : [{ label, rule, with, existante }]. `existante` : la règle du module qui le dit déjà.
+ */
+export function responsablesDe(espace, module, entite, personnes) {
+  const regles = [...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json')).flatMap(([, d]) => Object.entries(d?.rules ?? {}));
+  return bibliothequeDuModule(espace, module).filter((r) => r.source && r.usage === 'approver').flatMap((r) => {
+    const requis = r.params.filter((p) => p.requis);
+    if (requis.length !== 1 || requis[0].champ) return [];
+    return personnes.map((p) => {
+      const avec = { [requis[0].nom]: { var: p.nom } };
+      const existante = regles.find(([, d]) => d?.usage === 'approver' && d.entity === entite && d.rule === r.ref && JSON.stringify(d.with) === JSON.stringify(avec))?.[0];
+      return { label: `${r.label} : ${p.label}`, rule: r.ref, with: avec, ...(existante ? { existante } : {}) };
+    });
+  });
+}
+
+/**
+ * Écrans de saisie de l'objet d'un cycle, avec la place où poser un bouton du cycle : juste après les boutons déjà là,
+ * sinon à la fin. [{ nom, titre, fonctionnalite, transitions (celles qu'un bouton montre), place }].
+ */
+export function ecransDuCycle(espace, module, entite) {
+  const sortie = [];
+  for (const [fichier, doc] of espace.fichiers) {
+    const m = new RegExp(`^modules/${module}/features/([^/]+)/screens/([^/]+)\\.json$`).exec(fichier);
+    if (!m || !['form', 'masterDetail'].includes(doc?.template) || typeof doc.entity !== 'string') continue;
+    const o = resoudre(doc.entity, module);
+    if (o.module !== module || o.nom !== entite) continue;
+    const transitions = [];
+    let place = null;
+    const lire = (liste, parent, slot) => (Array.isArray(liste) ? liste : []).forEach((n, i) => {
+      const type = n && typeof n === 'object' ? Object.keys(n)[0] : null;
+      const corps = type && n[type];
+      if (!corps || typeof corps !== 'object') return;
+      const ici = `${parent ? parent.pointeur : ''}/${parent ? `${Object.keys(parent.noeud)[0]}/` : ''}${slot ? `slots/${slot}` : 'content'}/${i}`;
+      if (type === 'button' && corps.transition) transitions.push(corps.transition);
+      if (type === 'button' && (corps.transition || corps.operation === 'save')) place = { position: i + 1, ...(parent ? { parent: parent.pointeur, parentAttendu: parent.noeud } : {}), ...(slot ? { slot } : {}) };
+      const moi = { pointeur: ici, noeud: n };
+      lire(corps.content, moi);
+      for (const s of Object.keys(corps.slots ?? {})) lire(corps.slots[s], moi, s);
+    });
+    lire(doc.content, null);
+    sortie.push({ nom: m[2], titre: doc.title ?? m[2], fonctionnalite: m[1], transitions, place: place ?? { position: (doc.content ?? []).length } });
+  }
+  return sortie;
+}
+
 /** Règle appelée par une règle de bibliothèque : l'entrée de la bibliothèque, ou celle d'une règle du module. */
 export function regleAppelee(espace, module, ref) {
   if (typeof ref !== 'string') return null;
@@ -143,11 +190,12 @@ export function ajoutsDeLEcran(espace, module, doc) {
   const deja = (cle, v) => present.includes(`${JSON.stringify(cle)}:${JSON.stringify(v)}`);
   const saisie = ['form', 'masterDetail', 'wizard'].includes(doc.template);
   const formulaire = o.ecrans.find((e) => e.forme === 'form');
+  // Le geste attendu d'abord ; « Supprimer » en dernier, pour ne jamais le poser par mégarde.
   const boutons = [
     ...(saisie && !deja('operation', 'save') ? [{ label: 'Enregistrer', button: { content: 'Enregistrer', operation: 'save' } }] : []),
-    ...(['form', 'masterDetail'].includes(doc.template) && !deja('operation', 'delete') ? [{ label: 'Supprimer', button: { ghost: true, content: 'Supprimer', operation: 'delete' } }] : []),
     ...(!saisie && formulaire && !deja('operation', 'create') ? [{ label: `Ajouter (ouvre « ${formulaire.titre} »)`, button: { primary: true, icon: 'plus', content: 'Ajouter', operation: 'create', screen: formulaire.id } }] : []),
     ...(saisie ? o.transitions.filter((t) => !deja('transition', t.id)).map((t) => ({ label: `${t.label} (cycle de vie)`, button: { content: t.label, transition: t.id } })) : []),
+    ...(['form', 'masterDetail'].includes(doc.template) && !deja('operation', 'delete') ? [{ label: 'Supprimer', button: { ghost: true, content: 'Supprimer', operation: 'delete' } }] : []),
   ];
   const regles = new Map();
   for (const [f, d] of espace.fichiers) {

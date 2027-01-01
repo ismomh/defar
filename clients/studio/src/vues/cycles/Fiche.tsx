@@ -10,7 +10,7 @@ import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { LienElement, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { cleTransition } from '../../metier/scenarios';
 import { useNonVerifiees } from '../scenarios/commun';
-import { base, circuitsDe, elementCycle, elementDuCycle, liste, optionsEtats, quiDe, quiFaitQuoi, trajetDe, transitionLue, transitionsDe } from '../../metier/cycles';
+import { base, circuitsDe, elementCycle, elementDuCycle, liste, modifiablesDe, optionsEtats, quiDe, quiFaitQuoi, trajetDe, transitionLue, transitionsDe } from '../../metier/cycles';
 import { fenetre } from './commun';
 import { Etapes } from './Panneaux';
 import { DessinDuCircuit, useActionsDuCycle } from './SchemaCycle';
@@ -50,7 +50,7 @@ function Etats({ f, actif }: { f: TypeFiche; actif: string | null }) {
         colonnes={[
           { cle: 'nom', titre: 'État', cellule: (e) => e.label },
           { cle: 'place', titre: 'Place', cellule: (e) => (e.code === def.initial ? 'Départ' : liste(def.final).includes(e.code) ? 'Fin' : '') },
-          { cle: 'modifiable', titre: 'Fiche modifiable', large: true, cellule: (e) => (liste(def.editableStates).includes(e.code) ? 'Oui' : '') },
+          { cle: 'modifiable', titre: 'Fiche modifiable', large: true, cellule: (e) => (modifiablesDe(f).includes(e.code) ? 'Oui' : '') },
         ]} />
     </Partie>
   );

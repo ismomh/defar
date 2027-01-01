@@ -8,7 +8,7 @@ import { creerMagasin } from '../../magasin';
 export interface AttributSchema { nom: string; label: string; type: string; obligatoire?: boolean; affichage?: boolean }
 export interface ObjetSchema { id: string; module: string; nom: string; label: string; pluriel: string; liste?: boolean; voisin?: boolean; moduleLabel?: string; attributs: AttributSchema[] }
 export interface LienObjets { id: string; source: string; cible: string; module: string; entite: string; nom: string; label: string; sorte: string; composition?: boolean; obligatoire?: boolean }
-export interface ModuleVise { module: string; label: string; catalogue?: boolean; version?: string | null; aDeclarer?: boolean; objets: { nom: string; label: string; pluriel: string; aExposer?: boolean }[] }
+export interface ModuleVise { module: string; label: string; catalogue?: boolean; version?: string | null; aDeclarer?: boolean; objets: { nom: string; label: string; pluriel: string; aExposer?: boolean; /** Rôles du module qui le voient. */ lecteurs?: string[] }[] }
 export interface SchemaObjets { empreinte: string; noeuds: ObjetSchema[]; liens: LienObjets[]; modules: ModuleVise[] }
 
 export const useSchemaObjets = (module: string | null) => useQuery({ queryKey: ['schema', 'objets', module], queryFn: () => appeler<SchemaObjets>('GET', `/api/modele/schema?vue=objets&module=${encodeURIComponent(module!)}`), enabled: Boolean(module) });

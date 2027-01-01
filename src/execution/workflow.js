@@ -239,7 +239,7 @@ function garde(moteur, session, ref, enr, t) {
   if (t.when === undefined) return null;
   if (estVrai(moteur.evaluer(t.when, moteur.vue(ref, enr, session), session))) return null;
   const regle = regleNommee(moteur, t.when);
-  const message = regle?.def.message ?? `les conditions de « ${t.label} » ne sont pas réunies`;
+  const message = regle?.def.message ?? (regle?.def.label ? `« ${t.label} » n'est pas possible. Condition à remplir : ${regle.def.label}` : `les conditions de « ${t.label} » ne sont pas réunies`);
   return { message, errors: regle ? [{ path: '', code: 'rule', rule: regle.ref, message }] : [] };
 }
 
@@ -380,10 +380,12 @@ function remplacePar(moteur, a, i, absent) {
 }
 
 /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur (_approval), ou null. */
-export function approbationEnCours(moteur, session, ref, id) {
-  const a = ouvertes(moteur, id)[0];
+export function approbationEnCours(moteur, session, ref, enr) {
+  const a = ouvertes(moteur, enr.id)[0];
   if (!a) return null;
   const { t, circuit } = definition(moteur, a);
+  // Une étape à venir que l'enregistrement, tel qu'il est, ferait passer : elle le saura à son tour (ouvrir).
+  const inutile = (s, i) => s.status === 'waiting' && circuit.steps[i]?.when !== undefined && !estVrai(moteur.evaluer(circuit.steps[i].when, moteur.vue(ref, enr)));
   return {
     transition: a.transition,
     transitionLabel: t.label,
@@ -396,6 +398,7 @@ export function approbationEnCours(moteur, session, ref, id) {
     steps: a.steps.map((s, i) => sansVide({
       label: s.label,
       status: s.status,
+      expected: inutile(s, i) ? false : undefined,
       by: s.by ? { login: s.by, label: moteur.nomDe(s.by) } : undefined,
       onBehalfOf: s.onBehalfOf ? { login: s.onBehalfOf, label: moteur.nomDe(s.onBehalfOf) } : undefined,
       at: s.at ?? undefined,

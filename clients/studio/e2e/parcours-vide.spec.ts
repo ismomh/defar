@@ -64,7 +64,7 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   await saisir(d, /^Premier bouton/, 'Soumettre');
   await saisir(d, /^Nom de la fonctionnalité/, 'Demander un prêt');
   await enregistrer(d, 'Créer le cycle');
-  // Les rôles, avec la fonctionnalité qu'ils ouvrent et l'objet qu'ils voient ; puis ceux de l'application, qui les réunissent.
+  // Les rôles, avec la fonctionnalité qu'ils ouvrent et l'objet qu'ils voient ; celui de l'application, qui les donne aux personnes, naît avec eux.
   for (const role of ['Demandeur', 'Approbateur']) {
     await menu('Droits');
     await bouton(page, 'Créer un rôle');
@@ -77,8 +77,6 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
     await choisir(d, /Accès$/, /odifi/);
     await enregistrer(d, 'Donner l\'accès');
     if (await page.locator('.panneau').isVisible()) await bouton(page.locator('.panneau'), /^Fermer/);
-    await bouton(page, 'Créer un rôle de l\'application');
-    await enregistrer(page.getByRole('dialog'), 'Créer le rôle');
   }
   // Le reste du cycle : un lien tiré d'un état à l'autre ; puis l'approbation que demande « Valider ».
   await menu('Cycles de vie');
@@ -108,7 +106,7 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   // Deux personnes de l'annuaire d'essai, puis ce qu'elles portent.
   const GENS = [['Z901', 'Awa Fictive', 'Demandeur'], ['Z902', 'Omar Fictif', 'Approbateur']] as const;
   await menu('Scénarios');
-  await clic(page.getByRole('navigation', { name: 'Dans cette partie' }).getByRole('link', { name: 'Jeu d\'essai' }));
+  await clic(page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Jeu d\'essai' }));
   await clic(page.getByRole('link', { name: 'Ajoutez son enregistrement' }));
   await bouton(page, 'Ajouter un enregistrement');
   d = page.getByRole('dialog');
@@ -156,4 +154,12 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   await expect(page.getByRole('region', { name: 'Par où commencer' })).toBeHidden();
   console.log(`parcours 1 : ${JSON.stringify(compte)}`);
   expect(compte.clics).toBeLessThan(117);
+
+  // La première relecture dit d'abord l'application, puis ses changements, sans un mot de l'atelier.
+  await page.goto(page.url().replace(/#.*$/, '#/brouillon/revue'));
+  const bref = page.getByRole('region', { name: 'L\'application en bref' });
+  await expect(bref).toContainText('Circuits d\'approbation');
+  await expect(page.getByText(/manifeste|rôle applicatif/)).toHaveCount(0);
+  await bref.getByRole('link', { name: 'Lire le dossier complet' }).click();
+  await expect(page.getByText(/^Travail en cours, non publié\./)).toBeVisible();
 });

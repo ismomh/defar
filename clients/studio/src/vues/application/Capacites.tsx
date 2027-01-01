@@ -8,6 +8,7 @@ import { APPLICATION, APPORTS, fenetre, groupesDeCapacites, modulesSans } from '
 
 const GROUPES = {
   utilisees: { titre: 'Utilisées', aide: 'L\'application s\'en sert déjà.' },
+  sansEmploi: { titre: 'Activées, sans emploi pour l\'instant', aide: 'Rien ne s\'en sert. Si vous n\'en avez plus besoin, désactivez-les : sinon elles partent avec la version, et certaines demandent quelque chose au serveur.' },
   pretes: { titre: 'Prêtes', aide: 'Présentes, mais rien ne s\'en sert encore. Vous pouvez les laisser ainsi.' },
   aActiver: { titre: 'À activer au besoin', aide: 'Certaines demandent quelque chose au serveur de l\'application : le bon de livraison le dit.' },
 } as const;
@@ -25,7 +26,7 @@ function Capacite({ f, c }: { f: TypeFiche; c: any }) {
   const geste = fermee || !c.verifiee || c.level === 'core' ? null
     : !c.activee ? <Bouton petit isPending={occupe} aria-label={`Activer « ${nom} »`} onPress={() => (c.origine === 'noyau' ? void saisir({ op: 'activerCapacite', capacite: c.capacite }) : pourUnModule())}>{c.origine === 'noyau' ? 'Activer' : 'Activer…'}</Bouton>
       : c.usages || ailleurs ? <MenuActions compact sujet={nom} actions={actions} />
-        : <Bouton petit variante="nu" aria-label={`Désactiver « ${nom} »…`} onPress={desactiver}>Désactiver…</Bouton>;
+        : <Bouton petit variante={c.level === 'onDemand' ? 'simple' : 'nu'} aria-label={`Désactiver « ${nom} »…`} onPress={desactiver}>Désactiver…</Bouton>;
   return <li><div><strong>{nom}</strong>{APPORTS[c.capacite] && <p>{APPORTS[c.capacite]}</p>}</div><small>{etat}</small><span className="gestes">{geste}</span></li>;
 }
 

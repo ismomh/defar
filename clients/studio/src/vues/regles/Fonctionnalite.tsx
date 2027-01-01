@@ -42,10 +42,12 @@ function Menu({ f }: { f: TypeFiche }) {
 
 export function AjouterAuMenu({ f }: { f: TypeFiche }) {
   const ecrans = (f.ecrans ?? []).map((e: any) => ({ valeur: e.nom, libelle: e.label }));
+  // Un menu mène à une liste ; une fiche s'ouvre ensuite depuis elle.
+  const propose = (f.ecrans ?? []).find((e: any) => e.modele !== 'form')?.nom ?? ecrans[0]?.valeur ?? null;
   const groupes: string[] = f.groupesDuMenu ?? [];
   return (
     <Formulaire sujet="Entrée de menu" element={elementFonctionnalite(f)} fermer={fermerFenetre} bouton="Ajouter au menu"
-      depart={{ ecran: ecrans[0]?.valeur ?? null, label: f.menu?.length ? '' : f.label ?? '', icone: null as string | null, groupe: groupes.length === 1 ? groupes[0]! : null as string | null }}
+      depart={{ ecran: propose, label: f.menu?.length ? '' : f.label ?? '', icone: null as string | null, groupe: groupes.length === 1 ? groupes[0]! : null as string | null }}
       controler={(v) => ({ label: v.label.trim() ? null : 'Ce champ est obligatoire.' })}
       op={(v) => {
         const id = nomEnTirets(v.label, f.entreesDuModule ?? []);

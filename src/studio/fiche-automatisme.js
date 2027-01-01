@@ -15,7 +15,7 @@ import { elementDuModule, moduleDeclare } from '../operations-types.js';
 import { abonnesA, DELAIS_TENTATIVES_MIN, dureeAvantEchec, libelleEvenement, phraseAbonnement, phraseReaction } from '../phrases-primitives.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { libelleParDefaut } from '../resolution.js';
-import { nommant } from './fiche-application.js';
+import { champsDunMessage, personnesDeLObjet } from './messages.js';
 
 const objet = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 const libelleDe = (d, defaut) => (typeof d?.label === 'string' ? d.label : d?.label?.singular) ?? defaut;
@@ -148,6 +148,7 @@ export function ficheDeLaReaction(espace, { module, fonctionnalite, nom }) {
     declencheurs: declencheursDe(espace, m, evt),
     ...(message ? { message: { ...message, partage: voisines.length > 0 } } : {}),
     roles: cle === 'notify' ? rolesDe(espace, module) : [],
+    ...(cle === 'notify' && m === module ? { emporte: { evenement: evt, entite, charge: objet(espace.fichiers.get(`modules/${m}/events.json`)?.events?.[evt]?.payload) }, champs: entite ? champsDunMessage(espace, module, entite) : [], personnes: entite ? personnesDeLObjet(espace, module, entite) : [] } : {}),
     transitions: cle === 'transition' && m === module && entite ? transitionsDuSysteme(espace, module, entite) : [],
     ...(cle === 'callService' ? { service: elementCite(espace, module, s.reaction.callService.service) } : {}),
   };
@@ -255,6 +256,12 @@ function appel(espace, module, contrat, operations, s) {
 
 // ---- Créer un automatisme ------------------------------------------------------------------------------------------
 
+/** Cycles de vie d'un module et leurs transitions : ce après quoi un message peut partir. */
+const cyclesDuModule = (espace, module) => [...espace.fichiers].flatMap(([f, d]) => {
+  const m = new RegExp(`^modules/${module}/features/([^/]+)/workflow\\.json$`).exec(f);
+  return m ? [{ fonctionnalite: m[1], label: d?.label ?? m[1], transitions: (d?.transitions ?? []).map((t) => ({ id: t.id, label: t.label ?? t.id })) }] : [];
+});
+
 /**
  * Choix de la page « Ajouter un automatisme » (GET /api/automatismes/creation) : les modules, et pour celui qui est
  * choisi, ses objets avec leurs conditions, leurs transitions du système et leurs attributs qui peuvent devenir un
@@ -276,8 +283,15 @@ export function choixDeCreation(espace, moduleDemande = null) {
     capacites: { planification: deCatalogue('planification'), integrations: deCatalogue('integrations'), sequences: capaciteActive(app, 'sequences') },
     objets: Object.entries(objet(espace.fichiers.get(`modules/${module}/domain.json`)?.entities)).filter(([, d]) => !d?.referenceList).map(([nom, d]) => ({
       nom, label: L.entite(module, nom), conditions: conditionsDe(espace, module, nom), transitions: transitionsDuSysteme(espace, module, nom), membres: [...Object.keys(objet(d?.attributes)), ...Object.keys(objet(d?.relations))],
+      // Textes déjà là qu'un numéro automatique peut remplir, avec ce qu'il faut leur ôter pour cela.
+      textes: Object.entries(objet(d?.attributes)).filter(([cle, a]) => a?.type === 'text' && !a.multiline && !a.computed && !a.sequence && cle !== d.key)
+        .map(([cle, a]) => ({ nom: cle, label: L.membre(module, nom, cle), oter: ['required', 'default', 'pattern', 'maxLength'].filter((k) => a[k] !== undefined) })),
+      // Ce qu'un message peut citer, et à qui il peut partir : l'événement emporte ce que le message demande.
+      champs: champsDunMessage(espace, module, nom), personnes: personnesDeLObjet(espace, module, nom),
     })),
+    cycles: cyclesDuModule(espace, module),
     roles: rolesDe(espace, module),
+    evenements: Object.entries(objet(espace.fichiers.get(`modules/${module}/events.json`)?.events)).map(([nom, e]) => ({ nom, entite: e?.entity ?? null, charge: objet(e?.payload) })),
     pris: nomsPris(espace, module),
   };
 }
@@ -313,6 +327,5 @@ export function essayerTraitement(contexte, { module, fonctionnalite, nom, date 
   moteur.figerHorloge(new Date(instant).toISOString());
   const { entity, filter } = t.forEach;
   const retenus = moteur.magasin.tous(entity).filter((enr) => !enr._deleted && estVrai(moteur.appelerRegle(filter, {}, moteur.vue(entity, enr))));
-  const attribut = nommant(contexte.modele.entities[entity]) ?? null;
-  return { ...base, retenus: { total: retenus.length, premiers: retenus.slice(0, ENREGISTREMENTS_MONTRES).map((e) => String(e[attribut] ?? e.id)) } };
+  return { ...base, retenus: { total: retenus.length, premiers: retenus.slice(0, ENREGISTREMENTS_MONTRES).map((e) => moteur.affichage(entity, e)) } };
 }

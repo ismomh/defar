@@ -273,6 +273,10 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
     }
     return parties.join(', ');
   }
+  if (fichier === 'requirements.json') {
+    const x = ['requirements', 'assumptions'].includes(s[0]) && s[1] !== undefined ? doc?.[s[0]]?.[s[1]] : null;
+    return x?.id ? `Besoin, ${s[0] === 'requirements' ? 'exigence' : 'hypothèse'} ${guillemets(x.id)}` : 'Besoin';
+  }
   const m = /^modules\/([^/]+)\/(.+)$/.exec(fichier);
   if (!m) return `Fichier ${guillemets(fichier)}`;
   const [, module, reste] = m;

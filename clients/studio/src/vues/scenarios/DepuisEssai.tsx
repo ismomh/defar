@@ -1,5 +1,6 @@
 // « En faire un scénario » : les gestes du dernier essai, dans l'ordre, deviennent des étapes. On écarte un geste, on
-// coche ce qui doit rester vrai ; ce que le moteur constate n'est jamais une attente tant que personne ne l'a dit.
+// coche ce qui doit rester vrai. Seul l'état où mène une action est coché d'avance : un scénario qui ne vérifie rien
+// passe toujours, et personne ne le voit.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { avecConstats } from '../../../../../src/studio/etape-scenario.js';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { SelonFiche } from '../../gabarits';
 import { adresseNouveau, elementScenario, identifiant } from '../../metier/scenarios';
 import { useScenarios } from './commun';
 
-interface Constat { cle: string; phrase: string; attente: any }
+interface Constat { cle: string; phrase: string; attente: any; /** L'état atteint : coché d'avance. */ propose?: boolean }
 interface EtapeLue { etape: any; garde: boolean; manque?: number; texte: string; qui?: string; attentes: string[]; ecart?: string; constats: Constat[] }
 interface Lu { gestes: number; ignores: string[]; trop: boolean; empeche?: string; etapes: EtapeLue[] }
 export interface Resume { gestes: number; module?: string; fonctionnalite?: string }
@@ -37,6 +38,8 @@ const enTete = (t: string) => t[0]!.toUpperCase() + t.slice(1);
 
 type Lues = { titre: string; tenu: boolean; [constat: `c_${string}`]: boolean };
 const nomDe = (i: number, c: Constat) => `c_${i}_${JSON.stringify(c.attente)}` as const;
+/** Coché : ce que l'analyste a dit, sinon ce que le studio propose. */
+const coche = (v: Lues, i: number, c: Constat): boolean => v[nomDe(i, c)] ?? Boolean(c.propose);
 
 export function DepuisEssai({ element, depart }: { element: Element; depart: string }) {
   const { module, nom: fonctionnalite } = element as { module: string; nom: string };
@@ -65,7 +68,7 @@ export function DepuisEssai({ element, depart }: { element: Element; depart: str
 }
 
 function ecrire(lu: Lu, v: Lues, { module, fonctionnalite, id }: { module: string; fonctionnalite: string; id: string }) {
-  const steps = lu.etapes.flatMap((e, i) => (e.garde ? [avecConstats(e.etape, e.constats.filter((c) => v[nomDe(i, c)]).map((c) => c.attente))] : []));
+  const steps = lu.etapes.flatMap((e, i) => (e.garde ? [avecConstats(e.etape, e.constats.filter((c) => coche(v, i, c)).map((c) => c.attente))] : []));
   if (!steps.length) return { erreur: 'Gardez au moins un geste.' };
   return { op: 'ajouterScenario', module, fonctionnalite, scenario: { id, label: v.titre.trim(), ...(v.tenu ? { holdout: true } : {}), steps } };
 }
@@ -75,7 +78,7 @@ function Etapes({ lu, occupe, ...choix }: { lu: Lu; occupe: boolean } & Choix) {
   return (
     <section className="groupe-etape" aria-label="Vos gestes" aria-busy={occupe}>
       <h3>Vos gestes</h3>
-      <p className="aide">Décochez un geste fait par erreur. Dessous, ce que l'application a répondu : cochez seulement ce qui doit rester vrai, le reste n'est pas vérifié.</p>
+      <p className="aide">Décochez un geste fait par erreur. Dessous, ce que l'application a répondu : ce qui est coché devra rester vrai, le reste n'est pas vérifié. L'état atteint l'est d'avance.</p>
       {lu.empeche && <Alerte ton="attention" titre="Ces gestes ne se rejouent pas sur le modèle actuel">{lu.empeche}</Alerte>}
       {lu.trop && <Alerte ton="attention" titre={`Seuls les ${lu.gestes} premiers gestes sont là`}>Un scénario montre un cas à la fois. Pour en montrer un autre, remettez l'essai au départ.</Alerte>}
       {lu.ignores.length > 0 && <Ignores liste={lu.ignores} />}
@@ -85,7 +88,7 @@ function Etapes({ lu, occupe, ...choix }: { lu: Lu; occupe: boolean } & Choix) {
 }
 
 function Geste({ e, i, v, poser, sans, ecarter }: { e: EtapeLue; i: number } & Choix) {
-  const cases = (l: Constat[]) => l.map((c) => <Case key={nomDe(i, c)} label={enTete(c.phrase)} valeur={Boolean(v[nomDe(i, c)])} changer={(x) => poser({ [nomDe(i, c)]: x })} />);
+  const cases = (l: Constat[]) => l.map((c) => <Case key={nomDe(i, c)} label={enTete(c.phrase)} valeur={coche(v, i, c)} changer={(x) => poser({ [nomDe(i, c)]: x })} />);
   const dabord = e.constats.filter((c) => premier(e, c));
   const ensuite = e.constats.filter((c) => !premier(e, c));
   return (

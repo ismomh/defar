@@ -109,8 +109,8 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public Map<String, Object> approbationEnCours(Session session, String entite, String id) {
-        return workflow.approbationEnCours(session, id);
+    public Map<String, Object> approbationEnCours(Session session, String entite, Map<String, Object> enr) {
+        return workflow.approbationEnCours(session, entite, enr);
     }
 
     @Override

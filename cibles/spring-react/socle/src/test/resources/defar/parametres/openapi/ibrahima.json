@@ -466,7 +466,7 @@
         },
         "responses": {
           "200": {
-            "description": "Valeur de chaque règle citée par un when",
+            "description": "Valeur de chaque règle citée par un when, et des membres calculés que montre l'écran",
             "content": {
               "application/json": {
                 "schema": {
@@ -480,6 +480,10 @@
                       "additionalProperties": {
                         "type": "boolean"
                       }
+                    },
+                    "computed": {
+                      "type": "object",
+                      "additionalProperties": true
                     }
                   }
                 }
@@ -2407,6 +2411,9 @@
                     "rejected",
                     "cancelled"
                   ]
+                },
+                "expected": {
+                  "const": false
                 },
                 "by": {
                   "$ref": "#/components/schemas/Utilisateur"

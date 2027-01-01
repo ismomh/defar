@@ -9,6 +9,13 @@
 import { lire, renommerCle } from './pointeurs.js';
 import { correspondances, entitesDesEtapes, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
 
+/** Un cycle de vie porte-t-il `reste` : rien de plus, [« transitions », id] ou [« approvals », circuit] ? */
+export function cycleContient(w, reste) {
+  if (!reste.length) return true;
+  if (reste.length !== 2) return false;
+  return reste[0] === 'transitions' ? (w.transitions ?? []).some((t) => t?.id === reste[1]) : reste[0] === 'approvals' && Object.hasOwn(w.approvals ?? {}, reste[1]);
+}
+
 /** Cycles de vie d'une entité d'un module : [{ fichier, fonctionnalite, document }]. */
 export function cyclesDeLEntite(espace, module, entite) {
   return [...espace.fichiers].filter(([f, doc]) => sorteDeFichier(f).sorte === 'element' && doc?.type === 'workflow' && typeof doc.entity === 'string')
@@ -81,6 +88,13 @@ export function renommerDansLesCycles(espace, cible) {
         if (!e) incertains.push({ fichier: f, chemin: c.chemin });
         else if (visee(e)) noter(f, c.chemin);
       }
+    },
+    // Le besoin cite un cycle par « module:features.<fonctionnalité>.<cycle>.transitions.<id> » (ou « .approvals. »).
+    requirements(doc, _m, f) {
+      const suite = { transition: 'transitions', circuit: 'approvals' }[genre];
+      if (!suite) return;
+      const prefixes = cycles.map((c) => { const [, mod, , fct, fichier] = c.fichier.split('/'); return `${mod}:features.${fct}.${fichier.replace(/\.json$/, '')}.${suite}.`; });
+      for (const l of ['requirements', 'assumptions']) (doc[l] ?? []).forEach((e, i) => (e.realizedBy ?? []).forEach((r, j) => { const p = prefixes.find((x) => r === `${x}${ancien}`); if (p) noter(f, [l, String(i), 'realizedBy', String(j)], { avant: r, apres: `${p}${nouveau}` }); }));
     },
     feature(doc, m, f) {
       if (genre === 'transition') (doc.api ?? []).forEach((a, i) => { if (a.entity && visee(resoudre(a.entity, m))) siNom(f, a.transition, ['api', String(i), 'transition']); });

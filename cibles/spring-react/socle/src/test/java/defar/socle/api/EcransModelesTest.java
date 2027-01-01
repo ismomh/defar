@@ -349,6 +349,15 @@ class EcransModelesTest {
         assertEquals(404, achats.appeler("POST", CONDITIONS, "awa", Map.of("id", "")).statut());
     }
 
+    @Test
+    void leTotalDeLaSaisieSeLitAvantDEnregistrer() {
+        Reponse r = achats.appeler("POST", CONDITIONS, "awa", demande());
+        assertEquals(0, new BigDecimal("300000").compareTo(new BigDecimal(String.valueOf(valeur(r, "computed.total")))), () -> Json.ecrire(r.corps()));
+        Object id = valeur(creer(demande(), null), "id");
+        Reponse modifiee = achats.appeler("POST", CONDITIONS, "awa", Map.of("id", id, "lignes", List.of(ligne("Serveur", 2, 600_000))));
+        assertEquals(0, new BigDecimal("1200000").compareTo(new BigDecimal(String.valueOf(valeur(modifiee, "computed.total")))));
+    }
+
     // ---------------------------------------------------------------- rang des écrans
 
     @Test

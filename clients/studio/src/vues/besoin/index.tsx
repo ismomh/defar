@@ -1,6 +1,6 @@
 // « Besoin » : ce que l'application doit permettre, ce qui le réalise et ce qui le vérifie, ce qui manque d'abord ; puis
 // ce qui a été supposé, à trancher à la suite.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWeb } from '../../api/etat';
 import { useProjet } from '../../api/requetes';
 import { Alerte, Bouton, date, LienBouton, Marque, pluriel, Segmente, Silhouette, Vide } from '../../atelier/base';
@@ -11,7 +11,7 @@ import { Page, Partie } from '../../gabarits';
 import { useMagasin } from '../../magasin';
 import { aTrancher, demandes, groupesDe, numeroSuivant, parUrgence, sansElement, VERDICTS, type Exigence, type Montre, type Ordre, type Verdict } from '../../metier/besoin';
 import { useLibelleModule } from '../../metier/Liens';
-import { TOUS, useBesoin } from '../scenarios/commun';
+import { jeu, jouer, TOUS, useBesoin } from '../scenarios/commun';
 import { AlertesDuJeu, BoutonJouer } from '../scenarios/Jouer';
 import { Couverture } from './Couverture';
 import { BESOIN, lecture, useConfier } from './commun';
@@ -24,6 +24,8 @@ import { Matrice } from './Matrice';
 
 type Vue = 'texte' | 'liste' | 'matrice' | 'schema';
 const CLE_VUE = 'defar-vue:besoin';
+/** Au-delà, rejouer prend trop longtemps pour se faire sans qu'on le demande. */
+const REJOUES_D_OFFICE = 60;
 const vueRetenue = (): Vue | null => { try { const v = localStorage.getItem(CLE_VUE); return v && ['texte', 'liste', 'matrice', 'schema'].includes(v) ? (v as Vue) : null; } catch { return null; } };
 const retenirVue = (v: Vue) => { try { localStorage.setItem(CLE_VUE, v); } catch { /* choix de cette page seulement */ } };
 
@@ -39,6 +41,11 @@ export default function Besoin() {
   const confier = useConfier();
   const { requete } = useRoute();
   const visee = requete.get('exigence');
+  // Déjà joués une fois, puis périmés par un changement : ils se rejouent seuls, sans rien écrire.
+  const aRejouer = Boolean(b?.perimes) && b.scenarios.length <= REJOUES_D_OFFICE;
+  const empreinte = b?.empreinteElement;
+  const { enCours } = useMagasin(jeu);
+  useEffect(() => { if (aRejouer && !jeu.lire().enCours && !jeu.lire().arret) void jouer(TOUS); }, [aRejouer, empreinte]);
   if (error) return <Page titre="Besoin"><Alerte ton="erreur" titre="Le besoin n'a pas pu être lu">{(error as Error).message}</Alerte></Page>;
   if (!b) return <div className="page"><Silhouette annonce="Lecture du besoin…" /></div>;
   // Le texte en face des exigences demande de la place : à défaut de choix, la liste sur un petit écran.
@@ -62,7 +69,7 @@ export default function Besoin() {
       {exigences.length > 0 && (
         <p className="compte-etats" aria-live="polite">
           {(Object.keys(VERDICTS) as Verdict[]).map((v) => { const n = compte(v); return n > 0 && <Marque key={v} ton={VERDICTS[v].ton}>{n} {n > 1 && v !== 'en échec' ? v.replace(/(\S+)$/, '$1s') : v}</Marque>; })}
-          <span className="aide">{j?.date ? <>Scénarios joués le {date(j.date)}{projet?.brouillon ? ', sur le brouillon' : ''}. </> : 'Les scénarios n\'ont pas été joués sur ce modèle. '}{b.scenarios.length > 0 && <a href="#/modele/scenarios">Voir {pluriel(b.scenarios.length, 'scénario')}</a>}</span>
+          <span className="aide">{j?.date ? <>Scénarios joués le {date(j.date)}{projet?.brouillon ? ', sur le brouillon' : ''}. </> : aRejouer && enCours ? 'Le modèle a changé : les scénarios se rejouent… ' : b.perimes ? 'Le modèle a changé depuis le dernier passage des scénarios. ' : 'Les scénarios n\'ont pas encore été joués. '}{b.scenarios.length > 0 && <a href="#/modele/scenarios">Voir {pluriel(b.scenarios.length, 'scénario')}</a>}</span>
         </p>
       )}
       <Partie id="exigences" titre="Exigences" compte={exigences.length} ajouter={{ libelle: 'Ajouter une exigence', faire: () => setAjout('exigence') }}>

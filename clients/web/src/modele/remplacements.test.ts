@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Approbation, EtapeDApprobation } from '../api/types';
-import { decisionsSansBouton, dejaDecideePour, detailDEtape, remplacantsDEtape, titreDe } from '../ecrans/Approbation';
+import { bilanDe, decisionsSansBouton, dejaDecideePour, detailDEtape, remplacantsDEtape, titreDe } from '../ecrans/Approbation';
 import { erreursDeSaisie, erreursDuServeur, modulesVises, periode, type SaisieDeRemplacement } from './remplacements';
 
 const MOI = { login: 'A005', label: 'Zoé Exemple' };
@@ -84,5 +84,20 @@ describe('décisions offertes au remplaçant', () => {
     expect(ids(remplace, ['valider'])).toEqual(['valider']);
     expect(ids(remplace, ['valider', 'refuser'], ['valider', 'refuser'])).toEqual([]);
     expect(ids(a([MOI]), ['valider', 'refuser'])).toEqual([]);
+  });
+});
+
+describe('ce qu\'une action vient de faire', () => {
+  const circuit = (transition: string, steps: unknown[]) => ({ transition, steps }) as unknown as Approbation;
+  const attendue = circuit('viser', [{ label: 'Chef de service', status: 'pending', approvers: [{ login: 'a', label: 'Moussa Fall' }] }, { label: 'Direction', status: 'waiting', expected: false }]);
+  it('déposer ouvre le circuit : on dit qui doit décider, pas qu\'un accord est donné', () => {
+    expect(bilanDe('soumettre', null, attendue)).toBe('c\'est fait. Décision attendue de Moussa Fall');
+  });
+  it('décider une étape enregistre un accord', () => {
+    expect(bilanDe('viser', attendue, attendue)).toBe('votre accord est enregistré');
+    expect(bilanDe('viser', attendue, null)).toBe('action enregistrée');
+  });
+  it('une étape dont la demande n\'a pas besoin se dit', () => {
+    expect(detailDEtape(attendue.steps[1]!, 'UTC')).toBe('Pas nécessaire ici');
   });
 });

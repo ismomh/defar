@@ -2,7 +2,7 @@
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
 import { renommerCodeDansEspace } from './codes.js';
-import { cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
+import { cycleContient, cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
 import { lecturesDuParametre, renommerDansEspace } from './references.js';
 import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from './pointeurs.js';
@@ -175,6 +175,16 @@ function inserer(liste, element, position) {
 
 function verifierNoeud(composant) {
   if (!estNoeud(composant)) echec('un composant s\'écrit comme un objet à une seule clé, son type, dont la valeur est l\'objet de ses attributs (ex. { "field": { "bind": "nom" } })');
+}
+
+/**
+ * Rend un état modifiable, ou non. Un cycle qui n'en dit rien laisse modifier l'état de départ (docs/execution.md) : ce
+ * défaut s'écrit dès qu'un autre état s'y ajoute, et une liste vide dit « aucun état ».
+ */
+function reglerModifiable(w, code, oui) {
+  const actuels = w.editableStates ?? [w.initial];
+  if (actuels.includes(code) === oui) return;
+  w.editableStates = oui ? [...actuels, code] : actuels.filter((c) => c !== code);
 }
 
 /** Workflow d'une fonctionnalité (élément typé « workflow ») : [chemin, document]. */
@@ -795,7 +805,7 @@ function verifierNumeroLibre(espace, id) {
 /**
  * Élément « module:chemin » cité par une exigence (realizedBy) : forme du schéma, puis existence dans un module
  * local (entités, attributs, relations, listes, règles, rôles, écrans, événements, fonctionnalités, abonnements,
- * API, paramètres, documents) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
+ * API, paramètres, documents, et le cycle de vie d'une fonctionnalité avec ses transitions et ses circuits) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
  */
 function verifierElementCite(espace, reference) {
   if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings|documents)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
@@ -823,7 +833,11 @@ function verifierElementCite(espace, reference) {
     roles: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}, nom),
     screens: () => fichiersDesFonctionnalites(espace, module, /^screens\/[^/]+\.json$/).some(([f]) => f.endsWith(`/screens/${nom}.json`)),
     events: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/events.json`)?.events ?? {}, nom),
-    features: () => (desc.features ?? []).includes(nom),
+    features: () => {
+      if (!(desc.features ?? []).includes(nom)) return false;
+      const w = reste.length ? espace.fichiers.get(`modules/${module}/features/${nom}/${reste[0]}.json`) : null;
+      return !reste.length || (Boolean(w?.type) && cycleContient(w, reste.slice(1)));
+    },
     subscriptions: () => dansFonctionnalites(/^subscriptions\.json$/, (doc) => (doc?.subscriptions ?? []).some((x) => x?.id === nom)),
     api: () => dansFonctionnalites(/^feature\.json$/, (doc) => (doc?.api ?? []).some((x) => x?.id === nom)),
     settings: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/settings.json`)?.settings ?? {}, nom),
@@ -1648,7 +1662,7 @@ const OPERATIONS = {
     if (Array.isArray(def)) def.push(code);
     else def.values.push({ code, label: label ?? code });
     if (final) (w.final ??= []).push(code);
-    if (modifiable) (w.editableStates ??= []).push(code);
+    if (modifiable) reglerModifiable(w, code, true);
   },
   ajouterTransition(espace, { module, fonctionnalite, transition, position }) {
     const [, w] = workflowDe(espace, module, fonctionnalite);
@@ -2116,13 +2130,25 @@ const OPERATIONS = {
   // désigné par sa position (contrainte, étape d'approbation) porte aussi le contenu attendu (position-perimee).
   modifierEntite(espace, { module, entite: nomEntite, changements }) {
     const e = entite(espace, module, nomEntite);
-    verifierChangements(changements, ['label', 'description', 'display', 'referenceList', 'behaviors'], 'd\'une entité', {
+    // Une clé se pose une fois : en changer, ou la retirer, changerait l'identité des données déjà écrites.
+    const sansCle = e.key === undefined;
+    verifierChangements(changements, ['label', 'description', 'display', 'referenceList', 'behaviors', ...(sansCle ? ['key'] : [])], 'd\'une entité', {
       key: 'la clé métier change l\'identité des données : demandez-le à l\'assistant',
       attributes: 'un attribut s\'ajoute, se modifie et se supprime par ses opérations (ajouterAttribut, modifierAttribut, supprimerAttribut)',
       relations: 'une relation s\'ajoute, se modifie et se supprime par ses opérations (ajouterRelation, modifierRelation, supprimerRelation)',
       constraints: 'une contrainte s\'ajoute, se modifie et se retire par ses opérations (ajouterContrainte, modifierContrainte, retirerContrainte)',
     });
-    const { behaviors, label, ...simples } = structuredClone(changements);
+    const { behaviors, label, key, ...simples } = structuredClone(changements);
+    if (key !== undefined && key !== null) {
+      const a = e.attributes?.[key];
+      if (!a) echec(`« ${key} » n'est pas un attribut de « ${nomEntite} »`, 'parametres-invalides');
+      const quoi = a.label ?? key;
+      if (!['text', 'integer', 'date'].includes(a.type) || a.multiline || a.computed || a.sequence) echec(`« ${quoi} » ne peut pas servir à reconnaître une fiche : il faut un texte court, un nombre entier ou une date, saisis`, 'cle-impossible');
+      // Une clé est obligatoire et unique : l'attribut le devient avec elle.
+      a.required = true;
+      a.unique = true;
+      e.key = key;
+    }
     if (behaviors !== undefined) {
       verifierObjet(behaviors, 'behaviors', 'parametres-invalides');
       for (const [cle, valeur] of Object.entries(behaviors)) {
@@ -2226,15 +2252,12 @@ const OPERATIONS = {
       if (typeof changements.label !== 'string' || !changements.label.trim()) echec('le libellé d\'un état est un texte non vide', 'parametres-invalides');
       enumerationLongue(espace, module, nom).values.find((v) => v.code === code).label = changements.label;
     }
-    for (const [cle, liste] of [['final', 'final'], ['modifiable', 'editableStates']]) {
-      if (changements[cle] === undefined) continue;
-      const avec = (w[liste] ?? []).includes(code);
-      if (changements[cle] && !avec) (w[liste] ??= []).push(code);
-      if (!changements[cle] && avec) {
-        w[liste] = w[liste].filter((c) => c !== code);
-        if (!w[liste].length) delete w[liste];
-      }
+    if (changements.final !== undefined) {
+      const reste = (w.final ?? []).filter((c) => c !== code);
+      if (changements.final && reste.length === (w.final ?? []).length) (w.final ??= []).push(code);
+      if (!changements.final) { if (reste.length) w.final = reste; else delete w.final; }
     }
+    if (changements.modifiable !== undefined) reglerModifiable(w, code, changements.modifiable);
   },
   supprimerEtat(espace, { module, fonctionnalite, code }) {
     const [, w] = workflowDe(espace, module, fonctionnalite);
@@ -2253,7 +2276,7 @@ const OPERATIONS = {
     for (const liste of ['final', 'editableStates']) {
       if (!w[liste]?.includes(code)) continue;
       w[liste] = w[liste].filter((c) => c !== code);
-      if (!w[liste].length) delete w[liste];
+      if (!w[liste].length && liste === 'final') delete w[liste];
     }
     if (Array.isArray(d.enums[nom])) d.enums[nom] = d.enums[nom].filter((c) => c !== code);
     else d.enums[nom].values = d.enums[nom].values.filter((v) => v.code !== code);

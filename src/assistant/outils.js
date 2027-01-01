@@ -138,7 +138,7 @@ const PARAMETRES = {
   rejeterHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin'), motif: texte('Pourquoi l\'analyste la rejette') },
   // Liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8) : opérations aussi envoyées par
   // les surfaces de saisie du studio. Un élément désigné par sa position porte le contenu attendu (position-perimee).
-  modifierEntite: { module: MODULE, entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; null retire. La clé (key), les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
+  modifierEntite: { module: MODULE, entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; key (clé métier, si aucune) ; null retire. Les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
   modifierRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, maxItems, readOnly…) ; null retire') },
   ajouterContrainte: { module: MODULE, entite: texte('Entité'), contrainte: objet('Contrainte, forme de domain.json : { rule: after | before | greaterThan | lessThan | between | requiredIf | unique | expr, field, than | value, min, max, when, fields, expr, message }'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les contraintes (défaut : à la fin)' } },
   modifierContrainte: { module: MODULE, entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle y est (changée : refus position-perimee)'), changements: objet('Propriétés à changer (message, field, than, value, min, max, when…) ; null retire') },
@@ -1026,6 +1026,8 @@ export function operationDansElement(op, element, espace = null) {
   if (s === 'application') return OPERATIONS_DE_L_APPLICATION.has(op.op) || OPERATIONS_ICONE.has(op.op);
   if (s === 'jeuEssai') return OPERATIONS_JEU_D_ESSAI.has(op.op);
   if (s === 'donnees') {
+    // Une première donnée de référence dit, dans le même geste, à quel champ l'objet se reconnaît.
+    if (op.op === 'modifierEntite') return op.module === element.module && op.entite === element.nom && Object.keys(op.changements ?? {}).join() === 'key';
     if (!OPERATIONS_ENREGISTREMENT.has(op.op)) return false;
     if (!op.module) return op.entite === `${element.module}:${element.nom}`;
     // Un jeu existant dit son objet ; un jeu créé le reçoit de l'opération.
@@ -1073,6 +1075,23 @@ export function operationDansElement(op, element, espace = null) {
     case 'reprise': return op.reprise === element.nom || op.op === 'deposerFichierDImport' || (op.op === 'renommer' && op.genre === 'reprise' && op.ancien === element.nom);
     default: return false;
   }
+}
+
+const OPERATIONS_DU_MENAGE = new Set(['retirerComposant', 'modifierComposant', 'retirerDroits', 'modifierEnregistrement', 'supprimerEntreeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu']);
+/**
+ * Ce qui suit la première opération d'une saisie peut aussi toucher ailleurs, dans cinq cas : le ménage
+ * d'une suppression (menageDe de src/studio/corrections.js retire ce qui citait l'élément), le bouton d'une transition
+ * ajoutée au cycle, posé sur un écran, le message que cette transition envoie, le rôle de l'application créé avec un rôle de module, et la lecture d'un objet
+ * donnée à ceux qui voient déjà l'objet qu'on vient de lui relier. Un composant se garde lui-même, par le contenu attendu.
+ */
+export function suiteHorsDeLElement(o, premiere) {
+  if (/^(supprimer|retirer)/.test(premiere?.op ?? '')) return OPERATIONS_DU_MENAGE.has(o?.op) && (!/Composant$/.test(o.op) || o.attendu !== undefined);
+  if (premiere?.op === 'ajouterRole' && o?.op === 'ajouterRoleApplication') return (o.inclut ?? [])[0] === `${premiere.module}:${premiere.role}`;
+  if (premiere?.op === 'ajouterRelation' && o?.op === 'modifierDroits') return o.module === premiere.module && o.entite === premiere.definition?.target && o.acces === 'read' && Object.keys(o).length === 5;
+  // « Prévenir quelqu'un » sur une transition : son message s'écrit, se change ou se retire avec elle.
+  if (premiere?.op === 'modifierTransition' && ['ajouterNotification', 'modifierNotification', 'supprimerNotification'].includes(o?.op)) return o.module === premiere.module;
+  const bouton = o?.op === 'ajouterComposant' && o.module === premiere?.module ? o.composant?.button : null;
+  return Boolean(bouton?.transition) && (o.parent ? o.parentAttendu !== undefined : true);
 }
 
 /** Saisie refusée : l'élément n'a plus l'empreinte de la fiche ouverte (409, la fiche à jour est renvoyée). */
@@ -1494,7 +1513,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     // Garde de la fiche ouverte (celle de l'entité pour un membre), puis l'opération doit porter sur l'élément gardé.
     const courante = empreinteDElement(avant, elementDeLaFiche(element));
     if (courante !== attendue) throw new SaisieDepassee(avant, element, courante);
-    if (!composer && suites.some((o) => !operationDansElement(o, element, avant))) {
+    if (!composer && suites.some((o) => !operationDansElement(o, element, avant) && !suiteHorsDeLElement(o, op))) {
       throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
     }
     if (!composer && !operationDansElement(op, element, avant) && !(aBlanc && cible && operationDansElement(op, cible, avant))) {

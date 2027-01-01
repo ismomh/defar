@@ -46,7 +46,7 @@ function Rattachement({ f }: { f: TypeFiche }) {
   const def = f.definition ?? {};
   const org = f.organisation;
   if (!org) return null;
-  if (!org.active) return <Partie id="structures" titre="Par structure" estVide vide="Ce projet ne répartit pas les fiches par structure. Cela s'active sur la page Application." />;
+  if (!org.active) return <Partie id="structures" titre="Par structure" estVide vide={<>Ce projet ne répartit pas les fiches par structure. Cela s'active sur la page <a href="#/modele/application">Application</a>. Pour « les fiches de mon service » seulement, une règle sur les fiches visibles suffit.</>} />;
   const structures = (org.structures ?? []).map((s: any) => ({ valeur: s.cle, libelle: s.libelle === s.cle ? s.cle : s.libelle, detail: s.libelle === s.cle ? undefined : s.cle }));
   if (def.for?.structure && !structures.some((s: any) => s.valeur === def.for.structure)) structures.unshift({ valeur: def.for.structure, libelle: `${def.for.structure} (absente du jeu d'essai)` });
   const condition = (structure: string | null, dessous: boolean) => ({ op: 'conditionnerRole', module: f.module, role: f.nom, structure, ...(structure === null ? {} : { includeDescendants: dessous }) });
@@ -79,6 +79,7 @@ function useActions() {
   return (f: TypeFiche): (Action | null)[] => [
     explication(f),
     ...assistant(moi(f), `Rôle ${f.label}`),
+    { libelle: 'Copier ce rôle…', icone: 'copier', faire: () => fenetre.poser({ sorte: 'role', module: f.module!, copie: f.nom! }) },
     { libelle: 'Changer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', role: moi(f), libelle: f.label! }) },
     { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer le rôle « ${f.label} » ?`, element: moi(f), op: { op: 'supprimerRole', module: f.module, role: f.nom }, vers: adresseDe({ sorte: 'droits', module: f.module })! }) },
   ];

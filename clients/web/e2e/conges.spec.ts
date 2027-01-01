@@ -2,7 +2,7 @@
 // graphiques calculés par GET …/aggregate, pour la DRH (tous les services) et pour un chef de service
 // (le sien), en grand écran et à 390 px ; filtre choisi au-dessus d'un tableau agrégé.
 import type { Locator, Page } from '@playwright/test';
-import { changerDePersona, connecter, expect, exporter, menu, test } from './outils';
+import { champ, changerDePersona, connecter, expect, exporter, menu, message, test } from './outils';
 
 const composant = (page: Page, id: string): Locator => page.locator(`[data-id="${id}"]`);
 const cellules = async (bloc: Locator): Promise<string[][]> => bloc.locator('tbody tr.ant-table-row').evaluateAll((rangees) =>
@@ -146,4 +146,22 @@ test('le titre de « Mes demandes de congé » compte les demandes, pas les sold
   await expect(demandes.nth(1)).toBeVisible();
   const n = await demandes.count();
   await expect(page.locator('.df-compte')).toHaveText(`${n} demandes de congé`);
+});
+
+test('le nombre de jours se lit pendant la saisie, et le circuit dit qui décidera vraiment', async ({ page }) => {
+  await connecter(page, 'awa', '/e/conges/demande-detail/nouveau');
+  await expect(champ(page, 'joursOuvres')).toContainText('—');
+  for (const [bind, jour] of [['dateDebut', '01/03/2027'], ['dateFin', '02/03/2027']] as const) {
+    await champ(page, bind).locator('input').fill(jour);
+    await champ(page, bind).locator('input').press('Enter');
+  }
+  await expect(champ(page, 'joursOuvres')).toContainText('2');
+  await page.getByRole('button', { name: 'Soumettre' }).click();
+  // Déposer n'est pas donner son accord : la personne apprend qui doit décider.
+  await expect(message(page, 'Décision attendue de')).toBeVisible();
+  const etapes = page.locator('.df-approbation .ant-steps-item');
+  await expect(etapes.nth(1)).toContainText('Pas nécessaire ici');
+  // Dans une fiche étroite, les étapes se lisent l'une sous l'autre, sans mot coupé.
+  await page.setViewportSize({ width: 420, height: 900 });
+  await expect(page.locator('.df-approbation .ant-steps-vertical')).toBeVisible();
 });

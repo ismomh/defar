@@ -24,5 +24,5 @@ it('ce que le projet utilise quitte « Plus » et n\'y revient pas', () => {
 });
 it('l\'assistant éteint n\'a pas d\'entrée ; les vues réunies ont la leur', () => {
   expect(entrees(menu({ projet: projet(), assistant: false })).map((e) => e.cle)).not.toContain('assistant');
-  expect([entreeDe('essai'), entreeDe('revue'), entreeDe('publier'), entreeDe('effet'), entreeDe('objets')]).toEqual(['scenarios', 'changements', 'changements', 'livraison', 'objets']);
+  expect([entreeDe('essai'), entreeDe('revue'), entreeDe('publier'), entreeDe('effet'), entreeDe('objets')]).toEqual(['essai', 'changements', 'changements', 'livraison', 'objets']);
 });

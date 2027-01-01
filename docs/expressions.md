@@ -107,6 +107,7 @@ Un filtre (règle d'usage `filter`, filtre d'un rôle, filtre d'un écran, param
 - `in` : appartenance d'une variable à une liste littérale, ou sous-chaîne dans une variable texte (sans tenir compte de la casse, comme en mémoire : écart 5) ;
 - `and`, `or`, `!` ;
 - `startOf`, `endOf`, `datePart`, quand la date ne lit pas l'enregistrement (`{ "startOf": ["month", { "today": [] }] }`) : calculés avant la requête ;
+- `daysBetween`, dont chaque date est un champ ou une valeur connue avant la requête (`{ ">=": [{ "daysBetween": [{ "var": "dateRetour" }, { "today": [] }] }, 15] }`, « quinze jours après la date de retour ») : la base compte les jours calendaires, dans le fuseau de l'application. Les jours ouvrés restent hors des filtres (`docs/conception-delais-et-destinataires.md`) ;
 - `!!` sur une variable : « est renseigné », au sens de la vérité (écart 4) : une valeur vide, `false`, `0` et `""` ne le sont pas, en base comme en mémoire ;
 - `rule` vers une règle `filter` ou `condition` elle-même traduisible (elle est développée sur place), ou une règle « à implémenter » **d'usage `filter`** (son implémentation fournit le prédicat) ; un appel (`rule` + `with`) se suit jusqu'à la règle appelée.
 

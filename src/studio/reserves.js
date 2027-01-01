@@ -17,6 +17,7 @@ export const GROUPES = [
 export const idReserve = (texte) => createHash('sha256').update(texte).digest('hex').slice(0, 16);
 
 const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const nombreDeControles = (n) => (n > 1 ? `${n.toLocaleString('fr-FR')} contrôles tirés du modèle ont vérifié les droits et les règles` : 'Un contrôle tiré du modèle a vérifié une partie');
 const point = (t) => (/[.!?»]$/.test(t) ? t : `${t}.`);
 /** « module:nom » → [module, nom]. */
 const couper = (ref) => [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
@@ -184,7 +185,7 @@ const FORMES = [
     groupe: 'production', titre: 'L\'envoi des courriels n\'est pas vérifié sur l\'application', explication: `La cible n'envoie pas de courriel. ${m[1] === '1' ? 'Une vérification n\'a été faite' : `${m[1]} vérifications n'ont été faites`} que sur l'aperçu.`,
   })],
   [/^Exigence (\S+) en échec : .*? — « ([\s\S]*) »$/, (m) => ({ groupe: 'echec', titre: `${m[1]} : ${m[2]}`, explication: 'Au moins un scénario qui la vérifie échoue.', liens: [['Ouvrir dans Besoin', '#/besoin']] })],
-  [/^Exigence (\S+) non couverte : .*? — « ([\s\S]*) »$/, (m) => ({ groupe: 'exigences', titre: `${m[1]} : ${m[2]}`, explication: 'Aucun scénario réussi ne la vérifie.', liens: [['Ouvrir dans Besoin', '#/besoin']] })],
+  [/^Exigence (\S+) non couverte : .*? — « ([\s\S]*) »$/, (m, N, c) => ({ groupe: 'exigences', titre: `${m[1]} : ${m[2]}`, explication: `Aucun scénario réussi ne la vérifie.${c.controles?.get(m[1]) ? ` ${nombreDeControles(c.controles.get(m[1]))} de ce qui la réalise, sans dire si c'est bien ce que vous demandiez : un scénario le dirait.` : ''}`, liens: [['Ouvrir dans Besoin', '#/besoin']] })],
   [/^Hypothèse (\S+) rejetée par l'analyste mais encore mise en œuvre .*? — « ([\s\S]*) »$/, (m) => ({ groupe: 'hypotheses', titre: `${m[1]} : ${m[2]}`, explication: 'Vous l\'avez rejetée, mais le modèle l\'applique encore.', liens: [['Ouvrir dans Besoin', '#/besoin']] })],
   [/^Hypothèse (\S+) à confirmer par l'analyste \(prise par (l'analyste|l'assistant) ; (.*?)\) — « ([\s\S]*) »$/, (m) => ({
     groupe: 'hypotheses', titre: `${m[1]} : ${m[4]}`, explication: /^aucun scénario/.test(m[3]) ? 'Aucun scénario ne la vérifie.' : /en échec/.test(m[3]) ? 'Un scénario qui la vérifie échoue.' : 'Vérifiée par au moins un scénario.', consequence: `Prise par ${m[2]}.`, liens: [['Ouvrir dans Besoin', '#/besoin']],

@@ -54,6 +54,8 @@ test('un rôle : créé, ouvert à des fonctionnalités et à un objet, renommé
   await d.getByRole('button', { name: 'Créer le rôle' }).click();
   await expect(d.getByText('Ce champ est obligatoire.')).toBeVisible();
   await d.getByRole('textbox', { name: /Nom/ }).fill('Auditeur interne');
+  await d.getByText('Le donner aux personnes sous le même nom').click();
+  await expect(d.getByText('Personne n\'aura ces droits')).toBeVisible();
   await d.getByRole('button', { name: 'Créer le rôle' }).click();
   await expect(page).toHaveURL(/#\/modele\/droits\/achats\/auditeur-interne$/);
   await expect(page.getByText('Aucun rôle de l\'application ne le réunit')).toBeVisible();
@@ -117,9 +119,29 @@ test('une fenêtre attend la fiche à jour : le rôle créé à l\'instant y est
   await page.route(/\/api\/modele\/element\?sorte=droitsApplication/, async (r) => { await new Promise((ok) => { setTimeout(ok, 1500); }); await r.continue(); });
   await page.getByRole('button', { name: 'Créer un rôle', exact: true }).click();
   await page.getByRole('dialog').getByRole('textbox', { name: /Nom/ }).fill('Témoin');
+  await page.getByRole('dialog').getByText('Le donner aux personnes sous le même nom').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
   await expect(page).toHaveURL(/achats\/temoin$/);
   await page.getByRole('button', { name: 'Créer un rôle de l\'application' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
   await expect(page).toHaveURL(/@application\/temoin$/);
+});
+
+test('copier un rôle : mêmes droits, et le rôle de l\'application qui le donne aux personnes', async ({ page, studio }) => {
+  const source = (await studio.api(role('demandeur'))).definition;
+  await studio.ouvrir(page, '#/modele/droits/achats/demandeur');
+  await page.getByRole('button', { name: 'Actions', exact: false }).filter({ hasText: 'Actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Copier ce rôle…' }).click();
+  const d = page.getByRole('dialog', { name: 'Créer un rôle' });
+  await expect(d.getByRole('button', { name: /Mêmes droits que$/ })).toContainText('Demandeur');
+  await d.getByRole('textbox', { name: /^Nom/ }).fill('Demandeur de la paie');
+  await verifier(page, 'copier un rôle');
+  if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/copier-role.png` });
+  await d.getByRole('button', { name: 'Créer le rôle' }).click();
+  await expect(page).toHaveURL(/achats\/demandeur-de-la-paie$/);
+  const f = await studio.api(role('demandeur-de-la-paie'));
+  expect([f.definition.features, f.definition.entities]).toEqual([source.features, source.entities]);
+  const a = await studio.api('/api/modele/element?sorte=roleApplicatif&nom=demandeur-de-la-paie');
+  expect(a.definition.includes[0]).toBe('achats:demandeur-de-la-paie');
+  expect((await studio.api('/api/anomalies')).anomalies.filter((x: any) => x.gravite === 'erreur')).toEqual([]);
 });

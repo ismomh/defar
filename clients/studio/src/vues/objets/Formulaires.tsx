@@ -61,7 +61,8 @@ const NOUVELLE = { nouvelle: true };
 /** Saisie d'un attribut en une ligne : nom, type, obligatoire. */
 export function AjouterAttribut({ f, fermer }: { f: Fiche; fermer: () => void }) {
   const listes = f.listes ?? [];
-  const types = [...optionsDeType(listes), { valeur: NOUVELLE, libelle: 'Nouvelle liste de valeurs…' }];
+  // « Texte long » se choisit d'emblée, comme depuis un tableau collé.
+  const types = [...optionsDeType(listes).flatMap((o: any) => (o.valeur.type === 'text' ? [o, { valeur: { type: 'text', multiline: true }, libelle: 'Texte long' }] : [o])), { valeur: NOUVELLE, libelle: 'Nouvelle liste de valeurs…' }];
   type V = { label: string; type: any; requis: boolean; valeurs: string };
   return (
     <Formulaire<V> sujet="Nouvel attribut" element={elementObjet(f)} depart={{ label: '', type: { type: 'text' }, requis: false, valeurs: '' }} fermer={fermer} enchainer="Ajouter et continuer"
@@ -84,7 +85,7 @@ export function AjouterAttribut({ f, fermer }: { f: Fiche; fermer: () => void })
             <ChampChoix label="Type" valeur={v.type} options={types} changer={(type) => poser({ type })} />
             <Case label="Obligatoire" valeur={v.requis} changer={(x) => poser({ requis: x })} />
           </div>
-          {v.type.nouvelle && <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Brouillon\nSoumise\nValidée'} changer={(valeurs) => poser({ valeurs })} />}
+          {v.type.nouvelle && <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Avion\nTrain\nVoiture'} changer={(valeurs) => poser({ valeurs })} aide="Pour suivre l'avancement d'une fiche (brouillon, soumise, validée), créez plutôt un cycle de vie." />}
         </>
       )}
     </Formulaire>
@@ -108,16 +109,21 @@ export function operationsDeRelation(f: Fiche, o: { nom: string; label: string; 
 /** « Relier » deux objets : des phrases, pas des cardinalités. Vers un autre module, ce qui manque part en proposition. */
 export function AjouterRelation({ f, cible, fermer }: { f: Fiche; cible?: string; fermer: () => void }) {
   const { data } = useSchemaObjets(f.module!);
+  const { data: index } = useIndex();
   if (!data) return <Silhouette lignes={3} annonce="Lecture des objets…" />;
   const objets = data.modules.flatMap((m) => m.objets.map((o) => ({ ...o, m, cle: `${m.module}:${o.nom}` })));
   const options = objets.map((o) => ({ valeur: o.cle, libelle: o.label, ...(o.m.module === f.module ? {} : { detail: o.m.label }) }));
-  type V = { cible: string | null; sens: Sens; label: string; requis: boolean };
+  type V = { cible: string | null; sens: Sens; label: string; requis: boolean; lecture: boolean };
+  // Qui voit cet objet sans voir celui qu'on lui relie : pour lui, le choix resterait vide.
+  const lecteursDe = (cle: string): string[] => objets.find((o) => o.cle === cle)?.lecteurs ?? [];
+  const sansLecture = (v: V): string[] => { const o = vise(v); return o && o.m.module === f.module && v.sens !== 'contient' ? lecteursDe(`${f.module}:${f.nom}`).filter((r) => !(o.lecteurs ?? []).includes(r)) : []; };
+  const nomDuRole = (r: string) => index?.modules.find((m) => m.nom === f.module)?.roles?.find((x) => x.nom === r)?.label ?? r;
   const vise = (v: V) => objets.find((o) => o.cle === v.cible);
   const nomPropose = (v: V) => { const o = vise(v); return o ? (v.sens === 'un' || v.sens === 'seul' ? o.label : o.pluriel) : ''; };
   const manque = (v: V) => { const o = vise(v); return o ? { module: Boolean(o.m.aDeclarer), objet: Boolean(o.aExposer) } : { module: false, objet: false }; };
   const incomplet = (v: V) => { const x = manque(v); return x.module || x.objet; };
   const moi = { label: f.label!, pluriel: f.definition?.label?.plural };
-  const operation = (v: V, fiche: Fiche) => { const o = vise(v)!; return operationsDeRelation(fiche, { ...o, module: o.m.module }, v); };
+  const operation = (v: V, fiche: Fiche) => { const o = vise(v)!; return [...operationsDeRelation(fiche, { ...o, module: o.m.module }, v), ...(v.lecture ? sansLecture(v).map((role) => ({ op: 'modifierDroits', module: f.module, role, entite: o.nom, acces: 'read' })) : [])]; };
   const proposer = async (v: V) => {
     if (!incomplet(v)) return false;
     const o = vise(v)!;
@@ -134,7 +140,7 @@ export function AjouterRelation({ f, cible, fermer }: { f: Fiche; cible?: string
     return true;
   };
   return (
-    <Formulaire<V> sujet="Nouvelle relation" element={elementObjet(f)} depart={{ cible: cible ?? null, sens: 'un', label: '', requis: false }} fermer={fermer} bouton={(v) => (incomplet(v) ? 'Préparer la proposition' : 'Relier')}
+    <Formulaire<V> sujet="Nouvelle relation" element={elementObjet(f)} depart={{ cible: cible ?? null, sens: 'un', label: '', requis: false, lecture: true }} fermer={fermer} bouton={(v) => (incomplet(v) ? 'Préparer la proposition' : 'Relier')}
       controler={(v) => ({ cible: v.cible ? null : 'Choisissez l\'objet à relier.' })} envoyer={proposer}
       op={(v) => (fiche) => ({ operations: operation(v, fiche ?? f) })}>
       {({ v, poser, erreurs }) => {
@@ -151,6 +157,7 @@ export function AjouterRelation({ f, cible, fermer }: { f: Fiche; cible?: string
                 <ChoixPhrases label="Ce qui les relie" valeur={v.sens} changer={(sens) => poser({ sens })} options={phrases.map((s) => ({ valeur: s, phrase: <PhraseDuSens s={s} a={moi} b={o} />, empeche: s === 'contient' && ailleurs ? 'Possible dans un même module seulement.' : null }))} />
                 <ChampTexte label="Nom de la relation" valeur={v.label} invite={nomPropose(v)} changer={(label) => poser({ label })} aide={`Ce qu'on lira sur une fiche de « ${f.label} ». Laissez vide si la proposition convient.`} />
                 <Case label="Obligatoire" valeur={v.requis} changer={(r) => poser({ requis: r })} />
+                {sansLecture(v).length > 0 && <Case label={`Laisser ${sansLecture(v).map((r) => `«\u00a0${nomDuRole(r)}\u00a0»`).join(', ')} consulter «\u00a0${o.pluriel}\u00a0» : sans cela, ce choix resterait vide`} valeur={v.lecture} changer={(lecture) => poser({ lecture })} />}
                 {incomplet(v) && <Alerte ton="attention" titre="Il manque un accord entre les deux modules"><p>{[x.objet && `« ${o.label} » n'est pas mis à disposition par le module « ${o.m.label} »`, x.module && `ce module ne déclare pas qu'il se sert de « ${o.m.label} »`].filter(Boolean).join(', et ')}. Tout sera préparé en une proposition, que vous relirez avant de l'accepter.</p></Alerte>}
               </>
             )}
@@ -213,8 +220,8 @@ export function CreerListe({ element, module, pris, attribut, libelle = '', ferm
       }}>
       {({ v, poser, erreurs }) => (
         <>
-          <ChampTexte label="Nom de la liste" requis valeur={v.label} erreur={erreurs.label} invite="Statut d'une demande" changer={(label) => poser({ label })} />
-          <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Brouillon\nSoumise\nValidée'} changer={(valeurs) => poser({ valeurs })} />
+          <ChampTexte label="Nom de la liste" requis valeur={v.label} erreur={erreurs.label} invite="Moyen de transport" changer={(label) => poser({ label })} />
+          <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Avion\nTrain\nVoiture'} changer={(valeurs) => poser({ valeurs })} aide="Pour suivre l'avancement d'une fiche (brouillon, soumise, validée), créez plutôt un cycle de vie." />
         </>
       )}
     </Formulaire>

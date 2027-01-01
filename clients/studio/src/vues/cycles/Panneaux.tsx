@@ -1,6 +1,7 @@
 // Panneaux de détail d'un cycle de vie : un état, une transition, un circuit d'approbation, une étape. Les mêmes depuis
 // le schéma, la fiche ou une autre page.
 import { useFiche } from '../../api/requetes';
+import { saisir } from '../../api/saisies';
 import type { Element, Fiche, Operation } from '../../api/types';
 import { BoutonIcone, Ligne, LigneAjouter, Replie } from '../../atelier/base';
 import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
@@ -10,9 +11,10 @@ import { Partie, SelonFiche } from '../../gabarits';
 import { LienCreerRegle } from '../../metier/LienCreerRegle';
 import { LienElement, useActionsAide, UtilisePar } from '../../metier/Liens';
 import {
-  avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, elementDuCycle, joursDe, liste, optionsApprobateurs, optionsConditions, optionsEtats, optionsMembres, optionsRoles, quiDe, siCondition, surEtape, texteApprobateur,
-  texteDelai, trajetDe, transitionLue, transitionsDe,
+  approbateurChoisi, avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, ecransDuCycle, ecransPourUnBouton, elementDuCycle, joursDe, liste, objetLocal, optionsApprobateursPlus, optionsConditions, optionsEtats, optionsMembres, optionsRoles, poserLeBouton, quiDe, retirerSuite, suitesDeLaTransition, siCondition, surEtape, texteApprobateur,
+  modifiablesDe, texteDelai, trajetDe, transitionLue, transitionsDe,
 } from '../../metier/cycles';
+import { citablesDeLaFiche, enLibelles } from '../../metier/messages';
 import { adresseNouveau, cleTransition, elementScenario, etatEnClair } from '../../metier/scenarios';
 import { useScenarios } from '../scenarios/commun';
 import { fenetre } from './commun';
@@ -21,9 +23,6 @@ import { actionsDeLEtat } from './Gestes';
 const Absent = ({ sorte, element, quoi }: { sorte: string; element: Element; quoi: string }) => <Panneau sorte={sorte} titre={element.nom!} element={element}><p>{quoi} n'existe pas, ou n'existe plus.</p></Panneau>;
 /** Où aller après une suppression : la page, sans son panneau. */
 const page = () => adresseDePage(route.lire());
-
-/** Objet du cycle quand il est du module : une condition écrite ici porte sur lui. */
-const objetLocal = (f: Fiche): string | null => { const [a, b] = String(f.entite ?? '').split(':'); return b ? (a === f.module ? b : null) : a || null; };
 
 // ---- État ---------------------------------------------------------------------------------------------------------
 
@@ -47,7 +46,7 @@ export function PanneauEtat({ element }: { element: Element }) {
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />
             {def.initial === code && <Ligne label="Départ"><p>Chaque fiche commence ici.</p></Ligne>}
             <Propriete label="Le cycle s'arrête là" type="bascule" valeur={liste(def.final).includes(code)} op={op((final) => ({ final }))} />
-            <Propriete label="Fiche modifiable" aide="Les personnes qui ont le droit de modifier peuvent encore changer la fiche dans cet état." type="bascule" valeur={liste(def.editableStates).includes(code)} op={op((modifiable) => ({ modifiable }))} />
+            <Propriete label="Fiche modifiable" aide="Les personnes qui ont le droit de modifier peuvent encore changer la fiche dans cet état." type="bascule" valeur={modifiablesDe(f).includes(code)} op={op((modifiable) => ({ modifiable }))} />
           </div>
           <Partie id="sorties" titre="On en sort par" compte={sortantes.length} estVide={!sortantes.length} vide="Aucune transition." ajouter={{ libelle: 'Ajouter une transition depuis cet état', faire: () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f), de: code }) }}>{lignes(sortantes)}</Partie>
           <Partie id="entrees" titre="On y arrive par" compte={entrantes.length} estVide={!entrantes.length} vide={def.initial === code ? 'La création de la fiche.' : 'Aucune transition.'}>{lignes(entrantes)}</Partie>
@@ -79,6 +78,7 @@ export function PanneauTransition({ element }: { element: Element }) {
   const usages = useFiche(element);
   const assistant = useActionsAide();
   const fermee = useLecture();
+  const { occupe, saisir: saisirIci } = useSaisie(parentDe(element)!);
   return (
     <SelonFiche requete={requete}>{(f) => {
       const id = element.nom!;
@@ -89,7 +89,9 @@ export function PanneauTransition({ element }: { element: Element }) {
       const lue = transitionLue(f, id);
       const circuits = circuitsDe(f);
       const decision = Boolean(t.approval) || circuits.some(([, c]) => c.onReject === id);
-      const effets = [...new Set(liste(t.onComplete).flatMap((e) => Object.keys(e ?? {})).map((k) => EFFETS[k]).filter(Boolean))];
+      const effets = [...new Set(liste(t.onComplete).flatMap((e) => Object.keys(e ?? {})).filter((k) => k !== 'notify' || !objetLocal(f)).map((k) => EFFETS[k]).filter(Boolean))];
+      const messages = suitesDeLaTransition(f, id);
+      const absents = t.system || ecransDuCycle(f).some((e) => e.transitions.includes(id)) ? [] : ecransPourUnBouton(f, id);
       const supprimer = () => void confirmer({ titre: `Supprimer la transition « ${label} » ?`, element: elementCycle(f), cible: element, vers: page(), op: { op: 'supprimerTransition', ...base(f), transition: id } });
       return (
         <Panneau sorte={`Transition de ${f.label}`} titre={label} element={element} actions={[...assistant(element, `${label} (${f.label})`), !fermee && !t.approval && !t.system && { libelle: 'Demander une approbation…', icone: 'coche', faire: () => fenetre.poser({ sorte: 'circuit', cycle: elementCycle(f), transition: id }) }, { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: supprimer }]}>
@@ -100,13 +102,21 @@ export function PanneauTransition({ element }: { element: Element }) {
             {t.system ? <Ligne label="Qui peut le faire"><p>Le système seul, sans personne.</p></Ligne>
               : t.approval ? <Ligne label="Qui peut le faire"><p>{quiDe(f, t)}</p></Ligne>
                 : <Propriete label="Qui peut le faire" type="etiquettes" valeur={liste(t.roles)} options={optionsRoles(f)} vide="Toute personne qui peut modifier la fiche" ajouter="Ajouter un rôle…" op={op((v) => ({ roles: v.length ? v : null }))} />}
-            <Propriete label="Champs à remplir avant" type="etiquettes" valeur={liste(t.requires)} options={optionsMembres(f)} ajouter="Ajouter un champ…" op={op((v) => ({ requires: v.length ? v : null }))} />
+            <Propriete label="Champs à remplir avant" type="etiquettes" valeur={liste(t.requires)} options={optionsMembres(f)} ajouter="Ajouter un champ…" aide="S'il en manque un, l'application le demande au moment de l'action. Inutile de rouvrir la fiche dans cet état." op={op((v) => ({ requires: v.length ? v : null }))} />
             <Propriete label="Condition" type="choix" valeur={t.when ?? null} vide="Toujours possible" options={avecActuel(optionsConditions(f), t.when, `Écrite par l'assistant : ${lue?.garde ?? 'condition'}`)} op={op((when) => ({ when }))} />
-            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de « ${label} »`} suite={(r) => changerTransition(f, id, { when: r.nom }) as Operation} />
+            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de « ${label} »`} suite={(r) => changerTransition(f, id, { when: { rule: r.nom } }) as Operation} />
             {!t.system && <Propriete label="Approbation" type="choix" valeur={t.approval ?? null} vide="Sans approbation" options={circuits.map(([c, d]) => ({ valeur: c, libelle: d.label ?? c }))} op={op((approval) => ({ approval }))} />}
             {t.approval && <Ligne label="Circuit"><p><LienElement element={elementDuCycle(f, 'circuit', t.approval)}>Voir ses étapes</LienElement></p></Ligne>}
-            {effets.length > 0 && <Ligne label="Ce qui suit" aide="Se modifie par l'assistant."><p>{effets.join(', ')}</p></Ligne>}
+            {effets.length > 0 && <Ligne label="Ce qui suit aussi" aide="Se modifie par l'assistant."><p>{effets.join(', ')}</p></Ligne>}
           </div>
+          {objetLocal(f) && <Partie id="messages" titre="Qui est prévenu" compte={messages.length}>
+            {messages.length > 0 && <ul className="lignes">{messages.map((m, i) => (
+              <li key={m.place} className="ligne-regle">
+                <div><p>{m.qui ?? 'Des personnes calculées par une règle'}</p><p className="aide">{m.message ? enLibelles(m.message.objet, citablesDeLaFiche(f.champsDeMessage ?? [])) : 'Message écrit par l\'assistant'}</p></div>
+                {!fermee && <div className="gestes">{m.qui && m.message && <BoutonIcone petit nom={`Modifier le message à « ${m.qui} »`} icone="crayon" isDisabled={occupe} onPress={() => fenetre.poser({ sorte: 'prevenir', cycle: elementCycle(f), transition: id, position: i })} />}<BoutonIcone petit nom={`Ne plus prévenir « ${m.qui ?? 'ces personnes'} »`} icone="corbeille" isDisabled={occupe} onPress={() => void saisirIci((x) => retirerSuite(x ?? f, id, m.place))} /></div>}
+              </li>))}</ul>}
+            {!fermee && <LigneAjouter faire={() => fenetre.poser({ sorte: 'prevenir', cycle: elementCycle(f), transition: id })}>Prévenir quelqu'un…</LigneAjouter>}
+          </Partie>}
           <Replie titre="Autres réglages" modifies={[t.bulk && 'plusieurs dossiers à la fois'].filter(Boolean) as string[]}>
             <div>
               {!t.system && <Propriete label="Sur plusieurs dossiers à la fois" type="bascule" valeur={t.bulk === true} op={op((v) => ({ bulk: v || null }))} aide={`On coche les dossiers dans une liste, puis on les traite ensemble. Chacun garde ses contrôles et son historique.${decision && t.bulk ? ' Un approbateur pourra décider sans ouvrir chaque dossier ; le bon de livraison le mentionnera.' : ''}`} />}
@@ -114,7 +124,12 @@ export function PanneauTransition({ element }: { element: Element }) {
             </div>
           </Replie>
           {!t.system && <Verification element={element} />}
-          {usages.data && <Partie id="utilise" titre="Utilisée par" compte={usages.data.utilisePar?.length ?? 0} estVide={!usages.data.utilisePar?.length} vide="Aucun bouton d'écran ne la montre encore."><UtilisePar lignes={usages.data.utilisePar ?? []} module={f.module} /></Partie>}
+          {absents.length > 0 && usages.data && !usages.data.utilisePar?.length ? (
+            <Partie id="utilise" titre="Son bouton">
+              <p><strong>Aucun écran ne le montre.</strong> Sans lui, personne ne peut franchir cette transition.</p>
+              {!fermee && absents.map((e) => <LigneAjouter key={e.nom} faire={() => void saisir({ sorte: 'ecran', module: f.module, fonctionnalite: e.fonctionnalite, nom: e.nom }, { operations: poserLeBouton(f, [e], { id, label }) }).catch(() => {})}>L'ajouter à «\u00a0{e.titre}\u00a0»</LigneAjouter>)}
+            </Partie>
+          ) : usages.data && <Partie id="utilise" titre="Utilisée par" compte={usages.data.utilisePar?.length ?? 0} estVide={!usages.data.utilisePar?.length} vide="Aucun bouton d'écran ne la montre encore."><UtilisePar lignes={usages.data.utilisePar ?? []} module={f.module} /></Partie>}
         </Panneau>
       );
     }}</SelonFiche>
@@ -200,21 +215,27 @@ export function PanneauEtape({ element }: { element: Element }) {
       const e = c?.steps?.[position];
       if (!e) return <Panneau sorte={`Étape de ${f.label}`} titre="Étape introuvable" element={element}><p>Cette étape n'existe pas, ou n'existe plus.</p></Panneau>;
       const op = (faire: (v: any) => Record<string, unknown>) => (v: any) => surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: faire(v) }));
+      // « Le responsable de… » crée sa règle dans la même saisie.
+      const choisirApprobateur = (cle: 'approver' | 'escalateTo') => (v: any) => (fiche?: Fiche) => {
+        const r = approbateurChoisi(fiche ?? f, v);
+        const o = surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: { [cle]: r.approver } }))(fiche ?? f);
+        return 'erreur' in o ? o as { erreur: string } : r.avant.length ? { operations: [...r.avant, o as Operation] } : o as Operation;
+      };
       const jours = joursDe(e.timeout);
       const cond = conditionEtape(f, circuit, position);
-      const approbateurs = optionsApprobateurs(f);
+      const approbateurs = optionsApprobateursPlus(f);
       const retirer = () => void confirmer({ titre: `Retirer l'étape « ${e.label} » ?`, verbe: 'Retirer', sansUtilise: true, element: elementCycle(f), op: surEtape(circuit, position, () => ({ op: 'retirerEtapeApprobation' })), vers: page() });
       return (
         <Panneau sorte={`Étape ${position + 1} sur ${c.steps.length}`} titre={e.label} element={element} actions={[...assistant(elementCycle(f), `${e.label} (${c.label ?? circuit})`), !fermee && { libelle: 'Retirer…', icone: 'corbeille', danger: true, empeche: c.steps.length < 2 ? 'Un circuit garde au moins une étape.' : null, faire: retirer }]}>
           <div>
             <Ligne label="Circuit"><p><LienElement element={elementDuCycle(f, 'circuit', circuit)}>{c.label ?? circuit}</LienElement></p></Ligne>
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />
-            <Propriete label="Qui approuve" type="choix" valeur={e.approver} options={avecActuel(approbateurs, e.approver, texteApprobateur(f, e.approver))} op={op((approver) => ({ approver }))} />
+            <Propriete label="Qui approuve" type="choix" valeur={e.approver} options={avecActuel(approbateurs, e.approver, texteApprobateur(f, e.approver))} op={choisirApprobateur('approver')} />
             <Propriete label="Seulement si" type="choix" valeur={e.when ?? null} vide="Toujours" options={avecActuel(optionsConditions(f), e.when, `Écrite par l'assistant : ${cond ?? 'condition'}`)} op={op((when) => ({ when }))} />
-            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de l'étape « ${e.label} »`} suite={(r, x) => { const o = surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: { when: r.nom } })); return (typeof o === 'function' ? o(x ?? f) : o) as Operation; }} />
+            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de l'étape « ${e.label} »`} suite={(r, x) => { const o = surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: { when: { rule: r.nom } } })); return (typeof o === 'function' ? o(x ?? f) : o) as Operation; }} />
             <Propriete label="Délai, en jours" type="nombre" valeur={jours} invite={e.timeout && jours === null ? `${e.timeout}, écrit par l'assistant` : 'Sans délai'} op={(v) => (v !== null && (!Number.isInteger(v) || v < 1) ? { erreur: 'le délai est un nombre entier de jours, au moins 1' } : surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: v === null ? { timeout: null, onTimeout: null, escalateTo: null } : { timeout: `P${v}D` } })))} />
             {e.timeout && <Propriete label="Le délai passé" type="choix" valeur={e.onTimeout ?? null} vide="Rien" options={[{ valeur: 'remind', libelle: 'Relancer l\'approbateur' }, { valeur: 'escalate', libelle: 'Escalader' }]} op={op((v) => ({ onTimeout: v, ...(v === 'escalate' ? {} : { escalateTo: null }) }))} />}
-            {e.onTimeout === 'escalate' && <Propriete label="Escalader vers" type="choix" valeur={e.escalateTo ?? null} vide="À choisir" options={avecActuel(approbateurs, e.escalateTo, texteApprobateur(f, e.escalateTo))} op={op((escalateTo) => ({ escalateTo }))} />}
+            {e.onTimeout === 'escalate' && <Propriete label="Escalader vers" type="choix" valeur={e.escalateTo ?? null} vide="À choisir" options={avecActuel(approbateurs, e.escalateTo, texteApprobateur(f, e.escalateTo))} op={choisirApprobateur('escalateTo')} />}
           </div>
         </Panneau>
       );

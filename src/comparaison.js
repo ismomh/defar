@@ -456,6 +456,8 @@ const SORTES_CITEES = {
 /** Élément cité par une exigence (« module:entities.Nom ») en clair : « l'entité « Réservation » (reservations) ». */
 function elementEnClair(L, ref) {
   const [, m, sorte, n] = /^([^:]+):([a-z]+)\.(.+)$/.exec(String(ref)) ?? [];
+  const cycle = sorte === 'features' && /^([^.]+)\.[^.]+(?:\.(transitions|approvals)\.(.+))?$/.exec(n);
+  if (cycle) return cycle[2] ? `${cycle[2] === 'approvals' ? 'le circuit' : 'la transition'} ${guillemets(cycle[3])} du cycle de vie de ${guillemets(L.fonctionnalite(m, cycle[1]) ?? cycle[1])} (${m})` : `le cycle de vie de ${guillemets(L.fonctionnalite(m, cycle[1]) ?? cycle[1])} (${m})`;
   const def = SORTES_CITEES[sorte];
   if (!def) return guillemets(ref);
   return `${def[0]} ${guillemets(def[1](L, m, n) ?? n)} (${m})`;

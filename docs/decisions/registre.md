@@ -558,6 +558,24 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
 - **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
 
+### DA-49 — Corriger ce que l'essai d'un analyste a montré
+- **Statut :** demandée par Ismaël le 1er janv. 2027 (« Applique tout les recommandations »), après l'essai du studio de bout en bout ; détail par délégation, à revoir par lui avec la demande de fusion.
+- **Contexte :** en créant une application de zéro, sept gestes ordinaires du studio laissaient un modèle faux, ou une règle sans effet et sans message : une règle créée depuis un bouton du cycle était toujours vraie ; rendre un état modifiable verrouillait le départ ; modifier un calcul effaçait sa description ; un rappel était refusé ; la lecture des objets liés n'était pas donnée ; une donnée de référence demandait une clé que l'analyste ne pouvait pas poser ; un calcul pouvait se lire lui-même.
+- **Options :** (a) corriger les pages seulement ; (b) corriger aussi ce que le validateur laissait passer, et rejouer l'essai en test.
+- **Recommandation et raison :** (b) : une page corrigée ne protège ni l'assistant ni un agent extérieur.
+- **Conséquences :** deux anomalies nouvelles, `condition-constante` et `cycle-de-calculs` : un projet qui portait déjà l'un de ces défauts devient invalide, avec la phrase qui dit quoi écrire. `modifierEntite` accepte `key` quand l'objet n'a pas de clé. « Générer… » donne la lecture des objets liés, au besoin par le rôle le moins puissant qu'exporte le module du catalogue. Ni les applications livrées, ni le langage ne changent.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/defauts-de-l-essai.test.js`, `clients/studio/src/tests/defauts-de-l-essai.test.ts`, `clients/studio/e2e/analyste.spec.ts`.
+
+### DA-50 — Appliquer les recommandations de l'essai d'un analyste
+- **Statut :** demandée par Ismaël le 1er janv. 2027 (« Applique tout les recommandations ») ; détail par délégation, à revoir par lui avec la demande de fusion. Les quatre idées qu'il a retenues en plus (maquette UX-AN) attendent sa validation.
+- **Contexte :** les sept défauts corrigés (DA-49), restaient les frictions : des mots de développeur, des gestes à refaire ailleurs (le bouton d'une transition, l'accès à un objet relié, le ménage après une suppression), un rappel « quinze jours après » impossible à écrire, et un message qui ne pouvait pas partir vers la personne concernée.
+- **Options :** (a) ajouter des opérations et des notions au modèle ; (b) composer ce qui existe dans une même saisie, et n'étendre le langage que là où le besoin ne s'écrivait pas.
+- **Recommandation et raison :** (b) : le modèle reste petit, et l'assistant comme les agents gardent les mêmes opérations.
+- **Conséquences :** `daysBetween` est admis dans un filtre ([conception](../conception-delais-et-destinataires.md), D1 à D8) ; une exigence peut citer un cycle de vie, une transition ou un circuit ; au contrat des applications, deux ajouts : `computed` dans la réponse des conditions d'un écran, `expected: false` sur une étape de circuit qui ne sera pas demandée. Aucun modèle existant ne change de sens. Une application déjà livrée n'en profite qu'à sa prochaine fabrication.
+- **Principes :** aucun n'est modifié ; rien ne s'écrit sans que la personne l'ait vu.
+- **Preuves attendues :** `tests/vecteurs/filtres.json` rejoué par les deux moteurs, `tests/etape-scenario.test.js`, `tests/execution-ecrans-modeles.test.js`, `tests/execution-cloisonnement.test.js`, `clients/studio/e2e/{confort,lignes-collees,messages,responsable}.spec.ts`, `clients/web/e2e/conges.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

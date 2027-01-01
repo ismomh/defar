@@ -599,7 +599,7 @@ export function evaluer(expr, contexte = {}) {
 
 const TRADUISIBLES = new Set([
   'var', '==', '===', '!=', '!==', '<', '<=', '>', '>=', 'in', 'and', 'or', '!', '!!',
-  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE, 'startOf', 'endOf', 'datePart',
+  OPERATEUR_REGLE, 'today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE, 'startOf', 'endOf', 'datePart', 'daysBetween',
 ]);
 /** Opérateurs évalués avant la requête : leur valeur ne dépend pas de l'enregistrement (un paramètre est lié avant la requête). */
 const CONSTANTS = new Set(['today', 'now', 'currentUser', 'hasRole', OPERATEUR_PARAMETRE]);
@@ -609,7 +609,7 @@ const estConstante = (e) => {
   if (Array.isArray(e)) return e.every(estConstante);
   if (!estOperation(e)) return true;
   const [op] = Object.keys(e);
-  return CONSTANTS.has(op) || (DATES_CONSTANTES.has(op) && estConstante(e[op]));
+  return CONSTANTS.has(op) || ((DATES_CONSTANTES.has(op) || op === 'daysBetween') && estConstante(e[op]));
 };
 const estVariable = (e) => estOperation(e) && Object.hasOwn(e, 'var');
 
@@ -624,6 +624,8 @@ function formeTraduisible(op, args) {
   // setting : le nom du paramètre est écrit en clair ; sa valeur est liée avant la requête.
   if (op === OPERATEUR_PARAMETRE) return args.length === 1 && typeof args[0] === 'string' && args[0] !== '';
   if (DATES_CONSTANTES.has(op)) return estConstante(args);
+  // daysBetween : chaque date est un champ, ou connue avant la requête ; la base compte les jours qui les séparent.
+  if (op === 'daysBetween') return args.length === 2 && args.every((d) => estVariable(d) || estConstante(d));
   return true;
 }
 

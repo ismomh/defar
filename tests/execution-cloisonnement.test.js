@@ -183,6 +183,20 @@ describe('cloisonnement : canal 9a, cible d\'une relation écrite', () => {
     assert.equal(appeler('lea', 'POST', D, corps(equipement('Vidéoprojecteur').id)).status, 201);
   });
 
+  test('un calcul sur la saisie en cours ne dit rien d\'une cible hors portée, ligne comprise', () => {
+    const calcule = (label) => ({ kind: 'attribute', type: 'text', label, required: false, computed: { description: label, expr: { var: 'equipement.libelle' } } });
+    const { appeler, equipement } = preparer((m) => {
+      m.entities['acces:DemandeMateriel'].members.nomDeLEquipement = calcule('Nom de l\'équipement');
+      m.screens['acces:materiel-detail'].content.push({ field: { bind: 'nomDeLEquipement' } });
+    });
+    const evaluer = (corps) => appeler('lea', 'POST', '/api/screens/acces/materiel-detail/conditions', corps).corps;
+    assert.deepEqual(evaluer({ equipement: equipement('Vidéoprojecteur').id }).computed, { nomDeLEquipement: 'Vidéoprojecteur' });
+    for (const id of [equipement('Groupe électrogène').id]) {
+      assert.equal(evaluer({ equipement: id }).computed, undefined, 'site Sud : hors de la portée de Léa');
+      assert.equal(evaluer({ equipementsConcernes: [id] }).computed, undefined);
+    }
+  });
+
   test('validation à blanc avec un id : un enregistrement caché et un identifiant inexistant reçoivent la même réponse (404), transition comprise', () => {
     const { appeler, demande } = preparer();
     const lampes = demande('Lampes torches').id; // site Sud : caché à Léa

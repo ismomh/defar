@@ -64,6 +64,12 @@ export function libelleElement(espace, reference) {
   const prefixe = `modules/${module}/`;
   const fichiers = [...espace.fichiers].filter(([f]) => f.startsWith(prefixe));
   const libelle = (v) => (typeof v === 'string' ? v : v?.singular ?? v?.fr ?? null);
+  if (sorte === 'features' && chemin.length > 2) {
+    const w = espace.fichiers.get(`${prefixe}features/${nom}/${chemin[2]}.json`);
+    if (chemin[3] === 'transitions') return `Transition « ${libelle((w?.transitions ?? []).find((t) => t?.id === chemin[4])?.label) ?? chemin[4]} »`;
+    if (chemin[3] === 'approvals') return `Circuit « ${libelle(w?.approvals?.[chemin[4]]?.label) ?? chemin[4]} »`;
+    return `Cycle de vie « ${libelle(w?.label) ?? nom} »`;
+  }
   if (sorte === 'features') {
     const l = libelle(espace.fichiers.get(`${prefixe}features/${nom}/feature.json`)?.label);
     return `Fonctionnalité « ${l ?? nom} »`;
@@ -94,6 +100,10 @@ function elementCite(espace, reference) {
   const [categorie, nom, partie, membre] = reference.slice(i + 1).split('.');
   const sorte = SORTES_CITEES[categorie];
   if (i < 0 || !sorte || !nom) return null;
+  if (sorte === 'fonctionnalite' && partie) {
+    const [, , cycle, suite, x] = reference.slice(i + 1).split('.');
+    return suite ? { sorte: suite === 'approvals' ? 'circuit' : 'transition', module, fonctionnalite: nom, cycle, nom: x } : { sorte: 'cycle', module, fonctionnalite: nom, nom: cycle };
+  }
   if (sorte === 'entite' && (partie === 'attributes' || partie === 'relations') && membre) return { sorte: 'membre', module, entite: nom, nom: membre };
   if (!['ecran', 'regle', 'reaction'].includes(sorte)) return { sorte, module, nom };
   for (const [f, doc] of espace.fichiers) {

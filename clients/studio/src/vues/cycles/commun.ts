@@ -12,6 +12,7 @@ export type FenetreCycles =
   | { sorte: 'suivant'; cycle: Element; depuis?: string; carte: string | true }
   | { sorte: 'inserer' | 'nommer'; cycle: Element; transition: string; carte: string | true }
   | { sorte: 'circuit'; cycle: Element; transition?: string }
+  | { sorte: 'prevenir'; cycle: Element; transition: string; position?: number }
   | { sorte: 'etape'; cycle: Element; circuit: string };
 export const fenetre = creerMagasin<FenetreCycles | null>(null);
 export const fermerFenetre = () => fenetre.poser(null);

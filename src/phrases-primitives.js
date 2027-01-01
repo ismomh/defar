@@ -6,6 +6,7 @@
 // Utilisées par la comparaison (src/comparaison.js) et le studio (src/studio/vues.js).
 import { contexteDuType, typeVuDuModule } from './operations-types.js';
 import { messageDe } from './primitives.js';
+import { libelleParDefaut } from './resolution.js';
 
 /** Délais entre tentatives d'un appel sortant (section 8.5) : 1 min, 5 min, 15 min, 1 h, 4 h, puis 4 h. */
 export const DELAIS_TENTATIVES_MIN = [1, 5, 15, 60, 240];
@@ -61,6 +62,15 @@ function element(espace, module, nom) {
   return trouve ? trouve[1] : null;
 }
 
+/** Nom, sur la fiche, de la personne qu'un champ de l'événement désigne (« Demandeur ») ; null s'il n'en vient pas. */
+function personneDeLEvenement(espace, module, evenement, champ) {
+  const [m, nom] = String(evenement).includes(':') ? evenement.split(':') : [module, evenement];
+  const e = espace.fichiers.get(`modules/${m}/events.json`)?.events?.[nom];
+  const depuis = e?.payload?.[champ]?.from;
+  const r = depuis && espace.fichiers.get(`modules/${m}/domain.json`)?.entities?.[e.entity]?.relations?.[depuis];
+  return r ? libelleDe(r, libelleParDefaut(depuis)) : null;
+}
+
 /** Ce que fait une réaction, à l'infinitif (« déclarer l'absence au SIRH »), suites comprises pour callService. */
 export function phraseReaction(espace, module, abonnement, profondeur = 0) {
   const r = abonnement.reaction ?? {};
@@ -68,7 +78,8 @@ export function phraseReaction(espace, module, abonnement, profondeur = 0) {
   const condition = abonnement.when !== undefined ? ' (sous condition)' : '';
   if (r.notify) {
     const roles = espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {};
-    const qui = r.notify.to?.role ? `le rôle « ${libelleDe(roles[r.notify.to.role], r.notify.to.role)} »` : 'les destinataires calculés';
+    const personne = typeof r.notify.to?.var === 'string' ? personneDeLEvenement(espace, module, abonnement.event, r.notify.to.var) : null;
+    const qui = r.notify.to?.role ? `le rôle « ${libelleDe(roles[r.notify.to.role], r.notify.to.role)} »` : personne ? `la personne « ${personne} »` : 'les destinataires calculés';
     return `${base ?? `prévenir ${qui}`}${condition}`;
   }
   if (r.create) {

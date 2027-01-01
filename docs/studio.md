@@ -532,6 +532,24 @@ Conception : [`conception-regles-avancees.md`](conception-regles-avancees.md). U
 - **Limites** : une règle sans objet ne se compose pas ; une expression que les blocs ne savent pas dire est gardée et montrée telle quelle, sans se modifier ; un scénario ne se tire que d'un contrôle, joué à la création.
 - **Tests** : `tests/composeur-regle.test.js`, `tests/studio-essai-regle.test.js`, `clients/studio/e2e/{composer-regle,composer-mots}.spec.ts`.
 
+### Ce que l'essai d'un analyste a changé (DA-49 et DA-50, 1er janvier 2027)
+
+Une application créée de zéro, comme le ferait un analyste, a montré où le studio laissait seul. Parcours rejoués : `clients/studio/e2e/{analyste,confort,lignes-collees,messages,responsable}.spec.ts`.
+
+- **Cadre** : « Application » et « Jeu d'essai » sont au menu ; le message d'enregistrement ne recouvre plus un bouton ; la page ne défile qu'une fois ; une page qui plante propose d'annuler la dernière saisie ; une adresse inconnue le dit, au lieu de montrer l'accueil.
+- **Les mots du métier** (`src/studio/en-mots.js`, `src/comparaisons-dites.js`) : une anomalie parle d'objets, de champs et de pages, avec le message du validateur dans « Détail technique » ; une condition se lit partout avec les mots du composeur. La ligne de commande et les agents gardent le message du validateur.
+- **Première relecture et dossier** : la relecture d'un projet neuf commence par ce que contient l'application, et une exigence sans scénario n'y est pas une anomalie. Le dossier explique chaque règle citée, dit ce que rien ne tient et ce que rien ne prouve.
+- **Données d'essai** : des lignes collées d'un tableur deviennent des enregistrements (`src/studio/lignes-collees.js`, `POST /api/objets/lignes`, 50 lignes au plus) ; la page montre ce qu'elle ajoutera et ce qu'elle écarte, avec la raison. Un enregistrement passe de l'essai à la livraison, et retour, sans se ressaisir.
+- **Scénarios** : au retour d'un essai, le studio propose d'en faire un scénario, l'état où mène chaque action coché d'avance. Un refus se choisit parmi les contraintes et les règles de l'objet visé.
+- **Cycles** : une transition se crée avec son bouton, posé sur l'écran ; un état ajouté après la fin déplace la fin ; « Prévenir quelqu'un » écrit un message sur place ; un circuit peut demander « le responsable de » la personne qui demande, quand le catalogue sait le trouver ; le refus d'une condition nomme la règle.
+- **Supprimer** : la confirmation propose de retirer aussi ce qui montrait l'élément (champ d'écran, colonne, bouton, lien du besoin, message sans emploi), dans la même saisie (`menageDe` de `src/studio/corrections.js`). Jamais une activation ni une ouverture.
+- **Droits** : un rôle se copie, et se crée avec le rôle de l'application qui le donne aux personnes. Relier deux objets propose d'ouvrir le second à qui voit le premier.
+- **Automatismes et messages** : [`conception-delais-et-destinataires.md`](conception-delais-et-destinataires.md). Un numéro automatique peut remplir un champ « Numéro » déjà là.
+- **Besoin** : une exigence se relie à un cycle de vie, à une transition ou à un circuit ; les scénarios périmés par un changement se rejouent seuls quand ils sont peu nombreux.
+- **Bon et capacités** : chaque exigence dit combien de contrôles portent sur ce qui la réalise ; les règles venues du catalogue se comptent à part ; une capacité activée que rien n'emploie se signale sur la page « Application ».
+
+Restent à venir, sur la maquette UX-AN (`design/maquettes/UX-AN/`) : « Pourquoi ? » depuis l'essai, « Et maintenant ? » après un geste, l'application visible à côté, et une seule façon d'écrire une condition.
+
 ## Comment le studio s'est construit
 
 Journal daté, du 5 au 26 décembre 2026. Les comportements décrits (gardes, saisies, revue, brouillon, API) valent toujours. **La page, elle, a été remplacée** : ce qui nomme `src/studio/client/`, `studio.css`, un composant wf de la page, ou un parcours de navigateur de `tests/studio-*.test.js` décrit la page d'avant ; l'équivalent est dans `clients/studio/` et ses parcours `clients/studio/e2e/`.

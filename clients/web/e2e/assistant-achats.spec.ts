@@ -95,7 +95,7 @@ test('l\'assistant vérifie chaque étape, saute l\'étape inutile, relit les sa
   const creation = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/data\/achats\/DemandeAchat\?transition=soumettre$/.test(r.url()));
   await assistant(page).getByRole('button', { name: 'Soumettre la demande' }).click();
   expect((await creation).status()).toBe(201);
-  await expect(message(page, /action enregistrée/)).toBeVisible();
+  await expect(message(page, /c'est fait\. Décision attendue de/)).toBeVisible();
   await expect(page).toHaveURL(/\/e\/achats\/demande-[a-z-]+\/[0-9a-f-]{36}$/);
   await expect(page.locator('.df-champ-titre .df-etat')).toHaveText('Soumise');
 });

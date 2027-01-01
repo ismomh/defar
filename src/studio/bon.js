@@ -51,6 +51,7 @@ export const FAMILLES = {
   exclusions: 'Personnes écartées des approbateurs', historique: 'Historique des actes', documents: 'Documents', numerotation: 'Références séquentielles', reprise: 'Reprises de données',
   validation: 'Règles de validation', agregats: 'Totaux affichés', calendriers: 'Calendriers', assistants: 'Création guidée', minuteurs: 'Traitements planifiés', appels: 'Services extérieurs',
   'parametres-applicatifs': 'Paramètres', reference: 'Comparaison avec l\'aperçu', exports: 'Exports de listes', courriels: 'Courriels',
+  voies: 'Autres voies d\'accès', fichiers: 'Fichiers joints', personnel: 'Tâches et notifications de chacun', remplacements: 'Remplaçants', journal: 'Journal des modifications', delais: 'Délais par étape',
 };
 
 /** Limites générales d'un bon, redites simplement ; les autres gardent leur texte. */
@@ -136,6 +137,16 @@ function structuresDuBon(bon, espace, lire) {
   return { lignes, controles: n.reduce((s, x) => s + x.total, 0), reussis: n.reduce((s, x) => s + x.reussis, 0) };
 }
 
+/** Les règles d'un module du catalogue ne sont pas « à développer » ici : la vérification compte à part celles du projet. */
+function avecLeCatalogue(lignes, bon, duCatalogue) {
+  const venues = (bon.ilots ?? []).filter((i) => duCatalogue(i.element));
+  if (!venues.length || lignes[5].etat === 'echoue') return lignes;
+  const siennes = bon.ilots.filter((i) => !duCatalogue(i.element));
+  const sures = siennes.filter((i) => ['vérifiée', 'fournie par la plateforme'].includes(i.verdict)).length;
+  const bilan = `${siennes.length ? `${pluriel(sures, 'vérifiée')} sur ${siennes.length}` : 'Aucune dans ce projet'}, ${venues.length} du catalogue`;
+  return lignes.map((v, i) => (i === 5 ? { ...v, bilan, etat: sures < siennes.length ? 'reserve' : 'reussi' } : v));
+}
+
 /**
  * Un bon dit à l'analyste. `fiche` : le fichier bon.json ; `espace` : le projet tel qu'il était au lancement ; `perime` :
  * null, ou { textes, total } ; `motif` d'un refus de signer par rôle : voir motifDeRefus.
@@ -144,7 +155,7 @@ export function decrireBon(fiche, { espace, perime = null, enCours = false, publ
   const { bon } = fiche;
   const lire = lecteurAvecCatalogue(espace);
   const disponibles = lireCatalogueDisponible(espace?.catalogue);
-  const contexte = { lire, catalogue: Object.fromEntries(Object.entries(disponibles).map(([k, v]) => [k, v.label ?? k])) };
+  const contexte = { lire, controles: new Map((bon.exigences ?? []).filter((e) => e.controles).map((e) => [e.id, e.controles])), catalogue: Object.fromEntries(Object.entries(disponibles).map(([k, v]) => [k, v.label ?? k])) };
   const ecartes = espace ? idsTenusAEcart(espace) : new Set();
   const lues = new Set(fiche.lues ?? []);
   const groupes = reservesParGroupe(bon.reserves, contexte).map((g) => ({ ...g, reserves: g.reserves.map((r) => ({ ...r, lue: lues.has(r.id) })) }));
@@ -153,17 +164,22 @@ export function decrireBon(fiche, { espace, perime = null, enCours = false, publ
   const familles = Object.entries(bon.rangs.find((r) => r.rang === 4)?.details?.familles ?? {}).map(([cle, f]) => ({ label: FAMILLES[cle] ?? cle, ...f })).sort((a, b) => b.total - a.total);
   const cloisonnement = bon.horsChamp.filter((h) => /^Cloisonnement : /.test(h)).map((h) => h.replace(/^Cloisonnement : ./, (x) => x.at(-1).toUpperCase()));
   const signes = fiche.signatures ?? {};
+  const locaux = lire('app.json')?.modules?.local;
+  const duCatalogue = (element) => Array.isArray(locaux) && !locaux.includes(element.split(':')[0]);
   const etat = { fiche, lues: nLues, total: toutes.length, perime: Boolean(perime), enCours, publie };
   return {
     id: fiche.id, date: bon.date, version: bon.application?.version ?? null, application: bon.application?.label ?? null, empreinte: bon.modele?.empreinte ?? null,
     brouillon: fiche.brouillon, publie, reference: bon.cible.nom === 'reference', cible: bon.cible.nom, verdict: bon.verdict, conforme: /^conforme/.test(bon.verdict),
-    perime, verifications: verifications(bon.rangs), echecs: echecsDe(bon, espace, ecartes), groupes, lues: nLues, total: toutes.length, familles,
+    perime, verifications: avecLeCatalogue(verifications(bon.rangs), bon, duCatalogue), echecs: echecsDe(bon, espace, ecartes), groupes, lues: nLues, total: toutes.length, familles,
+    // Une application fabriquée est de plus comparée à l'aperçu : ce qui fait deux comptes différents du même modèle.
+    comparaisons: bon.cible.nom === 'reference' ? 0 : familles.find((f) => f.label === FAMILLES.reference)?.total ?? 0,
     structures: structuresDuBon(bon, espace, lire),
     parties: (bon.ilots ?? []).map((i) => {
       const p = decrirePartie(i.element, contexte);
       const [texte, resultat] = VERDICTS_PARTIE[i.verdict] ?? [i.verdict, 'reserve'];
       const n = (i.scenarios?.length ?? 0) + (i.scenariosEcartes?.length ?? 0);
-      return { label: p.label, detail: i.verdict === 'fournie par la plateforme' ? 'Fournie par la plateforme' : `Module « ${p.module} », ${n ? pluriel(n, 'scénario') : 'aucun scénario ici'}`, texte, etat: resultat };
+      const catalogue = duCatalogue(i.element);
+      return { label: p.label, catalogue, detail: i.verdict === 'fournie par la plateforme' ? 'Fournie par la plateforme' : catalogue && !n ? `Vient du module « ${p.module} » du catalogue, vérifié quand il est publié` : `Module « ${p.module} », ${n ? pluriel(n, 'scénario') : 'aucun scénario ici'}`, texte, etat: resultat };
     }),
     limites: LIMITES.filter(([m]) => bon.horsChamp.some((h) => m.test(h))).map(([, t]) => t),
     // Limites propres à ce que le projet utilise (paramètres, services, documents…), dans le texte de la fabrication.

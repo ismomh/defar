@@ -64,3 +64,14 @@ test('écrire : créer, déclencher, attendre un décideur ; changer de geste re
 test('un constat coché s\'ajoute à l\'attente, sans rien remplacer', () => {
   assert.deepEqual(avecConstats({ as: 'awa', read: 'x', expect: { values: { a: 1 }, can: ['update'] } }, [{ values: { b: 2 } }, { can: ['delete'] }, { awaiting: [] }]).expect, { values: { a: 1, b: 2 }, can: ['update', 'delete'], awaiting: [] });
 });
+
+test('un refus se choisit parmi les raisons de l\'objet visé, contraintes comprises', () => {
+  const voc = vocabulaireDuScenario(ouvrir('suivi-achats'), 'achats');
+  const refus = (objet) => relire({ voc, module: 'achats', scenario: { steps: [] }, position: 0, nouvelle: true }, { geste: 'create', objet }).groupes.find((g) => g.cle === 'attendu-refus').champs[0].options;
+  const dits = refus('DemandeAchat').map((x) => x.libelle);
+  assert.ok(dits.includes('La livraison ne peut pas être prévue avant la soumission de la demande'));
+  assert.ok(dits.some((x) => x.includes('Demande chiffrée')));
+  assert.equal(refus('DemandeAchat').at(-1).valeur, true);
+  // Une règle d'un autre objet ferait un scénario qui échoue toujours.
+  assert.ok(!refus('Fournisseur').some((x) => /Demande chiffrée/.test(x.libelle)));
+});

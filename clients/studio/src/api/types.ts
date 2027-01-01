@@ -18,6 +18,8 @@ export interface Anomalie {
   fichier?: string;
   chemin?: string;
   message: string;
+  /** Message du validateur, quand la phrase montrée en diffère (src/studio/en-mots.js). */
+  technique?: string;
   lieu?: string;
   element?: Element | null;
   /** Correction sûre (src/studio/corrections.js) : des opérations typées, à montrer avant de les faire. */

@@ -186,7 +186,8 @@ function EcranChange({ e }: { e: any }) {
 
 const COLONNES: [string, string][] = [['acces', 'Accès'], ['modifications', 'Lit les modifications'], ['operations', 'Opérations'], ['filtre', 'Données visibles'], ['masques', 'Attributs masqués'], ['exceptions', 'Autres exceptions']];
 const EN_PLUS: [string, string, string, string][] = [['avecPortee', 'portee', 'Portée', 'aucune'], ['avecParametres', 'parametres', 'Paramètres', 'aucun'], ['avecReprises', 'reprises', 'Reprises', 'aucune'], ['avecRemplacements', 'remplacements', 'Remplacements', 'non']];
-const NomDuRole = ({ l }: { l: any }) => <>{l.label}{l.marque && <> <MarqueNature nature={l.marque === 'modification' ? 'renommage' : l.marque} /></>}{l.reserve?.apres ? <small className="sous-ligne">{l.reserve.apres}</small> : l.reserve?.avant ? <small className="sous-ligne">plus {l.reserve.avant}</small> : null}</>;
+/** Dans la matrice d'un module, une ligne modifiée est un rôle renommé ; dans les droits sur un objet, ses droits changent. */
+const NomDuRole = ({ l, droits = false }: { l: any; droits?: boolean }) => <>{l.label}{l.marque && <> <MarqueNature nature={l.marque === 'modification' && !droits ? 'renommage' : l.marque} /></>}{l.reserve?.apres ? <small className="sous-ligne">{l.reserve.apres}</small> : l.reserve?.avant ? <small className="sous-ligne">plus {l.reserve.avant}</small> : null}</>;
 
 /** Droits d'un module : les rôles dont quelque chose change, et seulement les fonctionnalités et colonnes concernées. */
 function DroitsChanges({ d }: { d: any }) {
@@ -206,7 +207,7 @@ function DroitsChanges({ d }: { d: any }) {
         const vues = COLONNES.filter(([k]) => (k !== 'modifications' || e.suivie) && (k === 'acces' || changees.some((l: any) => l.changees.includes(k) || !l.avant || !l.apres)));
         return (
           <div key={`${e.module}:${e.entite}`}><h4>{e.label}</h4>
-            <Tableau legende={`Droits sur ${e.label}`} lignes={changees} cle={(l: any) => l.role} colonnes={[{ cle: 'role', titre: 'Rôle', cellule: (l: any) => <NomDuRole l={l} /> }, ...vues.map(([k, titre]) => ({ cle: k, titre, cellule: (l: any) => (!l.apres ? <s>{l.avant?.[k]}</s> : l.changees.includes(k) ? <Changee apres={l.apres[k]} avant={l.avant?.[k]} vide="aucun droit" /> : l.apres[k]) }))]} />
+            <Tableau legende={`Droits sur ${e.label}`} lignes={changees} cle={(l: any) => l.role} colonnes={[{ cle: 'role', titre: 'Rôle', cellule: (l: any) => <NomDuRole l={l} droits /> }, ...vues.map(([k, titre]) => ({ cle: k, titre, cellule: (l: any) => (!l.apres ? <s>{l.avant?.[k]}</s> : l.changees.includes(k) ? <Changee apres={l.apres[k]} avant={l.avant?.[k]} vide="aucun droit" /> : l.apres[k]) }))]} />
             {e.lignes.length > changees.length && <p className="aide">Inchangés : {listeBornee(e.lignes.filter((l: any) => !changees.includes(l)).map((l: any) => l.label), 6)}.</p>}</div>
         );
       })}

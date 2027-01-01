@@ -16,6 +16,7 @@ import { lireExpression, REPLI_EXPRESSION } from '../maquettes/lecture.js';
 import { rendusEcrans } from './vues-ecrans.js';
 import { matriceDesRolesApplicatifs, vuesDroits } from './vues-droits.js';
 import { adresseDe } from './adresses.js';
+import { champsDunMessage, personnesDeLObjet } from './messages.js';
 import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
 import { entitesSuivies } from '../validateur-execution.js';
@@ -23,7 +24,7 @@ import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
 import { ficheDuScenario } from './fiche-scenario.js';
 import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
-import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, cheminsDeLEnTete, composantsDeLEcran, membresDeLEntite, objetsACircuit, regleAppelee } from './fiches-saisie.js';
+import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, cheminsDeLEnTete, composantsDeLEcran, ecransDuCycle, membresDeLEntite, objetsACircuit, regleAppelee, responsablesDe } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
@@ -253,7 +254,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ...entete(L.fonctionnalite(module, nom)),
         ...(orpheline ? { incomplet: 'sans feature.json' } : {}),
         description: contenu?.description ?? null,
-        ecrans: ecrans.map((e) => ({ nom: e, label: lire(`modules/${module}/features/${nom}/screens/${e}.json`)?.title ?? e })),
+        ecrans: ecrans.map((e) => { const d = lire(`modules/${module}/features/${nom}/screens/${e}.json`); return { nom: e, label: d?.title ?? e, modele: d?.template ?? null }; }),
         // Ses règles nommées (rules.json), chacune avec son usage : la vue « Fonctionnalités et règles » les liste.
         regles: Object.entries(lire(`modules/${module}/features/${nom}/rules.json`)?.rules ?? {}).map(([r, d]) => ({ nom: r, label: d?.label ?? r, usage: d?.usage ?? null })),
         // Saisie (chantier 13, étape 7, section 6) : son cycle de vie, ou, s'il n'en a pas, les attributs de type liste
@@ -672,24 +673,41 @@ function reglesDuModule(espace, module) {
 /** Rôles d'un module local : [{ nom, label }]. */
 const rolesDuModule = (espace, module) => Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
 
-const qualifie = (ref, module) => (ref.includes(':') ? ref : `${module}:${ref}`);
 
 /** Champs de la fiche d'un cycle : membres de son objet, rôles et règles du module. */
 function choixDuCycle(espace, module, w) {
   const ent = typeof w?.entity === 'string' ? resoudre(w.entity, module) : null;
   const def = ent ? lecteurAvecCatalogue(espace)(`modules/${ent.module}/domain.json`)?.entities?.[ent.nom] : null;
+  const personnes = ent ? personnesDeLObjet(espace, ent.module, ent.nom) : [];
+  const local = ent?.module === module;
   return {
     definition: w,
+    // Écrans de saisie de l'objet : où poser le bouton d'une transition ; responsables que le catalogue sait trouver.
+    ecrans: local ? ecransDuCycle(espace, module, ent.nom) : [],
+    responsables: local ? responsablesDe(espace, module, ent.nom, personnes) : [],
     membres: [...Object.entries(def?.attributes ?? {}), ...Object.entries(def?.relations ?? {})].map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom) })),
     // Relations vers une seule personne : celles qu'un circuit peut écarter de ses approbateurs (excludeApprovers).
-    personnes: Object.entries(def?.relations ?? {}).filter(([, d]) => (d?.kind === 'manyToOne' || d?.kind === 'oneToOne') && typeof d.target === 'string' && ent
-      && qualifie(d.target, ent.module) === qualifie(espace.fichiers.get('app.json')?.auth?.user?.entity ?? '', module)).map(([nom, d]) => ({ nom, label: d.label ?? libelleParDefaut(nom) })),
+    personnes,
+    // Messages que ses transitions envoient, avec ce qu'ils peuvent citer.
+    messages: messagesDuCycle(espace, module, w),
+    champsDeMessage: local ? champsDunMessage(espace, module, ent.nom) : [],
+    messagesPris: Object.keys(espace.fichiers.get(`modules/${module}/notifications.json`)?.notifications ?? {}),
     rolesModule: rolesDuModule(espace, module),
     // Les seules règles qui portent sur l'objet du cycle, ou sur aucun objet (relecture de l'étape 9 du chantier 13,
     // remarque 3) : une règle d'un autre objet ne désignerait jamais l'approbateur (entite-regle-incompatible).
     reglesModule: reglesDuModule(espace, module).filter((r) => (r.usage === 'condition' || r.usage === 'approver')
       && (!r.entite || !ent || (resoudre(r.entite, module).module === ent.module && resoudre(r.entite, module).nom === ent.nom))),
   };
+}
+
+/** Messages cités par les transitions d'un cycle : { nom: { objet, texte, partage, attendu (par un scénario) } }. */
+function messagesDuCycle(espace, module, w) {
+  const cites = (w?.transitions ?? []).flatMap((t) => (t.onComplete ?? []).map((a) => a?.notify?.template).filter(Boolean));
+  const tous = espace.fichiers.get(`modules/${module}/notifications.json`)?.notifications ?? {};
+  // Cité par un autre cycle ou par une réaction : le changer vaut pour eux, et le retirer d'ici ne le supprime pas.
+  const ailleurs = [...espace.fichiers].filter(([f, d]) => d !== w && f.startsWith(`modules/${module}/features/`) && /\/(workflow|subscriptions)\.json$/.test(f)).map(([, d]) => JSON.stringify(d));
+  const attendus = [...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/`) && f.endsWith('/scenarios.json')).map(([, d]) => JSON.stringify(d));
+  return Object.fromEntries([...new Set(cites)].filter((n) => tous[n]).map((n) => [n, { objet: tous[n].subject ?? '', texte: tous[n].body ?? '', partage: cites.filter((x) => x === n).length > 1 || ailleurs.some((t) => t.includes(`"template":"${n}"`)), attendu: attendus.some((t) => t.includes(`"${n}"`)) }]));
 }
 
 /**
@@ -781,8 +799,8 @@ function choixDesRegles(espace, module) {
 }
 
 /**
- * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux du catalogue qu'il réunit
- * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), aExporter?, catalogue? }].
+ * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux que les modules du catalogue
+ * déclarés par le projet exportent, et ceux qu'il réunit déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), aExporter?, catalogue? }].
  * `aExporter` : le module ne l'exporte pas encore, le réunir l'exporte dans la même saisie.
  */
 function rolesDisponibles(espace, inclus = []) {
@@ -790,9 +808,10 @@ function rolesDisponibles(espace, inclus = []) {
   const L = libelles(lc);
   const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}`, ...((espace.fichiers.get(`modules/${m}/module.json`)?.exports?.roles ?? []).includes(r.nom) ? {} : { aExporter: true }) })));
   const vus = new Set(locaux.map((r) => r.cle));
-  const autres = (inclus ?? []).filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
+  const offerts = (espace.fichiers.get('app.json')?.modules?.catalog ?? []).flatMap((c) => (lc(`modules/${c?.name}/module.json`)?.exports?.roles ?? []).map((r) => `${c.name}:${r}`));
+  const autres = [...new Set([...offerts, ...(inclus ?? [])])].filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
     const r = resoudre(x, null);
-    return { module: r.module, moduleLabel: r.module, nom: r.nom, label: L.role(r.module, r.nom), cle: x, catalogue: true };
+    return { module: r.module, moduleLabel: L.module(r.module), nom: r.nom, label: L.role(r.module, r.nom), cle: x, catalogue: true };
   });
   return [...locaux, ...autres];
 }

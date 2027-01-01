@@ -9,7 +9,7 @@ import { deposer } from '../src/depots.js';
 import { proposer } from '../src/edition.js';
 import { ouvrirEspace } from '../src/espace.js';
 import { creerGabaritFictif } from '../src/pdf/pont.js';
-import { contexteDe, devinerColonne, intituleDe, lireLExistant, lireTableau, preparerObjet } from '../src/studio/depuis-existant.js';
+import { lireDesLignes, contexteDe, devinerColonne, intituleDe, lireLExistant, lireTableau, preparerObjet } from '../src/studio/depuis-existant.js';
 import { ecrireXlsx } from '../src/tableur/ecrire-xlsx.js';
 
 const dossier = mkdtempSync(join(tmpdir(), 'defar-existant-'));
@@ -102,7 +102,7 @@ test('le tableau devient un objet, ses écrans et ses hypothèses, sans rien de 
   const p = await proposer(espace, r.operations);
   assert.deepEqual(p.introduites.filter((a) => a.gravite === 'erreur'), []);
   const e = p.espace.fichiers.get('modules/reservations/domain.json').entities.Equipement;
-  assert.equal(e.display, 'membre0');
+  assert.equal(e.display, 'membre1', 'une fiche se nomme par sa désignation, pas par son numéro');
   assert.deepEqual(e.relations, { membre3: { kind: 'manyToOne', target: 'Salle', label: 'Salle' } });
   assert.equal([...p.espace.fichiers.keys()].filter((f) => f.includes('/equipements/screens/')).length, 2);
   assert.deepEqual(p.espace.fichiers.get('modules/reservations/roles.json'), espace.fichiers.get('modules/reservations/roles.json'));
@@ -155,4 +155,32 @@ test('un formulaire PDF : ses champs, ses visas, puis le document lié', async (
   // Un PDF sans champ se dit, sans erreur.
   const nu = deposer(dossier, creerGabaritFictif({ titre: 'Rien', pages: [{ lignes: [] }] }), { sorte: 'gabarit', nom: 'rien.pdf', module: 'reservations' });
   assert.deepEqual(lire({ depot: nu.depot }).colonnes, []);
+});
+
+test('les lignes du tableau peuvent devenir des enregistrements d\'essai, si on le demande', async () => {
+  const texte = 'Nom\tZone\tTaux\tOuvert le\nSénégal\tUEMOA\t45 000\t03/01/2027\nFrance\tEurope\tbeaucoup\t04/01/2027\nGhana\tCEDEAO\t60 000\t32/01/2027';
+  const { colonnes } = lire({ texte });
+  // Une colonne que l'analyste change en liste rend ses valeurs, et elle seule.
+  assert.equal(colonnes[1].valeurs, undefined);
+  assert.deepEqual(lire({ texte, valeursDe: 'Zone' }), { valeurs: ['UEMOA', 'Europe', 'CEDEAO'] });
+  const lignes = choixDe(colonnes).map((c) => (c.titre === 'Zone' ? { ...c, sorte: { nouvelleListe: true }, liste: 'Zone', valeurs: ['UEMOA', 'Europe', 'CEDEAO'].map((label) => ({ code: label.toUpperCase(), label })) } : c.titre === 'Taux' ? { ...c, sorte: { type: 'amount' }, requis: true } : c.titre === 'Ouvert le' ? { ...c, sorte: { type: 'date' }, requis: false } : c));
+  const demande = { module: 'reservations', objet: { nom: 'Pays', label: 'Pays', pluriel: 'Pays' }, lignes, ecrans: false };
+  const sans = await preparerObjet(espace, demande, { catalogue: 'examples/catalogue' });
+  assert.ok(!JSON.stringify(sans.operations).includes('Sénégal'));
+  const r = await preparerObjet(espace, { ...demande, essai: { texte } }, { catalogue: 'examples/catalogue' });
+  assert.equal(r.refus, null);
+  const ajouts = r.operations.filter((o) => o.op === 'ajouterEnregistrement').map((o) => o.valeurs);
+  const nomDe = (titre) => lignes.find((l) => l.titre === titre).nom;
+  assert.deepEqual(ajouts[0], { _ref: 'senegal', [nomDe('Nom')]: 'Sénégal', [nomDe('Zone')]: 'UEMOA', [nomDe('Taux')]: 45000, [nomDe('Ouvert le')]: '2027-01-03' });
+  assert.equal(ajouts.length, 2);
+  assert.match(r.remarques[0], /^Lignes laissées de côté \(1\) : ligne 2, Taux : « beaucoup » n'est pas un nombre/);
+  assert.match(r.remarques[1], /^Cases laissées vides \(1\) : ligne 3, Ouvert le : « 32\/01\/2027 » n'est pas une date/);
+});
+
+test('des lignes collées sur un objet cherchent le champ de leur titre, et disent ce qu\'elles laissent', () => {
+  const r = lireDesLignes(espace, { module: 'reservations', entite: 'Salle', texte: 'nom;Type;Capacité;Inconnu\nNguer;réunion;12;x\nCaïlcédrat;réunion;;y' });
+  assert.deepEqual(r.colonnes.map((c) => c.champ), ['nom', 'type', 'capacite', null]);
+  assert.deepEqual([r.operations.length, r.operations[0].op, r.operations[0].valeurs.capacite], [1, 'ajouterEnregistrement', 12]);
+  assert.match(r.ecartees[0].raison, /manque$/);
+  assert.throws(() => lireDesLignes(espace, { module: 'reservations', entite: 'Absent', texte: 'a' }), /n'existe pas/);
 });

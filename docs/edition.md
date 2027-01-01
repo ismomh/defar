@@ -108,7 +108,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `definirSimulation` | `module`, `service` (élément de type `service`), `operation` (operationId), `reponse` (`{ status, body? }`, `{ timeout: true }` ou une liste) — simulation par défaut du jeu d'essai (`trial.json`, `services`) |
 | `migrerElements` | `module`, `type` — migre les éléments périmés d'un type vers sa version courante (voir « Opérations des types et migrations ») |
 | `<type>.<opération>` | `module`, `element`, `fonctionnalite` (opération qui crée) et les paramètres de l'opération — opérations apportées par les types du catalogue (`job.planifier`, `job.modifierPlanification`, `service.declarerService`, `service.importerContrat`, `service.choisirOperations`) |
-| `modifierEntite` | `module`, `entite`, `changements` : seules `label` (fusionné : `{ singular, plural }`), `description`, `display`, `referenceList` et `behaviors` (`audit`, `softDelete`, `optimisticLock`, `history` ; `null` rend le défaut) ; `null` retire. Toute autre propriété est refusée (`propriete-reservee`) avec le geste qui convient : `behaviors.dataScope` par `cloisonnerEntite`, `key` par l'assistant, attributs, relations et contraintes par leurs opérations |
+| `modifierEntite` | `module`, `entite`, `changements` : seules `label` (fusionné : `{ singular, plural }`), `description`, `display`, `referenceList` et `behaviors` (`audit`, `softDelete`, `optimisticLock`, `history` ; `null` rend le défaut) ; `null` retire. `key` se pose quand l'entité n'a pas encore de clé métier : l'attribut (texte court, entier ou date, saisi) devient obligatoire et unique (`cle-impossible` sinon) ; une clé posée ne se change ni ne se retire (`propriete-reservee`). Toute autre propriété est refusée (`propriete-reservee`) avec le geste qui convient : `behaviors.dataScope` par `cloisonnerEntite`, attributs, relations et contraintes par leurs opérations |
 | `modifierRelation` | `module`, `entite`, `relation`, `changements` (fusion, `null` retire) |
 | `ajouterContrainte` | `module`, `entite`, `contrainte` (forme de `constraints`, contrôlée par le schéma du domaine), `position` |
 | `modifierContrainte` | `module`, `entite`, `position`, `attendue` (la contrainte lue à cette position), `changements` — la contrainte fusionnée est recontrôlée |
@@ -117,7 +117,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierValeurEnumeration` | `module`, `enumeration`, `code`, `label` — le code ne change pas (chantier 8) |
 | `supprimerEnumeration` | `module`, `enumeration` — refusée tant qu'un attribut (donc un cycle de vie) ou un paramètre s'en sert |
 | `modifierCycle` | `module`, `fonctionnalite`, `changements` (`label`, `description`, `initial`, état connu) |
-| `modifierEtat` | `module`, `fonctionnalite`, `code`, `changements` (`label` : libellé de la valeur de la liste d'état ; `final`, `modifiable` : présence dans `final` et `editableStates`) |
+| `modifierEtat` | `module`, `fonctionnalite`, `code`, `changements` (`label` : libellé de la valeur de la liste d'état ; `final`, `modifiable` : présence dans `final` et `editableStates` ; sans `editableStates`, seul l'état de départ est modifiable, et ce défaut s'écrit dès qu'un autre état s'y ajoute ; `[]` : aucun) |
 | `supprimerEtat` | `module`, `fonctionnalite`, `code` — retire l'état de la liste de valeurs, de `final` et de `editableStates` ; retire les transitions qui y arrivent ou ne partent que de lui, les autres cessent d'en partir ; ce qui cite encore l'état devient une anomalie introduite |
 | `supprimerCycle` | `module`, `fonctionnalite` — retire le cycle, ses transitions et ses circuits ; l'attribut d'état et ses valeurs restent |
 | `supprimerTransition` | `module`, `fonctionnalite`, `transition` — les boutons et scénarios qui la citent deviennent des anomalies introduites |
@@ -182,7 +182,7 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `supprimerParametre` | `parametre-inconnu`, `parametre-encore-lu` (le message nomme chaque lieu de lecture) |
 | `cloisonnerEntite` | `parametres-invalides` (chemin mal formé), `entite-inconnue`, `cloisonnement-chemin-invalide` (premier segment qui n'est pas une relation de l'entité, ou relation vers plusieurs), `capacite-non-activee` |
 | `definirPortee`, `conditionnerRole` | `parametres-invalides` (portée hors des quatre formes, code de niveau qui n'est pas en majuscules, clé de structure vide, `includeDescendants` non booléen), `capacite-non-activee` |
-| `modifierEntite` | `entite-inconnue`, `propriete-reservee`, `parametres-invalides` |
+| `modifierEntite` | `entite-inconnue`, `propriete-reservee`, `parametres-invalides`, `cle-impossible` |
 | `modifierRelation` | `relation-inconnue` |
 | `ajouterContrainte`, `modifierContrainte`, `retirerContrainte` | `contrainte-invalide`, `position-perimee`, `parametres-invalides` (position qui n'est pas un entier positif) |
 | `modifierEnumeration`, `modifierValeurEnumeration`, `supprimerEnumeration` | `enumeration-inconnue`, `valeur-inconnue`, `enumeration-utilisee` (le message nomme chaque attribut et paramètre), `propriete-reservee` |

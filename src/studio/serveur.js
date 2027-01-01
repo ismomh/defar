@@ -54,8 +54,8 @@ import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
-import { avecCorrections } from './corrections.js';
-import { lireLExistant, preparerObjet } from './depuis-existant.js';
+import { avecCorrections, menageDe } from './corrections.js';
+import { lireDesLignes, lireLExistant, preparerObjet } from './depuis-existant.js';
 import { lireLeDocument } from './lire-texte.js';
 import { ecartsDuBesoin, suggestionsPour } from './suggestions-besoin.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
@@ -73,6 +73,7 @@ import { bonEnMarkdown } from '../fabrication/bon.js';
 import { idsTenusAEcart, masquerProposition } from '../assistant/scenarios.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
+import { anomaliesEnMots, enMots, nomsDuProjet } from './en-mots.js';
 import { capaciteActive, etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { tableDesTypes } from '../operations-types.js';
@@ -96,6 +97,14 @@ const fermerServeur = (s) => {
 class ErreurHttp extends Error {
   /** `details` : champs ajoutés au corps de la réponse d'erreur (code, fiche à jour…). */
   constructor(status, message, details = null) { super(message); this.status = status; this.details = details; }
+}
+
+/** Élément à ouvrir pour une anomalie : celui du modèle, ou l'exigence et l'hypothèse de la page « Besoin ». */
+function elementDe(espace, fichier, chemin) {
+  if (fichier !== 'requirements.json') return elementVise(espace, fichier, chemin);
+  const [liste, rang] = segmentsDuPointeur(chemin);
+  const nom = espace.fichiers.get(fichier)?.[liste]?.[rang]?.id;
+  return nom ? { sorte: liste === 'requirements' ? 'exigence' : 'hypothese', nom } : { sorte: 'besoin', nom: 'besoin' };
 }
 
 // ---- Saisies directes (docs/conception-edition-directe.md, décisions 1, 2, 6, 7, 9, 12 et 16 ; sections 5, 10 et 13)
@@ -218,6 +227,7 @@ async function analyser(espace) {
     .map((o) => ({ nom: o.nom, label: o.label ?? o.nom, module: o.module, type: o.type, capacite: disponibles[o.module]?.activation?.label ?? null }));
   const elements = elementsDuModele(espace);
   const lire = lecteurEspace(espace);
+  const noms = nomsDuProjet(espace.fichiers);
   return {
     valide,
     releve,
@@ -238,11 +248,12 @@ async function analyser(espace) {
     operationsTypes,
     compteurs: compteursParModule(elements),
     anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => {
-      const element = elementVise(espace, fichier, chemin);
+      const element = elementDe(espace, fichier, chemin);
       // Fichier illisible (espace tolérant) : le message en français, sans celui du parseur.
       const illisible = code === 'json-illisible' ? espace.illisibles?.get(fichier) : null;
       // Un fichier illisible n'a pas d'élément à ouvrir : son lieu reste un texte.
-      return { gravite, code, fichier, chemin, message: illisible ? `${illisible.message}.` : message, lieu: decrireLieu(fichier, chemin, lire), ...(element && !illisible ? { element } : {}) };
+      const dite = illisible ? { message: `${illisible.message}.`, lieu: decrireLieu(fichier, chemin, lire) } : enMots({ code, fichier, chemin, message }, lire, noms);
+      return { gravite, code, fichier, chemin, message: dite.message, lieu: dite.lieu, ...(dite.technique ? { technique: dite.technique } : {}), ...(element && !illisible ? { element } : {}) };
     }),
   };
 }
@@ -1159,13 +1170,17 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         empeche = e.message;
       }
     }
+    // L'état où mène une action réussie est ce qu'un essai montre d'abord : il est proposé coché.
+    const cycles = [...espace.fichiers].filter(([f, d]) => d?.type === 'workflow' && f.startsWith(`modules/${module}/`)).map(([, d]) => d);
+    const etatDe = (etape) => cycles.find((w) => w.transitions?.some((t) => t.id === etape.transition))?.stateField;
+    const aCocher = (etape, constats) => { const etat = etape.transition && etatDe(etape); return constats.map((c) => (etat && Object.hasOwn(c.attente.values ?? {}, etat) ? { ...c, propose: true } : c)); };
     let n = -1;
     return {
       ...resume, ignores, trop, ...(empeche ? { empeche } : {}),
       etapes: etapes.map((e, i) => {
         const vu = e.garde ? passage[n += 1] : null;
         const ecart = vu && !vu.ok ? vu.refus ? `Rejoué maintenant, ce geste est refusé : ${[vu.refus.message, ...vu.refus.details].join(' ; ')}` : vu.attentes.filter((a) => a.ok === false).map((a) => `Rejoué maintenant : ${a.obtenu}`)[0] ?? vu.autres?.[0] : null;
-        return { etape: e.etape, garde: e.garde, ...(e.manque !== undefined ? { manque: e.manque } : {}), texte: phrases[i].texte, ...(phrases[i].qui ? { qui: phrases[i].qui } : {}), attentes: phrases[i].attentes.map((a) => a.phrase), ...(ecart ? { ecart } : {}), constats: vu?.constats ?? [] };
+        return { etape: e.etape, garde: e.garde, ...(e.manque !== undefined ? { manque: e.manque } : {}), texte: phrases[i].texte, ...(phrases[i].qui ? { qui: phrases[i].qui } : {}), attentes: phrases[i].attentes.map((a) => a.phrase), ...(ecart ? { ecart } : {}), constats: aCocher(e.etape, vu?.constats ?? []) };
       }),
     };
   }
@@ -1343,10 +1358,9 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
 
   /** Anomalies avec leur lieu et l'élément qu'elles désignent, comme celles de l'analyse. */
   function anomaliesSituees(espace, anomalies) {
-    const lire = lecteurEspace(espace);
-    return anomalies.map(({ gravite, code, fichier, chemin, message }) => {
-      const element = elementVise(espace, fichier, chemin);
-      return { gravite, code, fichier, chemin, message, lieu: decrireLieu(fichier, chemin, lire), ...(element ? { element } : {}) };
+    return anomaliesEnMots(espace, anomalies).map(({ gravite, code, fichier, chemin, message, lieu, technique }) => {
+      const element = elementDe(espace, fichier, chemin);
+      return { gravite, code, fichier, chemin, message, lieu, ...(technique ? { technique } : {}), ...(element ? { element } : {}) };
     });
   }
 
@@ -1432,6 +1446,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (r.aBlanc) {
       const index = utilisationsDe(r.avant, empreinteEspace(r.avant));
       const hors = horsSurfaces(r.introduites);
+      const menage = await menageDe(r.apres, r.introduites, verificationPartagee);
       return {
         ecrit: false,
         aBlanc: true,
@@ -1444,6 +1459,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         introduites: anomaliesSituees(r.apres, r.introduites),
         corrigees: anomaliesSituees(r.avant, r.corrigees),
         horsSurfaces: hors,
+        // Ce qui citait l'élément supprimé et peut partir avec lui, dans la même saisie (src/studio/corrections.js).
+        ...(menage ? { menage: { operations: menage.operations, lieux: menage.lieux, restent: anomaliesSituees(menage.apres, menage.restent) } } : {}),
       };
     }
     return { libelle: r.libelle, resumes: r.resumes, ...(await bilanDeSaisie(r, element)) };
@@ -1492,7 +1509,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       // n'est plus l'état courant est rejouée ; mêmes résumés, sa base est mise à jour, sinon elle est périmée.
       await session.rejouer(m[1]).catch((e) => { if (!(e instanceof ErreurEcriture)) throw e; });
       const p = session.proposition(m[1]);
-      return p.statut === 'en attente' ? { ...p, ...revueComposee(p) } : p;
+      const dites = { ...(p.introduites ? { introduites: anomaliesEnMots(session.actualiser(), p.introduites) } : {}), ...(p.corrigees ? { corrigees: anomaliesEnMots(session.actualiser(), p.corrigees) } : {}) };
+      return { ...p, ...dites, ...(p.statut === 'en attente' ? revueComposee(p) : {}) };
     }
     m = /^\/api\/propositions\/(p\d+)\/retouches$/.exec(chemin);
     if (methode === 'POST' && m) return { retouches: await session.demanderRetouche(m[1], await lireCorps(req)) };
@@ -1605,6 +1623,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'POST' && chemin === '/api/objets/lire') {
       const corps = await lireCorps(req);
       return depuisLExistant((espace, o) => lireLExistant(espace, corps, o));
+    }
+    if (methode === 'POST' && chemin === '/api/objets/lignes') {
+      const corps = await lireCorps(req);
+      return depuisLExistant((espace) => lireDesLignes(espace, corps));
     }
     if (methode === 'POST' && chemin === '/api/objets/generer/preparer') return preparerUneGeneration(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/objets/generer') return genererDepuis(await lireCorps(req));
@@ -1725,7 +1747,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/besoin') {
       const espace = session.actualiser();
       // L'empreinte du besoin garde les saisies de la page Besoin (POST /api/saisies, élément « besoin »).
-      return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
+      // `perimes` : scénarios joués avant le dernier changement, que la page rejoue d'elle-même.
+      return { ...etatDuBesoin(espace, passages.aJour(espace)), perimes: passages.perimes(espace), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     // Ce que le besoin pourrait citer, et ce dont il ne parle pas : lu à l'ouverture d'une fenêtre, pas avec la page.
     if (methode === 'GET' && chemin === '/api/besoin/suggestions') {

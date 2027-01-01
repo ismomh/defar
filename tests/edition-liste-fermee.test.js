@@ -255,7 +255,8 @@ describe('cycles de vie et circuits', () => {
     // Le libellé d'un état est celui de la valeur de la liste ; final et modifiable vont dans le cycle.
     const { espace } = await valide(salles, [{ op: 'modifierEtat', module: M, fonctionnalite: F, code: 'BROUILLON', changements: { label: 'En préparation', modifiable: false } }]);
     assert.equal(lire(espace, DOMAINE).enums.StatutReservation.values[0].label, 'En préparation');
-    assert.equal(lire(espace, WORKFLOW).editableStates, undefined);
+    // « Aucun état » s'écrit : sans liste, l'état de départ resterait modifiable.
+    assert.deepEqual(lire(espace, WORKFLOW).editableStates, []);
   });
 
   test('supprimerTransition : transition inconnue', () => {

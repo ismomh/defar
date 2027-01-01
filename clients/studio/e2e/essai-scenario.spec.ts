@@ -45,7 +45,7 @@ test('les gestes d\'un essai deviennent un scénario : écarter une erreur, conf
   await expect(f.getByRole('listitem', { name: 'Geste 1, écarté' })).toBeVisible();
   await expect(f.getByRole('region', { name: 'Vos gestes' })).toHaveAttribute('aria-busy', 'false');
 
-  await geste(3).getByRole('checkbox', { name: /Statut/ }).press('Space');
+  await expect(geste(3).getByRole('checkbox', { name: /Statut/ })).toBeChecked();
   await f.getByRole('button', { name: 'Créer le scénario' }).click();
   await expect(f.getByText('Ce champ est obligatoire.').first()).toBeVisible();
   await f.getByRole('textbox', { name: /^Ce que montre le scénario/ }).fill('Awa ne valide pas sa propre demande');

@@ -528,6 +528,13 @@ class Verification {
   verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false, filtreDeRole = false } = {}) {
     verifierOperateursDeSession(this, this.courant, expr, fichier, base);
     verifierUnites(this, expr, fichier, base);
+    // Une condition écrite comme un texte ou un nombre est vraie pour tout le monde, sans que rien ne le dise.
+    if (base.at(-1) === 'when' && (expr === null || typeof expr !== 'object')) {
+      const regle = typeof expr === 'string' && this.courant && this.regles(this.courant)?.has(expr);
+      this.erreur('condition-constante', fichier, pointeur(...base), regle
+        ? `cette condition est le texte « ${expr} », toujours vrai : pour appliquer la règle, écrire { "rule": "${expr}" }`
+        : `cette condition vaut toujours ${JSON.stringify(expr)} : elle ne dépend d'aucune donnée`);
+    }
     parcourirExpression(expr, (type, chemin, details) => {
       const ptr = pointeur(...base, ...chemin);
       if (type === 'regle') {

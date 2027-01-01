@@ -41,7 +41,7 @@ public interface Processus {
     boolean estTransition(String entite, String transition);
 
     /** Circuit d'approbation en cours tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
-    Map<String, Object> approbationEnCours(Session session, String entite, String id);
+    Map<String, Object> approbationEnCours(Session session, String entite, Map<String, Object> enr);
 
     /** Identifiants de connexion dont une décision est attendue sur l'enregistrement. */
     List<String> attendus(String id);

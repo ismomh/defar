@@ -868,7 +868,7 @@ final class OpenApi {
                         "steps", o("type", "array",
                                 "items", o("type", "object", "required", List.of("label", "status"),
                                         "properties", o(
-                                                "label", chaine, "status", o("enum", List.of("waiting", "pending", "approved", "skipped", "rejected", "cancelled")),
+                                                "label", chaine, "status", o("enum", List.of("waiting", "pending", "approved", "skipped", "rejected", "cancelled")), "expected", o("const", false),
                                                 "by", ref("Utilisateur"), "at", chaine, "since", chaine,
                                                 "dueAt", instant, "late", o("type", "boolean"), "approvers", o("type", "array", "items", ref("Utilisateur"))))))));
         s.put("PermissionsCreation", o("type", "object",
@@ -1021,8 +1021,8 @@ final class OpenApi {
         chemins.put("/api/files/{id}", o("parameters", List.of(o("name", "id", "in", "path", "required", true, "schema", chaine)), "get", telecharger));
         Map<String, Object> conditions = op.apply("conditions", "Conditions d'affichage d'un écran");
         conditions.put("requestBody", o("content", json(objet)));
-        conditions.put("responses", reponses(200, reponse("Valeur de chaque règle citée par un when", o("type", "object", "required", List.of("conditions"),
-                "properties", o("conditions", o("type", "object", "additionalProperties", o("type", "boolean")))))));
+        conditions.put("responses", reponses(200, reponse("Valeur de chaque règle citée par un when, et des membres calculés que montre l'écran", o("type", "object", "required", List.of("conditions"),
+                "properties", o("conditions", o("type", "object", "additionalProperties", o("type", "boolean")), "computed", o("type", "object", "additionalProperties", true))))));
         chemins.put("/api/screens/{module}/{screen}/conditions", o(
                 "parameters", List.of(o("name", "module", "in", "path", "required", true, "schema", chaine), o("name", "screen", "in", "path", "required", true, "schema", chaine)),
                 "post", conditions));

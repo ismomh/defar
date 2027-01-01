@@ -8,6 +8,7 @@ import { adresseProjetWeb } from '../../api/etat';
 import { useProjet } from '../../api/requetes';
 import { Alerte, Bouton, Silhouette } from '../../atelier/base';
 import { Case, ChampChoix } from '../../atelier/champs';
+import { useRoute } from '../../cadre/route';
 import { dessinDesObjets, type Dossier as Donnees } from '../../metier/dossier';
 
 const PARTIES = [
@@ -19,7 +20,8 @@ const longue = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', mont
 
 export default function Dossier() {
   const { data: projet } = useProjet();
-  const [choix, setChoix] = useState<string | null>(null);
+  const { requete } = useRoute();
+  const [choix, setChoix] = useState<string | null>(requete.get('etat'));
   const [absentes, setAbsentes] = useState<Partie[]>([]);
   // Sans rien de publié, le seul dossier utile est celui du travail en cours.
   const etat = projet?.brouillon ? choix ?? 'projet' : 'projet';
@@ -56,11 +58,13 @@ export default function Dossier() {
 function Papier({ d, vue, sousTitre }: { d: Donnees; vue: (p: Partie) => boolean; sousTitre: string }) {
   const partie = (p: Partie, plein: unknown, corps: ReactNode, sinon: string) => vue(p) && <section key={p}><h3>{PARTIES.find(([x]) => x === p)![1]}</h3>{plein ? corps : <p>{sinon}</p>}</section>;
   const plusieurs = d.modules.length > 1;
+  const avec = (manque: string) => d.besoin.exigences.filter((e) => e.manque === manque).map((e) => e.id);
+  const [ouvertes, sansPreuve] = [avec('ouverte'), avec('sans-preuve')];
   return (
     <article className="papier" aria-label={`Dossier de validation, ${d.application.label}`}>
       <header><p>Dossier de validation</p><h2>{d.application.label}</h2><p>{sousTitre}</p></header>
       <p className="papier-chapeau">{d.application.description ? `${d.application.description.replace(/([^.!?])$/, '$1.')} ` : ''}{d.chapeau}</p>
-      {partie('besoin', d.besoin.enonce || d.besoin.exigences.length, <>{d.besoin.enonce && <p>{d.besoin.enonce}</p>}<ul className="papier-besoin">{d.besoin.exigences.map((e) => <li key={e.id}><strong>{e.id}</strong> {e.texte}</li>)}</ul></>, 'Le besoin n\'est pas encore écrit.')}
+      {partie('besoin', d.besoin.enonce || d.besoin.exigences.length, <>{d.besoin.enonce && <p>{d.besoin.enonce}</p>}<ul className="papier-besoin">{d.besoin.exigences.map((e) => <li key={e.id}><strong>{e.id}</strong> {e.texte}{e.manque && <small> {e.manque === 'ouverte' ? 'Pas encore relié à l\'application.' : 'Pas encore prouvé par un essai.'}</small>}</li>)}</ul></>, 'Le besoin n\'est pas encore écrit.')}
       {partie('objets', d.modules.length, d.modules.map((m) => <Objets key={m.module} m={m} titre={plusieurs} />), 'Aucun objet n\'est encore décrit.')}
       {partie('cycles', d.cycles.length, d.cycles.map((c, i) => (
         <div key={i} className="papier-bloc">
@@ -76,7 +80,10 @@ function Papier({ d, vue, sousTitre }: { d: Donnees; vue: (p: Partie) => boolean
       )), 'Aucun objet n\'a de cycle de vie : les fiches se créent et se modifient, sans étape.')}
       {partie('droits', d.droits.lignes.length, <Droits {...d.droits} />, 'Aucun rôle n\'est encore décrit.')}
       {partie('regles', d.regles.length, d.regles.map((r) => <div key={r.objet} className="papier-bloc"><h4>{r.objet}</h4><ul>{r.textes.map((t) => <li key={t}>{t}</li>)}</ul></div>), 'Aucune règle particulière : seuls les champs obligatoires sont contrôlés.')}
-      {partie('decisions', d.decisions.length, <><p>Ces points ont été supposés pendant la conception. Merci de les confirmer ou de les corriger.</p><ul className="papier-decisions">{d.decisions.map((t) => <li key={t}>{t}</li>)}</ul></>, 'Rien n\'est en attente : aucune hypothèse à confirmer.')}
+      {partie('decisions', d.decisions.length || ouvertes.length || sansPreuve.length, <>
+        {ouvertes.length > 0 && <p><strong>{ouvertes.length > 1 ? `${ouvertes.length} demandes ne sont` : 'Une demande n\'est'} reliée{ouvertes.length > 1 && 's'} à rien dans l'application : {ouvertes.join(', ')}.</strong> Il reste à dire si l'application doit {ouvertes.length > 1 ? 'les' : 'la'} tenir, et comment.</p>}
+        {sansPreuve.length > 0 && <p>{sansPreuve.length > 1 ? `${sansPreuve.length} demandes sont traitées sans qu'aucun essai ne les prouve` : 'Une demande est traitée sans qu\'aucun essai ne la prouve'} : {sansPreuve.join(', ')}.</p>}
+        {d.decisions.length > 0 && <><p>Ces points ont été supposés pendant la conception. Merci de les confirmer ou de les corriger.</p><ul className="papier-decisions">{d.decisions.map((t) => <li key={t}>{t}</li>)}</ul></>}</>, 'Rien n\'est en attente : chaque demande est reliée à l\'application et prouvée, et aucune hypothèse n\'est à confirmer.')}
       <div className="papier-visas"><p>Lu et approuvé, le</p><p>Nom et signature</p></div>
     </article>
   );
@@ -89,7 +96,7 @@ function Objets({ m, titre }: { m: Donnees['modules'][number]; titre: boolean })
       {titre && <h4>{m.label}</h4>}
       {dessin && <img className="papier-schema" src={dessin.image} width={dessin.largeur} height={dessin.hauteur} alt={`Schéma des objets : ${m.objets.map((o) => o.label).join(', ')}. Les phrases qui suivent disent la même chose.`} />}
       <ul className="papier-objets">{m.objets.map((o) => (
-        <li key={o.id}><strong>{o.label}</strong>{o.liste && ' (liste de choix)'}{o.champs.length > 0 && <> : {o.champs.map((c) => c.label).join(', ')}</>}.{o.liens.length > 0 && <> Liens : {o.liens.join(' ; ')}.</>}</li>
+        <li key={o.id}><strong>{o.label}</strong>{o.liste && ' (liste de choix)'}{o.champs.length > 0 && <> : {o.champs.map((c) => c.label + (c.note ? ` (${c.note})` : '')).join(', ')}</>}.{o.liens.length > 0 && <> Liens : {o.liens.join(' ; ')}.</>}</li>
       ))}</ul>
     </div>
   );

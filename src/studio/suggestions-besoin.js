@@ -7,8 +7,10 @@ import { memeMot, motsDe } from './mots.js';
 
 export const CATEGORIES = { entite: 'entities', enumeration: 'enums', regle: 'rules', role: 'roles', ecran: 'screens', fonctionnalite: 'features', parametre: 'settings', document: 'documents', reaction: 'subscriptions', evenement: 'events' };
 const VUES_AU_PLUS = 5;
+/** Mots d'une décision prise par quelqu'un. */
+const DECISION = /(?<!\p{L})(approuv|approbat|valid|vis[ae](?!\p{L}{3})|sign(e|é|a)|accord|refus|décid)/iu;
 /** À raisons égales, ce qui parle le plus à l'analyste d'abord. */
-const POIDS = { entite: 5, ecran: 4, fonctionnalite: 4, document: 4, enumeration: 3, regle: 3, parametre: 3, role: 2, membre: 2, reaction: 1, evenement: 1 };
+const POIDS = { entite: 5, ecran: 4, fonctionnalite: 4, document: 4, enumeration: 3, regle: 3, parametre: 3, circuit: 4, transition: 3, cycle: 2, role: 2, membre: 2, reaction: 1, evenement: 1 };
 
 const communs = (mots, dans) => mots.filter((m) => dans.some((x) => memeMot(m, x)));
 
@@ -16,6 +18,8 @@ const communs = (mots, dans) => mots.filter((m) => dans.some((x) => memeMot(m, x
 export function referenceDe(e) {
   if (!e.module || !e.nom) return null;
   if (e.sorte === 'membre') return `${e.module}:entities.${e.entite}.${e.relation ? 'relations' : 'attributes'}.${e.nom}`;
+  if (e.sorte === 'cycle') return `${e.module}:features.${e.fonctionnalite}.${e.nom}`;
+  if (e.sorte === 'transition' || e.sorte === 'circuit') return `${e.module}:features.${e.fonctionnalite}.${e.cycle}.${e.sorte === 'circuit' ? 'approvals' : 'transitions'}.${e.nom}`;
   return CATEGORIES[e.sorte] ? `${e.module}:${CATEGORIES[e.sorte]}.${e.nom}` : null;
 }
 
@@ -35,7 +39,8 @@ function scenariosEtCouverture(espace) {
 /**
  * Ce que l'exigence `id` pourrait citer : { elements: [{ reference, libelle, lieu?, raison }], scenarios: [{ id, label, holdout,
  * raison }] }, cinq de chaque au plus, ou null si elle n'existe pas. Un élément est proposé parce qu'un scénario déjà relié
- * le couvre, ou parce que tous les mots de son nom sont dans la phrase ; un attribut, seulement si son objet l'est aussi.
+ * le couvre, ou parce que tous les mots de son nom sont dans la phrase ; un attribut au nom d'un seul mot, seulement
+ * si son objet l'est aussi.
  */
 export function suggestionsPour(espace, id) {
   const doc = espace.fichiers.get('requirements.json');
@@ -64,9 +69,11 @@ export function suggestionsPour(espace, id) {
   const nommes = (c) => c.mots.length > 0 && communs(c.mots, phrase).length === c.mots.length;
   const objets = new Set([...tous.filter((c) => c.sorte === 'entite' && nommes(c)).map((c) => c.reference), ...[...cites].map((r) => r.split('.').slice(0, 2).join('.'))]);
   for (const c of tous) {
-    if (!nommes(c) || (c.sorte === 'membre' && !objets.has(`${c.module}:entities.${c.entite}`))) continue;
+    if (!nommes(c) || (c.sorte === 'membre' && c.mots.length < 2 && !objets.has(`${c.module}:entities.${c.entite}`))) continue;
     noter(c.reference, c.mots.length * 4 + (POIDS[c.sorte] ?? 0), 'son nom est dans la phrase');
   }
+  // « Le chef de service valide la demande » : ce qui tient cette phrase est un circuit, rarement nommé par elle.
+  if (DECISION.test(e.text)) for (const c of tous) if (c.sorte === 'circuit' && !nommes(c)) noter(c.reference, 5, 'la phrase parle d\'une décision à prendre');
   for (const s of scenarios) {
     if (!lies.has(s.id)) continue;
     for (const r of new Set(s.covers)) if (sortes.has(r)) noter(r, 6 + (POIDS[sortes.get(r)] ?? 0), `« ${s.label} » s'en sert`);

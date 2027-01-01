@@ -17,6 +17,8 @@ export interface ReglePourQuoi {
   element: Element;
   /** Ce qu'elle règle (« la condition du bouton « Valider » »). */
   sujet?: string;
+  /** Règle créée, dite au formulaire resté ouvert dessous, qui la choisit lui-même. */
+  choisie?: (regle: { nom: string; label: string }) => void;
   /** Opération qui la choisit, une fois créée, dans la même saisie. */
   suite?: (regle: { nom: string; label: string }, fiche: Fiche | undefined) => Operation | { erreur: string };
 }

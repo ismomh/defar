@@ -15,6 +15,7 @@ import { Avis } from './Avis';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
 import { assistantOuvert } from '../metier/assistant';
+import { adresseNouveau } from '../metier/scenarios';
 import { regleACreer } from '../metier/LienCreerRegle';
 import { PanneauDetail } from './Panneau';
 import { abandonner, PAGES, question, useRoute } from './route';
@@ -106,20 +107,19 @@ function MenuProjet() {
     const qui = p.main ? (p.main.id === w!.moi.id ? 'vous modifiez' : `${p.main.nom.split(' ')[0]} modifie`) : 'personne ne modifie';
     return p.archive ? 'Archivé' : p.resume?.brouillon ? `Brouillon, ${qui}` : p.resume?.version ? `Version du ${jour(p.resume.version.date)}` : 'Jamais publié';
   };
+  // Dans le studio local, il n'y a ni membres ni autres projets : le nom mène à la page « Application ».
+  if (!w) return <a className="barre-projet" href="#/modele/application"><strong>{nom}</strong></a>;
   return (
-    <MenuTrigger onOpenChange={(o) => { if (o && w) appelerStudio('GET', '/studio/projets').then((r) => setAutres(r.projets)).catch(() => setAutres([])); }}>
+    <MenuTrigger onOpenChange={(o) => { if (o) appelerStudio('GET', '/studio/projets').then((r) => setAutres(r.projets)).catch(() => setAutres([])); }}>
       <Button className="barre-projet" aria-label={`Projet ${nom}`}><strong>{nom}</strong><Icone nom="bas" taille={12} /></Button>
       <Popover className="surface-flottante" placement="bottom start">
         <Menu className="menu-actions" aria-label={`Projet ${nom}`}>
-          <MenuItem href="#/modele/application" className="menu-actions-geste"><Icone nom="application" taille={16} /><span>Application</span></MenuItem>
-          {w ? <MenuItem href="#/membres" className="menu-actions-geste"><Icone nom="membres" taille={16} /><span>Membres</span></MenuItem> : null}
-          {w ? <Separator /> : null}
-          {w ? (
+          <MenuItem href="#/membres" className="menu-actions-geste"><Icone nom="membres" taille={16} /><span>Membres</span></MenuItem>
+          <Separator />
             <MenuSection><Header>Changer de projet</Header>
               {(autres ?? []).filter((p) => p.id !== w.id).map((p) => <MenuItem key={p.id} id={p.id} textValue={p.libelle} href={`/p/${p.id}/`} className="menu-actions-geste"><span>{p.libelle}<small>{etatDe(p)}</small></span></MenuItem>)}
               <MenuItem href="/" className="menu-actions-geste"><span>{autres ? 'Tous mes projets' : 'Tous mes projets (lecture…)'}</span></MenuItem>
             </MenuSection>
-          ) : null}
         </Menu>
       </Popover>
     </MenuTrigger>
@@ -188,10 +188,29 @@ export async function essayer() {
   message.poser({ ton: 'info', titre: 'Démarrage de l\'essai…' });
   try {
     const r = await appeler('POST', '/api/essayer', {});
+    sessionStorage.setItem(ESSAI_LANCE, '1');
     if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
     if (onglet) onglet.location.href = r.url;
     message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
   } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
+}
+
+const ESSAI_LANCE = 'defar.essai-lance';
+/** Au retour de l'essai : ce qu'on vient d'y faire peut devenir un scénario, on le propose une fois, là où l'on revient. */
+function useRetourDEssai() {
+  useEffect(() => {
+    const voir = async () => {
+      if (!sessionStorage.getItem(ESSAI_LANCE) || document.visibilityState === 'hidden') return;
+      const e = await appeler<{ gestes: number; module?: string; fonctionnalite?: string }>('GET', '/api/scenarios/essai').catch(() => null);
+      if (!e?.gestes || !e.module || !sessionStorage.getItem(ESSAI_LANCE)) return;
+      sessionStorage.removeItem(ESSAI_LANCE);
+      if (location.hash.startsWith('#/modele/scenarios')) return; // la page le propose déjà
+      message.poser({ ton: 'info', titre: `Votre essai compte ${pluriel(e.gestes, 'geste')}`, texte: 'Gardez-le comme scénario : il se rejouera seul après chaque changement.', liens: [{ libelle: 'En faire un scénario', href: `${adresseNouveau(e.module, e.fonctionnalite!)}&essai=1` }] });
+    };
+    void voir();
+    window.addEventListener('focus', voir);
+    return () => window.removeEventListener('focus', voir);
+  }, []);
 }
 
 function Onglets({ vue }: { vue: string }) {
@@ -226,6 +245,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const panneau = JSON.stringify(r.panneau);
   // Un élément ouvert ensuite prend la place de l'assistant ; ce qu'on lui écrivait est gardé.
   useEffect(() => { assistantOuvert.poser(false); }, [panneau]);
+  useRetourDEssai();
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (
@@ -237,7 +257,7 @@ export function Cadre({ children }: { children: ReactNode }) {
         {w && <Bulle texte="Mes projets"><Button className="bouton-icone barre-large" aria-label="Mes projets" onPress={() => location.assign('/')}><Icone nom="application" /></Button></Bulle>}
         <MenuProjet />
         {w ? <Contexte w={w} /> : projet?.brouillon && <a className="barre-contexte" href="#/brouillon">Brouillon, {pluriel(projet.brouillon.etapes ?? 0, 'étape')}</a>}
-        <span className="barre-ressort" />
+        <EtatSaisie />
         {etat === 'repli' && <span className="barre-etat" role="status">Liaison interrompue</span>}
         <button type="button" className="barre-chercher" aria-label="Chercher ou agir" aria-keyshortcuts="/ Control+K" onClick={() => ouvrirPalette()}><Icone nom="chercher" taille={16} /><span>Chercher ou agir</span><kbd>/</kbd></button>
         <Bouton icone="jouer" onPress={() => void essayer()} aria-label="Essayer l'application">Essayer</Bouton>
@@ -246,7 +266,6 @@ export function Cadre({ children }: { children: ReactNode }) {
       <aside className="cadre-menu"><MenuLateral /></aside>
       <main id="contenu" className="cadre-contenu" tabIndex={-1}><Avis /><Onglets vue={r.vue} />{children}</main>
       {avecAssistant ? <Suspense fallback={null}><PanneauAssistant /></Suspense> : <PanneauDetail />}
-      <EtatSaisie />
       <Confirmation /><Question /><Palette />
       {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}
     </div>

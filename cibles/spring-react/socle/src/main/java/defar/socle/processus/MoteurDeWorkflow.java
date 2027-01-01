@@ -186,7 +186,9 @@ final class MoteurDeWorkflow {
             return null;
         }
         Regle regle = regleNommee(t.quand().arbre());
-        String message = regle != null && regle.message() != null ? regle.message() : "les conditions de « " + t.libelle() + " » ne sont pas réunies";
+        String message = regle != null && regle.message() != null ? regle.message()
+                : regle != null && regle.libelle() != null ? "« " + t.libelle() + " » n'est pas possible. Condition à remplir : " + regle.libelle()
+                : "les conditions de « " + t.libelle() + " » ne sont pas réunies";
         List<Map<String, Object>> erreurs = new ArrayList<>();
         if (regle != null) {
             Map<String, Object> erreur = new LinkedHashMap<>();
@@ -592,7 +594,8 @@ final class MoteurDeWorkflow {
     }
 
     /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
-    Map<String, Object> approbationEnCours(Session session, String id) {
+    Map<String, Object> approbationEnCours(Session session, String ref, Map<String, Object> enr) {
+        String id = (String) enr.get(Magasin.ID);
         List<Approbation> ouvertes = enCoursSur(id);
         if (ouvertes.isEmpty()) {
             return null;
@@ -600,12 +603,21 @@ final class MoteurDeWorkflow {
         Approbation a = ouvertes.get(0);
         Definition d = definition(a);
         List<Map<String, Object>> etapes = new ArrayList<>();
+        Vue vue = null;
         for (int i = 0; i < a.etapes.size(); i++) {
             Approbation.Etape s = a.etapes.get(i);
             boolean ouverte = Approbation.Etape.OUVERTE.equals(s.statut);
             Map<String, Object> etape = new LinkedHashMap<>();
             etape.put("label", s.libelle);
             etape.put("status", s.statut);
+            // Une étape à venir que l'enregistrement, tel qu'il est, ferait passer : elle le saura à son tour (ouvrir).
+            Expression quand = i < d.circuit().etapes().size() ? d.circuit().etapes().get(i).quand() : null;
+            if (quand != null && Approbation.Etape.EN_ATTENTE.equals(s.statut)) {
+                vue = vue != null ? vue : moteur.vue(moteur.modele().entite(ref), enr, Session.SYSTEME);
+                if (!Valeurs.estVrai(moteur.evaluer(quand, vue, Session.SYSTEME, null))) {
+                    etape.put("expected", false);
+                }
+            }
             if (s.par != null) {
                 etape.put("by", utilisateur(s.par));
             }

@@ -11,7 +11,7 @@ import type { Anomalie, Element, Operation, ProjetWeb } from '../api/types';
 import { aller, noterEnCours } from '../cadre/route';
 import { creerMagasin, useMagasin } from '../magasin';
 import { Bouton, BoutonIcone, Ligne, pluriel } from './base';
-import { ChampChoix, ChampEtiquettes, ChampTexte, Interrupteur, lireTexte, type Option, type TypeTexte } from './champs';
+import { Case, ChampChoix, ChampEtiquettes, ChampTexte, Interrupteur, lireTexte, type Option, type TypeTexte } from './champs';
 import { Icone } from './Icone';
 
 /** Élément dont la fiche ou le panneau est ouvert : celui que gardent les saisies de ses champs. */
@@ -127,11 +127,14 @@ interface PropsFormulaire<V> {
   apres?: (v: V, r: Reponse) => void;
   /** Le formulaire reste ouvert et se vide : ajouter plusieurs éléments à la suite. */
   enchainer?: string;
+  /** Ce que l'élément suivant reprend du précédent, quand on enchaîne. */
+  reprendre?: (v: V) => Partial<V>;
 }
 
 /** Formulaire court d'une création : le minimum, le reste se règle ensuite sur la fiche. */
-export function Formulaire<V extends Record<string, any>>({ titre, sujet, element, depart, children, controler, op, envoyer, bouton = 'Ajouter', fermer, ouvrir, apres, enchainer }: PropsFormulaire<V>) {
+export function Formulaire<V extends Record<string, any>>({ titre, sujet, element, depart, children, controler, op, envoyer, bouton = 'Ajouter', fermer, ouvrir, apres, enchainer, reprendre }: PropsFormulaire<V>) {
   const cle = useId();
+  const [base, setBase] = useState(depart);
   const [v, setV] = useState(depart);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [refus, setRefus] = useState<string | null>(null);
@@ -139,7 +142,7 @@ export function Formulaire<V extends Record<string, any>>({ titre, sujet, elemen
   const [tour, setTour] = useState(0);
   const zone = useRef<HTMLFormElement>(null);
   const fermee = useLecture();
-  const modifie = JSON.stringify(v) !== JSON.stringify(depart);
+  const modifie = JSON.stringify(v) !== JSON.stringify(base);
   useEffect(() => { noterEnCours(cle, modifie ? sujet : null); return () => noterEnCours(cle, null); }, [cle, modifie, sujet]);
   useEffect(() => { zone.current?.querySelector<HTMLElement>('input, select, textarea, button.champ-controle')?.focus(); }, [tour]);
   const enregistrer = async (suivant: boolean) => {
@@ -154,7 +157,7 @@ export function Formulaire<V extends Record<string, any>>({ titre, sujet, elemen
       const r = await saisir(element, op(v), { libelle: sujet, valeur: Object.values(v).filter((x) => typeof x === 'string' && x).join(', ') });
       noterEnCours(cle, null);
       apres?.(v, r);
-      if (suivant) { setV(depart); setTour((n) => n + 1); return; }
+      if (suivant) { const suite = { ...depart, ...reprendre?.(v) }; setBase(suite); setV(suite); setTour((n) => n + 1); return; }
       const cree = ouvrir?.(v, r);
       fermer();
       const vers = cree && adresseDe(cree);
@@ -223,16 +226,27 @@ function ou(fautes: Anomalie[]): string {
   return vus.size ? ` (${[...vus].map(([s, e]) => pluriel(e.size, LIEUX[s]!)).join(', ')})` : '';
 }
 
+/** « Retirer aussi ce qui le montre : écrans « X » et « Y », jeu d'essai ». */
+function phraseDuMenage(lieux: { sorte: string; titre?: string }[]): string {
+  const parSorte = new Map<string, string[]>();
+  for (const l of lieux) { const t = parSorte.get(l.sorte) ?? []; if (l.titre) t.push(`«\u00a0${l.titre}\u00a0»`); parSorte.set(l.sorte, t); }
+  const dits = [...parSorte].map(([sorte, titres]) => (!titres.length ? sorte : titres.length > 3 ? pluriel(titres.length, sorte) : `${sorte}${titres.length > 1 ? 's' : ''} ${titres.join(', ')}`));
+  return `Retirer aussi ce qui s'en sert : ${dits.join(' ; ')}`;
+}
+
 /** Fenêtre de confirmation, posée une fois dans le cadre. */
 export function Confirmation() {
   const o = useMagasin(ouverte);
   const [occupe, setOccupe] = useState(false);
+  const [menage, setMenage] = useState(true);
   if (!o) return null;
-  const fermer = () => ouverte.poser(null);
+  const fermer = () => { setMenage(true); ouverte.poser(null); };
+  const retire = (menage && o.bilan?.menage?.operations) || null;
   const valider = async () => {
     setOccupe(true);
     try {
-      if (o.figee) await saisir(o.element!, o.figee.suite ? { operations: [o.figee.operation, ...o.figee.suite] } : o.figee.operation);
+      const suite = [...(o.figee?.suite ?? []), ...(retire ?? [])];
+      if (o.figee) await saisir(o.element!, suite.length ? { operations: [o.figee.operation, ...suite] } : o.figee.operation);
       else await o.faire?.();
       fermer();
       o.apres?.();
@@ -240,7 +254,7 @@ export function Confirmation() {
     } catch (e) { ouverte.poser({ ...o, refus: (e as Error).message }); } finally { setOccupe(false); }
   };
   const b = o.bilan;
-  const fautes = (b?.introduites ?? []).filter((a) => a.gravite === 'erreur');
+  const fautes = retire ? b!.menage!.restent : (b?.introduites ?? []).filter((a) => a.gravite === 'erreur');
   const erreurs = fautes.length;
   const consequences = [
     b?.utilisePar && !o.sansUtilise && b.utilisePar.texte,
@@ -256,6 +270,7 @@ export function Confirmation() {
         {o.refus ? <p className="formulaire-refus est-faute" role="alert">{o.refus}</p>
           : !o.prete ? <p className="aide" role="status">Calcul de ce qui serait touché…</p>
             : consequences.length ? <ul className="consequences">{consequences.map((t) => <li key={t}>{t}</li>)}</ul> : o.figee && !o.sansResumes && <p className="aide">Rien d'autre ne change.</p>}
+        {!o.refus && o.prete && b?.menage && <Case label={phraseDuMenage(b.menage.lieux)} valeur={menage} changer={setMenage} />}
         <div className="gestes est-fin">
           <Bouton autoFocus onPress={fermer}>Annuler</Bouton>
           {!(o.refus && o.figee && !b) && <Bouton variante={o.danger === false ? 'principal' : 'danger'} onPress={() => void valider()} isDisabled={!o.prete} isPending={occupe}>{o.verbe ?? 'Supprimer'}</Bouton>}

@@ -15,10 +15,31 @@ import { ouvrirRegistre } from '../assistant/propositions.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace, libelles } from '../lieux.js';
 import { elementDuLieu, segmentsDuPointeur } from '../utilisations.js';
+import { anomaliesEnMots } from './en-mots.js';
 import { masquerProposition } from '../assistant/scenarios.js';
 import { ecartHorsEtapes, etapeCourante, etapesActives, etatsDeLEtape } from '../assistant/brouillon.js';
 import { lireJournal } from '../assistant/saisies.js';
 import { verificationPartagee } from './verification.js';
+
+/**
+ * Ce que contient l'application, compté, quand le projet n'avait encore aucun objet : la première relecture porte sur
+ * l'application entière, et soixante changements ne la disent pas. Null ensuite.
+ */
+export function contenuDeLApplication(projet, copie) {
+  const objets = (espace) => (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => Object.values(espace.fichiers.get(`modules/${m}/domain.json`)?.entities ?? {}));
+  if (objets(projet).length || !objets(copie).length) return null;
+  const fichiers = [...copie.fichiers];
+  const app = copie.fichiers.get('app.json') ?? {};
+  const compter = (motif) => fichiers.filter(([f]) => motif.test(f)).length;
+  return {
+    objets: objets(copie).map((e) => e?.label?.plural ?? e?.label?.singular).filter(Boolean),
+    ecrans: compter(/^modules\/[^/]+\/features\/[^/]+\/screens\/[^/]+\.json$/),
+    circuits: fichiers.reduce((n, [, d]) => n + (d?.type === 'workflow' ? Object.keys(d.approvals ?? {}).length : 0), 0),
+    roles: Object.values(app.roles ?? {}).map((r) => r?.label).filter(Boolean),
+    regles: fichiers.reduce((n, [f, d]) => n + (/^modules\/[^/]+\/features\/[^/]+\/rules\.json$/.test(f) ? Object.keys(d?.rules ?? {}).length : 0), 0),
+    scenarios: fichiers.reduce((n, [, d]) => n + (Array.isArray(d?.scenarios) ? d.scenarios.length : 0), 0),
+  };
+}
 
 const cleAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
 
@@ -55,7 +76,7 @@ function groupeDuChangement(c, copie, projet, L) {
       case 'roleApplicatif': return copie.fichiers.get('app.json')?.roles?.[x.nom]?.label ?? x.nom;
       case 'application': return 'Application';
       case 'jeuEssai': return 'Jeu d\'essai';
-      case 'exigence': case 'hypothese': return x.nom ? `Besoin : ${x.nom}` : 'Besoin';
+      case 'exigence': case 'hypothese': return 'Besoin';
       default: {
         // Cycle, automatisme, écran : leur libellé dans le fichier (titre pour un écran).
         const doc = copie.fichiers.get(c.fichier) ?? projet.fichiers.get(c.fichier);
@@ -64,6 +85,9 @@ function groupeDuChangement(c, copie, projet, L) {
     }
   };
   const { membre, transition, ...element } = e ?? {};
+  // Le besoin se relit d'un bloc : ses demandes ne sont pas autant d'éléments du modèle.
+  if (['exigence', 'hypothese'].includes(element.sorte)) delete element.nom;
+  if (element.sorte === 'hypothese') element.sorte = 'exigence';
   return { module, moduleLabel: module ? (L.copie.module(module) ?? module) : 'Application', element: e ? element : null, elementLabel: nomDe(e ? element : null) };
 }
 
@@ -160,16 +184,18 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
     };
   });
   const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;
+  const dites = (espace, liste) => anomaliesEnMots(espace, liste).map(({ gravite, code, fichier, chemin, message, lieu, technique }) => ({ gravite, code, fichier, chemin, message, lieu, ...(technique ? { technique } : {}) }));
   const L = { copie: libelles(lecteurEspace(copie)), projet: libelles(lecteurEspace(projet)) };
   return {
     brouillon: { id: fiche.id, nom: fiche.nom, ouvert: fiche.ouvert, etape: etapeCourante(fiche), propositions: fiche.propositions ?? [], revues: fiche.revues ?? [], annotations: fiche.annotations ?? [] },
     etapes,
+    ...(pourExport ? {} : { contenu: contenuDeLApplication(projet, copie) }),
     changements: finale.map((c) => ({ ...changement(c), groupe: groupeDuChangement(c, copie, projet, L), ...(lieuxHors.has(`${c.fichier}|${c.chemin}`) ? { horsEtapes: true } : {}) })),
     horsEtapes: ecart ? { etape: ecart.etape, changements: hors ? hors.map(changement) : null } : null,
     controle: {
       valide: verifCopie.valide, erreurs, avertissements: verifCopie.anomalies.length - erreurs,
-      introduites: introduites.map(({ gravite, code, fichier, chemin, message, lieu }) => ({ gravite, code, fichier, chemin, message, lieu })),
-      corrigees: corrigees.map(({ gravite, code, fichier, chemin, message, lieu }) => ({ gravite, code, fichier, chemin, message, lieu })),
+      introduites: dites(copie, introduites),
+      corrigees: dites(projet, corrigees),
     },
   };
 }

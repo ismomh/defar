@@ -339,7 +339,7 @@ function UneRevue({ p }: { p: any }) {
             {blocs.map((b) => <UnBloc key={b.lignes.join('-')} p={p} bloc={b} inclus={b.lignes.filter((i: number) => r.retenues.includes(i)).length} empeche={empecheChoix} changer={(oui) => poser(b.lignes, oui ? 'garder' : 'ecarter')}
               ligne={(l, seule) => <UneLigne key={l.indice} {...commun(l)} seule={seule} nommee={seule && Boolean(b.agent)} />} retouche={<Retouche p={p} bloc={sansPoint(enClair(b.titre))} lignes={b.lignes} fermee={empecheChoix} />} />)}</section>}
           {/* Le contrôle de la proposition entière ne vaut plus dès qu'une ligne est écartée : on dit alors celui des choix faits. */}
-          {!ecartees ? <Controle introduites={p.introduites} corrigees={p.corrigees} bon={p.valide ? 'Le modèle reste valide avec tous ces changements.' : 'Aucune anomalie introduite ; le modèle en avait déjà.'} dit={(n) => `Tout inclure introduirait ${n}`} />
+          {!ecartees ? <Controle introduites={p.introduites} corrigees={p.corrigees} bon={p.valide ? 'Le modèle reste valide avec tous ces changements.' : 'Aucune erreur de plus ; le modèle en avait déjà.'} dit={(n) => `Tout inclure introduirait ${n}`} />
             : aJour && rejeu.data && <p className={rejeu.data.jouables ? undefined : 'est-faute'}>{rejeu.data.jouables ? 'Avec vos choix, le modèle n\'a pas d\'erreur.' : `Avec vos choix, le modèle a ${rejeu.data.deja ? 'encore ' : ''}des erreurs : ${[...new Set(rejeu.data.erreurs)].join(' ; ')}`}</p>}
         </>
       )}

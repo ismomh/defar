@@ -36,7 +36,7 @@ test('chaque enregistrement est jugé, et chaque ligne dit sa valeur pour l\'ess
   assert.ok(r.valide && r.verdicts.length > 1);
   assert.ok(r.verdicts.every((v) => v.verdict === true), JSON.stringify(r.verdicts));
   assert.ok(r.signaux.some((s) => s.code === 'tous-vrais'));
-  assert.match(r.phrase, /Participants ≤ Salle › Capacité/);
+  assert.match(r.phrase, /Participants ne dépasse pas Salle › Capacité/);
   const compare = blocs(arbreDe(CAPACITE, 'condition')).find((b) => b.n.c === 'compare');
   assert.equal(r.choisi.blocs[compare.chemin].vrai, true);
   assert.match(r.choisi.blocs[`${compare.chemin}/b`].texte, /^\d+$/);
@@ -109,7 +109,7 @@ test('une règle qui regarde les autres fiches s\'essaie : « Et si… » la rej
   const arbre = arbreDe(REGLES.vehiculeLibre.expr, 'condition');
   const r = await essayer(arbre, { ...RESERVATION, usage: 'validation' }, vehicules);
   assert.ok(r.verdicts.length === 2 && r.verdicts.every((v) => v.verdict), JSON.stringify(r.verdicts));
-  assert.match(r.phrase, /nombre de « Réservations » où ce n'est pas la fiche jugée et Véhicule = Véhicule de la fiche jugée/);
+  assert.match(r.phrase, /nombre de « Réservations » où ce n'est pas la fiche jugée et Véhicule est Véhicule de la fiche jugée/);
   assert.ok(['debut', 'fin', 'vehicule'].every((n) => r.choisi.si.some((x) => x.nom === n)));
   const mesure = blocs(arbre).find((b) => b.n.v === 'autres');
   assert.equal(r.choisi.blocs[mesure.chemin].texte, '0');
