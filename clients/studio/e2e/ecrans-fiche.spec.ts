@@ -36,7 +36,10 @@ test('titre, description, en-tête, personne, historique, puis suppression', asy
   await page.goto(page.url().replace(/#.*/, '#/modele/ecrans/reservations/gerer-salles/type-salle-list'));
   await page.getByRole('button', { name: /^Actions sur/ }).click();
   await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
-  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: /^Supprimer/ }).click();
+  const d = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+  // Ce qui s'en sert partirait avec lui ; on le garde, pour voir un modèle en défaut.
+  await d.getByRole('checkbox', { name: /Retirer aussi ce qui s'en sert/ }).uncheck({ force: true });
+  await d.getByRole('button', { name: /^Supprimer/ }).click();
   await expect(page).toHaveURL(/#\/modele\/ecrans(\/reservations)?$/);
   await expect(page.locator('.liste, .react-flow').getByText('Types de salle')).toHaveCount(0);
   // Le menu cite encore l'écran retiré : le modèle est en défaut, les autres écrans se montrent sans données.

@@ -176,6 +176,8 @@
 .creation-formes input { position: absolute; opacity: 0; inset: 0; cursor: inherit; }
 .creation-formes strong { font: var(--type-body-strong); }
 .creation-formes small { font: var(--type-caption); color: var(--ink-secondary); }
+/* Le gris secondaire manque de contraste sur le fond du survol. */
+.creation-formes label:hover small, .amorces button:hover small, .amorces button[aria-pressed="true"] small { color: var(--ink-tertiary); }
 .creation-formes .est-impossible { cursor: default; border-style: dashed; }
 .creation-formes .est-impossible strong, .creation-formes .est-impossible svg { color: var(--ink-secondary); }
 .creation-table legend { font: var(--type-body-strong); margin-bottom: 4px; }

@@ -124,8 +124,8 @@ describe('relecture de l\'étape 9 : phrase d\'une expression', () => {
     const cible = achats.entities[rel.target];
     const [num, mn] = Object.entries(cible.members).find(([, m]) => ['integer', 'decimal', 'money'].includes(m.type)) ?? [];
     assert.ok(num);
-    assert.equal(lireExpression({ '>': [{ reduce: [{ var: liste }, { '+': [{ var: 'accumulator' }, 1] }, 0] }, 2] }, ctx), `nombre de ${rel.label} > 2`);
-    assert.equal(lireExpression({ '>': [{ reduce: [{ var: liste }, { '+': [{ var: 'accumulator' }, { var: `current.${num}` }] }, 0] }, 2] }, ctx), `somme de ${mn.label} des ${rel.label} > 2`);
+    assert.equal(lireExpression({ '>': [{ reduce: [{ var: liste }, { '+': [{ var: 'accumulator' }, 1] }, 0] }, 2] }, ctx), `nombre de ${rel.label} dépasse 2`);
+    assert.equal(lireExpression({ '>': [{ reduce: [{ var: liste }, { '+': [{ var: 'accumulator' }, { var: `current.${num}` }] }, 0] }, 2] }, ctx), `somme de ${mn.label} des ${rel.label} dépasse 2`);
     const t = lireExpression({ some: [{ map: [{ var: liste }, { var: num }] }, { '>': [{ var: '' }, 0] }] }, ctx);
     assert.doesNotMatch(t, /accumulator|current|[{}[\]"]/, t);
   });

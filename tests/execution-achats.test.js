@@ -524,7 +524,7 @@ describe('décision 15 : un approbateur sans rôle sur l\'entité lit la demande
     assert.equal(annulee.corps.code, 'transition-forbidden');
     assert.equal(appel('PATCH', `${DEMANDES}/${d1.id}`, 'moussa', { objet: 'Autre' }).status, 403, 'ni ne modifie la demande');
     assert.deepEqual(appel('POST', '/api/screens/achats/demande-detail/conditions', 'moussa', { id: d1.id }).corps,
-      { conditions: { 'achats:devisManquant': false } }, 'ses conditions d\'affichage s\'évaluent sur la demande');
+      { conditions: { 'achats:devisManquant': false }, computed: { total: 1000, joursOuvresAvantBesoin: 20 } }, 'ses conditions d\'affichage s\'évaluent sur la demande');
 
     // fatou n'a aucun rôle sur l'entité et n'est approbateur d'aucun circuit de la demande.
     assert.equal(appel('GET', `${DEMANDES}/${d1.id}`, 'fatou').status, 403);
