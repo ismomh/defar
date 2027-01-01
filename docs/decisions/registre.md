@@ -567,6 +567,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** aucun n'est modifié.
 - **Preuves attendues :** `tests/defauts-de-l-essai.test.js`, `clients/studio/src/tests/defauts-de-l-essai.test.ts`, `clients/studio/e2e/analyste.spec.ts`.
 
+### DA-50 — Appliquer les recommandations de l'essai d'un analyste
+- **Statut :** demandée par Ismaël le 1er janv. 2027 (« Applique tout les recommandations ») ; détail par délégation, à revoir par lui avec la demande de fusion. Les quatre idées qu'il a retenues en plus (maquette UX-AN) attendent sa validation.
+- **Contexte :** les sept défauts corrigés (DA-49), restaient les frictions : des mots de développeur, des gestes à refaire ailleurs (le bouton d'une transition, l'accès à un objet relié, le ménage après une suppression), un rappel « quinze jours après » impossible à écrire, et un message qui ne pouvait pas partir vers la personne concernée.
+- **Options :** (a) ajouter des opérations et des notions au modèle ; (b) composer ce qui existe dans une même saisie, et n'étendre le langage que là où le besoin ne s'écrivait pas.
+- **Recommandation et raison :** (b) : le modèle reste petit, et l'assistant comme les agents gardent les mêmes opérations.
+- **Conséquences :** `daysBetween` est admis dans un filtre ([conception](../conception-delais-et-destinataires.md), D1 à D8) ; une exigence peut citer un cycle de vie, une transition ou un circuit ; au contrat des applications, deux ajouts : `computed` dans la réponse des conditions d'un écran, `expected: false` sur une étape de circuit qui ne sera pas demandée. Aucun modèle existant ne change de sens. Une application déjà livrée n'en profite qu'à sa prochaine fabrication.
+- **Principes :** aucun n'est modifié ; rien ne s'écrit sans que la personne l'ait vu.
+- **Preuves attendues :** `tests/vecteurs/filtres.json` rejoué par les deux moteurs, `tests/etape-scenario.test.js`, `tests/execution-ecrans-modeles.test.js`, `tests/execution-cloisonnement.test.js`, `clients/studio/e2e/{confort,lignes-collees,messages,responsable}.spec.ts`, `clients/web/e2e/conges.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
