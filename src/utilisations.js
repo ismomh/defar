@@ -444,6 +444,8 @@ export function ciblesDUnCheminDElement(texte, module) {
   if (p[0] === 'rules' && p[1]) return [{ sorte: 'regle', module, nom: p[1] }];
   if (p[0] === 'roles' && p[1]) return [{ sorte: 'role', module, nom: p[1] }, ...(p.length === 3 ? [{ sorte: 'entite', module, nom: p[2] }] : [])];
   if (p[0] === 'settings' && p[1]) return [{ sorte: 'parametre', module, nom: p[1] }];
+  // Cycle de vie d'une fonctionnalité, et la transition citée : un circuit n'a pas de fiche à lui.
+  if (p[0] === 'features' && p[2]) return [{ sorte: 'cycle', module, fonctionnalite: p[1], nom: p[2] }, ...(p[3] === 'transitions' && p[4] ? [{ sorte: 'transition', module, fonctionnalite: p[1], cycle: p[2], nom: p[4] }] : [])];
   if (p[0] === 'documents' && p[1]) return [{ sorte: 'document', module, nom: p[1] }];
   if (p[0] === 'imports' && p[1]) return [{ sorte: 'reprise', module, nom: p[1] }];
   return [];

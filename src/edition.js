@@ -2,7 +2,7 @@
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
 import { renommerCodeDansEspace } from './codes.js';
-import { cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
+import { cycleContient, cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
 import { lecturesDuParametre, renommerDansEspace } from './references.js';
 import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from './pointeurs.js';
@@ -805,7 +805,7 @@ function verifierNumeroLibre(espace, id) {
 /**
  * Élément « module:chemin » cité par une exigence (realizedBy) : forme du schéma, puis existence dans un module
  * local (entités, attributs, relations, listes, règles, rôles, écrans, événements, fonctionnalités, abonnements,
- * API, paramètres, documents) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
+ * API, paramètres, documents, et le cycle de vie d'une fonctionnalité avec ses transitions et ses circuits) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
  */
 function verifierElementCite(espace, reference) {
   if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings|documents)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
@@ -833,7 +833,11 @@ function verifierElementCite(espace, reference) {
     roles: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}, nom),
     screens: () => fichiersDesFonctionnalites(espace, module, /^screens\/[^/]+\.json$/).some(([f]) => f.endsWith(`/screens/${nom}.json`)),
     events: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/events.json`)?.events ?? {}, nom),
-    features: () => (desc.features ?? []).includes(nom),
+    features: () => {
+      if (!(desc.features ?? []).includes(nom)) return false;
+      const w = reste.length ? espace.fichiers.get(`modules/${module}/features/${nom}/${reste[0]}.json`) : null;
+      return !reste.length || (Boolean(w?.type) && cycleContient(w, reste.slice(1)));
+    },
     subscriptions: () => dansFonctionnalites(/^subscriptions\.json$/, (doc) => (doc?.subscriptions ?? []).some((x) => x?.id === nom)),
     api: () => dansFonctionnalites(/^feature\.json$/, (doc) => (doc?.api ?? []).some((x) => x?.id === nom)),
     settings: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/settings.json`)?.settings ?? {}, nom),

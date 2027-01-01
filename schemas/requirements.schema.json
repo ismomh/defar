@@ -27,7 +27,7 @@
       "pattern": "^[A-Z][A-Za-z0-9-]*$"
     },
     "elementRef": {
-      "description": "Élément d'un module, au format des covers d'un scénario précédé du nom du module (ex. conges:rules.soldeSuffisant, conges:entities.DemandeConge.attributes.joursOuvres, conges:features.tableau-de-bord, conges:settings.seuilValidationDrh, materiel:documents.bon-de-sortie).",
+      "description": "Élément d'un module, au format des covers d'un scénario précédé du nom du module (ex. conges:rules.soldeSuffisant, conges:entities.DemandeConge.attributes.joursOuvres, conges:features.tableau-de-bord, conges:settings.seuilValidationDrh, materiel:documents.bon-de-sortie, conges:features.saisir-demandes.workflow.transitions.valider, conges:features.saisir-demandes.workflow.approvals.visa).",
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings|documents)\\.[^.\\s]+(\\.[^.\\s]+)*$"
     },

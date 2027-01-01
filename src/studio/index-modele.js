@@ -194,7 +194,7 @@ export function compteursParModule(elements) {
  * cycles ni les rôles.
  */
 export const SORTES_RECHERCHE = [
-  ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
+  ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'], ['circuit', 'Circuits d\'approbation'],
   ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'], ['numero', 'Numéros automatiques'], ['reaction', 'Réactions aux événements'],
   ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['scenario', 'Scénarios'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['exigence', 'Exigences'], ['hypothese', 'Hypothèses'], ['membre', 'Attributs et relations'],
 ];
@@ -247,6 +247,7 @@ export function candidats(espace, elements) {
     } else if (e.sorte === 'cycle') {
       const w = lire(`modules/${e.module}/features/${e.fonctionnalite}/${e.nom}.json`);
       for (const t of w?.transitions ?? []) if (typeof t?.id === 'string') liste.push({ sorte: 'transition', module: e.module, fonctionnalite: e.fonctionnalite, cycle: e.nom, cycleLabel: e.label, nom: t.id, label: t.label ?? t.id });
+      for (const [nom, a] of Object.entries(w?.approvals ?? {})) liste.push({ sorte: 'circuit', module: e.module, fonctionnalite: e.fonctionnalite, cycle: e.nom, cycleLabel: e.label, nom, label: a?.label ?? nom });
     } else if (e.sorte === 'fonctionnalite') {
       for (const [nom, r] of Object.entries(lire(`modules/${e.module}/features/${e.nom}/rules.json`)?.rules ?? {})) liste.push({ sorte: 'regle', module: e.module, fonctionnalite: e.nom, fonctionnaliteLabel: e.label, nom, label: r?.label ?? nom });
     }

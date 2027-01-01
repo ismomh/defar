@@ -68,6 +68,13 @@ export function correctionDe(espace, anomalie) {
     return { phrase: `Retirer du rôle « ${doc.roles[s[1]]?.label ?? s[1]} » ses droits sur « ${s[3]} », qui n'existe plus.`, element: { sorte: 'role', module, nom: s[1] }, operations: [{ op: 'retirerDroits', module, role: s[1], entite: s[3] }] };
   }
 
+  // Un lien du besoin vers un élément retiré : l'exigence reste, et la page « Besoin » dira qu'il lui manque quelque chose.
+  if (code === 'reference-inconnue' && fichier === 'requirements.json' && s[2] === 'realizedBy') {
+    const e = doc[s[0]]?.[Number(s[1])];
+    const element = e?.realizedBy?.[Number(s[3])];
+    return element ? { phrase: `Ne plus dire que « ${element.split('.').at(-1)} », qui n'existe plus, réalise ${e.id}.`, element: { sorte: 'besoin' }, operations: [{ op: 'delierExigence', identifiant: e.id, element }] } : null;
+  }
+
   // Un message que plus rien n'envoie (la transition ou la réaction qui le citait n'existe plus), ni aucun scénario n'attend.
   if (code === 'notification-inutilisee' && s.length === 2 && doc.notifications?.[s[1]]) {
     if ([...espace.fichiers].some(([f, d]) => f.startsWith(`modules/${module}/`) && f.endsWith('/scenarios.json') && JSON.stringify(d).includes(`"${s[1]}"`))) return null;

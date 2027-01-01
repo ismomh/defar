@@ -2,6 +2,7 @@
 // valeurs par défaut calculées, modèles de notification, jeux de données, jeu d'essai (personas) et
 // scénarios d'acceptation. Chaque fonction reçoit la vérification en cours (classe Verification de
 // validateur.js) et y ajoute ses anomalies.
+import { cycleContient } from './cycles.js';
 import { CANAL_COURRIEL } from './courriels.js';
 import { NOTIFICATIONS_DES_REMPLACEMENTS, NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
@@ -915,7 +916,14 @@ export function elementInconnu(v, m, element) {
   if (categorie === 'roles') return m.roles && !m.roles.roles[nom] ? `le rôle « ${nom} » n'est pas déclaré dans roles.json` : null;
   if (categorie === 'screens') return v.ecrans(m) && !v.ecrans(m).has(nom) ? `l'écran « ${nom} » n'existe pas dans le module` : null;
   if (categorie === 'events') return m.events && !m.events.events[nom] ? `l'événement « ${nom} » n'est pas déclaré dans events.json` : null;
-  if (categorie === 'features') return m.features.has(nom) ? null : `la fonctionnalité « ${nom} » n'existe pas dans le module`;
+  if (categorie === 'features') {
+    if (!m.features.has(nom)) return `la fonctionnalité « ${nom} » n'existe pas dans le module`;
+    // features.<fonctionnalité>.workflow, puis .transitions.<id> ou .approvals.<circuit> : son cycle de vie et ce qu'il porte.
+    if (!reste.length) return null;
+    const element = [...(m.features.get(nom).elements ?? [])].find(([f]) => f.replace(/\.json$/, '') === reste[0]);
+    if (!element) return `« ${reste[0]} » n'est pas un cycle de vie de la fonctionnalité « ${nom} »`;
+    return !element[1].document || cycleContient(element[1].document, reste.slice(1)) ? null : `« ${reste.at(-1)} » n'existe pas dans le cycle de vie de la fonctionnalité « ${nom} »`;
+  }
   if (categorie === 'subscriptions') {
     const connus = [...m.features.values()].flatMap((f) => (f.subscriptions?.document?.subscriptions ?? []).map((a) => a.id));
     return connus.includes(nom) ? null : `l'abonnement « ${nom} » n'existe dans aucune fonctionnalité du module`;

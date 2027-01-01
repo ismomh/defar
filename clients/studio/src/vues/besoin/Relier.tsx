@@ -31,7 +31,7 @@ export function Relier({ e, scenarios, quoi = 'l\'exigence', fermer }: { e: Cita
   const mots = sansAccents(demande).split(' ');
   const libres = scenarios.filter((s) => !liee(s.id) && mots.every((m) => sansAccents(s.label).includes(m))).slice(0, 12);
   const lier = (lien: Record<string, string>) => void saisir({ op: 'lierExigence', identifiant: e.id, ...lien });
-  const ligne = (cle: string, nom: string, detail: string, lien: Record<string, string>) => <li key={cle}><span>{nom} <small>{detail}</small></span><Bouton petit isDisabled={occupe} onPress={() => lier(lien)}>Relier<span className="sr"> {nom}</span></Bouton></li>;
+  const ligne = (cle: string, nom: string, detail: string, lien: Record<string, string>) => <li key={cle}><span>{nom} <small>{detail}</small></span><Bouton petit isDisabled={occupe} onPress={() => lier(lien)}>Relier<span className="sr"> {nom}, {detail}</span></Bouton></li>;
   const ideesElements = (idees?.elements ?? []).filter((x) => !liee(x.reference));
   const ideesScenarios = (idees?.scenarios ?? []).filter((x) => !liee(x.id));
   const parent = (x: Element) => (x.sorte === 'membre' ? `${x.entiteLabel ?? x.entite} · ` : '');

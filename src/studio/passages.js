@@ -61,5 +61,8 @@ export function creerPassages() {
     return { valide: true, erreurs: [], absentes: [], ...recent, resultats };
   }
 
-  return { etats, jouer, aJour };
+  /** Nombre de scénarios joués, puis périmés par un changement du modèle. */
+  const perimes = (espace) => [...etats(espace).values()].filter((e) => e.etat === 'périmé').length;
+
+  return { etats, jouer, aJour, perimes };
 }

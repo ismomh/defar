@@ -1747,7 +1747,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/besoin') {
       const espace = session.actualiser();
       // L'empreinte du besoin garde les saisies de la page Besoin (POST /api/saisies, élément « besoin »).
-      return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
+      // `perimes` : scénarios joués avant le dernier changement, que la page rejoue d'elle-même.
+      return { ...etatDuBesoin(espace, passages.aJour(espace)), perimes: passages.perimes(espace), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     // Ce que le besoin pourrait citer, et ce dont il ne parle pas : lu à l'ouverture d'une fenêtre, pas avec la page.
     if (methode === 'GET' && chemin === '/api/besoin/suggestions') {

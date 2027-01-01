@@ -26,9 +26,10 @@ export function numeroSuivant(b: { exigences?: { id: string }[]; hypotheses?: { 
 }
 
 const CATEGORIES: Record<string, string> = { entite: 'entities', enumeration: 'enums', regle: 'rules', role: 'roles', ecran: 'screens', fonctionnalite: 'features', parametre: 'settings', document: 'documents', evenement: 'events', reaction: 'subscriptions' };
-export const SORTES_LIABLES: Record<string, string> = { entite: 'Objet', enumeration: 'Liste', regle: 'Règle', role: 'Rôle', ecran: 'Écran', fonctionnalite: 'Fonctionnalité', parametre: 'Paramètre', document: 'Document', evenement: 'Événement', reaction: 'Réaction', membre: 'Champ' };
+export const SORTES_LIABLES: Record<string, string> = { entite: 'Objet', enumeration: 'Liste', regle: 'Règle', role: 'Rôle', ecran: 'Écran', fonctionnalite: 'Fonctionnalité', parametre: 'Paramètre', document: 'Document', evenement: 'Événement', reaction: 'Réaction', membre: 'Champ', cycle: 'Cycle de vie', transition: 'Transition', circuit: 'Circuit' };
 /** Référence d'un élément trouvé par la recherche ; null s'il ne se cite pas dans le besoin. */
-export const referenceDe = (r: Element) => (r.sorte === 'membre' && r.module && r.entite && r.nom ? `${r.module}:entities.${r.entite}.${r.relation ? 'relations' : 'attributes'}.${r.nom}` : CATEGORIES[r.sorte] && r.module && r.nom ? `${r.module}:${CATEGORIES[r.sorte]}.${r.nom}` : null);
+const duCycle = (r: Element) => (r.sorte === 'cycle' ? `features.${r.fonctionnalite}.${r.nom}` : `features.${r.fonctionnalite}.${r.cycle}.${r.sorte === 'circuit' ? 'approvals' : 'transitions'}.${r.nom}`);
+export const referenceDe = (r: Element) => (['cycle', 'transition', 'circuit'].includes(r.sorte) ? (r.module && r.fonctionnalite && r.nom ? `${r.module}:${duCycle(r)}` : null) : r.sorte === 'membre' && r.module && r.entite && r.nom ? `${r.module}:entities.${r.entite}.${r.relation ? 'relations' : 'attributes'}.${r.nom}` : CATEGORIES[r.sorte] && r.module && r.nom ? `${r.module}:${CATEGORIES[r.sorte]}.${r.nom}` : null);
 
 // ---- Lire un long besoin ----------------------------------------------------------------------------------------------
 export type Ordre = 'urgence' | 'besoin' | 'module';

@@ -89,3 +89,12 @@ test('un message que plus rien n\'envoie se retire d\'un clic, sauf si un scéna
   const oublies = (await validerEspace(espace)).anomalies.filter((a) => a.code === 'notification-inutilisee');
   assert.ok(oublies.length > 0 && oublies.every((a) => correctionDe(espace, a) === null));
 });
+
+test('une exigence qui citait un élément retiré s\'en délie, et reste', async () => {
+  const espace = apres(projet('conges'), [{ op: 'lierExigence', identifiant: 'E1', element: 'conges:features.saisir-demandes.workflow.transitions.annuler' }, { op: 'supprimerTransition', module: 'conges', fonctionnalite: 'saisir-demandes', transition: 'annuler' }]);
+  const a = (await validerEspace(espace)).anomalies.find((x) => x.code === 'reference-inconnue' && x.fichier === 'requirements.json');
+  const c = correctionDe(espace, a);
+  assert.match(c.phrase, /« annuler », qui n'existe plus, réalise E1/);
+  const ensuite = apres(espace, c.operations);
+  assert.ok(!(await validerEspace(ensuite)).anomalies.some((x) => x.code === 'reference-inconnue' && x.fichier === 'requirements.json'));
+});

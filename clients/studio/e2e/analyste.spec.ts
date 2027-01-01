@@ -10,7 +10,7 @@ const CYCLE = { fonctionnalite: 'demander-fournitures', nom: 'workflow' };
 const choisir = async (page: any, zone: any, label: string | RegExp, option: string | RegExp) => { await zone.getByRole('button', { name: typeof label === 'string' ? new RegExp(`${label}( \\(obligatoire\\))?$`) : label }).first().click(); await page.getByRole('option', { name: option }).first().click(); };
 const ecrire = async (studio: any, operation: unknown, element: any) => {
   const q = new URLSearchParams(element);
-  const { empreinteElement } = await studio.api(`/api/modele/element?${q}`);
+  const { empreinteElement } = await studio.api(element.sorte === 'besoin' ? '/api/besoin' : `/api/modele/element?${q}`);
   const r = await studio.api('/api/saisies', { empreinteElement, operation, element });
   expect(r.erreur ?? r.message).toBeUndefined();
 };
@@ -94,5 +94,18 @@ test('une donnée de référence d\'un objet sans clé', async ({ page, studio }
   await d.getByRole('button', { name: 'Ajouter l\'enregistrement' }).click();
   await expect(d).toBeHidden();
   await expect.poll(async () => (await studio.api(`/api/modele/element?sorte=entite&module=${M}&nom=Pays`)).definition.key).toBe('nom');
+  await sain(studio);
+});
+
+test('le besoin rejoue seul les scénarios qu\'un changement a périmés, et cite un circuit', async ({ page, studio }) => {
+  await ecrire(studio, { op: 'ajouterExigence', identifiant: 'E90', texte: 'L\'acheteur valide la commande.' }, { sorte: 'besoin' });
+  await studio.api('/api/scenarios/jouer', {});
+  await ecrire(studio, { op: 'modifierAttribut', ...E, attribut: 'service', changements: { label: 'Service concerné' } }, ENTITE);
+  expect((await studio.api('/api/besoin')).perimes).toBeGreaterThan(0);
+  await studio.ouvrir(page, '#/besoin');
+  await expect(page.getByText(/Scénarios joués le/)).toBeVisible();
+  expect((await studio.api('/api/besoin')).perimes).toBe(0);
+  await ecrire(studio, { op: 'lierExigence', identifiant: 'E90', element: `${M}:features.${CYCLE.fonctionnalite}.workflow.transitions.commander` }, { sorte: 'besoin' });
+  await expect.poll(async () => (await studio.api('/api/besoin')).exigences.find((e: any) => e.id === 'E90')?.elements[0]?.libelle).toBe('Transition « Commander au fournisseur »');
   await sain(studio);
 });
