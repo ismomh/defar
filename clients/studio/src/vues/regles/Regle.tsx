@@ -32,7 +32,7 @@ function CeQuElleDit({ f }: { f: TypeFiche }) {
         <Propriete key={p.membre} label="Valeur" type={valeur.type} valeur={p.valeur} requis options={valeur.type === 'choix' ? valeur.options : []} op={(v) => (g) => surPhrase(g ?? f, 'valeur', v)} />
       </> : def.expr !== undefined && <Ligne label={['computation', 'approver'].includes(f.usage) ? 'Le calcul' : 'La condition'}><p>{f.phrase ?? 'Une expression du modèle'}</p></Ligne>}
       {seCompose(f) && <p><LienBouton href={adresseComposer(elementRegle(f))} icone="regles">{def.toImplement ? 'Composer sans code' : def.expr !== undefined ? 'Composer et essayer' : 'Ajouter des conditions'}</LienBouton></p>}
-      {(def.usage === 'validation' || def.message !== undefined) && <Propriete label="Message quand elle n'est pas respectée" valeur={def.message} requis={def.usage === 'validation'} op={(message) => operation(f, { message })} />}
+      {(['validation', 'condition'].includes(def.usage) || def.message !== undefined) && <Propriete label="Message quand elle n'est pas respectée" valeur={def.message} requis={def.usage === 'validation'} op={(message) => operation(f, { message })} />}
       <Ligne label="À quoi elle sert"><p>{USAGES[f.usage as Usage] ?? f.usage ?? '—'}</p></Ligne>
       {f.cible && <Ligne label="Porte sur l'objet"><p><LienElement element={{ sorte: 'entite', module: f.cible.module, nom: f.cible.entite }}>{f.cible.label}</LienElement></p></Ligne>}
     </>

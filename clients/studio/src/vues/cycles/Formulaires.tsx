@@ -9,7 +9,7 @@ import { Fenetre, Formulaire } from '../../atelier/saisie';
 import { aller, ouvrirPanneau } from '../../cadre/route';
 import { SelonFiche } from '../../gabarits';
 import { useMagasin } from '../../magasin';
-import { base, circuitsDe, elementDuCycle, libelleEtat, liste, optionsApprobateurs, optionsEtats, optionsRoles, transitionsDe } from '../../metier/cycles';
+import { approbateurChoisi, base, circuitsDe, ecransPourUnBouton, elementDuCycle, libelleEtat, liste, optionsApprobateursPlus, optionsEtats, optionsRoles, poserLeBouton, titresDEcrans, transitionsDe } from '../../metier/cycles';
 import { nomDeChamp, nomDObjet, nomEnTirets, valeursDuTexte } from '../../metier/noms';
 import { useModeles } from '../../metier/modelesDeCycle';
 import { adresseGenerer } from '../objets/Invitation';
@@ -143,15 +143,25 @@ function CreerEtat({ f, element }: { f: Fiche; element: Element }) {
 
 // ---- Transition ---------------------------------------------------------------------------------------------------
 
+/** Un bouton que personne ne voit ne sert à rien : on le pose avec la transition, sauf si l'analyste n'en veut pas. */
+export const boutonSurEcrans = (f: Fiche, voulu: boolean, t: { id: string; label: string }): Operation[] => (voulu ? poserLeBouton(f, ecransPourUnBouton(f), t) : []);
+export function BoutonSurEcrans({ f, valeur, changer }: { f: Fiche; valeur: boolean; changer: (v: boolean) => void }) {
+  const ecrans = ecransPourUnBouton(f);
+  return ecrans.length ? <Case label={`Mettre son bouton sur ${titresDEcrans(ecrans)}`} valeur={valeur} changer={changer} /> : null;
+}
+
 export function CreerTransition({ f, element, de, vers }: { f: Fiche; element: Element; de?: string; vers?: string }) {
   const id = useRef('');
   const connue = Boolean(de && vers);
   return (
-    <Formulaire sujet="Nouvelle transition" element={element} depart={{ label: '', de: (de ?? null) as string | null, vers: (vers ?? null) as string | null, roles: [] as string[] }} bouton="Ajouter la transition" fermer={fermerFenetre}
+    <Formulaire sujet="Nouvelle transition" element={element} depart={{ label: '', de: (de ?? null) as string | null, vers: (vers ?? null) as string | null, roles: [] as string[], surEcran: true }} bouton="Ajouter la transition" fermer={fermerFenetre}
       controler={(v) => ({ label: requis(v.label), de: v.de ? null : 'Choisissez l\'état de départ.', vers: v.vers ? null : 'Choisissez l\'état d\'arrivée.' })}
       op={(v) => (fiche) => {
         id.current = nomEnTirets(v.label, transitionsDe(fiche ?? f).map((t) => t.id));
-        return { op: 'ajouterTransition', ...base(f), transition: { id: id.current, label: v.label.trim(), from: v.de, to: v.vers, ...(v.roles.length ? { roles: v.roles } : {}) } };
+        return { operations: [
+          { op: 'ajouterTransition', ...base(f), transition: { id: id.current, label: v.label.trim(), from: v.de, to: v.vers, ...(v.roles.length ? { roles: v.roles } : {}) } },
+          ...boutonSurEcrans(fiche ?? f, v.surEcran, { id: id.current, label: v.label.trim() }),
+        ] };
       }}
       apres={() => montrer(elementDuCycle(f, 'transition', id.current))}>
       {({ v, poser, erreurs }) => (
@@ -160,6 +170,7 @@ export function CreerTransition({ f, element, de, vers }: { f: Fiche; element: E
           <ChampTexte label="Nom du bouton" requis valeur={v.label} erreur={erreurs.label} invite="Valider" changer={(label) => poser({ label })} aide="Un verbe : c'est ce que l'utilisateur lira." />
           {!connue && <div className="rangee"><ChampChoix label="De l'état" requis valeur={v.de} erreur={erreurs.de} options={optionsEtats(f)} changer={(x) => poser({ de: x })} /><ChampChoix label="Vers l'état" requis valeur={v.vers} erreur={erreurs.vers} options={optionsEtats(f)} changer={(x) => poser({ vers: x })} /></div>}
           <ChampEtiquettes label="Qui peut le faire" valeurs={v.roles} options={optionsRoles(f)} changer={(roles) => poser({ roles })} ajouter="Ajouter un rôle…" vide="Toute personne qui peut modifier la fiche" />
+          <BoutonSurEcrans f={f} valeur={v.surEcran} changer={(surEcran) => poser({ surEcran })} />
           <p className="aide">Condition, champs à remplir et approbation se règlent ensuite.</p>
         </>
       )}
@@ -172,7 +183,7 @@ export function CreerTransition({ f, element, de, vers }: { f: Fiche; element: E
 function CreerCircuit({ f, element, transition }: { f: Fiche; element: Element; transition?: string }) {
   const nom = useRef('');
   const sans = transitionsDe(f).filter((t) => !t.approval && !t.system).map((t) => ({ valeur: t.id, libelle: t.label ?? t.id }));
-  const approbateurs = optionsApprobateurs(f);
+  const approbateurs = optionsApprobateursPlus(f);
   return (
     <Formulaire sujet="Nouveau circuit d'approbation" element={element} bouton="Créer le circuit" fermer={fermerFenetre}
       depart={{ transition: (transition ?? null) as string | null, label: '', approbateur: null as any, etape: '' }}
@@ -180,8 +191,10 @@ function CreerCircuit({ f, element, transition }: { f: Fiche; element: Element; 
       op={(v) => (fiche) => {
         nom.current = nomEnTirets(v.label, circuitsDe(fiche ?? f).map(([c]) => c));
         const etape = v.etape.trim() || approbateurs.find((o) => JSON.stringify(o.valeur) === JSON.stringify(v.approbateur))!.libelle;
+        const qui = approbateurChoisi(fiche ?? f, v.approbateur);
         return { operations: [
-          { op: 'ajouterEtapeApprobation', ...base(f), circuit: nom.current, nouveauCircuit: { label: v.label.trim(), mode: 'sequential' }, etape: { label: etape, approver: v.approbateur } },
+          ...qui.avant,
+          { op: 'ajouterEtapeApprobation', ...base(f), circuit: nom.current, nouveauCircuit: { label: v.label.trim(), mode: 'sequential' }, etape: { label: etape, approver: qui.approver } },
           ...(v.transition ? [{ op: 'modifierTransition', ...base(f), transition: v.transition, changements: { approval: nom.current } }] : []),
         ] };
       }}
@@ -199,7 +212,7 @@ function CreerCircuit({ f, element, transition }: { f: Fiche; element: Element; 
 }
 
 function AjouterEtape({ f, element, circuit }: { f: Fiche; element: Element; circuit: string }) {
-  const approbateurs = optionsApprobateurs(f);
+  const approbateurs = optionsApprobateursPlus(f);
   const position = useRef(0);
   const nomDe = (a: any) => approbateurs.find((o) => JSON.stringify(o.valeur) === JSON.stringify(a))?.libelle;
   return (
@@ -207,7 +220,8 @@ function AjouterEtape({ f, element, circuit }: { f: Fiche; element: Element; cir
       depart={{ approbateur: null as any, label: '' }} controler={(v) => ({ approbateur: v.approbateur ? null : 'Choisissez qui approuve.' })}
       op={(v) => (fiche) => {
         position.current = liste((fiche ?? f).definition?.approvals?.[circuit]?.steps).length;
-        return { op: 'ajouterEtapeApprobation', ...base(f), circuit, etape: { label: v.label.trim() || nomDe(v.approbateur), approver: v.approbateur } };
+        const qui = approbateurChoisi(fiche ?? f, v.approbateur);
+        return { operations: [...qui.avant, { op: 'ajouterEtapeApprobation', ...base(f), circuit, etape: { label: v.label.trim() || nomDe(v.approbateur), approver: qui.approver } }] as Operation[] };
       }}>
       {({ v, poser, erreurs }) => (
         <>

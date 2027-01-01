@@ -1077,6 +1077,18 @@ export function operationDansElement(op, element, espace = null) {
   }
 }
 
+const OPERATIONS_DU_MENAGE = new Set(['retirerComposant', 'modifierComposant', 'retirerDroits', 'modifierEnregistrement', 'supprimerEntreeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu']);
+/**
+ * Ce qui suit la première opération d'une saisie peut aussi toucher ailleurs, dans deux cas : le ménage d'une
+ * suppression (menageDe de src/studio/corrections.js retire ce qui citait l'élément), et le bouton d'une transition
+ * ajoutée au cycle, posé sur un écran. Un composant se garde lui-même, par le contenu attendu.
+ */
+export function suiteHorsDeLElement(o, premiere) {
+  if (/^(supprimer|retirer)/.test(premiere?.op ?? '')) return OPERATIONS_DU_MENAGE.has(o?.op) && (!/Composant$/.test(o.op) || o.attendu !== undefined);
+  const bouton = o?.op === 'ajouterComposant' && o.module === premiere?.module ? o.composant?.button : null;
+  return Boolean(bouton?.transition) && (o.parent ? o.parentAttendu !== undefined : true);
+}
+
 /** Saisie refusée : l'élément n'a plus l'empreinte de la fiche ouverte (409, la fiche à jour est renvoyée). */
 export class SaisieDepassee extends Error {
   constructor(espace, element, empreinte) {
@@ -1496,7 +1508,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     // Garde de la fiche ouverte (celle de l'entité pour un membre), puis l'opération doit porter sur l'élément gardé.
     const courante = empreinteDElement(avant, elementDeLaFiche(element));
     if (courante !== attendue) throw new SaisieDepassee(avant, element, courante);
-    if (!composer && suites.some((o) => !operationDansElement(o, element, avant))) {
+    if (!composer && suites.some((o) => !operationDansElement(o, element, avant) && !suiteHorsDeLElement(o, op))) {
       throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
     }
     if (!composer && !operationDansElement(op, element, avant) && !(aBlanc && cible && operationDansElement(op, cible, avant))) {

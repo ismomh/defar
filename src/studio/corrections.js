@@ -3,6 +3,7 @@
 // un élément qui n'existe plus, ouvrir à un autre module ce qu'il utilise déjà, activer la capacité dont le modèle se
 // sert, retirer un réglage sans effet. Dans tous les autres cas, l'anomalie mène à son élément. Fonctions pures.
 import { CAPACITES_DU_NOYAU } from '../capacites.js';
+import { appliquerOperations } from '../edition.js';
 import { lire } from '../pointeurs.js';
 import { segmentsDuPointeur } from '../utilisations.js';
 
@@ -115,9 +116,23 @@ export function correctionDe(espace, anomalie) {
     return surLeComposant(c, 'Ne plus ouvrir depuis ici un écran qui n\'existe plus.', { screen: null });
   }
 
+  // Un bouton dont la transition n'existe plus part.
+  if (code === 'transition-inconnue') {
+    const c = composantEn(doc, s, 'transition');
+    return c && !c.reste.length && c.type.replace(/^wf-/, '') === 'button' ? surLeComposant(c, `Retirer le bouton${typeof c.corps.content === 'string' ? ` « ${c.corps.content} »` : ''}, dont la transition n'existe plus.`) : null;
+  }
+
   // Un champ d'un attribut supprimé part ; une colonne part avec son en-tête.
   if (code === 'reference-inconnue') {
     const c = composantEn(doc, s, 'bind');
+    // Recherche et filtres d'un tableau : l'attribut supprimé quitte la liste.
+    for (const [cle, quoi] of c ? [] : [['search', 'la recherche'], ['filters', 'les filtres']]) {
+      const x = composantEn(doc, s, cle);
+      const liste = x?.corps[cle];
+      if (!x || x.reste.length !== 1 || !Array.isArray(liste) || typeof liste[x.reste[0]] !== 'string') continue;
+      const reste = liste.filter((_, k) => k !== Number(x.reste[0]));
+      return surLeComposant(x, `Retirer « ${liste[x.reste[0]]} » de ${quoi}, qui n'existe plus sur l'objet.`, { [cle]: reste.length ? reste : null });
+    }
     if (!c) return null;
     if (!c.reste.length) return typeof c.corps.bind === 'string' && !c.corps.content ? surLeComposant(c, `Retirer de l'écran le champ « ${c.corps.label ?? c.corps.bind} », qui n'existe plus sur l'objet.`) : null;
     const bind = c.corps.bind;
@@ -139,3 +154,58 @@ export function correctionDe(espace, anomalie) {
 
 /** Les anomalies, chacune avec sa correction quand elle en a une. */
 export const avecCorrections = (espace, anomalies) => anomalies.map((a) => { const correction = correctionDe(espace, a); return correction ? { ...a, correction } : a; });
+
+/** Ce qu'une suppression laisse derrière elle, et qui part sans regret : jamais une activation ni une ouverture. */
+const DU_MENAGE = new Set(['retirerComposant', 'modifierComposant', 'retirerDroits', 'modifierEnregistrement', 'supprimerEntreeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu']);
+const LIEUX_DU_MENAGE = { ecran: 'écran', role: 'rôle', donnees: 'jeu d\'essai', fonctionnalite: 'menu', application: 'menu' };
+const TOURS_MAX = 4;
+const MENAGE_MAX = 30;
+
+/**
+ * Ménage d'une suppression jouée à blanc : les opérations qui retirent ce qui citait l'élément supprimé, à faire dans la
+ * même saisie. `introduites` : les anomalies que la suppression introduit dans `apres` ; `verifier` : la vérification du
+ * projet. Rend { operations, lieux: [{ sorte, nombre, titre? }], restent } ou null : `restent`, les erreurs d'après, dans `apres`.
+ */
+export async function menageDe(apres, introduites, verifier) {
+  const erreur = (a) => a.gravite === 'erreur';
+  const cle = (a) => `${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
+  let erreurs = introduites.filter(erreur);
+  if (!erreurs.some((a) => correctionDe(apres, a))) return null;
+  // Les erreurs qui étaient déjà là ne se comptent pas : leur place peut bouger, pas leur phrase.
+  const nouvelles = new Set(erreurs.map(cle));
+  const deja = new Set((await verifier(apres)).anomalies.filter((a) => erreur(a) && !nouvelles.has(cle(a))).map((a) => `${a.code}|${a.fichier}|${a.message}`));
+  let espace = apres;
+  const [operations, lieux] = [[], new Map()];
+  for (let tour = 0; tour < TOURS_MAX && erreurs.length; tour += 1) {
+    const lot = lotSansConflit(espace, erreurs, lieux);
+    if (!lot.length || operations.length + lot.length > MENAGE_MAX) break;
+    try { espace = appliquerOperations(espace, lot).espace; } catch { break; }
+    operations.push(...lot);
+    erreurs = (await verifier(espace)).anomalies.filter((a) => erreur(a) && !deja.has(`${a.code}|${a.fichier}|${a.message}`));
+  }
+  return operations.length ? { operations, lieux: [...lieux.values()], restent: erreurs, apres: espace } : null;
+}
+
+/** Corrections faisables ensemble : un seul changement par composant, puis les retraits, du dernier au premier. */
+function lotSansConflit(espace, erreurs, lieux) {
+  const [reglages, retraits, autres] = [new Map(), new Map(), new Map()];
+  for (const a of erreurs) {
+    const c = correctionDe(espace, a);
+    if (!c?.operations.every((o) => DU_MENAGE.has(o.op))) continue;
+    const { element } = c;
+    const doc = espace.fichiers.get(a.fichier);
+    const titre = element.sorte === 'ecran' ? doc?.title ?? element.nom : element.sorte === 'role' ? doc?.roles?.[element.nom]?.label ?? element.nom : null;
+    lieux.set(JSON.stringify([element.sorte, element.module ?? null, element.nom ?? null]), { sorte: LIEUX_DU_MENAGE[element.sorte], ...(titre ? { titre } : {}) });
+    const [o] = c.operations;
+    const place = `${a.fichier}#${o.composant}`;
+    if (o.op === 'retirerComposant') retraits.set(place, o);
+    else if (o.op === 'modifierComposant') { if (!reglages.has(place)) reglages.set(place, o); } else if (!autres.has(a.fichier)) autres.set(a.fichier, c.operations);
+  }
+  const dedans = (p) => [...retraits.keys()].some((r) => p.startsWith(`${r}/`));
+  const rang = (p) => p.split('/').map((x) => (/^\d+$/.test(x) ? x.padStart(4, '0') : x)).join('/');
+  return [
+    ...[...reglages].filter(([p]) => !dedans(p) && !retraits.has(p)).map(([, o]) => o),
+    ...[...retraits].filter(([p]) => !dedans(p)).sort(([a], [b]) => (rang(a) < rang(b) ? 1 : -1)).map(([, o]) => o),
+    ...[...autres.values()].flat(),
+  ];
+}

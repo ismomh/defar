@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { clientRequetes, CLES } from '../../api/requetes';
 import type { Element, Fiche, Operation } from '../../api/types';
 import { pluriel, type Action } from '../../atelier/base';
-import { ChampEtiquettes, ChampTexte } from '../../atelier/champs';
+import { Case, ChampEtiquettes, ChampTexte } from '../../atelier/champs';
 import { confirmer, Formulaire, useLecture, useSaisie } from '../../atelier/saisie';
 import { adresseDePage, aller, ouvrirPanneau, route } from '../../cadre/route';
 import { useMagasin } from '../../magasin';
@@ -12,7 +12,7 @@ import { base, changerTransition, circuitsDe, departs, elementCycle, elementDuCy
 import { nomEnTirets, valeursDuTexte } from '../../metier/noms';
 import type { CarteSchema, GestesSchema } from '../../schema';
 import { fenetre, fermerFenetre, type FenetreCycles } from './commun';
-import { CreerTransition } from './Formulaires';
+import { BoutonSurEcrans, boutonSurEcrans, CreerTransition } from './Formulaires';
 
 const requis = (v: string) => (v.trim() ? null : 'Ce champ est obligatoire.');
 const montrer = (e: Element) => requestAnimationFrame(() => ouvrirPanneau(e));
@@ -71,17 +71,21 @@ export function actionsDeLEtat(f: Fiche, code: string, touches = false): Action[
 /** État qui suit un autre : son nom, le bouton qui y mène et qui l'a. Sans « depuis », l'état seul. */
 function EtatSuivant({ f, element, depuis }: { f: Fiche; element: Element; depuis?: string }) {
   const suite = useRef('');
+  // Le cycle s'arrêtait là où l'on ajoute une suite : il s'arrête plus loin, sauf avis contraire.
+  const etaitFin = Boolean(depuis && liste(f.definition?.final).includes(depuis));
   return (
-    <Formulaire sujet="Nouvel état" element={element} depart={{ label: '', bouton: '', roles: [] as string[] }} bouton={depuis ? 'Ajouter et relier' : 'Ajouter l\'état'} fermer={fermerFenetre}
+    <Formulaire sujet="Nouvel état" element={element} depart={{ label: '', bouton: '', roles: [] as string[], surEcran: true, arret: true }} bouton={depuis ? 'Ajouter et relier' : 'Ajouter l\'état'} fermer={fermerFenetre}
       controler={(v) => ({ label: requis(v.label) ?? (!depuis && etatNomme(f, v.label) ? 'Cet état existe déjà.' : null), bouton: depuis ? requis(v.bouton) : null })}
       op={(v) => (fiche) => {
         const de = fiche ?? f;
         const connu = etatNomme(de, v.label);
         const valeur = valeursDuTexte(v.label, (de.etats ?? []).map((e: any) => e.code))[0]!;
         suite.current = connu ?? valeur.code;
+        const id = nomEnTirets(v.bouton, transitionsDe(de).map((t) => t.id));
         return { operations: [
-          ...(connu ? [] : [{ op: 'ajouterEtat', ...base(f), ...valeur, final: false, modifiable: false }]),
-          ...(depuis ? [{ op: 'ajouterTransition', ...base(f), transition: { id: nomEnTirets(v.bouton, transitionsDe(de).map((t) => t.id)), label: v.bouton.trim(), from: depuis, to: suite.current, ...(v.roles.length ? { roles: v.roles } : {}) } }] : []),
+          ...(connu ? [] : [{ op: 'ajouterEtat', ...base(f), ...valeur, final: etaitFin && v.arret, modifiable: false }]),
+          ...(etaitFin && v.arret && !connu ? [{ op: 'modifierEtat', ...base(f), code: depuis!, changements: { final: false } }] : []),
+          ...(depuis ? [{ op: 'ajouterTransition', ...base(f), transition: { id, label: v.bouton.trim(), from: depuis, to: suite.current, ...(v.roles.length ? { roles: v.roles } : {}) } }, ...boutonSurEcrans(de, v.surEcran, { id, label: v.bouton.trim() })] : []),
         ] as Operation[] };
       }}
       apres={() => montrer(elementDuCycle(f, 'etat', suite.current))}>
@@ -92,6 +96,8 @@ function EtatSuivant({ f, element, depuis }: { f: Fiche; element: Element; depui
             <ChampTexte label="Nom de l'état" requis valeur={v.label} erreur={erreurs.label} invite="Validée" changer={(label) => poser({ label })} aide={connu ? 'Cet état existe déjà : il sera seulement relié.' : undefined} />
             {depuis && <ChampTexte label="Bouton qui y mène" requis valeur={v.bouton} erreur={erreurs.bouton} invite="Valider" changer={(bouton) => poser({ bouton })} />}
             {depuis && <ChampEtiquettes label="Qui peut le faire" valeurs={v.roles} options={optionsRoles(f)} changer={(roles) => poser({ roles })} ajouter="Ajouter un rôle…" vide="Toute personne qui peut modifier la fiche" />}
+            {depuis && <BoutonSurEcrans f={f} valeur={v.surEcran} changer={(surEcran) => poser({ surEcran })} />}
+            {etaitFin && !connu && <Case label={v.label.trim() ? `Le cycle s'arrête maintenant à «\u00a0${v.label.trim()}\u00a0», plus à «\u00a0${libelleEtat(f, depuis!)}\u00a0»` : `Le cycle s'arrête maintenant à ce nouvel état, plus à «\u00a0${libelleEtat(f, depuis!)}\u00a0»`} valeur={v.arret} changer={(arret) => poser({ arret })} />}
           </>
         );
       }}
@@ -105,7 +111,7 @@ function InsererEtat({ f, element, transition }: { f: Fiche; element: Element; t
   const t = transitionsDe(f).find((x) => x.id === transition);
   if (!t) return <p>Cette transition n'existe plus.</p>;
   return (
-    <Formulaire sujet="Nouvel état" element={element} depart={{ label: '', bouton: '' }} bouton="Insérer l'état" fermer={fermerFenetre}
+    <Formulaire sujet="Nouvel état" element={element} depart={{ label: '', bouton: '', surEcran: true }} bouton="Insérer l'état" fermer={fermerFenetre}
       controler={(v) => ({ label: requis(v.label) ?? (etatNomme(f, v.label) ? 'Cet état existe déjà.' : null), bouton: requis(v.bouton) })}
       op={(v) => (fiche) => {
         const de = fiche ?? f;
@@ -113,10 +119,12 @@ function InsererEtat({ f, element, transition }: { f: Fiche; element: Element; t
         if (!actuelle) return { erreur: 'Cette transition n\'existe plus.' };
         const valeur = valeursDuTexte(v.label, (de.etats ?? []).map((e: any) => e.code))[0]!;
         code.current = valeur.code;
+        const id = nomEnTirets(v.bouton, transitionsDe(de).map((x) => x.id));
         return { operations: [
           { op: 'ajouterEtat', ...base(f), ...valeur, final: false, modifiable: false },
           changerTransition(f, transition, { to: valeur.code }),
-          { op: 'ajouterTransition', ...base(f), transition: { id: nomEnTirets(v.bouton, transitionsDe(de).map((x) => x.id)), label: v.bouton.trim(), from: valeur.code, to: actuelle.to, ...(liste(actuelle.roles).length ? { roles: liste(actuelle.roles) } : {}) } },
+          { op: 'ajouterTransition', ...base(f), transition: { id, label: v.bouton.trim(), from: valeur.code, to: actuelle.to, ...(liste(actuelle.roles).length ? { roles: liste(actuelle.roles) } : {}) } },
+          ...boutonSurEcrans(de, v.surEcran, { id, label: v.bouton.trim() }),
         ] as Operation[] };
       }}
       apres={() => montrer(elementDuCycle(f, 'etat', code.current))}>
@@ -124,6 +132,7 @@ function InsererEtat({ f, element, transition }: { f: Fiche; element: Element; t
         <>
           <ChampTexte label="Nom de l'état" requis valeur={v.label} erreur={erreurs.label} invite="En attente de budget" changer={(label) => poser({ label })} aide={`« ${t.label ?? t.id} » y mènera.`} />
           <ChampTexte label={`Bouton vers « ${libelleEtat(f, t.to)} »`} requis valeur={v.bouton} erreur={erreurs.bouton} invite="Continuer" changer={(bouton) => poser({ bouton })} aide={liste(t.roles).length ? 'Les mêmes rôles y auront droit.' : undefined} />
+          <BoutonSurEcrans f={f} valeur={v.surEcran} changer={(surEcran) => poser({ surEcran })} />
         </>
       )}
     </Formulaire>

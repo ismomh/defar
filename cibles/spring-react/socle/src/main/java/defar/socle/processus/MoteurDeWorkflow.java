@@ -186,7 +186,9 @@ final class MoteurDeWorkflow {
             return null;
         }
         Regle regle = regleNommee(t.quand().arbre());
-        String message = regle != null && regle.message() != null ? regle.message() : "les conditions de « " + t.libelle() + " » ne sont pas réunies";
+        String message = regle != null && regle.message() != null ? regle.message()
+                : regle != null && regle.libelle() != null ? "« " + t.libelle() + " » n'est pas possible. Condition à remplir : " + regle.libelle()
+                : "les conditions de « " + t.libelle() + " » ne sont pas réunies";
         List<Map<String, Object>> erreurs = new ArrayList<>();
         if (regle != null) {
             Map<String, Object> erreur = new LinkedHashMap<>();

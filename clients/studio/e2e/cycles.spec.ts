@@ -196,3 +196,29 @@ test('créer un cycle depuis sa page : l\'objet, ses états, une nouvelle foncti
   expect(f).toMatchObject({ label: 'Cycle de vie : Fournisseur', definition: { entity: 'Fournisseur', stateField: 'etat', initial: 'PROPOSE', transitions: [{ id: 'referencer', from: 'PROPOSE', to: 'REFERENCE' }] } });
   expect((await studio.api('/api/anomalies')).anomalies.filter((a: any) => a.gravite === 'erreur').map((a: any) => a.message)).toEqual([]);
 });
+
+test('une transition se pose avec son bouton, et part avec lui', async ({ page, studio }) => {
+  await studio.ouvrir(page, CYCLE);
+  await page.getByRole('radio', { name: 'Liste' }).click();
+  await page.getByRole('button', { name: 'Ajouter une transition…' }).click();
+  const f = page.getByRole('dialog', { name: 'Ajouter une transition' });
+  await f.getByRole('textbox', { name: /Nom du bouton/ }).fill('Mettre de côté');
+  await choisir(page, f, 'De l\'état', 'Brouillon');
+  await choisir(page, f, 'Vers l\'état', 'Annulée');
+  await expect(f.getByRole('checkbox', { name: /Mettre son bouton sur/ })).toBeChecked();
+  await f.getByRole('button', { name: 'Ajouter la transition' }).click();
+  const panneau = panneauDe(page);
+  await expect(panneau.getByRole('heading', { name: 'Mettre de côté' })).toBeVisible();
+  await expect(panneau).not.toContainText('Aucun écran ne le montre');
+  // Elle part avec ses boutons, et rien ne reste à corriger.
+  await panneau.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
+  const d = page.getByRole('alertdialog');
+  await expect(d.getByRole('checkbox', { name: /Retirer aussi ce qui s'en sert/ })).toBeChecked();
+  await expect(d).not.toContainText('à corriger');
+  await verifier(page, 'ménage');
+  if (process.env.DEFAR_CAPTURES) await page.screenshot({ path: `${process.env.DEFAR_CAPTURES}/menage.png` });
+  await d.getByRole('button', { name: 'Supprimer' }).click();
+  await expect(d).toBeHidden();
+  expect((await studio.api('/api/anomalies')).anomalies.filter((a: any) => a.gravite === 'erreur')).toEqual([]);
+});

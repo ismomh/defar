@@ -54,7 +54,7 @@ import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
-import { avecCorrections } from './corrections.js';
+import { avecCorrections, menageDe } from './corrections.js';
 import { lireDesLignes, lireLExistant, preparerObjet } from './depuis-existant.js';
 import { lireLeDocument } from './lire-texte.js';
 import { ecartsDuBesoin, suggestionsPour } from './suggestions-besoin.js';
@@ -1446,6 +1446,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (r.aBlanc) {
       const index = utilisationsDe(r.avant, empreinteEspace(r.avant));
       const hors = horsSurfaces(r.introduites);
+      const menage = await menageDe(r.apres, r.introduites, verificationPartagee);
       return {
         ecrit: false,
         aBlanc: true,
@@ -1458,6 +1459,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         introduites: anomaliesSituees(r.apres, r.introduites),
         corrigees: anomaliesSituees(r.avant, r.corrigees),
         horsSurfaces: hors,
+        // Ce qui citait l'élément supprimé et peut partir avec lui, dans la même saisie (src/studio/corrections.js).
+        ...(menage ? { menage: { operations: menage.operations, lieux: menage.lieux, restent: anomaliesSituees(menage.apres, menage.restent) } } : {}),
       };
     }
     return { libelle: r.libelle, resumes: r.resumes, ...(await bilanDeSaisie(r, element)) };

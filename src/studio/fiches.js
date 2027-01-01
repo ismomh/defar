@@ -23,7 +23,7 @@ import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
 import { ficheDuScenario } from './fiche-scenario.js';
 import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
-import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, cheminsDeLEnTete, composantsDeLEcran, membresDeLEntite, objetsACircuit, regleAppelee } from './fiches-saisie.js';
+import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, cheminsDeLEnTete, composantsDeLEcran, ecransDuCycle, membresDeLEntite, objetsACircuit, regleAppelee, responsablesDe } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
@@ -678,12 +678,17 @@ const qualifie = (ref, module) => (ref.includes(':') ? ref : `${module}:${ref}`)
 function choixDuCycle(espace, module, w) {
   const ent = typeof w?.entity === 'string' ? resoudre(w.entity, module) : null;
   const def = ent ? lecteurAvecCatalogue(espace)(`modules/${ent.module}/domain.json`)?.entities?.[ent.nom] : null;
+  const personnes = Object.entries(def?.relations ?? {}).filter(([, d]) => (d?.kind === 'manyToOne' || d?.kind === 'oneToOne') && typeof d.target === 'string' && ent
+    && qualifie(d.target, ent.module) === qualifie(espace.fichiers.get('app.json')?.auth?.user?.entity ?? '', module)).map(([nom, d]) => ({ nom, label: d.label ?? libelleParDefaut(nom) }));
+  const local = ent?.module === module;
   return {
     definition: w,
+    // Écrans de saisie de l'objet : où poser le bouton d'une transition ; responsables que le catalogue sait trouver.
+    ecrans: local ? ecransDuCycle(espace, module, ent.nom) : [],
+    responsables: local ? responsablesDe(espace, module, ent.nom, personnes) : [],
     membres: [...Object.entries(def?.attributes ?? {}), ...Object.entries(def?.relations ?? {})].map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom) })),
     // Relations vers une seule personne : celles qu'un circuit peut écarter de ses approbateurs (excludeApprovers).
-    personnes: Object.entries(def?.relations ?? {}).filter(([, d]) => (d?.kind === 'manyToOne' || d?.kind === 'oneToOne') && typeof d.target === 'string' && ent
-      && qualifie(d.target, ent.module) === qualifie(espace.fichiers.get('app.json')?.auth?.user?.entity ?? '', module)).map(([nom, d]) => ({ nom, label: d.label ?? libelleParDefaut(nom) })),
+    personnes,
     rolesModule: rolesDuModule(espace, module),
     // Les seules règles qui portent sur l'objet du cycle, ou sur aucun objet (relecture de l'étape 9 du chantier 13,
     // remarque 3) : une règle d'un autre objet ne désignerait jamais l'approbateur (entite-regle-incompatible).

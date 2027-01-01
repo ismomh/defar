@@ -66,6 +66,8 @@ export type AFaire = Construite | ((fiche: Fiche | undefined) => Construite);
 
 export interface Reponse {
   ecrit?: boolean; sansEffet?: boolean; libelle?: string; resumes?: string[]; fiche?: Fiche | null; empreinte?: string; empreinteElement?: string;
+  /** Ce qui cite l'élément supprimé et peut partir avec lui. */
+  menage?: { operations: Operation[]; lieux: { sorte: string; titre?: string }[]; restent: Anomalie[] };
   touches?: { modules?: string[]; global?: boolean }; projet?: any; introduites?: Anomalie[]; corrigees?: Anomalie[];
   utilisePar?: { texte: string; [autre: string]: any }; horsSurfaces?: { texte: string }; brouillon?: any; [autre: string]: any;
 }

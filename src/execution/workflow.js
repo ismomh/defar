@@ -239,7 +239,7 @@ function garde(moteur, session, ref, enr, t) {
   if (t.when === undefined) return null;
   if (estVrai(moteur.evaluer(t.when, moteur.vue(ref, enr, session), session))) return null;
   const regle = regleNommee(moteur, t.when);
-  const message = regle?.def.message ?? `les conditions de « ${t.label} » ne sont pas réunies`;
+  const message = regle?.def.message ?? (regle?.def.label ? `« ${t.label} » n'est pas possible. Condition à remplir : ${regle.def.label}` : `les conditions de « ${t.label} » ne sont pas réunies`);
   return { message, errors: regle ? [{ path: '', code: 'rule', rule: regle.ref, message }] : [] };
 }
 
