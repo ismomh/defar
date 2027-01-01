@@ -5,6 +5,7 @@ import { contrainteProposee } from './capacites.js';
 import { appliquerOperations, ErreurEdition } from './edition.js';
 import { choixDeDepart, composerEcran, nomDeRegle, objetPourUnEcran } from './gabarits-ecran.js';
 import { cycleDe } from './modeles-cycle.js';
+import { lecteurAvecCatalogue } from './phrases-cloisonnement.js';
 import { libre, nomDeChamp, nomDObjet, nomEnTirets } from './noms.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { resoudre } from './references.js';
@@ -219,6 +220,29 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
     }
     faire({ op: 'modifierDroits', module, role: nom, entite, ...droit });
   };
+  // Une fiche montre les objets qu'elle cite (le pays d'une mission, l'agent qui la demande) : sans leur lecture, ces
+  // choix resteraient vides. Ceux du module s'ouvrent au rôle ; ceux du catalogue, par un rôle que leur module exporte.
+  const donnerLesLies = (nom) => {
+    const catalogue = lecteurAvecCatalogue(courant);
+    for (const cible of objetsLies(objet(), module)) {
+      if (cible.module === module) {
+        if (cible.nom !== entite && role(nom).entities?.[cible.nom] === undefined) faire({ op: 'modifierDroits', module, role: nom, entite: cible.nom, acces: 'read' });
+        continue;
+      }
+      if (courant.fichiers.has(`modules/${cible.module}/module.json`)) continue;
+      const nouveau = nouveaux.find((r) => r.nom === nom);
+      if (!nouveau) continue;
+      const exportes = catalogue(`modules/${cible.module}/module.json`)?.exports?.roles ?? [];
+      const tous = catalogue(`modules/${cible.module}/roles.json`)?.roles ?? {};
+      const lit = (r) => accesDe(tous[r]?.entities?.[cible.nom]) !== 'none' && !tous[r]?.for;
+      const inclus = courant.fichiers.get('app.json').roles[nouveau.applicatif].includes ?? [];
+      if (exportes.some((r) => lit(r) && inclus.includes(`${cible.module}:${r}`))) continue;
+      // Le moins de droits : un rôle qui lit sans écrire, sinon aucun n'est donné d'office.
+      const lecteur = exportes.find((r) => lit(r) && Object.values(tous[r].entities).every((d) => accesDe(d) !== 'write'));
+      if (lecteur) faire({ op: 'modifierRoleApplication', role: nouveau.applicatif, inclure: [`${cible.module}:${lecteur}`] });
+      else remarques.push(`« ${nouveau.label} » ne verra pas « ${catalogue(`modules/${cible.module}/domain.json`)?.entities?.[cible.nom]?.label?.singular ?? cible.nom} » : aucun rôle de « ${catalogue(`modules/${cible.module}/module.json`)?.label ?? cible.module} » ne le montre sans permettre de le modifier.`);
+    }
+  };
   const ouvrir = (nom, f) => { if (!(role(nom).features ?? []).includes(f)) faire({ op: 'accorderFonctionnalite', module, role: nom, fonctionnalite: f }); };
   if (droits) {
     // Ce qu'un autre doit remplir (le motif d'un refus) se lit, mais ne se tape pas, par la première place.
@@ -230,7 +254,7 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
       ...(siennes ? { filtre: { rule: 'currentUser', field: relation, description: `${role(premier).label ?? premier} : ne voit que ses fiches` } } : {}),
     });
     for (const nom of autres) donner(nom, { acces: 'read' });
-    for (const nom of [premier, ...autres]) ouvrir(nom, fonctionnalite);
+    for (const nom of [premier, ...autres]) { ouvrir(nom, fonctionnalite); donnerLesLies(nom); }
   }
 
   // ---- Écrans. « À traiter » vit dans sa propre fonctionnalité quand elle ne concerne pas la première place.
@@ -316,6 +340,11 @@ export const titresProposes = (o) => ({
   dashboard: `Suivi : ${minuscule(o.label.pluriel)}`, calendar: `Calendrier : ${minuscule(o.label.pluriel)}`,
 });
 
+/** Objets qu'une fiche montre par un lien : ceux de ses relations vers un seul et de ses attributs « référence ». */
+function objetsLies(def, module) {
+  const refs = [...Object.values(def.relations ?? {}).filter((r) => !r.composition && typeof r.target === 'string').map((r) => r.target), ...Object.values(def.attributes ?? {}).filter((a) => typeof a.reference === 'string').map((a) => a.reference)];
+  return [...new Map(refs.map((x) => resoudre(x, module)).map((r) => [`${r.module}:${r.nom}`, r])).values()];
+}
 const membresDe = (def) => [...Object.keys(def.attributes ?? {}), ...Object.keys(def.relations ?? {})];
 /** Rôle qui ne voit que les siennes : celui qui crée, dans un cycle déjà là. */
 const createurDe = (espace, module, entite) => Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}).find(([, r]) => r?.entities?.[entite]?.filter?.rule === 'currentUser')?.[0] ?? null;

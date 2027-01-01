@@ -276,6 +276,8 @@ export function choixDeCreation(espace, moduleDemande = null) {
     capacites: { planification: deCatalogue('planification'), integrations: deCatalogue('integrations'), sequences: capaciteActive(app, 'sequences') },
     objets: Object.entries(objet(espace.fichiers.get(`modules/${module}/domain.json`)?.entities)).filter(([, d]) => !d?.referenceList).map(([nom, d]) => ({
       nom, label: L.entite(module, nom), conditions: conditionsDe(espace, module, nom), transitions: transitionsDuSysteme(espace, module, nom), membres: [...Object.keys(objet(d?.attributes)), ...Object.keys(objet(d?.relations))],
+      // Ce qu'un message peut citer : l'événement du traitement emporte les champs cités.
+      champs: Object.entries(objet(d?.attributes)).filter(([, a]) => !['file', 'image'].includes(a?.type) && !a?.renderOnly).map(([cle, a]) => ({ nom: cle, label: L.membre(module, nom, cle), type: a?.type })),
     })),
     roles: rolesDe(espace, module),
     pris: nomsPris(espace, module),

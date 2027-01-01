@@ -177,6 +177,16 @@ function verifierNoeud(composant) {
   if (!estNoeud(composant)) echec('un composant s\'écrit comme un objet à une seule clé, son type, dont la valeur est l\'objet de ses attributs (ex. { "field": { "bind": "nom" } })');
 }
 
+/**
+ * Rend un état modifiable, ou non. Un cycle qui n'en dit rien laisse modifier l'état de départ (docs/execution.md) : ce
+ * défaut s'écrit dès qu'un autre état s'y ajoute, et une liste vide dit « aucun état ».
+ */
+function reglerModifiable(w, code, oui) {
+  const actuels = w.editableStates ?? [w.initial];
+  if (actuels.includes(code) === oui) return;
+  w.editableStates = oui ? [...actuels, code] : actuels.filter((c) => c !== code);
+}
+
 /** Workflow d'une fonctionnalité (élément typé « workflow ») : [chemin, document]. */
 function workflowDe(espace, module, fonctionnalite) {
   const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
@@ -1648,7 +1658,7 @@ const OPERATIONS = {
     if (Array.isArray(def)) def.push(code);
     else def.values.push({ code, label: label ?? code });
     if (final) (w.final ??= []).push(code);
-    if (modifiable) (w.editableStates ??= []).push(code);
+    if (modifiable) reglerModifiable(w, code, true);
   },
   ajouterTransition(espace, { module, fonctionnalite, transition, position }) {
     const [, w] = workflowDe(espace, module, fonctionnalite);
@@ -2116,13 +2126,25 @@ const OPERATIONS = {
   // désigné par sa position (contrainte, étape d'approbation) porte aussi le contenu attendu (position-perimee).
   modifierEntite(espace, { module, entite: nomEntite, changements }) {
     const e = entite(espace, module, nomEntite);
-    verifierChangements(changements, ['label', 'description', 'display', 'referenceList', 'behaviors'], 'd\'une entité', {
+    // Une clé se pose une fois : en changer, ou la retirer, changerait l'identité des données déjà écrites.
+    const sansCle = e.key === undefined;
+    verifierChangements(changements, ['label', 'description', 'display', 'referenceList', 'behaviors', ...(sansCle ? ['key'] : [])], 'd\'une entité', {
       key: 'la clé métier change l\'identité des données : demandez-le à l\'assistant',
       attributes: 'un attribut s\'ajoute, se modifie et se supprime par ses opérations (ajouterAttribut, modifierAttribut, supprimerAttribut)',
       relations: 'une relation s\'ajoute, se modifie et se supprime par ses opérations (ajouterRelation, modifierRelation, supprimerRelation)',
       constraints: 'une contrainte s\'ajoute, se modifie et se retire par ses opérations (ajouterContrainte, modifierContrainte, retirerContrainte)',
     });
-    const { behaviors, label, ...simples } = structuredClone(changements);
+    const { behaviors, label, key, ...simples } = structuredClone(changements);
+    if (key !== undefined && key !== null) {
+      const a = e.attributes?.[key];
+      if (!a) echec(`« ${key} » n'est pas un attribut de « ${nomEntite} »`, 'parametres-invalides');
+      const quoi = a.label ?? key;
+      if (!['text', 'integer', 'date'].includes(a.type) || a.multiline || a.computed || a.sequence) echec(`« ${quoi} » ne peut pas servir à reconnaître une fiche : il faut un texte court, un nombre entier ou une date, saisis`, 'cle-impossible');
+      // Une clé est obligatoire et unique : l'attribut le devient avec elle.
+      a.required = true;
+      a.unique = true;
+      e.key = key;
+    }
     if (behaviors !== undefined) {
       verifierObjet(behaviors, 'behaviors', 'parametres-invalides');
       for (const [cle, valeur] of Object.entries(behaviors)) {
@@ -2226,15 +2248,12 @@ const OPERATIONS = {
       if (typeof changements.label !== 'string' || !changements.label.trim()) echec('le libellé d\'un état est un texte non vide', 'parametres-invalides');
       enumerationLongue(espace, module, nom).values.find((v) => v.code === code).label = changements.label;
     }
-    for (const [cle, liste] of [['final', 'final'], ['modifiable', 'editableStates']]) {
-      if (changements[cle] === undefined) continue;
-      const avec = (w[liste] ?? []).includes(code);
-      if (changements[cle] && !avec) (w[liste] ??= []).push(code);
-      if (!changements[cle] && avec) {
-        w[liste] = w[liste].filter((c) => c !== code);
-        if (!w[liste].length) delete w[liste];
-      }
+    if (changements.final !== undefined) {
+      const reste = (w.final ?? []).filter((c) => c !== code);
+      if (changements.final && reste.length === (w.final ?? []).length) (w.final ??= []).push(code);
+      if (!changements.final) { if (reste.length) w.final = reste; else delete w.final; }
     }
+    if (changements.modifiable !== undefined) reglerModifiable(w, code, changements.modifiable);
   },
   supprimerEtat(espace, { module, fonctionnalite, code }) {
     const [, w] = workflowDe(espace, module, fonctionnalite);
@@ -2253,7 +2272,7 @@ const OPERATIONS = {
     for (const liste of ['final', 'editableStates']) {
       if (!w[liste]?.includes(code)) continue;
       w[liste] = w[liste].filter((c) => c !== code);
-      if (!w[liste].length) delete w[liste];
+      if (!w[liste].length && liste === 'final') delete w[liste];
     }
     if (Array.isArray(d.enums[nom])) d.enums[nom] = d.enums[nom].filter((c) => c !== code);
     else d.enums[nom].values = d.enums[nom].values.filter((v) => v.code !== code);

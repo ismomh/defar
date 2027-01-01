@@ -7,7 +7,7 @@ import { BoutonIcone, Bouton, Ligne, LigneAjouter, MenuActions, Tableau } from '
 import { ChampChoix } from '../../atelier/champs';
 import { confirmer, Fenetre, Formulaire, useLecture } from '../../atelier/saisie';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
-import { ajouter, cleDe, modifier, nomDe, origineDe, supprimer, type Enregistrement, type Valeurs } from '../../metier/essai';
+import { ajouter, ajouterEnReference, cleAChoisir, cleDe, modifier, nomDe, origineDe, reconnaissables, supprimer, type Enregistrement, type Valeurs } from '../../metier/essai';
 import { LienElement, useLibelleModule } from '../../metier/Liens';
 import { ChampValeur, erreurDeValeur, texteDeValeur, type ChampDecrit } from '../../metier/Valeur';
 
@@ -53,22 +53,25 @@ const Lecture = ({ f, e, fermer }: { f: TypeFiche; e: Enregistrement; fermer: ()
 );
 
 const SORTE = '@sorte';
+const CLE = '@cle';
 function Edition({ f, element, e, fermer }: { f: TypeFiche; element: Element; e?: Enregistrement; fermer: () => void }) {
   const champs = saisissables(f.champs);
   const reference = f.listeDeReference && !f.enregistrements.some((x: Enregistrement) => x.sorte === 'sample');
-  const depart: Valeurs = { ...Object.fromEntries(champs.map((c) => [c.nom, e?.valeurs[c.nom] ?? null])), ...(e ? {} : { [SORTE]: reference ? 'seed' : 'sample' }) };
-  const fautes = (v: Valeurs) => Object.fromEntries(champs.flatMap((c): [string, string | null][] => (c.type === 'lignes'
+  const depart: Valeurs = { ...Object.fromEntries(champs.map((c) => [c.nom, e?.valeurs[c.nom] ?? null])), ...(e ? {} : { [SORTE]: reference ? 'seed' : 'sample', [CLE]: reconnaissables(f).find((c) => c.nom === f.nommant)?.nom ?? reconnaissables(f)[0]?.nom ?? null }) };
+  const fautes = (v: Valeurs) => ({ ...(!e && cleAChoisir(f, v[SORTE]) && !v[CLE] ? { [CLE]: 'Ajoutez d\'abord à cet objet un code ou un nom : un texte court, un nombre entier ou une date.' } : {}), ...Object.fromEntries(champs.flatMap((c): [string, string | null][] => (c.type === 'lignes'
     ? (v[c.nom] ?? []).flatMap((l: Valeurs, i: number) => saisissables(c.champs ?? []).map((x): [string, string | null] => [`${c.nom}.${i}.${x.nom}`, erreurDeValeur(x, l[x.nom])]))
-    : [[c.nom, erreurDeValeur(c, v[c.nom])]])));
+    : [[c.nom, erreurDeValeur(!e && cleAChoisir(f, v[SORTE]) && c.nom === v[CLE] ? { ...c, requis: true } : c, v[c.nom])]]))) });
   return (
     <Fenetre titre={e ? nomDe(f, e) : `Ajouter : ${f.label}`} fermer={fermer} large>
       <Formulaire<Valeurs> sujet={e ? nomDe(f, e) : 'Nouvel enregistrement'} element={element} depart={depart} bouton={e ? 'Enregistrer' : 'Ajouter l\'enregistrement'} fermer={fermer} enchainer={e ? undefined : 'Ajouter et continuer'}
-        controler={fautes} op={(v) => (e ? modifier(f, e, v) : ajouter(f, v, v[SORTE]))}>
+        controler={fautes} op={(v) => (e ? modifier(f, e, v) : cleAChoisir(f, v[SORTE]) ? ajouterEnReference(f, v, v[CLE]) : ajouter(f, v, v[SORTE]))}>
         {({ v, poser, erreurs }) => (
           <>
             <div className="champs-cote">{champs.filter((c) => c.type !== 'lignes').map((c) => <ChampValeur key={c.nom} c={c} valeur={v[c.nom]} erreur={erreurs[c.nom]} changer={(x) => poser({ [c.nom]: x })} />)}</div>
             {champs.filter((c) => c.type === 'lignes').map((c) => <Lignes key={c.nom} c={c} lignes={v[c.nom] ?? []} erreurs={erreurs} changer={(l) => poser({ [c.nom]: l })} />)}
             {!e && f.jeux && <ChampChoix label="À quoi il sert" requis valeur={v[SORTE]} options={[{ valeur: 'sample', libelle: 'À essayer seulement' }, { valeur: 'seed', libelle: 'Donnée de référence, livrée avec l\'application' }]} changer={(x) => poser({ [SORTE]: x })} />}
+            {!e && cleAChoisir(f, v[SORTE]) && <ChampChoix label={`À quoi reconnaît-on « ${f.label} » ?`} requis valeur={v[CLE]} erreur={erreurs[CLE]} options={reconnaissables(f).map((c) => ({ valeur: c.nom, libelle: c.label }))} changer={(x) => poser({ [CLE]: x })}
+              aide="Une nouvelle version de l'application remet ces données à jour : ce champ dit de laquelle il s'agit. Il devient obligatoire, sans doublon, et ne se change plus ensuite." />}
           </>
         )}
       </Formulaire>

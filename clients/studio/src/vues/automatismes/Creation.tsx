@@ -43,7 +43,7 @@ function Traitement({ c, element }: { c: any; element: Element }) {
         <ChampTexte label="Nom" requis valeur={v.nom} erreur={erreurs.nom} invite="Rappeler les demandes en retard" changer={(nom) => poser({ nom })} />
         {c.fonctionnalites.length > 1 && <ChampChoix label="Fonctionnalité" valeur={v.fonctionnalite} options={c.fonctionnalites.map((f: any) => ({ valeur: f.nom, libelle: f.label }))} changer={(fonctionnalite) => poser({ fonctionnalite })} />}
         <ChampChoix label="Pour chaque" valeur={v.objet} vide="Aucun objet : une seule fois par passage" erreur={erreurs.objet} options={objets.map((o: any) => ({ valeur: o.nom, libelle: o.label }))} changer={(objet) => poser({ objet, transition: null, condition: objets.find((o: any) => o.nom === objet)?.conditions[0].nom ?? null })}
-          aide={objets.length < c.objets.length ? 'Un objet sans condition n\'est pas proposé : créez d\'abord une règle de sorte « condition ».' : undefined} />
+          aide={objets.length < c.objets.length ? 'Un objet sans condition n\'est pas proposé : créez d\'abord une règle de sorte « Restreint les données visibles ».' : undefined} />
         {v.objet && <ChampChoix label="Qui remplit" requis valeur={v.condition} erreur={erreurs.condition} options={objets.find((o: any) => o.nom === v.objet).conditions.map((x: any) => ({ valeur: x.nom, libelle: x.label }))} changer={(condition) => poser({ condition })} />}
         <ChampsReaction v={v} poser={poser} erreurs={erreurs} roles={c.roles} transitions={transitionsDe(v.objet)} />
         <p className="aide">Il passera chaque jour à 8 h ; l'horaire se règle ensuite sur sa fiche.</p>

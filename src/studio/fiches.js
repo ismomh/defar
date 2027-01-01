@@ -781,8 +781,8 @@ function choixDesRegles(espace, module) {
 }
 
 /**
- * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux du catalogue qu'il réunit
- * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), aExporter?, catalogue? }].
+ * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux que les modules du catalogue
+ * déclarés par le projet exportent, et ceux qu'il réunit déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), aExporter?, catalogue? }].
  * `aExporter` : le module ne l'exporte pas encore, le réunir l'exporte dans la même saisie.
  */
 function rolesDisponibles(espace, inclus = []) {
@@ -790,9 +790,10 @@ function rolesDisponibles(espace, inclus = []) {
   const L = libelles(lc);
   const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}`, ...((espace.fichiers.get(`modules/${m}/module.json`)?.exports?.roles ?? []).includes(r.nom) ? {} : { aExporter: true }) })));
   const vus = new Set(locaux.map((r) => r.cle));
-  const autres = (inclus ?? []).filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
+  const offerts = (espace.fichiers.get('app.json')?.modules?.catalog ?? []).flatMap((c) => (lc(`modules/${c?.name}/module.json`)?.exports?.roles ?? []).map((r) => `${c.name}:${r}`));
+  const autres = [...new Set([...offerts, ...(inclus ?? [])])].filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
     const r = resoudre(x, null);
-    return { module: r.module, moduleLabel: r.module, nom: r.nom, label: L.role(r.module, r.nom), cle: x, catalogue: true };
+    return { module: r.module, moduleLabel: L.module(r.module), nom: r.nom, label: L.role(r.module, r.nom), cle: x, catalogue: true };
   });
   return [...locaux, ...autres];
 }

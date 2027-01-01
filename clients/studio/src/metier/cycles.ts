@@ -12,6 +12,8 @@ export const liste = (x: unknown): any[] => (x === undefined || x === null ? [] 
 
 export const transitionsDe = (f?: Fiche): any[] => f?.definition?.transitions ?? [];
 export const circuitsDe = (f?: Fiche): [string, any][] => Object.entries(f?.definition?.approvals ?? {});
+/** États où la fiche se modifie encore ; sans rien de dit, l'état de départ (src/resolution.js). */
+export const modifiablesDe = (f?: Fiche): string[] => (f?.definition?.editableStates ?? [f?.definition?.initial].filter(Boolean)) as string[];
 export const libelleEtat = (f: Fiche, code: string): string => (f.etats ?? []).find((e: any) => e.code === code)?.label ?? code;
 export const optionsEtats = (f: Fiche): Option[] => (f.etats ?? []).map((e: any) => ({ valeur: e.code, libelle: e.label }));
 export const optionsRoles = (f: Fiche): Option[] => (f.rolesModule ?? []).map((r: any) => ({ valeur: r.nom, libelle: r.label }));
@@ -83,7 +85,7 @@ export function dessinDuCycle(f: Fiche): { noeuds: NoeudSchema[]; liens: LienSch
     const atteint = depart || ts.some((t) => t.to === e.code);
     const quitte = fin || ts.some((t) => liste(t.from).includes(e.code));
     const alerte = !ts.length ? undefined : !atteint ? 'Aucune transition n\'y mène' : !quitte ? 'On n\'en sort plus, sans que ce soit un état final' : undefined;
-    const detail = depart ? 'Départ' : fin ? 'Fin' : liste(def.editableStates).includes(e.code) ? 'Modifiable' : undefined;
+    const detail = depart ? 'Départ' : fin ? 'Fin' : modifiablesDe(f).includes(e.code) ? 'Modifiable' : undefined;
     return { id: e.code, titre: e.label, sorte: 'État', forme: depart ? 'depart' : fin ? 'fin' : 'etat', ...(detail ? { detail } : {}), ...(alerte ? { alerte } : {}) };
   });
   const liens = ts.flatMap((t) => liste(t.from).filter((de) => connus.has(de) && connus.has(t.to)).map((de): LienSchema => ({

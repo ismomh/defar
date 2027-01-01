@@ -558,6 +558,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne décide, et seule elle répond aux questions.
 - **Preuves attendues :** `tests/blocs-revue.test.js`, `tests/studio-interface.test.js`, `clients/studio/e2e/revue.spec.ts`.
 
+### DA-49 — Corriger ce que l'essai d'un analyste a montré
+- **Statut :** demandée par Ismaël le 1er janv. 2027 (« Applique tout les recommandations »), après l'essai du studio de bout en bout ; détail par délégation, à revoir par lui avec la demande de fusion.
+- **Contexte :** en créant une application de zéro, sept gestes ordinaires du studio laissaient un modèle faux, ou une règle sans effet et sans message : une règle créée depuis un bouton du cycle était toujours vraie ; rendre un état modifiable verrouillait le départ ; modifier un calcul effaçait sa description ; un rappel était refusé ; la lecture des objets liés n'était pas donnée ; une donnée de référence demandait une clé que l'analyste ne pouvait pas poser ; un calcul pouvait se lire lui-même.
+- **Options :** (a) corriger les pages seulement ; (b) corriger aussi ce que le validateur laissait passer, et rejouer l'essai en test.
+- **Recommandation et raison :** (b) : une page corrigée ne protège ni l'assistant ni un agent extérieur.
+- **Conséquences :** deux anomalies nouvelles, `condition-constante` et `cycle-de-calculs` : un projet qui portait déjà l'un de ces défauts devient invalide, avec la phrase qui dit quoi écrire. `modifierEntite` accepte `key` quand l'objet n'a pas de clé. « Générer… » donne la lecture des objets liés, au besoin par le rôle le moins puissant qu'exporte le module du catalogue. Ni les applications livrées, ni le langage ne changent.
+- **Principes :** aucun n'est modifié.
+- **Preuves attendues :** `tests/defauts-de-l-essai.test.js`, `clients/studio/src/tests/defauts-de-l-essai.test.ts`, `clients/studio/e2e/analyste.spec.ts`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

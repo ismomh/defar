@@ -333,8 +333,9 @@ function cycle(c, module, fonctionnalite, a, b, sortir) {
     if (Object.keys(objet(a.approvals)).length) sortir({ nature: 'circuit', sens: 'plus', titre: `Le cycle de ${quel} est supprimé, avec ses approbations`, avant: 'Des personnes approuvent ou refusent.', apres: 'Plus aucune approbation.', pourquoi: 'Plus personne ne décidera de ces demandes.', ref });
     return;
   }
-  const ouverts = liste(b.editableStates).filter((s) => !liste(a.editableStates).includes(s));
-  if (Array.isArray(a.editableStates) && (ouverts.length || b.editableStates === undefined)) sortir({ nature: 'condition', sens: 'plus', titre: `${quel} se modifie dans davantage d'états`, avant: phrase(`modifiable à l'état ${etats(a.editableStates, c.avant)}`), apres: b.editableStates ? phrase(`modifiable à l'état ${etats(b.editableStates, c.apres)}`) : 'Modifiable dans tous les états.', pourquoi: 'Un enregistrement déjà engagé pourra être modifié.', ref });
+  // Sans liste, seul l'état de départ se modifie.
+  const [avantM, apresM] = [a, b].map((w) => w.editableStates ?? [w.initial]);
+  if ((a.editableStates || b.editableStates) && apresM.some((s) => !avantM.includes(s))) sortir({ nature: 'condition', sens: 'plus', titre: `${quel} se modifie dans davantage d'états`, avant: avantM.length ? phrase(`modifiable à l'état ${etats(avantM, c.avant)}`) : 'Modifiable dans aucun état.', apres: phrase(`modifiable à l'état ${etats(apresM, c.apres)}`), pourquoi: 'Un enregistrement déjà engagé pourra être modifié.', ref });
   for (const ta of liste(a.transitions)) {
     const tb = liste(b.transitions).find((t) => t.id === ta.id);
     if (!tb) continue; // transition retirée : la ligne est une suppression

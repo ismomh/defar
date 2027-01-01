@@ -11,7 +11,7 @@ import { LienCreerRegle } from '../../metier/LienCreerRegle';
 import { LienElement, useActionsAide, UtilisePar } from '../../metier/Liens';
 import {
   avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, elementDuCycle, joursDe, liste, optionsApprobateurs, optionsConditions, optionsEtats, optionsMembres, optionsRoles, quiDe, siCondition, surEtape, texteApprobateur,
-  texteDelai, trajetDe, transitionLue, transitionsDe,
+  modifiablesDe, texteDelai, trajetDe, transitionLue, transitionsDe,
 } from '../../metier/cycles';
 import { adresseNouveau, cleTransition, elementScenario, etatEnClair } from '../../metier/scenarios';
 import { useScenarios } from '../scenarios/commun';
@@ -47,7 +47,7 @@ export function PanneauEtat({ element }: { element: Element }) {
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />
             {def.initial === code && <Ligne label="Départ"><p>Chaque fiche commence ici.</p></Ligne>}
             <Propriete label="Le cycle s'arrête là" type="bascule" valeur={liste(def.final).includes(code)} op={op((final) => ({ final }))} />
-            <Propriete label="Fiche modifiable" aide="Les personnes qui ont le droit de modifier peuvent encore changer la fiche dans cet état." type="bascule" valeur={liste(def.editableStates).includes(code)} op={op((modifiable) => ({ modifiable }))} />
+            <Propriete label="Fiche modifiable" aide="Les personnes qui ont le droit de modifier peuvent encore changer la fiche dans cet état." type="bascule" valeur={modifiablesDe(f).includes(code)} op={op((modifiable) => ({ modifiable }))} />
           </div>
           <Partie id="sorties" titre="On en sort par" compte={sortantes.length} estVide={!sortantes.length} vide="Aucune transition." ajouter={{ libelle: 'Ajouter une transition depuis cet état', faire: () => fenetre.poser({ sorte: 'transition', cycle: elementCycle(f), de: code }) }}>{lignes(sortantes)}</Partie>
           <Partie id="entrees" titre="On y arrive par" compte={entrantes.length} estVide={!entrantes.length} vide={def.initial === code ? 'La création de la fiche.' : 'Aucune transition.'}>{lignes(entrantes)}</Partie>
@@ -102,7 +102,7 @@ export function PanneauTransition({ element }: { element: Element }) {
                 : <Propriete label="Qui peut le faire" type="etiquettes" valeur={liste(t.roles)} options={optionsRoles(f)} vide="Toute personne qui peut modifier la fiche" ajouter="Ajouter un rôle…" op={op((v) => ({ roles: v.length ? v : null }))} />}
             <Propriete label="Champs à remplir avant" type="etiquettes" valeur={liste(t.requires)} options={optionsMembres(f)} ajouter="Ajouter un champ…" op={op((v) => ({ requires: v.length ? v : null }))} />
             <Propriete label="Condition" type="choix" valeur={t.when ?? null} vide="Toujours possible" options={avecActuel(optionsConditions(f), t.when, `Écrite par l'assistant : ${lue?.garde ?? 'condition'}`)} op={op((when) => ({ when }))} />
-            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de « ${label} »`} suite={(r) => changerTransition(f, id, { when: r.nom }) as Operation} />
+            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de « ${label} »`} suite={(r) => changerTransition(f, id, { when: { rule: r.nom } }) as Operation} />
             {!t.system && <Propriete label="Approbation" type="choix" valeur={t.approval ?? null} vide="Sans approbation" options={circuits.map(([c, d]) => ({ valeur: c, libelle: d.label ?? c }))} op={op((approval) => ({ approval }))} />}
             {t.approval && <Ligne label="Circuit"><p><LienElement element={elementDuCycle(f, 'circuit', t.approval)}>Voir ses étapes</LienElement></p></Ligne>}
             {effets.length > 0 && <Ligne label="Ce qui suit" aide="Se modifie par l'assistant."><p>{effets.join(', ')}</p></Ligne>}
@@ -211,7 +211,7 @@ export function PanneauEtape({ element }: { element: Element }) {
             <Propriete label="Nom" valeur={e.label} requis op={op((label) => ({ label }))} />
             <Propriete label="Qui approuve" type="choix" valeur={e.approver} options={avecActuel(approbateurs, e.approver, texteApprobateur(f, e.approver))} op={op((approver) => ({ approver }))} />
             <Propriete label="Seulement si" type="choix" valeur={e.when ?? null} vide="Toujours" options={avecActuel(optionsConditions(f), e.when, `Écrite par l'assistant : ${cond ?? 'condition'}`)} op={op((when) => ({ when }))} />
-            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de l'étape « ${e.label} »`} suite={(r, x) => { const o = surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: { when: r.nom } })); return (typeof o === 'function' ? o(x ?? f) : o) as Operation; }} />
+            <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de l'étape « ${e.label} »`} suite={(r, x) => { const o = surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: { when: { rule: r.nom } } })); return (typeof o === 'function' ? o(x ?? f) : o) as Operation; }} />
             <Propriete label="Délai, en jours" type="nombre" valeur={jours} invite={e.timeout && jours === null ? `${e.timeout}, écrit par l'assistant` : 'Sans délai'} op={(v) => (v !== null && (!Number.isInteger(v) || v < 1) ? { erreur: 'le délai est un nombre entier de jours, au moins 1' } : surEtape(circuit, position, () => ({ op: 'modifierEtapeApprobation', changements: v === null ? { timeout: null, onTimeout: null, escalateTo: null } : { timeout: `P${v}D` } })))} />
             {e.timeout && <Propriete label="Le délai passé" type="choix" valeur={e.onTimeout ?? null} vide="Rien" options={[{ valeur: 'remind', libelle: 'Relancer l\'approbateur' }, { valeur: 'escalate', libelle: 'Escalader' }]} op={op((v) => ({ onTimeout: v, ...(v === 'escalate' ? {} : { escalateTo: null }) }))} />}
             {e.onTimeout === 'escalate' && <Propriete label="Escalader vers" type="choix" valeur={e.escalateTo ?? null} vide="À choisir" options={avecActuel(approbateurs, e.escalateTo, texteApprobateur(f, e.escalateTo))} op={op((escalateTo) => ({ escalateTo }))} />}

@@ -39,15 +39,23 @@ export const REACTION_VIDE: SaisieReaction = { sorteReaction: '', role: null, ob
 export const sortesDeReaction = (roles: any[], transitions: any[]): Option[] => options([...(roles.length ? [['message', 'Envoyer un message'] as [string, string]] : []), ...(transitions.length ? [['transition', 'Faire avancer l\'enregistrement'] as [string, string]] : [])]);
 export const sorteChoisie = (v: SaisieReaction, sortes: Option[]): string => (sortes.some((s) => s.valeur === v.sorteReaction) ? v.sorteReaction : sortes[0]?.valeur ?? '');
 
+/** Champs qu'un message cite entre doubles accolades. */
+export const champsCites = (v: Pick<SaisieReaction, 'objetMessage' | 'texteMessage'>): string[] => [...new Set([...`${v.objetMessage} ${v.texteMessage}`.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]!))];
+/** Ce que l'événement doit emporter pour que le message le dise : les champs de l'objet qu'il cite. */
+export const chargeCitee = (champs: { nom: string; type: string }[] = [], v: SaisieReaction) => Object.fromEntries(champsCites(v).flatMap((nom) => champs.filter((c) => c.nom === nom).map((c) => [nom, { type: c.type, from: nom }])));
+
 export interface NomsPris { elements: string[]; reactions: string[]; evenements: string[]; messages: string[] }
-/** Opérations qui ajoutent une réaction à un événement ; un message neuf est écrit avec elle. */
-export function ajouterReaction({ module, fonctionnalite, evenement, objet, titre, pris, sorte }: { module: string; fonctionnalite: string; evenement: string; objet: string | null; titre: string; pris: NomsPris; sorte: string }, v: SaisieReaction): Operation[] {
+/**
+ * Opérations qui ajoutent une réaction à un événement ; un message neuf est écrit avec elle. Il porte sur l'événement,
+ * même quand un objet est en jeu : il ne lit que ce que l'événement emporte.
+ */
+export function ajouterReaction({ module, fonctionnalite, evenement, titre, pris, sorte }: { module: string; fonctionnalite: string; evenement: string; titre: string; pris: NomsPris; sorte: string }, v: SaisieReaction): Operation[] {
   const abonnement = nomEnTirets(titre, pris.reactions);
   const abonner = (reaction: unknown): Operation => ({ op: 'ajouterAbonnement', module, fonctionnalite, abonnement, label: titre, evenement, reaction });
   if (sorte === 'transition') return [abonner({ transition: v.transition })];
   const notification = nomEnTirets(titre, pris.messages);
   return [
-    { op: 'ajouterNotification', module, notification, definition: { label: titre, ...(objet ? { entity: objet } : { event: evenement }), subject: v.objetMessage.trim(), ...(v.texteMessage.trim() ? { body: v.texteMessage.trim() } : {}) } },
+    { op: 'ajouterNotification', module, notification, definition: { label: titre, event: evenement, subject: v.objetMessage.trim(), ...(v.texteMessage.trim() ? { body: v.texteMessage.trim() } : {}) } },
     abonner({ notify: { to: { role: v.role }, template: notification } }),
   ];
 }
@@ -135,10 +143,11 @@ export function creerTraitement(choix: any, v: SaisieTraitement, sorte: string):
   const label = v.nom.trim();
   const element = nomEnTirets(label, pris.elements);
   const evenement = nomDObjet(label, pris.evenements);
+  const charge = sorte === 'transition' ? {} : chargeCitee(choix.objets.find((o: any) => o.nom === v.objet)?.champs, v);
   return {
     operations: [
-      { op: 'ajouterEvenement', module, evenement, label, ...(v.objet ? { entite: v.objet } : {}) },
-      ...ajouterReaction({ module, fonctionnalite: v.fonctionnalite, evenement, objet: v.objet, titre: label, pris, sorte }, v),
+      { op: 'ajouterEvenement', module, evenement, label, ...(v.objet ? { entite: v.objet } : {}), ...(Object.keys(charge).length ? { charge } : {}) },
+      ...ajouterReaction({ module, fonctionnalite: v.fonctionnalite, evenement, titre: label, pris, sorte }, v),
       { op: 'job.planifier', module, fonctionnalite: v.fonctionnalite, element, label, periodicite: { daily: '08:00' }, evenement, ...(v.objet ? { pourChaque: { entite: v.objet, filtre: v.condition } } : {}) },
     ],
     element: { sorte: 'automatisme', module, fonctionnalite: v.fonctionnalite, nom: element },

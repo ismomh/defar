@@ -8,7 +8,7 @@ import { ChampEtiquettes, ChampTexte } from '../../atelier/champs';
 import { confirmer, Formulaire, useLecture, useSaisie } from '../../atelier/saisie';
 import { adresseDePage, aller, ouvrirPanneau, route } from '../../cadre/route';
 import { useMagasin } from '../../magasin';
-import { base, changerTransition, circuitsDe, departs, elementCycle, elementDuCycle, libelleEtat, liste, optionsRoles, transitionsDe } from '../../metier/cycles';
+import { base, changerTransition, circuitsDe, departs, elementCycle, elementDuCycle, libelleEtat, liste, optionsRoles, modifiablesDe, transitionsDe } from '../../metier/cycles';
 import { nomEnTirets, valeursDuTexte } from '../../metier/noms';
 import type { CarteSchema, GestesSchema } from '../../schema';
 import { fenetre, fermerFenetre, type FenetreCycles } from './commun';
@@ -195,7 +195,7 @@ export function useGestesDuCycle(f: Fiche) {
           if (!e) return [];
           const [def, code] = [f.definition ?? {}, c.id];
           const poser = (changements: Record<string, unknown>) => () => void saisir({ op: 'modifierEtat', ...base(f), code, changements });
-          const [fin, modifiable] = [liste(def.final).includes(code), liste(def.editableStates).includes(code)];
+          const [fin, modifiable] = [liste(def.final).includes(code), modifiablesDe(f).includes(code)];
           const [depart, supprimer] = actionsDeLEtat(f, code, true) as [Action, Action];
           return [
             { libelle: 'Ajouter l\'état suivant', barre: 'État suivant', icone: 'plus', touche: 'A', faire: () => suivant(code) },

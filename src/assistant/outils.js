@@ -138,7 +138,7 @@ const PARAMETRES = {
   rejeterHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin'), motif: texte('Pourquoi l\'analyste la rejette') },
   // Liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8) : opérations aussi envoyées par
   // les surfaces de saisie du studio. Un élément désigné par sa position porte le contenu attendu (position-perimee).
-  modifierEntite: { module: MODULE, entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; null retire. La clé (key), les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
+  modifierEntite: { module: MODULE, entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; key (clé métier, si aucune) ; null retire. Les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
   modifierRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, maxItems, readOnly…) ; null retire') },
   ajouterContrainte: { module: MODULE, entite: texte('Entité'), contrainte: objet('Contrainte, forme de domain.json : { rule: after | before | greaterThan | lessThan | between | requiredIf | unique | expr, field, than | value, min, max, when, fields, expr, message }'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les contraintes (défaut : à la fin)' } },
   modifierContrainte: { module: MODULE, entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle y est (changée : refus position-perimee)'), changements: objet('Propriétés à changer (message, field, than, value, min, max, when…) ; null retire') },
@@ -1026,6 +1026,8 @@ export function operationDansElement(op, element, espace = null) {
   if (s === 'application') return OPERATIONS_DE_L_APPLICATION.has(op.op) || OPERATIONS_ICONE.has(op.op);
   if (s === 'jeuEssai') return OPERATIONS_JEU_D_ESSAI.has(op.op);
   if (s === 'donnees') {
+    // Une première donnée de référence dit, dans le même geste, à quel champ l'objet se reconnaît.
+    if (op.op === 'modifierEntite') return op.module === element.module && op.entite === element.nom && Object.keys(op.changements ?? {}).join() === 'key';
     if (!OPERATIONS_ENREGISTREMENT.has(op.op)) return false;
     if (!op.module) return op.entite === `${element.module}:${element.nom}`;
     // Un jeu existant dit son objet ; un jeu créé le reçoit de l'opération.

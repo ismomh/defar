@@ -23,7 +23,7 @@ export default function Composer({ element, calcul, contrainte }: { element: Ele
         return <PageComposeur key={c?.toImplement ? 'neuf' : 'ecrit'} {...commun} genre="valeur" usage="computation" attribut={calcul!} depart={c?.expr} titre={`Calcul de « ${label} »`} retour={{ href: adresseDe({ sorte: 'membre', module: f.module, entite: f.nom, nom: calcul! })!, libelle: label }}
           tete={c?.toImplement && <p>{c.description}</p>}
           // Un attribut calculé n'est plus saisi : ce qui valait pour sa saisie le quitte dans le même geste.
-          enregistrer={(expr) => ({ op: 'modifierAttribut', module: f.module, entite: f.nom, attribut: calcul, changements: { computed: { ...(c ? {} : { description: `Calcul de « ${label} »` }), ...(c?.toImplement ? { toImplement: null } : {}), expr }, ...(c ? {} : Object.fromEntries(['required', 'default', 'readOnly'].filter((k) => attribut[k] !== undefined).map((k) => [k, null]))) } })} />;
+          enregistrer={(expr) => ({ op: 'modifierAttribut', module: f.module, entite: f.nom, attribut: calcul, changements: { computed: { description: c?.description ?? `Calcul de « ${label} »`, expr }, ...(c ? {} : Object.fromEntries(['required', 'default', 'readOnly'].filter((k) => attribut[k] !== undefined).map((k) => [k, null]))) } })} />;
       }
       const i = contrainte === 'nouvelle' ? -1 : Number(contrainte ?? NaN);
       const actuelle = f.definition?.constraints?.[i];

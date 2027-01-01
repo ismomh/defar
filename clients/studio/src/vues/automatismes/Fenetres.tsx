@@ -47,7 +47,7 @@ function Reagir({ module, evenement }: { module: string; evenement: string }) {
     <Formulaire<V> sujet="Nouvelle réaction" element={{ sorte: 'module', module }} bouton="Ajouter la réaction" fermer={fermerFenetre}
       depart={{ ...REACTION_VIDE, titre: '', fonctionnalite: source?.fonctionnalite ?? c.fonctionnalites[0].nom }}
       controler={(v) => ({ titre: v.titre.trim() ? null : 'Ce champ est obligatoire.', ...controlerReaction(v, sorteChoisie(v, sortes)) })}
-      op={(v) => ({ operations: ajouterReaction({ module, fonctionnalite: v.fonctionnalite, evenement, objet: n.entite ?? null, titre: v.titre.trim(), pris: c.pris, sorte: sorteChoisie(v, sortes) }, v) })}
+      op={(v) => ({ operations: ajouterReaction({ module, fonctionnalite: v.fonctionnalite, evenement, titre: v.titre.trim(), pris: c.pris, sorte: sorteChoisie(v, sortes) }, v) })}
       apres={(v) => { const e = { sorte: 'reaction', module, fonctionnalite: v.fonctionnalite, nom: nomEnTirets(v.titre.trim(), c.pris.reactions) }; requestAnimationFrame(() => ouvrirPanneau(e)); }}>
       {({ v, poser, erreurs }) => <>
         <p>Quand « {n.label} » survient, alors :</p>

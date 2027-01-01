@@ -3,6 +3,7 @@
 // module, ou exportée par une dépendance déclarée. Codes propres :
 // - mesure-invalide : champ qui ne se mesure pas ainsi (somme d'un texte, chemin vers plusieurs enregistrements…) ;
 // - cycle-de-mesures : un attribut calculé qui, de mesure en mesure, a besoin de lui-même ;
+// - cycle-de-calculs : un attribut calculé qui se lit lui-même sur la même fiche, seul ou par d'autres calculs ;
 // - mot-invalide : unité de startOf, endOf ou datePart écrite en clair et inconnue.
 import { pointeur } from './anomalies.js';
 import { lireMesure, OPERATEURS_DE_LISTE } from './operateurs.js';
@@ -93,16 +94,16 @@ export function verifierUnites(v, expr, fichier, base) {
 }
 
 /**
- * Attributs calculés dont a besoin une expression du module, évaluée sur l'entité de ctx : [{ ctx, membre, mesure }],
- * règles appelées comprises ; mesure : vrai si l'on y arrive par une mesure.
+ * Attributs calculés dont a besoin une expression du module, évaluée sur l'entité de ctx : [{ ctx, membre, mesure, soi }],
+ * règles appelées comprises ; mesure : vrai si l'on y arrive par une mesure ; soi : vrai s'il est lu sur la fiche même.
  */
 function calculsLus(v, module, expr, ctx, vues) {
   const trouves = [];
   const chemin = (nom, depart, mesure) => {
     let courant = depart;
-    for (const segment of nom.split('.')) {
+    for (const [i, segment] of nom.split('.').entries()) {
       if (!courant) return;
-      if (courant.entite.attributes?.[segment]?.computed) trouves.push({ ctx: courant, membre: segment, mesure });
+      if (courant.entite.attributes?.[segment]?.computed) trouves.push({ ctx: courant, membre: segment, mesure, soi: i === 0 && depart === ctx && !mesure });
       courant = suivante(v, courant, segment);
     }
   };
@@ -125,7 +126,7 @@ function calculsLus(v, module, expr, ctx, vues) {
         const regle = autre ? v.regles(autre)?.get(nom)?.def?.expr : undefined;
         const cle = `${prefixe}:${nom}`;
         if (regle !== undefined && !vues.has(cle)) {
-          for (const c of calculsLus(v, autre, regle, ici, new Set([...vues, cle]))) trouves.push({ ...c, mesure: c.mesure || mesure });
+          for (const c of calculsLus(v, autre, regle, ici, new Set([...vues, cle]))) trouves.push({ ...c, mesure: c.mesure || mesure, soi: c.soi && ici === ctx && !mesure });
         }
       } else if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
         visiter(args[0], ici, soi, mesure);
@@ -140,8 +141,8 @@ function calculsLus(v, module, expr, ctx, vues) {
 }
 
 /**
- * Attributs calculés du module qui ont besoin d'eux-mêmes à travers une mesure : le calcul ne finirait jamais. Une
- * boucle sans mesure n'est pas de ce contrôle.
+ * Attributs calculés du module qui ont besoin d'eux-mêmes, à travers une mesure ou sur la même fiche : le calcul ne
+ * finirait jamais. Une boucle qui passe par une autre fiche sans mesure (le niveau du supérieur) finit avec les données.
  */
 export function verifierCyclesDeMesures(v, m) {
   const cleDe = ({ ctx, membre }) => `${ctx.module.nom}:${ctx.nom}.${membre}`;
@@ -150,8 +151,9 @@ export function verifierCyclesDeMesures(v, m) {
       if (attribut.computed?.expr === undefined) continue;
       const depart = { ctx: { module: m, entite, nom }, membre };
       const vus = new Set(); // un même calcul se visite une fois avec mesure et une fois sans
-      const file = [{ ...depart, mesure: false, chaine: [`${nom}.${membre}`] }];
+      const file = [{ ...depart, mesure: false, soi: true, chaine: [`${nom}.${membre}`] }];
       let boucle = null;
+      let surPlace = null;
       while (file.length && !boucle) {
         const courant = file.shift();
         const { expr } = courant.ctx.entite.attributes[courant.membre].computed;
@@ -159,14 +161,22 @@ export function verifierCyclesDeMesures(v, m) {
         for (const c of calculsLus(v, courant.ctx.module, expr, courant.ctx, new Set())) {
           const mesure = courant.mesure || c.mesure;
           const chaine = [...courant.chaine, `${c.ctx.nom}.${c.membre}`];
-          const cle = `${cleDe(c)}|${mesure}`;
+          const soi = courant.soi && c.soi;
+          const cle = `${cleDe(c)}|${mesure}|${soi}`;
           if (cleDe(c) === cleDe(depart) && mesure) { boucle = chaine; break; }
-          if (!vus.has(cle)) { vus.add(cle); file.push({ ...c, mesure, chaine }); }
+          if (cleDe(c) === cleDe(depart) && soi) surPlace ??= chaine;
+          if (!vus.has(cle)) { vus.add(cle); file.push({ ...c, mesure, soi, chaine }); }
         }
       }
       if (boucle) {
         v.erreur('cycle-de-mesures', m.fichiers.domain, pointeur('entities', nom, 'attributes', membre, 'computed', 'expr'),
           `ce calcul a besoin de lui-même, de mesure en mesure : ${boucle.join(' → ')}`);
+      }
+      if (surPlace && !boucle) {
+        const label = (n) => entite.attributes?.[n]?.label ?? n;
+        const etapes = surPlace.map((x) => `« ${label(x.split('.')[1])} »`);
+        v.erreur('cycle-de-calculs', m.fichiers.domain, pointeur('entities', nom, 'attributes', membre, 'computed', 'expr'),
+          `le calcul de ${etapes[0]} se sert de ${etapes.length > 2 ? `${etapes.slice(1, -1).join(', qui se sert de ')}, qui se sert de ${etapes[0]}` : 'lui-même'} : il ne finirait jamais`);
       }
     }
   }

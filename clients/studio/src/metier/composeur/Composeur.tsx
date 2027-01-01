@@ -48,6 +48,12 @@ function useTard<T>(v: T, ms: number): T {
   return tard;
 }
 
+/** Ni le calcul qu'on écrit ni la règle qu'on compose ne se citent eux-mêmes : ils ne finiraient jamais. */
+export function sansSoi(voc: VocabulaireDeRegle, attribut?: string, regle?: string): VocabulaireDeRegle {
+  const o = voc.objets[voc.objet];
+  return { ...voc, regles: voc.regles.filter((r) => r.ref !== regle), ...(attribut && o ? { objets: { ...voc.objets, [voc.objet]: { ...o, champs: o.champs.filter((c) => c.nom !== attribut) } } } : {}) };
+}
+
 /** Un groupe à la racine, même pour une seule ligne : on peut toujours en ajouter une. */
 const racine = (genre: 'condition' | 'valeur', arbre: Noeud): Noeud => (genre === 'condition' && !['groupe', 'quand'].includes(arbre.c) ? { c: 'groupe', mode: 'toutes', lignes: [arbre] } : arbre);
 
@@ -60,6 +66,7 @@ export function Composeur(p: ARegler) {
 
 function Table({ element, module, entite, genre, usage, depart, attribut: calcule, regle, enregistrer, apres, empeche, scenario, tete, children, voc }: ARegler & { voc: VocabulaireDeRegle }) {
   const cle = useId();
+  const mots = useMemo(() => sansSoi(voc, calcule, regle), [voc, calcule, regle]);
   const attribut = calcule ? voc.objets[voc.objet]?.champs.find((x) => x.nom === calcule) : undefined;
   const fermee = useLecture();
   const { occupe, saisir } = useSaisie(element);
@@ -91,7 +98,7 @@ function Table({ element, module, entite, genre, usage, depart, attribut: calcul
   const aJour = tard === corps && !requete.isPlaceholderData;
 
   const nature = attribut ? { famille: FAMILLES[attribut.type ?? ''] ?? 'texte', valeurs: attribut.valeurs, cible: attribut.cible } : null;
-  const c: Composition = { voc, usage, lecture: Boolean(fermee), vus: aJour ? essai?.choisi?.blocs ?? {} : {}, poser: (chemin, n) => poser(poserA(arbre, chemin, n) ?? vierge(genre)), choisir: setAChoisir, resultat: genre === 'valeur' ? nature : null };
+  const c: Composition = { voc: mots, usage, lecture: Boolean(fermee), vus: aJour ? essai?.choisi?.blocs ?? {} : {}, poser: (chemin, n) => poser(poserA(arbre, chemin, n) ?? vierge(genre)), choisir: setAChoisir, resultat: genre === 'valeur' ? nature : null };
   const ecrire = async () => {
     const r = await saisir(enregistrer(expressionDe(arbre)));
     if (r) { noterEnCours(cle, null); setInitial(arbre); apres?.(r); }

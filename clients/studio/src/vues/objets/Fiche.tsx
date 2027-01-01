@@ -139,6 +139,9 @@ function Reglages({ f }: { f: TypeFiche }) {
         <div>
           <Propriete label="Au pluriel" valeur={def.label?.plural} requis op={op((plural) => ({ label: { plural } }))} />
           <Propriete label="Chaque fiche se nomme par" type="choix" valeur={typeof def.display === 'string' ? def.display : null} vide={def.display && typeof def.display !== 'string' ? 'Un calcul écrit par l\'assistant' : 'Aucun attribut'} options={f.attributs.map((a: any) => ({ valeur: a.nom, libelle: a.label }))} op={op((display) => ({ display }))} />
+          {def.key ? <Ligne label="On la reconnaît par" aide="Ce champ est obligatoire et sans doublon. Il ne se change plus : les données déjà écrites s'en servent."><p>{f.attributs.find((a: any) => a.nom === def.key)?.label ?? def.key}</p></Ligne>
+            : <Propriete label="On la reconnaît par" type="choix" valeur={null} vide="Rien de particulier" options={f.attributs.filter((a: any) => ['text', 'integer', 'date'].includes(def.attributes?.[a.nom]?.type) && !def.attributes[a.nom].multiline && !def.attributes[a.nom].computed && !def.attributes[a.nom].sequence).map((a: any) => ({ valeur: a.nom, libelle: a.label }))} op={op((key) => ({ key }))}
+              aide="Il faut le dire pour livrer des données de référence avec l'application. Le champ choisi devient obligatoire, sans doublon, et ne se change plus ensuite." />}
           <Propriete label="Liste de référence" aide="Les utilisateurs de l'application en gèrent eux-mêmes les éléments, et les autres objets y choisissent." type="bascule" valeur={def.referenceList === true} op={op((v) => ({ referenceList: v || null }))} />
           {COMPORTEMENTS.map(([k, label, , aide]) => <Propriete key={k} label={label} aide={aide} type="bascule" valeur={b[k] !== false} op={op((v) => ({ behaviors: { [k]: v ? null : false } }))} />)}
           {suivi.parent && !b.history

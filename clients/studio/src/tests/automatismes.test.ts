@@ -15,7 +15,7 @@ describe('automatismes', () => {
   });
   it('un nom déjà pris n\'est jamais réemployé', () => {
     const pris = { elements: ['prevenir'], reactions: ['prevenir'], evenements: ['Prevenir'], messages: ['prevenir'] };
-    const ops = ajouterReaction({ module: 'm', fonctionnalite: 'f', evenement: 'E', objet: null, titre: 'Prévenir', pris, sorte: 'message' }, { ...REACTION_VIDE, role: 'chef', objetMessage: 'Bonjour' });
+    const ops = ajouterReaction({ module: 'm', fonctionnalite: 'f', evenement: 'E', titre: 'Prévenir', pris, sorte: 'message' }, { ...REACTION_VIDE, role: 'chef', objetMessage: 'Bonjour' });
     expect(JSON.stringify(ops)).toContain('prevenir-2');
     const c: any = { module: 'm', fonctionnalites: [{ nom: 'f' }], pris, objets: [], roles: [{ nom: 'chef' }] };
     expect(creerTraitement(c, { ...REACTION_VIDE, nom: 'Prévenir', fonctionnalite: 'f', objet: null, condition: null, role: 'chef', objetMessage: 'x' }, 'message').element.nom).toBe('prevenir-2');
