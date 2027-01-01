@@ -12,6 +12,7 @@ import { planDUnFormulaire } from '../pdf/pont.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
 import { decoderCsv, enregistrementsCsv, ErreurDeLot, rangeesDUneFeuille, SEPARATEURS_CSV } from '../tableur/index.js';
 import { DemandeInvalide } from './creation-ecran.js';
+import { champDuTitre, champsACollerDe, enregistrementsDesRangees, LIGNES_GARDEES } from './lignes-collees.js';
 import { verificationPartagee } from './verification.js';
 
 /** Un tableau lu ici sert d'exemple : mille lignes disent la sorte d'une colonne aussi bien que cent mille. */
@@ -20,6 +21,7 @@ const COLONNES_MAX = 60;
 const FICHIER_MAX = 1024 * 1024;
 const TEXTE_COURT = 120;
 const CHOIX_MAX = 8;
+const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 
 // ---- Mots -------------------------------------------------------------------------------------------------------------
 const sansAccents = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -187,8 +189,8 @@ function titresDistincts(titres) {
   return titres.map((t) => { const k = t.toLowerCase(); const i = (vus.get(k) ?? 0) + 1; vus.set(k, i); return i > 1 ? `${t} (${i})` : t; });
 }
 
-/** Tableau lu : { colonnes, lignes (nombre), feuilles?, feuille? }. `titres` : la première ligne donne les titres. */
-export function lireTableau(demande, contexte) {
+/** Rangées d'un tableau, ses titres et les places de ses colonnes remplies. `titres` : la première ligne donne les titres. */
+function decouperTableau(demande) {
   const { rangees, feuille, feuilles } = rangeesDe(demande);
   if (!rangees.length) throw new DemandeInvalide('ce tableau est vide');
   const titres = demande.titres !== false;
@@ -201,8 +203,23 @@ export function lireTableau(demande, contexte) {
   const places = [...Array(n).keys()].filter((i) => !vide(entete[i]) || donnees.some((r) => !vide(r[i])));
   if (places.length > COLONNES_MAX) throw new DemandeInvalide(`ce tableau a ${places.length} colonnes : ${COLONNES_MAX} au plus. Gardez celles qui décrivent un même objet`);
   const noms = titresDistincts(places.map((i) => (vide(entete[i]) ? `Colonne ${i + 1}` : String(entete[i]).replace(/\s+/g, ' ').trim().slice(0, 120))));
+  return { noms, rangees: donnees.map((r) => places.map((i) => r[i] ?? null)), feuille, feuilles };
+}
+
+/** Valeurs différentes d'une colonne que l'analyste change en liste de choix : elles ne reviennent que pour celle-là. */
+const LISTE_MAX = 40;
+export function choixDUneColonne(demande) {
+  const { noms, rangees } = decouperTableau(demande);
+  const i = noms.indexOf(demande.valeursDe);
+  const d = [...new Map(rangees.map((r) => r[i]).filter((c) => !vide(c)).map((c) => [forme(c), String(c)])).values()];
+  return { valeurs: d.length <= LISTE_MAX && d.every((x) => x.length <= 60) ? d : [] };
+}
+
+/** Tableau lu : { colonnes, lignes (nombre), feuilles?, feuille? }. */
+export function lireTableau(demande, contexte) {
+  const { noms, rangees: donnees, feuille, feuilles } = decouperTableau(demande);
   const labels = titresDistincts(noms.map(intituleDe));
-  const colonnes = places.map((i, k) => ({ titre: noms[k], label: labels[k], pris: true, ...devinerColonne(noms[k], donnees.map((r) => r[i] ?? null), contexte) }));
+  const colonnes = noms.map((titre, k) => ({ titre, label: labels[k], pris: true, ...devinerColonne(titre, donnees.map((r) => r[k]), contexte) }));
   return { colonnes, lignes: donnees.length, ...(feuilles ? { feuille, feuilles } : {}) };
 }
 
@@ -277,10 +294,35 @@ export function contexteDe(espace, module) {
 export function lireLExistant(espace, demande, { dossierProjet }) {
   const contexte = contexteDe(espace, demande.module);
   try {
+    if (demande.depot === undefined && typeof demande.valeursDe === 'string') return choixDUneColonne(demande);
     if (demande.depot === undefined) return { ...lireTableau(demande, contexte), objets: contexte.objets, listes: contexte.listes };
     const octets = lireDepot(dossierProjet, demande.depot);
     if (!octets) throw new DemandeInvalide('ce fichier n\'est plus en attente : choisissez-le de nouveau', 404);
     return { ...lireFormulaire(octets, contexte), objets: contexte.objets, listes: contexte.listes };
+  } catch (e) {
+    if (e instanceof ErreurDeLot) throw new DemandeInvalide(e.message, 422);
+    throw e;
+  }
+}
+
+/**
+ * POST /api/objets/lignes : des lignes collées sur les données d'essai d'un objet. demande : { module, entite, texte |
+ * fichier, feuille?, titres?, colonnes? [champ ou null] }. Sans `colonnes`, chaque titre cherche le champ de son nom.
+ * Rend les colonnes, les champs et les opérations qui ajouteraient les lignes ; rien n'est écrit.
+ */
+export function lireDesLignes(espace, demande) {
+  const { module, entite } = demande ?? {};
+  if (!NOM.test(module ?? '') || !NOM.test(entite ?? '') || !lecteurAvecCatalogue(espace)(`modules/${module}/domain.json`)?.entities?.[entite]) throw new DemandeInvalide('cet objet n\'existe pas dans le modèle actuel', 404);
+  try {
+    const t = decouperTableau(demande);
+    const champs = champsACollerDe(espace, module, entite);
+    const colonnes = Array.isArray(demande.colonnes) && demande.colonnes.length === t.noms.length ? demande.colonnes.map((n) => (champs.some((c) => c.nom === n) ? n : null)) : t.noms.map((n) => champDuTitre(champs, n));
+    return {
+      colonnes: t.noms.map((titre, i) => ({ titre, champ: colonnes[i], exemple: t.rangees.map((r) => r[i]).find((c) => !vide(c)) ?? null })),
+      champs: champs.map(({ nom, label, requis }) => ({ nom, label, ...(requis ? { requis } : {}) })), lignes: t.rangees.length,
+      ...(t.feuilles ? { feuille: t.feuille, feuilles: t.feuilles } : {}),
+      ...enregistrementsDesRangees(espace, { module, entite, colonnes, rangees: t.rangees }),
+    };
   } catch (e) {
     if (e instanceof ErreurDeLot) throw new DemandeInvalide(e.message, 422);
     throw e;
@@ -306,7 +348,7 @@ const cleDAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a
 
 /**
  * Opérations d'un objet repris de l'existant. demande : { module, objet: { nom, label, pluriel }, lignes: [{ titre, nom,
- * label, sorte, requis, valeurs?, liste?, devine?, raison?, champ?, choixDuChamp? }], ecrans?, document?
+ * label, sorte, requis, valeurs?, liste?, devine?, raison?, champ?, choixDuChamp? }], ecrans?, essai? { texte | fichier, feuille?, titres? }, document?
  * { depot, fichier }, vides? [champs du formulaire non repris] }. Rend { operations, remarques, apres }.
  */
 export function composerObjet(espace, demande) {
@@ -345,6 +387,15 @@ export function composerObjet(espace, demande) {
     faire(...composerEcran(courant, { module, fonctionnalite, entite: objet.nom, forme: 'list', titre: choix.titre, choix: { ...choix, ouvre: { nouveau: true } }, menu: null, roles: [] }).operations);
   }
   const remarques = [];
+  if (demande.essai) {
+    const t = decouperTableau(demande.essai);
+    const r = enregistrementsDesRangees(appliquees(), { module, entite: objet.nom, rangees: t.rangees, colonnes: t.noms.map((titre) => champs.find((l) => l.titre === titre)?.nom ?? null) });
+    faire(...r.operations);
+    const dire = (l) => l.slice(0, 3).map((x) => `ligne ${x.ligne}, ${x.raison}`).join(' ; ') + (l.length > 3 ? '…' : '');
+    if (r.ecartees.length) remarques.push(`Lignes laissées de côté (${r.ecartees.length}) : ${dire(r.ecartees)}.`);
+    if (r.videes.length) remarques.push(`Cases laissées vides (${r.videes.length}) : ${dire(r.videes)}.`);
+    if (r.trop) remarques.push(`Seules les ${LIGNES_GARDEES} premières lignes sont gardées : un jeu d'essai n'en demande pas plus.`);
+  }
   if (demande.document) {
     const { depot } = demande.document;
     const document = nomDEcran(objet.label, Object.keys(espace.fichiers.get(`modules/${module}/documents.json`)?.documents ?? {}));
@@ -377,7 +428,6 @@ export function composerObjet(espace, demande) {
   return { operations, remarques, apres: appliquees() };
 }
 
-const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 function controler(d) {
   const texte = (v, n = 200) => typeof v === 'string' && v.length <= n;
   if (!d || typeof d !== 'object' || !NOM.test(d.module ?? '')) throw new DemandeInvalide('objet depuis l\'existant : « module » manquant ou illisible');

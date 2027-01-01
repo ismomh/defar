@@ -8,6 +8,7 @@ import { ChampChoix } from '../../atelier/champs';
 import { confirmer, Fenetre, Formulaire, useLecture } from '../../atelier/saisie';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import { ajouter, ajouterEnReference, cleAChoisir, cleDe, modifier, nomDe, origineDe, reconnaissables, supprimer, type Enregistrement, type Valeurs } from '../../metier/essai';
+import { Coller } from './Coller';
 import { LienElement, useLibelleModule } from '../../metier/Liens';
 import { ChampValeur, erreurDeValeur, texteDeValeur, type ChampDecrit } from '../../metier/Valeur';
 
@@ -15,7 +16,7 @@ const saisissables = (champs: ChampDecrit[]) => champs.filter((c) => !c.lecture)
 
 export function Donnees({ element }: { element: Element }) {
   const requete = useFiche(element);
-  const [ouvert, setOuvert] = useState<string | null>(null); // clé d'un enregistrement, ou « nouveau »
+  const [ouvert, setOuvert] = useState<string | null>(null); // clé d'un enregistrement, « nouveau » ou « coller »
   const fermee = useLecture();
   const module = useLibelleModule();
   return (
@@ -28,7 +29,7 @@ export function Donnees({ element }: { element: Element }) {
       return (
         <Fiche element={element} nom={f.label!} sorte={`Données d'essai · ${module(f.module)}`} titre={f.label} liste={{ href: '#/modele/essai', libelle: 'Jeu d\'essai' }}
           phrase={<p>{f.catalogue ? 'Cet objet vient du catalogue : ce qu\'il livre se lit seulement, et vos ajouts vont au jeu d\'essai du projet.' : <>Voir <LienElement element={{ sorte: 'entite', module: f.module, nom: f.nom }}>la définition de l'objet</LienElement>.</>}</p>}>
-          <Partie id="enregistrements" titre="Enregistrements" compte={enregistrements.length} estVide={!enregistrements.length} vide="Aucun encore." ajouter={{ libelle: 'Ajouter un enregistrement', faire: nouveau }}>
+          <Partie id="enregistrements" titre="Enregistrements" compte={enregistrements.length} estVide={!enregistrements.length} vide="Aucun encore." ajouter={{ libelle: 'Ajouter un enregistrement', faire: nouveau }} outils={!fermee && <Bouton petit variante="nu" icone="tableau" onPress={() => setOuvert('coller')}>Coller des lignes…</Bouton>}>
             {enregistrements.length > 0 && (
               <Tableau legende={`Enregistrements : ${f.label}`} lignes={enregistrements} cle={cleDe} ouvrir={(e) => setOuvert(cleDe(e))} pied={!fermee && <LigneAjouter faire={nouveau}>Ajouter un enregistrement…</LigneAjouter>}
                 colonnes={[
@@ -38,10 +39,11 @@ export function Donnees({ element }: { element: Element }) {
                   { cle: '@gestes', titre: 'Actions', cachee: true, cellule: (e) => !fermee && e.origine !== 'catalogue' && <MenuActions compact sujet={nomDe(f, e)} actions={[{ libelle: 'Modifier', icone: 'crayon', faire: () => setOuvert(cleDe(e)) }, { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer « ${nomDe(f, e)} » ?`, sansUtilise: true, element, op: supprimer(f, e) }) }]} /> },
                 ]} />
             )}
-            {fichiers.length > 0 && <p className="aide">{fichiers.map((c) => `« ${c.label} »`).join(', ')} : un fichier d'essai se dépose par la commande <code>npm run deposer</code>.</p>}
+            {fichiers.length > 0 && <p className="aide">{fichiers.map((c) => `« ${c.label} »`).join(', ')} : un fichier ne se saisit pas ici. Pendant l'essai, joignez-le depuis l'écran de l'application.</p>}
           </Partie>
           {choisi && (choisi.origine === 'catalogue' || fermee ? <Lecture f={f} e={choisi} fermer={() => setOuvert(null)} /> : <Edition key={cleDe(choisi)} f={f} element={element} e={choisi} fermer={() => setOuvert(null)} />)}
           {ouvert === 'nouveau' && <Edition f={f} element={element} fermer={() => setOuvert(null)} />}
+          {ouvert === 'coller' && <Coller f={f} element={element} fermer={() => setOuvert(null)} />}
         </Fiche>
       );
     }}</SelonFiche>
@@ -63,7 +65,7 @@ function Edition({ f, element, e, fermer }: { f: TypeFiche; element: Element; e?
     : [[c.nom, erreurDeValeur(!e && cleAChoisir(f, v[SORTE]) && c.nom === v[CLE] ? { ...c, requis: true } : c, v[c.nom])]]))) });
   return (
     <Fenetre titre={e ? nomDe(f, e) : `Ajouter : ${f.label}`} fermer={fermer} large>
-      <Formulaire<Valeurs> sujet={e ? nomDe(f, e) : 'Nouvel enregistrement'} element={element} depart={depart} bouton={e ? 'Enregistrer' : 'Ajouter l\'enregistrement'} fermer={fermer} enchainer={e ? undefined : 'Ajouter et continuer'}
+      <Formulaire<Valeurs> sujet={e ? nomDe(f, e) : 'Nouvel enregistrement'} element={element} depart={depart} bouton={e ? 'Enregistrer' : 'Ajouter l\'enregistrement'} fermer={fermer} enchainer={e ? undefined : 'Ajouter et continuer'} reprendre={(v) => Object.fromEntries([SORTE, CLE, ...champs.filter((c) => c.type === 'date').map((c) => c.nom)].map((n) => [n, v[n]]))}
         controler={fautes} op={(v) => (e ? modifier(f, e, v) : cleAChoisir(f, v[SORTE]) ? ajouterEnReference(f, v, v[CLE]) : ajouter(f, v, v[SORTE]))}>
         {({ v, poser, erreurs }) => (
           <>

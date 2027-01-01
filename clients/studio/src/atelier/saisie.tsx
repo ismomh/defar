@@ -127,11 +127,14 @@ interface PropsFormulaire<V> {
   apres?: (v: V, r: Reponse) => void;
   /** Le formulaire reste ouvert et se vide : ajouter plusieurs éléments à la suite. */
   enchainer?: string;
+  /** Ce que l'élément suivant reprend du précédent, quand on enchaîne. */
+  reprendre?: (v: V) => Partial<V>;
 }
 
 /** Formulaire court d'une création : le minimum, le reste se règle ensuite sur la fiche. */
-export function Formulaire<V extends Record<string, any>>({ titre, sujet, element, depart, children, controler, op, envoyer, bouton = 'Ajouter', fermer, ouvrir, apres, enchainer }: PropsFormulaire<V>) {
+export function Formulaire<V extends Record<string, any>>({ titre, sujet, element, depart, children, controler, op, envoyer, bouton = 'Ajouter', fermer, ouvrir, apres, enchainer, reprendre }: PropsFormulaire<V>) {
   const cle = useId();
+  const [base, setBase] = useState(depart);
   const [v, setV] = useState(depart);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [refus, setRefus] = useState<string | null>(null);
@@ -139,7 +142,7 @@ export function Formulaire<V extends Record<string, any>>({ titre, sujet, elemen
   const [tour, setTour] = useState(0);
   const zone = useRef<HTMLFormElement>(null);
   const fermee = useLecture();
-  const modifie = JSON.stringify(v) !== JSON.stringify(depart);
+  const modifie = JSON.stringify(v) !== JSON.stringify(base);
   useEffect(() => { noterEnCours(cle, modifie ? sujet : null); return () => noterEnCours(cle, null); }, [cle, modifie, sujet]);
   useEffect(() => { zone.current?.querySelector<HTMLElement>('input, select, textarea, button.champ-controle')?.focus(); }, [tour]);
   const enregistrer = async (suivant: boolean) => {
@@ -154,7 +157,7 @@ export function Formulaire<V extends Record<string, any>>({ titre, sujet, elemen
       const r = await saisir(element, op(v), { libelle: sujet, valeur: Object.values(v).filter((x) => typeof x === 'string' && x).join(', ') });
       noterEnCours(cle, null);
       apres?.(v, r);
-      if (suivant) { setV(depart); setTour((n) => n + 1); return; }
+      if (suivant) { const suite = { ...depart, ...reprendre?.(v) }; setBase(suite); setV(suite); setTour((n) => n + 1); return; }
       const cree = ouvrir?.(v, r);
       fermer();
       const vers = cree && adresseDe(cree);

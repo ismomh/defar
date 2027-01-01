@@ -41,7 +41,6 @@ export function Creation({ module, fonctionnalite, transition, exigence, essai }
 function Ecrire({ element, voc, cycle, transition, pour = null }: { element: Element; voc: Vocabulaire; cycle?: Fiche; transition?: string; pour?: Exigence | null }) {
   const { data: liste } = useScenarios();
   const { module, nom: fonctionnalite } = element as { module: string; nom: string };
-  const premier = !(liste?.scenarios ?? []).some((s) => s.module === module && s.fonctionnalite === fonctionnalite);
   const chemin = cycle && transition ? cheminVers(cycle, transition) : null;
   const but = chemin?.at(-1);
   const objet = cycle && voc.objets.find((o) => o.cle === (String(cycle.entite).includes(':') ? cycle.entite : `${module}:${cycle.entite}`))?.ref;
@@ -71,7 +70,7 @@ function Ecrire({ element, voc, cycle, transition, pour = null }: { element: Ele
         const pas = suite(v, r.etape);
         return (
           <>
-            {premier && !but && !pour && <div className="amorces" role="group" aria-label="Pour commencer">{AMORCES.map(([t, d]) => <button key={t} type="button" aria-pressed={v.titre === t} onClick={() => poser({ titre: t })}><strong>{t}</strong><small>{d}</small></button>)}</div>}
+            {!but && !pour && <div className="amorces" role="group" aria-label="Pour commencer">{AMORCES.map(([t, d]) => <button key={t} type="button" aria-pressed={v.titre === t} onClick={() => poser({ titre: t })}><strong>{t}</strong><small>{d}</small></button>)}</div>}
             {cycle && !chemin && <p className="aide">Seul le système mène à l'état de départ de cette transition : laissez passer du temps dans une étape, puis ajoutez-la.</p>}
             <ChampTexte label="Ce que montre le scénario" requis valeur={v.titre} erreur={erreurs.titre} changer={(titre) => poser({ titre })} invite="Une demande soumise est validée par le chef de service" />
             <Case label="Tenu à l'écart de l'assistant" valeur={v.tenu} changer={(tenu) => poser({ tenu })} />

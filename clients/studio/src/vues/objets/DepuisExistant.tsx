@@ -51,7 +51,7 @@ function LireTableau({ module, entree, poser, lire }: { module: string; entree: 
   return (
     <Page titre="Créer un objet depuis un tableau" phrase="Copiez les cellules dans Excel, titres compris, et collez-les ici. Quelques lignes suffisent.">
       <div className="existant">
-        <div className="existant-colle"><ChampTexte type="zone" label="Cellules collées" valeur={entree.texte} focus changer={(texte) => poser({ texte, ...(texte.trim() ? { fichier: null } : {}) })} aide="Les valeurs servent à deviner la sorte de chaque colonne, puis sont oubliées. Seuls les choix d'une liste entrent dans le projet, et vous les relisez." /></div>
+        <div className="existant-colle"><ChampTexte type="zone" label="Cellules collées" valeur={entree.texte} focus changer={(texte) => poser({ texte, ...(texte.trim() ? { fichier: null } : {}) })} aide="Les valeurs servent à deviner la sorte de chaque colonne, puis sont oubliées, sauf si vous gardez les lignes comme données d'essai à l'étape suivante." /></div>
         <div className="champ">
           <label className="champ-label" htmlFor="fichier-tableau">Ou un fichier</label>
           <input id="fichier-tableau" type="file" accept=".xlsx,.csv,.tsv,.txt" className="champ-controle" aria-describedby="fichier-tableau-a" onChange={(e) => void choisir(e.target.files?.[0])} />
@@ -118,7 +118,7 @@ function Plan({ page, lignes, nom, plusieurs }: { page: PagePdf; lignes: Ligne[]
   );
 }
 
-function Verifier({ module, source, lecture, document, propose, revenir, changerFeuille }: { module: string; source: Source; lecture: Lecture; document: Depot | null; propose: string; revenir: () => void; changerFeuille?: (f: string) => void }) {
+function Verifier({ module, source, lecture, document, propose, tableau, revenir, changerFeuille }: { module: string; source: Source; lecture: Lecture; document: Depot | null; propose: string; /** Ce qui a été collé ou choisi, pour en garder les lignes. */ tableau?: Record<string, unknown>; revenir: () => void; changerFeuille?: (f: string) => void }) {
   const pdf = source === 'formulaire';
   const { data: index } = useIndex();
   const fermee = useLecture();
@@ -126,6 +126,7 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
   const [lignes, setLignes] = useState<Ligne[]>(() => lecture.colonnes.map((c, cle) => ({ ...c, cle, texteValeurs: (c.valeurs ?? []).join('\n') })));
   const [ecrans, setEcrans] = useState(true);
   const [garder, setGarder] = useState(true);
+  const [essai, setEssai] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [refus, setRefus] = useState<{ message: string; champ: string | null } | null>(null);
   const [fautes, setFautes] = useState<Record<string, string>>({});
@@ -133,6 +134,14 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
   useEffect(() => { noterEnCours('depuis-existant', pdf ? 'Objet lu dans le formulaire' : 'Objet lu dans le tableau'); return () => noterEnCours('depuis-existant', null); }, [pdf]);
 
   const poser = (cle: number, d: Partial<Ligne>) => { setRefus(null); setFautes({}); setLignes((l) => l.map((x) => (x.cle === cle ? { ...x, ...d } : x))); };
+  /** Une colonne changée en liste reprend les valeurs qu'elle a dans le tableau. */
+  const changerSorte = (l: Ligne, sorte: Sorte) => {
+    poser(l.cle, { sorte, devine: false, ...(sorte.nouvelleListe && !l.texteValeurs ? { texteValeurs: (l.valeurs ?? []).join('\n') } : {}) });
+    if (!sorte.nouvelleListe || l.texteValeurs || l.valeurs?.length || !tableau) return;
+    appeler<{ valeurs: string[] }>('POST', '/api/objets/lire', { module, ...tableau, valeursDe: l.titre })
+      .then(({ valeurs }) => setLignes((x) => x.map((y) => (y.cle === l.cle && !y.texteValeurs ? { ...y, texteValeurs: valeurs.join('\n') } : y))))
+      .catch(() => {}); // les valeurs se saisissent à la main
+  };
   const sortes: Option[] = [
     { valeur: TEXTE, libelle: 'Texte' }, { valeur: TEXTE_LONG, libelle: 'Texte long' },
     ...optionsDeType(lecture.listes).slice(1),
@@ -175,7 +184,7 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
         return { ...base, liste, valeurs: valeursDuTexte(l.texteValeurs) };
       });
       const r = await appeler<{ operations: Operation[]; remarques: string[]; refus: { message: string; champ: string | null } | null }>('POST', '/api/objets/preparer', {
-        module, objet: { nom, label: objet.trim(), pluriel: auPluriel(objet) }, lignes: envoyees, ecrans,
+        module, objet: { nom, label: objet.trim(), pluriel: auPluriel(objet) }, lignes: envoyees, ecrans, ...(essai && tableau ? { essai: tableau } : {}),
         ...(pdf && garder && document ? { document: { depot: document.depot, fichier: document.nom }, vides: lignes.filter((l) => !l.pris && l.champ !== 'signature').map((l) => l.titre) } : {}),
       });
       if (r.refus) { setRefus(r.refus); setOccupe(false); return; }
@@ -205,7 +214,7 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
                 <th scope="row"><Case label={<span className="verifier-titre">{pdf ? `${l.cle + 1}. ` : ''}{l.titre}</span>} valeur={l.pris} changer={(pris) => poser(l.cle, { pris })} /><small>{l.devine && <Marque ton="modifie">deviné</Marque>} {l.raison.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</small></th>
                 <td data-titre="Nom à l'écran">{!l.pris ? l.label : <ChampTexte label={`Nom à l'écran de « ${l.titre} »`} labelCache valeur={l.label} erreur={fautes[`n${l.cle}`] ?? (refus?.champ === l.titre ? refus.message : null)} changer={(label) => poser(l.cle, { label })} />}</td>
                 <td data-titre="Sorte">
-                  <ChampChoix label={`Sorte de « ${nom} »`} labelCache valeur={l.sorte} options={sortes} lecture={!l.pris} changer={(sorte) => poser(l.cle, { sorte, devine: false, ...(sorte.nouvelleListe && !l.texteValeurs ? { texteValeurs: (l.valeurs ?? []).join('\n') } : {}) })} />
+                  <ChampChoix label={`Sorte de « ${nom} »`} labelCache valeur={l.sorte} options={sortes} lecture={!l.pris} changer={(sorte) => changerSorte(l, sorte)} />
                   {l.pris && l.sorte.nouvelleListe && <ChampTexte type="zone" label="Choix, un par ligne" valeur={l.texteValeurs} erreur={fautes[`v${l.cle}`]} changer={(texteValeurs) => poser(l.cle, { texteValeurs })} />}
                 </td>
                 <td data-titre="Obligatoire" className="est-requis">{!l.pris ? null : l.sorte.visa ? <small>sans objet</small> : <Case label={`« ${nom} » est obligatoire`} labelCache valeur={l.requis} changer={(requis) => poser(l.cle, { requis })} />}</td>
@@ -216,6 +225,8 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
       </div>
       <div className="verifier-options">
         <Case label="Créer aussi une liste et une fiche" valeur={ecrans} changer={setEcrans} />
+        {tableau && (lecture.lignes ?? 0) > 0 && <Case label={`Garder ${lecture.lignes! > 1 ? `ces ${Math.min(lecture.lignes!, 50)} lignes` : 'cette ligne'} comme données d'essai`} valeur={essai} changer={setEssai} />}
+        {essai && <p className="aide">Seulement si elles sont inventées ou publiques : elles restent dans le projet, et l'assistant peut les lire.</p>}
         {pdf && <Case label="Garder ce PDF comme document à remplir" valeur={garder} changer={setGarder} />}
       </div>
     </div>
@@ -223,6 +234,7 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
   const contenu: [string, ReactNode][] = [
     ['objet', <><strong>1 objet, {pluriel(champs.length, 'renseignement')}</strong>{listes.length > 0 && <>, et {listes.length > 1 ? 'les listes' : 'la liste'} {listes.map((l) => `« ${l.label || l.titre} »`).join(', ')}</>}</>],
     ...(ecrans ? [['ecrans', <><strong>2 écrans</strong> : une liste et une fiche</>] as [string, ReactNode]] : []),
+    ...(essai ? [['essai', <><strong>{pluriel(Math.min(lecture.lignes!, 50), 'enregistrement')} d'essai</strong>, tirés de vos lignes</>] as [string, ReactNode]] : []),
     ...(pdf && garder ? [['document', <><strong>1 document</strong> : le PDF d'origine, que l'application saura remplir</>] as [string, ReactNode]] : []),
     ...(visas.length ? [['visas', <><strong>{pluriel(visas.length, 'étape')} à décider</strong>, dans « Besoin » : qui donne {visas.map((v) => `« ${v.label || v.titre} »`).join(', puis ')} ?</>] as [string, ReactNode]] : []),
     ['hypotheses', devines.length ? <><strong>{pluriel(devines.length, 'hypothèse')}</strong> à confirmer : ce qui est marqué « deviné » et que vous n'avez pas changé</> : 'Aucune hypothèse : rien n\'est resté deviné'],
@@ -249,19 +261,20 @@ function Verifier({ module, source, lecture, document, propose, revenir, changer
 export default function DepuisExistant({ module, source }: { module: string; source: Source }) {
   const fermee = useLecture();
   const [entree, setEntree] = useState<Entree>({ texte: '', fichier: null, titres: true });
-  const [lu, setLu] = useState<{ n: number; lecture: Lecture; document: Depot | null; propose: string } | null>(null);
+  const [lu, setLu] = useState<{ n: number; lecture: Lecture; document: Depot | null; propose: string; tableau?: Record<string, unknown> } | null>(null);
   const [sansChamp, setSansChamp] = useState<number | null>(null);
   const n = useRef(0);
-  const montrer = (lecture: Lecture, document: Depot | null, propose: string) => { n.current += 1; setLu({ n: n.current, lecture, document, propose }); };
+  const montrer = (lecture: Lecture, document: Depot | null, propose: string, tableau?: Record<string, unknown>) => { n.current += 1; setLu({ n: n.current, lecture, document, propose, tableau }); };
   const lireTableau = async (feuille?: string) => {
-    const r = await appeler<Lecture>('POST', '/api/objets/lire', { module, titres: entree.titres, ...(entree.fichier ? { fichier: entree.fichier, feuille } : { texte: entree.texte }) });
-    montrer(r, null, entree.fichier ? nomDuFichier(entree.fichier.nom) : '');
+    const tableau = { titres: entree.titres, ...(entree.fichier ? { fichier: entree.fichier, feuille } : { texte: entree.texte }) };
+    const r = await appeler<Lecture>('POST', '/api/objets/lire', { module, ...tableau });
+    montrer(r, null, entree.fichier ? nomDuFichier(entree.fichier.nom) : '', tableau);
   };
   const lireFormulaire = async (d: Depot) => {
     const r = await appeler<Lecture>('POST', '/api/objets/lire', { module, depot: d.depot });
     if (r.colonnes.length) montrer(r, d, nomDuFichier(d.nom)); else setSansChamp(r.nombreDePages ?? 0);
   };
   if (fermee) return <Page titre="Créer un objet"><Alerte titre="Ce projet s'ouvre en lecture"><p>{fermee}</p></Alerte></Page>;
-  if (lu) return <Verifier key={lu.n} module={module} source={source} lecture={lu.lecture} document={lu.document} propose={lu.propose} revenir={() => setLu(null)} {...(lu.lecture.feuilles ? { changerFeuille: (f: string) => void lireTableau(f) } : {})} />;
+  if (lu) return <Verifier key={lu.n} module={module} source={source} lecture={lu.lecture} document={lu.document} propose={lu.propose} tableau={lu.tableau} revenir={() => setLu(null)} {...(lu.lecture.feuilles ? { changerFeuille: (f: string) => void lireTableau(f) } : {})} />;
   return source === 'tableau' ? <LireTableau module={module} entree={entree} poser={(e) => setEntree((x) => ({ ...x, ...e }))} lire={() => lireTableau()} /> : <LireFormulaire module={module} lire={lireFormulaire} sansChamp={sansChamp} />;
 }

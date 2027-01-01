@@ -15,6 +15,7 @@ import { Avis } from './Avis';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
 import { assistantOuvert } from '../metier/assistant';
+import { adresseNouveau } from '../metier/scenarios';
 import { regleACreer } from '../metier/LienCreerRegle';
 import { PanneauDetail } from './Panneau';
 import { abandonner, PAGES, question, useRoute } from './route';
@@ -187,10 +188,29 @@ export async function essayer() {
   message.poser({ ton: 'info', titre: 'Démarrage de l\'essai…' });
   try {
     const r = await appeler('POST', '/api/essayer', {});
+    sessionStorage.setItem(ESSAI_LANCE, '1');
     if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
     if (onglet) onglet.location.href = r.url;
     message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
   } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
+}
+
+const ESSAI_LANCE = 'defar.essai-lance';
+/** Au retour de l'essai : ce qu'on vient d'y faire peut devenir un scénario, on le propose une fois, là où l'on revient. */
+function useRetourDEssai() {
+  useEffect(() => {
+    const voir = async () => {
+      if (!sessionStorage.getItem(ESSAI_LANCE) || document.visibilityState === 'hidden') return;
+      const e = await appeler<{ gestes: number; module?: string; fonctionnalite?: string }>('GET', '/api/scenarios/essai').catch(() => null);
+      if (!e?.gestes || !e.module || !sessionStorage.getItem(ESSAI_LANCE)) return;
+      sessionStorage.removeItem(ESSAI_LANCE);
+      if (location.hash.startsWith('#/modele/scenarios')) return; // la page le propose déjà
+      message.poser({ ton: 'info', titre: `Votre essai compte ${pluriel(e.gestes, 'geste')}`, texte: 'Gardez-le comme scénario : il se rejouera seul après chaque changement.', liens: [{ libelle: 'En faire un scénario', href: `${adresseNouveau(e.module, e.fonctionnalite!)}&essai=1` }] });
+    };
+    void voir();
+    window.addEventListener('focus', voir);
+    return () => window.removeEventListener('focus', voir);
+  }, []);
 }
 
 function Onglets({ vue }: { vue: string }) {
@@ -225,6 +245,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const panneau = JSON.stringify(r.panneau);
   // Un élément ouvert ensuite prend la place de l'assistant ; ce qu'on lui écrivait est gardé.
   useEffect(() => { assistantOuvert.poser(false); }, [panneau]);
+  useRetourDEssai();
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (

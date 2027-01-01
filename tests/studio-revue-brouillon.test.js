@@ -94,7 +94,7 @@ describe('revue d\'un brouillon entier : API du studio', () => {
     const domaine = projet.fichiers.get('modules/reservations/domain.json');
     domaine.entities = {};
     const contenu = contenuDeLApplication(projet, rempli);
-    assert.deepEqual([contenu.objets, contenu.ecrans > 3, contenu.circuits], [['Salles', 'Réservations', 'Équipements'], true, 1]);
+    assert.deepEqual([contenu.objets, contenu.ecrans > 3, contenu.circuits], [['Types de salle', 'Salles', 'Réservations'], true, 1]);
   });
 
   test('la relecture de deux propositions acceptées est la différence finale entre le projet et la copie de travail', async () => {

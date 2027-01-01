@@ -55,7 +55,7 @@ import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, index
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
 import { avecCorrections } from './corrections.js';
-import { lireLExistant, preparerObjet } from './depuis-existant.js';
+import { lireDesLignes, lireLExistant, preparerObjet } from './depuis-existant.js';
 import { lireLeDocument } from './lire-texte.js';
 import { ecartsDuBesoin, suggestionsPour } from './suggestions-besoin.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
@@ -1170,13 +1170,17 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         empeche = e.message;
       }
     }
+    // L'état où mène une action réussie est ce qu'un essai montre d'abord : il est proposé coché.
+    const cycles = [...espace.fichiers].filter(([f, d]) => d?.type === 'workflow' && f.startsWith(`modules/${module}/`)).map(([, d]) => d);
+    const etatDe = (etape) => cycles.find((w) => w.transitions?.some((t) => t.id === etape.transition))?.stateField;
+    const aCocher = (etape, constats) => { const etat = etape.transition && etatDe(etape); return constats.map((c) => (etat && Object.hasOwn(c.attente.values ?? {}, etat) ? { ...c, propose: true } : c)); };
     let n = -1;
     return {
       ...resume, ignores, trop, ...(empeche ? { empeche } : {}),
       etapes: etapes.map((e, i) => {
         const vu = e.garde ? passage[n += 1] : null;
         const ecart = vu && !vu.ok ? vu.refus ? `Rejoué maintenant, ce geste est refusé : ${[vu.refus.message, ...vu.refus.details].join(' ; ')}` : vu.attentes.filter((a) => a.ok === false).map((a) => `Rejoué maintenant : ${a.obtenu}`)[0] ?? vu.autres?.[0] : null;
-        return { etape: e.etape, garde: e.garde, ...(e.manque !== undefined ? { manque: e.manque } : {}), texte: phrases[i].texte, ...(phrases[i].qui ? { qui: phrases[i].qui } : {}), attentes: phrases[i].attentes.map((a) => a.phrase), ...(ecart ? { ecart } : {}), constats: vu?.constats ?? [] };
+        return { etape: e.etape, garde: e.garde, ...(e.manque !== undefined ? { manque: e.manque } : {}), texte: phrases[i].texte, ...(phrases[i].qui ? { qui: phrases[i].qui } : {}), attentes: phrases[i].attentes.map((a) => a.phrase), ...(ecart ? { ecart } : {}), constats: aCocher(e.etape, vu?.constats ?? []) };
       }),
     };
   }
@@ -1616,6 +1620,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'POST' && chemin === '/api/objets/lire') {
       const corps = await lireCorps(req);
       return depuisLExistant((espace, o) => lireLExistant(espace, corps, o));
+    }
+    if (methode === 'POST' && chemin === '/api/objets/lignes') {
+      const corps = await lireCorps(req);
+      return depuisLExistant((espace) => lireDesLignes(espace, corps));
     }
     if (methode === 'POST' && chemin === '/api/objets/generer/preparer') return preparerUneGeneration(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/objets/generer') return genererDepuis(await lireCorps(req));
