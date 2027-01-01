@@ -12,7 +12,7 @@ import { ecrireEnFile } from '../../api/saisies';
 import { Alerte, Bouton, date, Marque, pluriel } from '../../atelier/base';
 import { Case, ChampTexte } from '../../atelier/champs';
 import { confirmer, Fenetre } from '../../atelier/saisie';
-import { essayer } from '../../cadre/Cadre';
+import { essayer } from '../../cadre/essai';
 import { aller, useRoute } from '../../cadre/route';
 import { Decision, SelonFiche } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';

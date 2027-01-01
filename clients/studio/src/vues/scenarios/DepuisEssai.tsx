@@ -9,7 +9,7 @@ import type { Element } from '../../api/types';
 import { Alerte, Bouton, LienBouton, pluriel, Vide } from '../../atelier/base';
 import { Case, ChampTexte } from '../../atelier/champs';
 import { Formulaire } from '../../atelier/saisie';
-import { essayer } from '../../cadre/Cadre';
+import { essayer } from '../../cadre/essai';
 import { SelonFiche } from '../../gabarits';
 import { adresseNouveau, elementScenario, identifiant } from '../../metier/scenarios';
 import { useScenarios } from './commun';

@@ -1,5 +1,6 @@
 // Les quatre gabarits du studio (docs/refonte-studio-defar.md, sections 4.1 et 4.2) : liste et fiche, page, décision,
 // schéma. Un écran compose l'un d'eux ; il n'en invente pas un cinquième.
+import { EtMaintenant } from '../metier/Suites';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { adresseDe } from '../../../../src/studio/adresses.js';
 import { BoutonIcone, LigneAjouter, LienBouton, MenuActions, sansAccents, Silhouette, Vide, type Action } from '../atelier/base';
@@ -112,6 +113,7 @@ export function Fiche({ element, sorte, titre, phrase, etat, principale, actions
           {fermee && <p className="fiche-lecture"><Icone nom="verrou" taille={14} />En lecture : {fermee}</p>}
         </header>
         {parties.length > 1 && <nav className="sommaire" aria-label="Dans cette fiche">{parties.map((p) => <button key={p.id} type="button" aria-current={vue === p.id ? 'true' : undefined} onClick={() => { const e = document.getElementById(p.id); e?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); e?.querySelector('h3')?.focus({ preventScroll: true }); }}>{p.titre}</button>)}</nav>}
+        <EtMaintenant element={element} />
         <Sommaire.Provider value={inscrire}>{children}</Sommaire.Provider>
       </article>
     </ContexteElement.Provider>

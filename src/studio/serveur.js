@@ -49,6 +49,7 @@ import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from '.
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
 import { octetsDeLApparence } from './fiche-application.js';
+import { restes, suitesDe } from './suites.js';
 import { verificationPartagee } from './verification.js';
 import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
@@ -1598,6 +1599,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/apparence/logo') return apparence('logo');
     if (methode === 'GET' && chemin === '/api/apparence/police') return apparence('police');
     if (methode === 'GET' && chemin === '/api/modele/schema') return schemaCourant(req);
+    // « Et maintenant ? » : ce qu'il reste à faire d'un élément, ou de tout le projet pour l'accueil (suites.js).
+    if (methode === 'GET' && chemin === '/api/suites') { const { espace } = etatCourant(); const q = Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams); return q.sorte ? suitesDe(espace, q) ?? { suites: [] } : { restes: restes(espace) }; }
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);

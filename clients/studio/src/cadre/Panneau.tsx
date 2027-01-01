@@ -5,6 +5,7 @@ import { adresseDe } from '../../../../src/studio/adresses.js';
 import { BoutonIcone, MenuActions, Silhouette, type Action } from '../atelier/base';
 import { ContexteElement } from '../atelier/saisie';
 import type { Element } from '../api/types';
+import { EtMaintenant } from '../metier/Suites';
 import { fermerPanneau, parentDe, profondeurPanneau, retourPanneau, useRoute } from './route';
 
 /** Contenu du panneau par sorte d'élément ; chaque vue inscrit les siens. */
@@ -28,7 +29,7 @@ export function Panneau({ sorte, titre, element, actions, fiche = true, children
         {actions && <MenuActions compact sujet={titre} actions={actions} />}
         <BoutonIcone nom="Fermer le panneau" icone="fermer" onPress={fermerPanneau} />
       </div>
-      <div className="panneau-corps">{adresse && <p><a href={adresse}>Ouvrir la fiche</a></p>}{children}</div>
+      <div className="panneau-corps">{adresse && <p><a href={adresse}>Ouvrir la fiche</a></p>}<EtMaintenant element={element} />{children}</div>
     </ContexteElement.Provider>
   );
 }

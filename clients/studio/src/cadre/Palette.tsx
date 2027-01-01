@@ -11,7 +11,8 @@ import { defaire } from '../api/saisies';
 import { sansAccents } from '../atelier/base';
 import { Icone, type NomIcone } from '../atelier/Icone';
 import { creerMagasin, useMagasin } from '../magasin';
-import { basculerMenu, essayer } from './Cadre';
+import { basculerMenu } from './Cadre';
+import { essayer } from './essai';
 import { aller, PAGES } from './route';
 
 const ouverte = creerMagasin(false);

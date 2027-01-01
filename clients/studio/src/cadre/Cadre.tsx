@@ -5,17 +5,17 @@ import { Button, Dialog, DialogTrigger, Link, Menu, MenuItem, MenuSection, MenuT
 import { Bouton, Bulle, heure, jour, pluriel, BoutonIcone } from '../atelier/base';
 import { Icone } from '../atelier/Icone';
 import { Confirmation, EtatSaisie } from '../atelier/saisie';
-import { appeler, appelerStudio, PROJET_WEB } from '../api/client';
-import { agirSurLaMain, lectureDe, liaison, message, useWeb } from '../api/etat';
+import { appelerStudio, PROJET_WEB } from '../api/client';
+import { agirSurLaMain, lectureDe, liaison, useWeb } from '../api/etat';
 import { useConversation, useIndex, useProjet, usePropositions } from '../api/requetes';
-import { apresLesSaisies, direEchec, statut } from '../api/saisies';
+import { direEchec } from '../api/saisies';
 import type { ProjetWeb } from '../api/types';
 import { creerMagasin, useMagasin } from '../magasin';
 import { Avis } from './Avis';
+import { essayer, useRetourDEssai } from './essai';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
 import { assistantOuvert } from '../metier/assistant';
-import { adresseNouveau } from '../metier/scenarios';
 import { regleACreer } from '../metier/LienCreerRegle';
 import { conditionAEcrire } from '../metier/condition/LienCondition';
 import { PanneauDetail } from './Panneau';
@@ -177,42 +177,6 @@ function Compte({ w }: { w: ProjetWeb }) {
       </Menu></Popover>
     </MenuTrigger>
   );
-}
-
-/** Lance l'application à l'essai : sur l'état du brouillon, la dernière saisie comprise. */
-export async function essayer() {
-  const avant = statut.lire();
-  // Dans le studio local, l'onglet s'ouvre pendant le geste, sans quoi le navigateur le bloquerait.
-  const onglet = PROJET_WEB ? null : window.open('', '_blank');
-  await apresLesSaisies();
-  const apres = statut.lire();
-  if (apres !== avant && apres?.etat === 'refus') { onglet?.close(); message.poser({ ton: 'attention', titre: 'L\'essai n\'est pas lancé', texte: 'Votre dernière saisie n\'est pas enregistrée. Corrigez-la, ou cliquez encore sur « Essayer » pour partir sans elle.' }); return; }
-  message.poser({ ton: 'info', titre: 'Démarrage de l\'essai…' });
-  try {
-    const r = await appeler('POST', '/api/essayer', {});
-    sessionStorage.setItem(ESSAI_LANCE, '1');
-    if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
-    if (onglet) onglet.location.href = r.url;
-    message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
-  } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
-}
-
-const ESSAI_LANCE = 'defar.essai-lance';
-/** Au retour de l'essai : ce qu'on vient d'y faire peut devenir un scénario, on le propose une fois, là où l'on revient. */
-function useRetourDEssai() {
-  useEffect(() => {
-    const voir = async () => {
-      if (!sessionStorage.getItem(ESSAI_LANCE) || document.visibilityState === 'hidden') return;
-      const e = await appeler<{ gestes: number; module?: string; fonctionnalite?: string }>('GET', '/api/scenarios/essai').catch(() => null);
-      if (!e?.gestes || !e.module || !sessionStorage.getItem(ESSAI_LANCE)) return;
-      sessionStorage.removeItem(ESSAI_LANCE);
-      if (location.hash.startsWith('#/modele/scenarios')) return; // la page le propose déjà
-      message.poser({ ton: 'info', titre: `Votre essai compte ${pluriel(e.gestes, 'geste')}`, texte: 'Gardez-le comme scénario : il se rejouera seul après chaque changement.', liens: [{ libelle: 'En faire un scénario', href: `${adresseNouveau(e.module, e.fonctionnalite!)}&essai=1` }] });
-    };
-    void voir();
-    window.addEventListener('focus', voir);
-    return () => window.removeEventListener('focus', voir);
-  }, []);
 }
 
 function Onglets({ vue }: { vue: string }) {

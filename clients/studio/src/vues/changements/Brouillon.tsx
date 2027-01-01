@@ -9,7 +9,7 @@ import { defaire, direEchec, ecrireEnFile } from '../../api/saisies';
 import { Alerte, Bouton, date, LienBouton, Marque, pluriel, Replie, Silhouette, Tableau, Vide } from '../../atelier/base';
 import { ChampTexte } from '../../atelier/champs';
 import { confirmer, Fenetre } from '../../atelier/saisie';
-import { essayer } from '../../cadre/Cadre';
+import { essayer } from '../../cadre/essai';
 import { enClair } from '../../metier/revue';
 import { Page } from '../../gabarits';
 import { BoutonPublier } from './BoutonPublier';

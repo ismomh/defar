@@ -8,7 +8,7 @@ import { clientRequetes, CLES, usePropositions } from '../../api/requetes';
 import { ecrireEnFile } from '../../api/saisies';
 import { Alerte, Bouton, date, LienBouton, Marque, pluriel, Replie, Silhouette, Tableau, Vide, type Colonne } from '../../atelier/base';
 import { confirmer } from '../../atelier/saisie';
-import { essayer } from '../../cadre/Cadre';
+import { essayer } from '../../cadre/essai';
 import { Page } from '../../gabarits';
 import { confierALAssistant } from '../../metier/assistant';
 import { compteDesNatures, enClair, estSimple, statutDe } from '../../metier/revue';

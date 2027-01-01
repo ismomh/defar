@@ -30,6 +30,7 @@ export const ROUTES = [
   ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu|scenarios|effets))?$/, 'lire'],
   ['GET', /^\/api\/automatismes\/(creation|format|essai)$/, 'lire'],
   ['GET', /^\/api\/modele\/(index|element|recherche|structures|schema|apercu|explication)$/, 'lire'],
+  ['GET', /^\/api\/suites$/, 'lire'],
   ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai|fonctionnalites\/copie)$/, 'lire'],
   ['GET', /^\/api\/apparence\/(logo|police)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
