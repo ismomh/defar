@@ -104,6 +104,8 @@ test('un numéro automatique : son modèle, son aperçu, quand il est donné', a
   await studio.ouvrir(page, '#/modele/automatismes/@nouveau?module=fournitures');
   await page.getByRole('radio', { name: /Un numéro automatique/ }).check();
   const f = page.getByRole('form', { name: 'Nouveau numéro automatique' });
+  // « Numéro de commande » est celui du fournisseur : il se choisit, il ne se devine pas.
+  await expect(f.getByRole('button', { name: /Où l'écrire$/ })).toContainText('nouvel attribut');
   await f.getByRole('textbox', { name: /^Nom/ }).fill('Numéro de demande');
   await f.getByRole('textbox', { name: /Modèle de numéro/ }).fill('DF-{year}');
   await expect(f.getByText('Il manque le compteur, qui rend chaque numéro unique.')).toBeVisible();

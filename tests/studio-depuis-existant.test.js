@@ -102,7 +102,7 @@ test('le tableau devient un objet, ses écrans et ses hypothèses, sans rien de 
   const p = await proposer(espace, r.operations);
   assert.deepEqual(p.introduites.filter((a) => a.gravite === 'erreur'), []);
   const e = p.espace.fichiers.get('modules/reservations/domain.json').entities.Equipement;
-  assert.equal(e.display, 'membre0');
+  assert.equal(e.display, 'membre1', 'une fiche se nomme par sa désignation, pas par son numéro');
   assert.deepEqual(e.relations, { membre3: { kind: 'manyToOne', target: 'Salle', label: 'Salle' } });
   assert.equal([...p.espace.fichiers.keys()].filter((f) => f.includes('/equipements/screens/')).length, 2);
   assert.deepEqual(p.espace.fichiers.get('modules/reservations/roles.json'), espace.fichiers.get('modules/reservations/roles.json'));

@@ -64,7 +64,7 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   await saisir(d, /^Premier bouton/, 'Soumettre');
   await saisir(d, /^Nom de la fonctionnalité/, 'Demander un prêt');
   await enregistrer(d, 'Créer le cycle');
-  // Les rôles, avec la fonctionnalité qu'ils ouvrent et l'objet qu'ils voient ; puis ceux de l'application, qui les réunissent.
+  // Les rôles, avec la fonctionnalité qu'ils ouvrent et l'objet qu'ils voient ; celui de l'application, qui les donne aux personnes, naît avec eux.
   for (const role of ['Demandeur', 'Approbateur']) {
     await menu('Droits');
     await bouton(page, 'Créer un rôle');
@@ -77,8 +77,6 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
     await choisir(d, /Accès$/, /odifi/);
     await enregistrer(d, 'Donner l\'accès');
     if (await page.locator('.panneau').isVisible()) await bouton(page.locator('.panneau'), /^Fermer/);
-    await bouton(page, 'Créer un rôle de l\'application');
-    await enregistrer(page.getByRole('dialog'), 'Créer le rôle');
   }
   // Le reste du cycle : un lien tiré d'un état à l'autre ; puis l'approbation que demande « Valider ».
   await menu('Cycles de vie');

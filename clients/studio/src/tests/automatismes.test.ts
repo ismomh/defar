@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ajouterReaction, changerMoment, creerTraitement, dessinDeLaChaine, ecrireHoraire, lireHoraire, REACTION_VIDE, reactionsDe, suitesDe, supprimerTraitement, declencheursDe, type Chaine } from '../metier/automatismes';
+import { ajouterReaction, changerMoment, creerNumero, creerTraitement, dessinDeLaChaine, ecrireHoraire, lireHoraire, REACTION_VIDE, reactionsDe, suitesDe, supprimerTraitement, declencheursDe, type Chaine, textePourUnNumero } from '../metier/automatismes';
 
 describe('automatismes', () => {
   it('un horaire se lit et se réécrit sans rien perdre', () => {
@@ -12,6 +12,17 @@ describe('automatismes', () => {
     expect(operations.map((o: any) => o.op)).toContain('supprimerAbonnement');
     const partage = supprimerTraitement({ ...f, traitement: { ...f.traitement, evenementPartage: true } }) as any;
     expect(JSON.stringify(partage)).not.toContain('supprimerAbonnement');
+  });
+  it('le numéro de l\'objet se reconnaît, jamais celui d\'un autre', () => {
+    const objet = (label: string) => ({ label: 'Demande de mission', textes: [{ nom: 'n', label, oter: ['required'] }] });
+    for (const l of ['Numéro', 'N° de demande', 'Référence', 'Numéro de la demande de mission']) expect(textePourUnNumero(objet(l))).toBe('n');
+    for (const l of ['Numéro de commande', 'Référence du fournisseur', 'Nom']) expect(textePourUnNumero(objet(l))).toBeNull();
+    const c: any = { module: 'm', objets: [{ nom: 'Demande', membres: ['n'], ...objet('Numéro') }] };
+    const { operations } = creerNumero(c, { nom: '', objet: 'Demande', format: 'N-{n:4}', attribut: 'n' });
+    expect(operations).toEqual([
+      { op: 'modifierAttribut', module: 'm', entite: 'Demande', attribut: 'n', changements: { required: null } },
+      { op: 'definirReferenceSequentielle', module: 'm', entite: 'Demande', attribut: 'n', format: 'N-{n:4}' },
+    ]);
   });
   it('un nom déjà pris n\'est jamais réemployé', () => {
     const pris = { elements: ['prevenir'], reactions: ['prevenir'], evenements: ['Prevenir'], messages: ['prevenir'] };

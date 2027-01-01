@@ -79,6 +79,7 @@ function useActions() {
   return (f: TypeFiche): (Action | null)[] => [
     explication(f),
     ...assistant(moi(f), `Rôle ${f.label}`),
+    { libelle: 'Copier ce rôle…', icone: 'copier', faire: () => fenetre.poser({ sorte: 'role', module: f.module!, copie: f.nom! }) },
     { libelle: 'Changer le nom technique…', icone: 'crayon', faire: () => fenetre.poser({ sorte: 'renommer', role: moi(f), libelle: f.label! }) },
     { libelle: 'Supprimer…', icone: 'corbeille', danger: true, faire: () => void confirmer({ titre: `Supprimer le rôle « ${f.label} » ?`, element: moi(f), op: { op: 'supprimerRole', module: f.module, role: f.nom }, vers: adresseDe({ sorte: 'droits', module: f.module })! }) },
   ];

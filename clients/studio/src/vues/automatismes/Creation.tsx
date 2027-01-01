@@ -9,7 +9,7 @@ import { ChampChoix, ChampTexte } from '../../atelier/champs';
 import { Formulaire } from '../../atelier/saisie';
 import { aller } from '../../cadre/route';
 import { SelonFiche } from '../../gabarits';
-import { activation, controlerReaction, creerNumero, creerTraitement, REACTION_VIDE, sorteChoisie, sortesDeReaction, type SaisieTraitement } from '../../metier/automatismes';
+import { activation, controlerReaction, creerNumero, creerTraitement, REACTION_VIDE, sorteChoisie, textePourUnNumero, sortesDeReaction, type SaisieTraitement } from '../../metier/automatismes';
 import { NonActivee } from '../../metier/Capacite';
 import { useActionAssistant } from '../../metier/Liens';
 import { adresseNouveau, useChoix } from './commun';
@@ -52,17 +52,20 @@ function Traitement({ c, element }: { c: any; element: Element }) {
   );
 }
 
-type SaisieNumero = { nom: string; objet: string | null; format: string };
+type SaisieNumero = { nom: string; objet: string | null; format: string; /** Texte déjà là à remplir ; null, un nouvel attribut ; undefined, à deviner. */ attribut?: string | null };
 function Numero({ c, element }: { c: any; element: Element }) {
   if (!c.capacites.sequences) return <NonActivee module={c.module} op={{ op: 'activerCapacite', capacite: 'sequences' }} titre="Les numéros automatiques ne sont pas activés" texte="Les activer ne change rien tant qu'aucun numéro n'est créé." />;
   if (!c.objets.length) return <p>Ce module n'a pas encore d'objet à numéroter. <a href={`#/modele/objets/${c.module}`}>Créez-en un d'abord.</a></p>;
+  const objetDe = (v: SaisieNumero) => c.objets.find((o: any) => o.nom === v.objet);
+  const complet = (v: SaisieNumero): SaisieNumero => ({ ...v, attribut: v.attribut === undefined ? textePourUnNumero(objetDe(v)) : v.attribut });
   return (
     <Formulaire<SaisieNumero> sujet="Nouveau numéro automatique" element={element} bouton="Créer le numéro" fermer={fermer(c.module)} depart={{ nom: '', objet: c.objets.length === 1 ? c.objets[0].nom : null, format: 'N-{year}-{n:4}' }}
-      controler={(v) => ({ nom: requis(v.nom), objet: requis(v.objet), format: requis(v.format) })}
-      op={(v) => ({ operations: creerNumero(c, v).operations })} ouvrir={(v) => creerNumero(c, v).element}>
+      controler={(v) => ({ nom: complet(v).attribut ? null : requis(v.nom), objet: requis(v.objet), format: requis(v.format) })}
+      op={(v) => ({ operations: creerNumero(c, complet(v)).operations })} ouvrir={(v) => creerNumero(c, complet(v)).element}>
       {({ v, poser, erreurs }) => <>
-        <ChampTexte label="Nom" requis valeur={v.nom} erreur={erreurs.nom} invite="Numéro de demande" changer={(nom) => poser({ nom })} />
-        <ChampChoix label="Objet à numéroter" requis valeur={v.objet} erreur={erreurs.objet} options={c.objets.map((o: any) => ({ valeur: o.nom, libelle: o.label }))} changer={(objet) => poser({ objet })} />
+        <ChampChoix label="Objet à numéroter" requis valeur={v.objet} erreur={erreurs.objet} options={c.objets.map((o: any) => ({ valeur: o.nom, libelle: o.label }))} changer={(objet) => poser({ objet, attribut: undefined })} />
+        {objetDe(v)?.textes?.length > 0 && <ChampChoix label="Où l'écrire" valeur={complet(v).attribut ?? null} vide="Dans un nouvel attribut" options={objetDe(v).textes.map((t: any) => ({ valeur: t.nom, libelle: t.label, detail: 'déjà sur la fiche' }))} changer={(attribut) => poser({ attribut })} aide={complet(v).attribut ? 'L\'application le remplira : plus personne ne le saisira.' : undefined} />}
+        {!complet(v).attribut && <ChampTexte label="Nom" requis valeur={v.nom} erreur={erreurs.nom} invite="Numéro de demande" changer={(nom) => poser({ nom })} />}
         <ChampNumero v={v} poser={poser} erreur={erreurs.format} />
         <p className="aide">Il sera donné dès la création ; vous pourrez choisir une transition sur sa fiche.</p>
       </>}

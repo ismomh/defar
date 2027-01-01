@@ -79,11 +79,14 @@ function schemaDesObjets(espace, module) {
   const cibles = (m, version) => {
     const exposees = lire(`modules/${m}/module.json`)?.exports?.entities ?? {};
     const noms = Object.keys(lire(`modules/${m}/domain.json`)?.entities ?? {});
+    // Qui voit chaque objet du module : relier deux objets propose d'ouvrir le second à qui voit le premier.
+    const roles = m === module ? Object.entries(lire(`modules/${m}/roles.json`)?.roles ?? {}) : [];
+    const voient = (n) => roles.filter(([, r]) => { const d = r?.entities?.[n]; return (typeof d === 'string' ? d : d?.access ?? 'none') !== 'none'; }).map(([r]) => r);
     return {
       module: m, label: L.module(m), ...(version === undefined ? {} : { catalogue: true, version }),
       ...(m === module || dependances.has(m) ? {} : { aDeclarer: true }),
       // Un module du catalogue ne se modifie pas d'ici : seuls ses objets mis à disposition s'offrent.
-      objets: noms.filter((n) => version === undefined || n in exposees).map((n) => { const { module: _m, ...o } = objet(m, n); return { ...o, ...(m === module || n in exposees ? {} : { aExposer: true }) }; }),
+      objets: noms.filter((n) => version === undefined || n in exposees).map((n) => { const { module: _m, ...o } = objet(m, n); return { ...o, ...(m === module ? { lecteurs: voient(n) } : n in exposees ? {} : { aExposer: true }) }; }),
     };
   };
   const modules = [...[module, ...locaux.filter((m) => m !== module)].map((m) => cibles(m)), ...(app.modules?.catalog ?? []).map((c) => cibles(c.name, c.version ?? null))].filter((m) => m.objets.length);

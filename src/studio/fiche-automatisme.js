@@ -276,6 +276,9 @@ export function choixDeCreation(espace, moduleDemande = null) {
     capacites: { planification: deCatalogue('planification'), integrations: deCatalogue('integrations'), sequences: capaciteActive(app, 'sequences') },
     objets: Object.entries(objet(espace.fichiers.get(`modules/${module}/domain.json`)?.entities)).filter(([, d]) => !d?.referenceList).map(([nom, d]) => ({
       nom, label: L.entite(module, nom), conditions: conditionsDe(espace, module, nom), transitions: transitionsDuSysteme(espace, module, nom), membres: [...Object.keys(objet(d?.attributes)), ...Object.keys(objet(d?.relations))],
+      // Textes déjà là qu'un numéro automatique peut remplir, avec ce qu'il faut leur ôter pour cela.
+      textes: Object.entries(objet(d?.attributes)).filter(([cle, a]) => a?.type === 'text' && !a.multiline && !a.computed && !a.sequence && cle !== d.key)
+        .map(([cle, a]) => ({ nom: cle, label: L.membre(module, nom, cle), oter: ['required', 'default', 'pattern', 'maxLength'].filter((k) => a[k] !== undefined) })),
       // Ce qu'un message peut citer : l'événement du traitement emporte les champs cités.
       champs: Object.entries(objet(d?.attributes)).filter(([, a]) => !['file', 'image'].includes(a?.type) && !a?.renderOnly).map(([cle, a]) => ({ nom: cle, label: L.membre(module, nom, cle), type: a?.type })),
     })),

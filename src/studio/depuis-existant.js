@@ -376,7 +376,10 @@ export function composerObjet(espace, demande) {
     if (l.sorte.type === 'enum') valeurs.set(l, existante(l.sorte.enum));
   }
   const textes = Object.entries(attributes).filter(([, a]) => a.type === 'text' && !a.multiline);
-  const nomme = (textes.find(([, a]) => a.required) ?? textes[0] ?? Object.entries(attributes)[0])?.[0];
+  // Ce qui nomme une fiche : son nom ou son libellé plutôt que son code (« Sénégal », pas « SN »).
+  const sansAccent = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const parle = ([, a]) => /^(nom|libelle|designation|intitule|titre|objet|raison sociale)\b/.test(sansAccent(a.label)) || sansAccent(a.label) === sansAccent(objet.label);
+  const nomme = (textes.find(parle) ?? textes.find(([, a]) => a.required) ?? textes[0] ?? Object.entries(attributes)[0])?.[0];
   if (!nomme) refuser('un objet a au moins un renseignement à lui : gardez-en un qui ne soit pas un lien');
   faire({ op: 'ajouterEntite', module, entite: objet.nom, definition: { label: { singular: objet.label.trim(), plural: objet.pluriel }, display: nomme, attributes, ...(Object.keys(relations).length ? { relations } : {}) } });
   if (demande.ecrans) {

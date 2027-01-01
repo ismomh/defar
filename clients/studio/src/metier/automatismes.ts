@@ -153,13 +153,25 @@ export function creerTraitement(choix: any, v: SaisieTraitement, sorte: string):
     element: { sorte: 'automatisme', module, fonctionnalite: v.fonctionnalite, nom: element },
   };
 }
-export function creerNumero(choix: any, v: { nom: string; objet: string | null; format: string }): { operations: Operation[]; element: Element } {
+/** Le numéro de l'objet lui-même, s'il y est déjà (« Numéro », « N° de demande ») : on le remplit plutôt que d'en ajouter un. */
+export function textePourUnNumero(objet: any): string | null {
+  const plat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const mots = plat(String(objet?.label ?? '')).split(/\s+/);
+  return (objet?.textes ?? []).find((t: any) => {
+    const m = /^(?:numero|n°|no|reference|ref\.?)(?:\s+(?:de la|de l'|du|de|d')\s*(.+))?$/.exec(plat(t.label));
+    return m && (!m[1] || m[1] === mots.join(' ') || m[1] === mots[0]);
+  })?.nom ?? null;
+}
+export function creerNumero(choix: any, v: { nom: string; objet: string | null; format: string; attribut?: string | null }): { operations: Operation[]; element: Element } {
   const { module } = choix;
   const label = v.nom.trim();
-  const attribut = nomDeChamp(label, choix.objets.find((o: any) => o.nom === v.objet)?.membres ?? []);
+  const objet = choix.objets.find((o: any) => o.nom === v.objet);
+  const present = v.attribut ? objet?.textes?.find((t: any) => t.nom === v.attribut) : null;
+  const attribut = present?.nom ?? nomDeChamp(label, objet?.membres ?? []);
   const base = { module, entite: v.objet, attribut };
   return {
-    operations: [{ op: 'ajouterAttribut', ...base, definition: { type: 'text', label } }, { op: 'definirReferenceSequentielle', ...base, format: v.format.trim() }],
+    // L'application l'écrit seule : ce qu'on demandait à qui le saisissait n'a plus lieu d'être.
+    operations: [...(present ? (present.oter.length ? [{ op: 'modifierAttribut', ...base, changements: Object.fromEntries(present.oter.map((k: string) => [k, null])) }] : []) : [{ op: 'ajouterAttribut', ...base, definition: { type: 'text', label } }]), { op: 'definirReferenceSequentielle', ...base, format: v.format.trim() }],
     element: { sorte: 'numero', module, entite: v.objet!, nom: attribut },
   };
 }
