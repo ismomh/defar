@@ -63,8 +63,10 @@ function porter(ancien, neuf) {
 /**
  * Essai d'une personne : `api` garde la même identité d'un modèle à l'autre, le serveur n'a donc pas à changer.
  * `demarrer()` rend un moteur neuf sur l'état courant ; `studio` est ce que la page de l'application apprend du studio.
+ * `pourquoi(contexte, question)` répond à une question, `corriger(geste, demande)` applique une correction ou l'annule
+ * (studio local seulement : dans le Studio Web, la passerelle s'en charge). Sans studio, ces adresses n'existent pas.
  */
-export async function ouvrirEssai({ demarrer, studio = () => null }) {
+export async function ouvrirEssai({ demarrer, studio = () => null, pourquoi = null, corriger = null }) {
   const batir = async (avant = null) => {
     const { api: nue, modele, moteur } = await demarrer();
     const note = noterLesGestes(nue, avant);
@@ -72,9 +74,18 @@ export async function ouvrirEssai({ demarrer, studio = () => null }) {
     return e;
   };
   let courant = await batir();
+  const auStudio = async (faire) => {
+    try { return { status: 200, corps: await faire() }; } catch (e) {
+      const status = e.status ?? 500;
+      return { status, type: 'application/problem+json', corps: { type: 'about:blank', title: 'Le studio n\'a pas répondu', status, code: e.details?.code ?? 'studio', detail: status === 500 ? 'le studio n\'a pas pu répondre' : e.message, errors: [] } };
+    }
+  };
   const api = {
     traiter(demande) {
-      const { note, moteur } = courant;
+      const { note, moteur, modele } = courant;
+      const pour = demande.methode === 'POST' ? /^\/api\/essai\/(pourquoi|corriger|annuler)$/.exec(demande.chemin)?.[1] : null;
+      if (pour === 'pourquoi' && pourquoi && studio()) return auStudio(() => pourquoi({ modele, moteur, essai: moteur.essai }, { ...demande.corps, personne: demande.identifiant }));
+      if (pour && pour !== 'pourquoi' && corriger && studio()) return auStudio(() => corriger(pour, { ...demande.corps, personne: demande.identifiant }, demande.origine ?? null));
       const r = note.api.traiter(demande);
       const chemin = String(demande.chemin).replace(/\/+$/, '');
       if (chemin === '/api/essai/reinitialiser' && r.status < 300) courant.depart = photo(moteur);

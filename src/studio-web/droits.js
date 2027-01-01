@@ -60,6 +60,7 @@ export const ROUTES = [
   ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
   ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],
+  ['POST', /^\/api\/essai\/(corriger|annuler)$/, 'modifier'],
   ['POST', /^\/api\/ressources$/, 'modifier'],
   ['POST', /^\/api\/propositions$/, 'modifier'],
   ['POST', /^\/api\/propositions\/p\d+\/(refuser|recalculer|revue|retours|retouches|annotations|annuler)$/, 'modifier'],

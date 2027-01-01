@@ -568,13 +568,22 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves attendues :** `tests/defauts-de-l-essai.test.js`, `clients/studio/src/tests/defauts-de-l-essai.test.ts`, `clients/studio/e2e/analyste.spec.ts`.
 
 ### DA-50 — Appliquer les recommandations de l'essai d'un analyste
-- **Statut :** demandée par Ismaël le 1er janv. 2027 (« Applique tout les recommandations ») ; détail par délégation, à revoir par lui avec la demande de fusion. Les quatre idées qu'il a retenues en plus (maquette UX-AN) attendent sa validation.
+- **Statut :** demandée par Ismaël le 1er janv. 2027 (« Applique tout les recommandations ») ; détail par délégation, à revoir par lui avec la demande de fusion. Les quatre idées qu'il a retenues en plus sont DA-51.
 - **Contexte :** les sept défauts corrigés (DA-49), restaient les frictions : des mots de développeur, des gestes à refaire ailleurs (le bouton d'une transition, l'accès à un objet relié, le ménage après une suppression), un rappel « quinze jours après » impossible à écrire, et un message qui ne pouvait pas partir vers la personne concernée.
 - **Options :** (a) ajouter des opérations et des notions au modèle ; (b) composer ce qui existe dans une même saisie, et n'étendre le langage que là où le besoin ne s'écrivait pas.
 - **Recommandation et raison :** (b) : le modèle reste petit, et l'assistant comme les agents gardent les mêmes opérations.
 - **Conséquences :** `daysBetween` est admis dans un filtre ([conception](../conception-delais-et-destinataires.md), D1 à D8) ; une exigence peut citer un cycle de vie, une transition ou un circuit ; au contrat des applications, deux ajouts : `computed` dans la réponse des conditions d'un écran, `expected: false` sur une étape de circuit qui ne sera pas demandée. Aucun modèle existant ne change de sens. Une application déjà livrée n'en profite qu'à sa prochaine fabrication.
 - **Principes :** aucun n'est modifié ; rien ne s'écrit sans que la personne l'ait vu.
 - **Preuves attendues :** `tests/vecteurs/filtres.json` rejoué par les deux moteurs, `tests/etape-scenario.test.js`, `tests/execution-ecrans-modeles.test.js`, `tests/execution-cloisonnement.test.js`, `clients/studio/e2e/{confort,lignes-collees,messages,responsable}.spec.ts`, `clients/web/e2e/conges.spec.ts`.
+
+### DA-51 — Aider l'analyste : pourquoi, et maintenant, l'application à côté, une condition en une phrase
+- **Statut :** **validée par Ismaël le 1er janv. 2027** (« Je prends les 4 premiers », puis « Valider les quatre »), sur la maquette [UX-AN](../design/maquettes/UX-AN/README.md) ; réalisée ensuite. Détail P1 à P5, S1 à S4, C1 à C4 et Q1 à Q6 de [`docs/conception-aider-l-analyste.md`](../conception-aider-l-analyste.md). Les applications de départ, cinquième idée, ne sont pas retenues.
+- **Contexte :** les défauts et les frictions corrigés (DA-49, DA-50), l'analyste restait seul devant un champ vide ou un bouton absent, ne savait pas quoi faire après un geste, quittait sa page pour voir l'effet, et écrivait une condition de cinq façons.
+- **Options :** (a) des pages d'aide ; (b) des réponses calculées dans le modèle, là où la question se pose.
+- **Recommandation et raison :** (b) : rien à tenir à jour, et la réponse est celle du moteur qui vient de décider.
+- **Conséquences :** ni le métamodèle, ni les opérations, ni une application livrée ne changent. Le studio gagne trois routes : `GET /api/suites`, `POST /api/essai/corriger` et `/annuler`. L'essai peut désormais demander une écriture, prise dans une liste fermée, recalculée par le studio, avec l'origine, le droit et la main vérifiés ; il s'affiche dans un cadre du studio, et de lui seul.
+- **Principes :** P-05 est respecté : la personne clique, la correction entre au brouillon et s'annule.
+- **Preuves attendues :** `tests/{phrase-condition,suites,essai-suivi,pourquoi,studio-web-pourquoi}.test.js`, `clients/studio/e2e/{condition,suites,volet,pourquoi}.spec.ts`.
 
 ## 5. Modèle de fiche pour une décision future
 

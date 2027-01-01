@@ -548,7 +548,16 @@ Une application créée de zéro, comme le ferait un analyste, a montré où le 
 - **Besoin** : une exigence se relie à un cycle de vie, à une transition ou à un circuit ; les scénarios périmés par un changement se rejouent seuls quand ils sont peu nombreux.
 - **Bon et capacités** : chaque exigence dit combien de contrôles portent sur ce qui la réalise ; les règles venues du catalogue se comptent à part ; une capacité activée que rien n'emploie se signale sur la page « Application ».
 
-Restent à venir, sur la maquette UX-AN (`design/maquettes/UX-AN/`) : « Pourquoi ? » depuis l'essai, « Et maintenant ? » après un geste, l'application visible à côté, et une seule façon d'écrire une condition.
+### Aider l'analyste (maquette UX-AN, DA-51, 1er janvier 2027)
+
+Conception : [`conception-aider-l-analyste.md`](conception-aider-l-analyste.md). Aucune opération typée nouvelle, rien de plus dans une application livrée.
+
+- **Une condition en une phrase** (`src/studio/phrase-condition.js`, pur ; `clients/studio/src/metier/condition/`) : étapes, boutons, listes, traitements, champs obligatoires et contrôles s'écrivent de la même façon, « Montant dépasse 500 000 ». Un contrôle se dit « refuser si ». Le nombre de fiches concernées se lit à côté ; « Ouvrir le composeur » prend la suite pour le reste.
+- **Et maintenant ?** (`src/studio/suites.js`, pur, `GET /api/suites` ; `clients/studio/src/metier/Suites.tsx`) : après la création d'un objet ou d'une transition, ce qui manque encore pour que ce soit utilisable, avec le geste. Calculé dans le modèle à chaque fois ; l'accueil rappelle le nécessaire.
+- **L'application à côté** (`src/studio/essai-suivi.js` ; `clients/studio/src/cadre/Volet.tsx`, `clients/web/src/essai/studio.ts`) : « Voir l'application » l'ouvre à droite de toute page. Elle suit chaque saisie sans se recharger, garde le dossier ouvert et ce qui y est tapé, entoure ce qui vient de changer, et garde sa dernière version quand le modèle a une erreur.
+- **Pourquoi ?** (`src/studio/pourquoi.js`, pur ; `clients/web/src/essai/{pourquoi,PanneauPourquoi}.tsx`) : dans la barre de l'essai et sur chaque refus. On touche un champ ou un bouton, même absent ; la réponse vient du moteur, avec ce qui a été contrôlé, puis un geste : corriger au brouillon, continuer comme une autre personne, aller au champ. Le lien ouvre la page du studio en cause.
+
+Parcours : `clients/studio/e2e/{condition,suites,volet,pourquoi}.spec.ts`.
 
 ## Comment le studio s'est construit
 

@@ -62,6 +62,7 @@ import { ecartsDuBesoin, suggestionsPour } from './suggestions-besoin.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { ouvrirEssai } from './essai-suivi.js';
+import { pourLaPage, pourquoi, QuestionInvalide } from './pourquoi.js';
 import { etapesDesGestes, fonctionnaliteDesGestes } from './gestes-essai.js';
 import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
@@ -459,7 +460,16 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
     const [{ demarrer }, { creerServeur, ecouter }] = await Promise.all([import('../execution/demarrage.js'), import('../execution/serveur.js')]);
     const origine = req.headers.origin ?? null;
-    const s = await ouvrirEssai({ demarrer: () => demarrer(session.espace.dossier, { catalogue }), studio: () => (origine ? { origine } : null) });
+    // Adresse du projet dans le studio, pour les liens de « Pourquoi ? » : la page la dit, jamais autre chose qu'un chemin connu.
+    const base = /^\/(p\/[a-z0-9-]{1,80}\/)?$/.test(corps.base ?? '') ? corps.base : '/';
+    const s = await ouvrirEssai({
+      demarrer: () => demarrer(session.espace.dossier, { catalogue }), studio: () => (origine ? { origine, base } : null),
+      pourquoi: (contexte, q) => pourLaPage(repondre(contexte, q)),
+      corriger: acteurs ? null : (geste, demande, venue) => {
+        if (!essai || venue !== new URL(essai.adresse).origin) throw new ErreurHttp(403, 'requête refusée : elle ne vient pas de l\'essai');
+        return geste === 'corriger' ? corrigerDepuisLEssai(demande) : annulerDepuisLEssai(demande);
+      },
+    });
     gestesDesEssais.delete(qui);
     if (gestesDesEssais.size >= ESSAIS_MAX) gestesDesEssais.delete(gestesDesEssais.keys().next().value);
     gestesDesEssais.set(qui, s);
@@ -479,6 +489,45 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const { serveur, adresse } = await ecouter(creerServeur(s.api, { statique }), { port: 0, hote: '127.0.0.1' });
     essai = { serveur, adresse };
     return { url: adresse, ...commun, ...(brouillon ? { brouillon: brouillon.id } : {}), commande: `npm run essayer -- ${session.espace.dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
+  }
+
+  /** Réponse à « Pourquoi ? » (src/studio/pourquoi.js) ; une correction qui ne s'appliquerait pas n'est pas proposée. */
+  function repondre(contexte, q) {
+    const espace = session.actualiser();
+    let r;
+    try { r = pourquoi(contexte, espace, q); } catch (e) { if (e instanceof QuestionInvalide) throw new ErreurHttp(400, e.message, { code: 'question-invalide' }); throw e; }
+    if (r.geste?.type === 'corriger') { try { appliquerOperations(espace, [r.geste.operation]); } catch (e) { if (!(e instanceof ErreurEdition)) throw e; r.geste = null; } }
+    return r;
+  }
+  /** L'essai suit la saisie qui vient d'être faite, et rend de quoi l'annuler. */
+  async function suivreLaCorrection(suivi, { pile, brouillon }) {
+    let etat;
+    try { etat = await suivi.suivre(); } catch (e) { if (e.name !== 'ProjetInvalide') throw e; etat = { etat: 'garde' }; }
+    return { ...etat, annuler: pile?.annuler ? { numero: pile.annuler.numero, brouillon: brouillon.id } : null };
+  }
+  const essaiEnCours = () => {
+    const suivi = gestesDesEssais.get(acteurs ? acteurCourant().id : '');
+    if (!suivi) throw new ErreurHttp(404, 'l\'essai est arrêté : relancez-le depuis le studio', { code: 'essai-ferme' });
+    return suivi;
+  };
+  /**
+   * POST /api/essai/corriger { …question, cle } : la question est refaite ici, et seule la correction qu'elle rend encore
+   * s'applique, comme une saisie. Elle ne passe pas si elle laisse une erreur de plus dans le modèle.
+   */
+  async function corrigerDepuisLEssai({ cle, ...question }) {
+    const suivi = essaiEnCours();
+    const { geste } = repondre({ modele: suivi.modele, moteur: suivi.moteur, essai: suivi.moteur.essai }, question);
+    if (geste?.type !== 'corriger' || geste.cle !== cle) throw new ErreurHttp(409, 'le modèle a changé : reposez la question', { code: 'reponse-changee' });
+    const saisie = { element: geste.element, operation: geste.operation, empreinteElement: empreinteElement(session.actualiser(), elementDeLaFiche(geste.element)) };
+    const blanc = await saisir({ ...saisie, aBlanc: true });
+    if (blanc.introduites?.some((a) => a.gravite === 'erreur')) throw new ErreurHttp(422, 'cette correction laisserait une erreur dans le modèle : faites-la dans le studio', { code: 'correction-refusee' });
+    const r = await saisir(saisie);
+    return { libelle: geste.libelle, ...await suivreLaCorrection(suivi, r) };
+  }
+  async function annulerDepuisLEssai({ numero, brouillon }) {
+    const suivi = essaiEnCours();
+    const r = await defaire('annuler', { numero, brouillon });
+    return { ...await suivreLaCorrection(suivi, r), annuler: null };
   }
 
   /**
@@ -1826,6 +1875,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
     if (methode === 'POST' && chemin === '/api/maquettes') return genererMaquettes();
     if (methode === 'POST' && chemin === '/api/essayer') return lancerEssai(req);
+    if (methode === 'POST' && chemin === '/api/essai/corriger') return corrigerDepuisLEssai(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/essai/annuler') return annulerDepuisLEssai(await lireCorps(req));
     throw new ErreurHttp(404, `ressource inconnue : ${methode} ${chemin}`);
   }
 

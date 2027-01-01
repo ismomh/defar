@@ -4,6 +4,7 @@ import { pluriel } from '../atelier/base';
 import { appeler, PROJET_WEB } from '../api/client';
 import { message } from '../api/etat';
 import { apresLesSaisies, direEchec, statut } from '../api/saisies';
+import { ecouterLOnglet } from './demandesEssai';
 import { voletOuvert } from './Volet';
 import { adresseNouveau } from '../metier/scenarios';
 
@@ -17,10 +18,10 @@ export async function essayer() {
   if (apres !== avant && apres?.etat === 'refus') { onglet?.close(); message.poser({ ton: 'attention', titre: 'L\'essai n\'est pas lancé', texte: 'Votre dernière saisie n\'est pas enregistrée. Corrigez-la, ou cliquez encore sur « Essayer » pour partir sans elle.' }); return; }
   message.poser({ ton: 'info', titre: 'Démarrage de l\'essai…' });
   try {
-    const r = await appeler('POST', '/api/essayer', voletOuvert.lire() ? { garder: true } : {});
+    const r = await appeler('POST', '/api/essayer', { base: location.pathname, ...(voletOuvert.lire() ? { garder: true } : {}) });
     sessionStorage.setItem(ESSAI_LANCE, '1');
     if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
-    if (onglet) onglet.location.href = r.url;
+    if (onglet) { ecouterLOnglet(onglet, r.url); onglet.location.href = r.url; }
     message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
   } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
 }

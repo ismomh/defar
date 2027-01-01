@@ -7,6 +7,7 @@ import { useProjet } from '../api/requetes';
 import { apresLesSaisies, dernierGeste } from '../api/saisies';
 import { Bouton, BoutonIcone } from '../atelier/base';
 import { ChampChoix } from '../atelier/champs';
+import { repondreALEssai } from './demandesEssai';
 import { creerMagasin } from '../magasin';
 
 const CLE = 'defar.volet';
@@ -41,7 +42,7 @@ export function Volet() {
       do {
         await apresLesSaisies();
         const visee = courante.current ?? null;
-        const r = await appeler<Reponse>('POST', '/api/essayer', neuf ? { garder: true, cote: true } : { suivre: true });
+        const r = await appeler<Reponse>('POST', '/api/essayer', neuf ? { garder: true, cote: true, base: location.pathname } : { suivre: true });
         suivie.current = visee;
         setVide(r.ecrans === 0 ? 'L\'application n\'a pas encore d\'écran. Le premier que vous créez s\'affichera ici.' : r.interface === false ? 'L\'interface des applications n\'est pas installée sur ce poste.' : null);
         if (r.url) setUrl(r.url);
@@ -56,7 +57,8 @@ export function Volet() {
   useEffect(() => {
     if (!origine) return undefined;
     const f = (m: MessageEvent) => {
-      if (m.source !== cadre.current?.contentWindow || m.origin !== origine || m.data?.defar !== 'pret') return;
+      if (m.source !== cadre.current?.contentWindow || m.origin !== origine) return;
+      if (repondreALEssai(m) || m.data?.defar !== 'pret') return;
       const liste = Array.isArray(m.data.personnes) ? m.data.personnes.filter((p: any) => typeof p?.id === 'string' && typeof p?.label === 'string') : [];
       setPersonnes(liste);
       if (liste.length) setNote((n) => (n?.texte.startsWith('L\'application tarde') ? null : n));

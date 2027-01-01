@@ -1057,6 +1057,20 @@ export function creerPasserelle(config) {
       return html(res, 200, pageEssai({ libelle: registre.projet(session.projet).libelle, ...sien }), { 'content-security-policy': POLITIQUE_ESSAI });
     }
     if (!sien) throw new Refus(404, 'l\'essai est arrêté : relancez-le depuis le studio', 'essai-ferme');
+    // « Pourquoi ? » : une correction demandée depuis l'essai est une écriture de la personne, avec son droit et la main.
+    if (req.method === 'POST' && ['/api/essai/corriger', '/api/essai/annuler'].includes(url.pathname)) {
+      const dire = (status, detail, code) => json(res, status, { type: 'about:blank', title: 'Le studio n\'a pas fait ce changement', status, code, detail, errors: [] });
+      if (req.headers.origin !== config.adresseEssai) return dire(403, 'requête refusée : elle ne vient pas de l\'essai', 'origine-refusee');
+      const personne = registre.personne(session.personne);
+      if (!permet(registre.droit(session.projet, personne.id), 'modifier')) return dire(403, 'votre droit sur ce projet ne permet pas de le modifier', 'droit-insuffisant');
+      const qui = /^Basic\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1];
+      const demande = { ...await lireJson(req), personne: qui ? Buffer.from(qui, 'base64').toString('utf8').split(':')[0] : null };
+      try {
+        prendreLaMain(session.projet, personne);
+        const r = await ecrireDans(session.projet, personne, 'modifier', async () => appeler(await processus.ouvrir(session.projet), 'POST', url.pathname, demande, personne));
+        return r.status < 300 ? json(res, r.status, r.corps) : dire(r.status, r.corps.erreur ?? 'le studio n\'a pas pu faire ce changement', r.corps.code);
+      } catch (e) { if (!(e instanceof Refus)) throw e; return dire(e.status, e.message, e.code); }
+    }
     return transmettre(req, res, { port: o.porte, projet: o, personne: { id: session.personne, nom: '' }, encadre: true, chemin: `${url.pathname}${url.search}` });
   }, config.adresseEssai));
 

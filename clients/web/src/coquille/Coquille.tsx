@@ -18,6 +18,7 @@ import { AllerA } from './AllerA';
 import { Cloche } from './Notifications';
 
 // La barre du mode essai n'est téléchargée que par une application à l'essai.
+const PanneauPourquoi = lazy(() => import('../essai/PanneauPourquoi').then((m) => ({ default: m.PanneauPourquoi })));
 const BarreDEssai = lazy(() => import('../essai/BarreDEssai').then((m) => ({ default: m.BarreDEssai })));
 
 const RAFRAICHISSEMENT = 30_000;
@@ -282,6 +283,7 @@ export function Coquille() {
             <div id="df-emplacement-du-panneau" />
           </div>
         </Layout>
+        {publique.trial && publique.studio ? <Suspense fallback={null}><PanneauPourquoi /></Suspense> : null}
       </Layout>
     </div>
   );

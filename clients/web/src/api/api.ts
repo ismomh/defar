@@ -1,5 +1,6 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
+import type { Question, Reponse as ReponseAPourquoi } from '../essai/pourquoi';
 import type {
   Agregat, ChangementDeParametre, Enregistrement, EntreeDeModification, EntreeDHistorique, ErreurDeChamp, Fichier, FichierRecu, MetaApplication, MetaPublique, MetaSession, Notification, Page,
   Acteur, ListeDesReprises, LotDeReprise, NouveauRemplacement, Parametre, ParametresDeListe, ParametresDAgregat, ParametresDExport, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Remplacement, Tache, Valeurs,
@@ -318,6 +319,25 @@ export class Api {
   /** Avance l'horloge de l'essai d'une durée ISO 8601 (PT1H, P1D) ; rend le nouvel instant. */
   async avancerHorloge(duree: string): Promise<string> {
     return (await this.http.appeler<{ instant: string }>('POST', '/essai/horloge', { anonyme: true, corps: { avancer: duree } })).instant;
+  }
+
+  /** « Pourquoi ? » : réponse du studio qui mène l'essai (src/essai/pourquoi.tsx). */
+  async pourquoi(question: Question, signal?: AbortSignal): Promise<ReponseAPourquoi> {
+    return this.http.post<ReponseAPourquoi>('/essai/pourquoi', question, signal);
+  }
+
+  /** Ce que la personne ne voit pas sur un écran, et que la page ne peut pas savoir. */
+  async absentsDeLEcran(question: Question, signal?: AbortSignal): Promise<(Pick<Question, 'sujet' | 'champ' | 'transition' | 'operation'> & { libelle: string })[]> {
+    return (await this.http.post<{ absents: (Question & { libelle: string })[] }>('/essai/pourquoi', question, signal)).absents;
+  }
+
+  /** Correction nommée par la réponse : le studio la recalcule, l'écrit au brouillon, et l'essai la suit. */
+  async corriger(demande: Question & { cle: string }): Promise<{ libelle: string; raison?: string; annuler: { numero: number; brouillon: string } | null }> {
+    return this.http.post('/essai/corriger', demande);
+  }
+
+  async annulerLaCorrection(saisie: { numero: number; brouillon: string }): Promise<void> {
+    await this.http.post('/essai/annuler', saisie);
   }
 
   /** Instant de l'horloge de l'essai ; reelle : elle n'est pas figée et suit l'heure réelle. */

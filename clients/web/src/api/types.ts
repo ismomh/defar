@@ -44,8 +44,8 @@ export interface MetaPublique {
   theme?: ThemeDOrganisation;
   auth: AuthPublique;
   trial: boolean;
-  /** Essai mené par un studio (jamais en service) : l'origine de sa page, la seule écoutée. */
-  studio?: { origine: string };
+  /** Essai mené par un studio (jamais en service) : l'origine de sa page, la seule écoutée, et l'adresse du projet. */
+  studio?: { origine: string; base?: string };
 }
 
 export interface Lien {

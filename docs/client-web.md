@@ -20,7 +20,7 @@ Pile : React 19, TypeScript strict, Vite, Ant Design 6, TanStack Query, React Ro
 | `rendu/` | Moteur de rendu : nœuds wf normalisés, registre des composants, repli, champs, tableaux, boutons |
 | `ecrans/` | Page d'un écran, formulaire (lecture, saisie, écriture), panneau d'approbation, pages d'erreur |
 | `coquille/` | Barre du haut, menu, fil d'Ariane, tâches, notifications, paramètres applicatifs, connexion |
-| `essai/` | Barre du mode essai (persona, horloge, réinitialisation), montrée si `trial` est vrai |
+| `essai/` | Barre du mode essai (persona, horloge, réinitialisation), montrée si `trial` est vrai ; échanges avec le studio qui mène l'essai (`studio.ts`) et « Pourquoi ? » (`pourquoi.tsx`, `PanneauPourquoi.tsx`), seulement si `/api/meta/public` porte `studio` : jamais dans une application livrée |
 
 Démarrage : `meta/public` donne le nom, le thème, la langue, le fuseau, la devise et le mode
 d'authentification ; une fois quelqu'un connecté, `meta/session` et `meta/app` donnent l'utilisateur et

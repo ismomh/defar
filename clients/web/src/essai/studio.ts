@@ -20,6 +20,25 @@ export function annoncer(publique: MetaPublique, annonce: Annonce, fenetre: Wind
   if (aCoteDuStudio(publique, fenetre)) fenetre.parent.postMessage({ defar: 'pret', ...annonce }, origineDuStudio(publique)!);
 }
 
+/** Demande au studio, à côté ou dans son onglet, d'ouvrir une de ses pages, ou lui dit que le brouillon vient de changer. */
+const fenetreDuStudio = (publique: MetaPublique, fenetre: Window): Window | null => {
+  if (aCoteDuStudio(publique, fenetre)) return fenetre.parent;
+  return origineDuStudio(publique) && fenetre.opener && fenetre.parent === fenetre ? fenetre.opener as Window : null;
+};
+/** Le studio est-il à portée : à côté, ou dans l'onglet qui a ouvert celui-ci ? Sinon, ses pages s'ouvrent par un lien. */
+export const studioAPortee = (publique: MetaPublique, fenetre: Window = window): boolean => fenetreDuStudio(publique, fenetre) !== null;
+/** Rend vrai si le studio a répondu ; un onglet fermé, rechargé ou parti ailleurs ne répond pas. */
+export function versLeStudio(publique: MetaPublique, demande: { defar: 'ouvrir'; adresse: string } | { defar: 'change' }, fenetre: Window = window): Promise<boolean> {
+  const studio = fenetreDuStudio(publique, fenetre);
+  if (!studio) return Promise.resolve(false);
+  return new Promise((dire) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); dire(true); };
+    window.setTimeout(() => { port1.close(); dire(false); }, 1000);
+    studio.postMessage(demande, origineDuStudio(publique)!, [port2]);
+  });
+}
+
 /** Écoute le studio, et lui seul : même fenêtre, même origine. Rend de quoi cesser. */
 export function ecouterLeStudio(publique: MetaPublique, recevoir: (d: Demande) => void, fenetre: Window = window): () => void {
   if (!aCoteDuStudio(publique, fenetre)) return () => undefined;

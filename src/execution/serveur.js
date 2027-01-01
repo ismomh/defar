@@ -118,6 +118,7 @@ export function creerServeur(api, { statique = null } = {}) {
         requete: Object.fromEntries(url.searchParams),
         corps,
         identifiant,
+        origine: requete.headers.origin,
       });
       if (resultat.status === 401) cors['www-authenticate'] = 'Basic realm="essai", charset="UTF-8"';
       if (typeof resultat.corps === 'string' && resultat.type && resultat.type !== 'application/problem+json') {
