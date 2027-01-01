@@ -17,11 +17,13 @@ import { ouvrirPalette, Palette } from './Palette';
 import { assistantOuvert } from '../metier/assistant';
 import { adresseNouveau } from '../metier/scenarios';
 import { regleACreer } from '../metier/LienCreerRegle';
+import { conditionAEcrire } from '../metier/condition/LienCondition';
 import { PanneauDetail } from './Panneau';
 import { abandonner, PAGES, question, useRoute } from './route';
 import { seDeconnecter } from './seance';
 
 const FenetreRegle = lazy(() => import('../metier/CreerRegle'));
+const FenetreCondition = lazy(() => import('../metier/condition/Fenetre'));
 
 declare global { interface Window { defarTheme?: { sombre(): boolean; choix(): string; basculer(): void } } }
 
@@ -240,6 +242,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const replie = useMagasin(menuReplie);
   const [tiroir, setTiroir] = useState(false);
   const regle = useMagasin(regleACreer);
+  const condition = useMagasin(conditionAEcrire);
   const demande = useMagasin(assistantOuvert);
   const avecAssistant = demande && r.vue !== 'assistant';
   const panneau = JSON.stringify(r.panneau);
@@ -268,6 +271,7 @@ export function Cadre({ children }: { children: ReactNode }) {
       {avecAssistant ? <Suspense fallback={null}><PanneauAssistant /></Suspense> : <PanneauDetail />}
       <Confirmation /><Question /><Palette />
       {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}
+      {condition && <Suspense fallback={null}><FenetreCondition /></Suspense>}
     </div>
   );
 }

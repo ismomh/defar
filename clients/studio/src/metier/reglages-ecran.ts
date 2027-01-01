@@ -16,6 +16,8 @@ export interface Changement { changements: Record<string, unknown>; type?: strin
 export interface Reglage {
   cle: string; label: string; type: 'texte' | 'zone' | 'nombre' | 'choix' | 'etiquettes' | 'bascule' | 'icone';
   valeur: any; options?: Option[]; vide?: string; ajouter?: string; aide?: string; requis?: boolean;
+  /** Filtre : objet du module dont on garde les fiches. */
+  objet?: string;
   ecrire: (v: any) => Changement | { erreur: string };
 }
 
@@ -50,8 +52,8 @@ const basculer = (cle: string) => (v: boolean): Changement => ({ changements: { 
 
 function filtre(o: ObjetDuModule | null, p: Record<string, any>, vide: string): Reglage[] {
   const regles: Option[] = (o?.filtres ?? []).map((x) => ({ valeur: x.nom, libelle: x.label }));
-  if (!regles.length && p.filter === undefined) return [];
-  return [{ cle: 'filter', label: 'Données montrées', type: 'choix', vide, valeur: p.filter ?? null, options: avecActuel(regles, p.filter, typeof p.filter === 'string' ? `Règle : ${p.filter}` : 'Une règle avec ses paramètres'), ecrire: poser('filter') }];
+  if (!o && p.filter === undefined) return [];
+  return [{ cle: 'filter', label: 'Données montrées', type: 'choix', vide, valeur: p.filter ?? null, options: avecActuel(regles, p.filter, typeof p.filter === 'string' ? `Règle : ${p.filter}` : 'Une règle avec ses paramètres'), ecrire: poser('filter'), ...(o ? { objet: o.nom } : {}) }];
 }
 const vide = (p: Record<string, any>, d = 'Rien à afficher'): Reglage => ({ cle: 'empty', label: 'Quand il n\'y a rien', type: 'texte', vide: d, valeur: p.empty, ecrire: poser('empty') });
 const icone = (p: Record<string, any>): Reglage => ({ cle: 'icon', label: 'Icône', type: 'icone', valeur: p.icon ?? null, ecrire: poser('icon') });

@@ -11,7 +11,7 @@ import { aller } from '../../cadre/route';
 import { SelonFiche } from '../../gabarits';
 import { activation, controlerReaction, creerNumero, creerTraitement, REACTION_VIDE, sorteChoisie, textePourUnNumero, sortesDeReaction, type SaisieTraitement } from '../../metier/automatismes';
 import { elementDuCycle, objetLocal } from '../../metier/cycles';
-import { LienCreerRegle } from '../../metier/LienCreerRegle';
+import { LienCondition } from '../../metier/condition/LienCondition';
 import { Prevenir } from '../cycles/Prevenir';
 import { useFiche } from '../../api/requetes';
 import { NonActivee } from '../../metier/Capacite';
@@ -54,7 +54,7 @@ function Traitement({ c, element }: { c: any; element: Element }) {
         <ChampChoix label="Pour chaque" valeur={v.objet} vide="Aucun objet : une seule fois par passage" erreur={erreurs.objet} options={objets.map((o: any) => ({ valeur: o.nom, libelle: o.label }))} changer={(objet) => poser({ objet, transition: null, a: null, condition: conditionsDe(objet).length === 1 ? conditionsDe(objet)[0]!.valeur : null })} />
         {v.objet && <>
           <ChampChoix label="Seulement si" requis valeur={v.condition} erreur={erreurs.condition} options={conditionsDe(v.objet)} changer={(condition) => poser({ condition })} aide="« Exactement 15 jours après » n'agit qu'une fois par fiche ; « au moins 15 jours après » recommence à chaque passage." />
-          <LienCreerRegle module={c.module} fonctionnalite={v.fonctionnalite} usage="filter" entite={v.objet} element={element} sujet="ce que le traitement retient" choisie={(r) => { setNeuve({ objet: v.objet!, valeur: r.nom, libelle: r.label }); poser({ condition: r.nom }); }} />
+          <LienCondition module={c.module} fonctionnalite={v.fonctionnalite} usage="filter" entite={v.objet} element={element} actuelle={v.condition} si="Agir sur les fiches dont" oui="Le traitement agit" sujet="ce que le traitement retient" choisie={(r) => { setNeuve({ objet: v.objet!, valeur: r.nom, libelle: r.label }); poser({ condition: r.nom }); }} />
         </>}
         <ChampsReaction v={v} poser={poser} erreurs={erreurs} roles={c.roles} personnes={personnesDe(v.objet)} transitions={transitionsDe(v.objet)} source={source(v.objet)} />
         <p className="aide">Il passera chaque jour à 8 h ; l'horaire se règle ensuite sur sa fiche.</p>

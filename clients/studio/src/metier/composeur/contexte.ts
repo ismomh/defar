@@ -5,8 +5,8 @@ import { createContext, useContext } from 'react';
 /** Bloc de l'arbre (src/studio/composeur-regle.js) : une valeur porte `v`, une condition porte `c`. */
 export type Noeud = any;
 export interface Champ { nom: string; label: string; type: string | null; valeurs?: { code: string; label: string }[]; cible?: string; plusieurs?: boolean; calcule?: boolean; requis?: boolean }
-export interface RegleOfferte { ref: string; label: string; usage: string | null; description?: string | null; params: { nom: string; requis?: boolean; champ?: boolean }[] }
-export interface VocabulaireDeRegle { objet: string; module?: string; /** Objets dont on peut compter ou additionner les fiches. */ mesurables?: string[]; objets: Record<string, { label: string; pluriel: string; champs: Champ[] }>; reglages: { nom: string; label: string; type: string | null }[]; regles: RegleOfferte[]; roles: { nom: string; label: string }[]; personnes: string | null }
+export interface RegleOfferte { ref: string; label: string; usage: string | null; description?: string | null; params: { nom: string; requis?: boolean; champ?: boolean }[]; /** Règle du module : où elle se range, et ce qu'elle dit. */ fonctionnalite?: string; expr?: unknown }
+export interface VocabulaireDeRegle { objet: string; module?: string; /** Objets dont on peut compter ou additionner les fiches. */ mesurables?: string[]; objets: Record<string, { label: string; pluriel: string; champs: Champ[] }>; reglages: { nom: string; label: string; type: string | null }[]; regles: RegleOfferte[]; roles: { nom: string; label: string }[]; personnes: string | null; /** Noms de règle déjà pris dans le module. */ prises?: string[] }
 export interface VuDuBloc { vrai?: boolean; texte?: string; echec?: string }
 export interface Verdict { id: string; titre: string; detail: string; verdict: boolean | null; texte?: string; echec?: string }
 export interface ChampChange { nom: string; label: string; type: string; valeur: any; change: boolean; valeurs?: { code: string; label: string }[] }

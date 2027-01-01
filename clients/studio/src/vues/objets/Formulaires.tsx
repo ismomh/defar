@@ -10,10 +10,11 @@ import { confirmer, Fenetre, Formulaire } from '../../atelier/saisie';
 import { aller, route } from '../../cadre/route';
 import { useMagasin } from '../../magasin';
 import { SelonFiche } from '../../gabarits';
+import { PhraseLibre } from '../../metier/condition/Phrase';
 import { ChoisirPlusieurs } from '../../metier/ChoisirPlusieurs';
 import { useLibelleModule } from '../../metier/Liens';
 import { auPluriel, MESSAGE_MEMBRE, MESSAGE_TYPE, MOTIF_MEMBRE, MOTIF_TYPE, nomDeChamp, nomDObjet, valeursDuTexte } from '../../metier/noms';
-import { CONTRAINTE_VIDE, contrainteDe, definitionDuSens, fautesDeContrainte, NOMBRES, optionsDeMembre, optionsDeType, PhraseDuSens, REGLES, type SaisieContrainte, type Sens } from '../../metier/objets';
+import { CONTRAINTE_VIDE, contrainteDe, definitionDuSens, fautesDeContrainte, optionsDeMembre, optionsDeType, PhraseDuSens, REGLES, type SaisieContrainte, type Sens } from '../../metier/objets';
 import { attributsVises, reglagesDAttributs, reglerAttributs, type ReglageDAttribut } from '../../metier/plusieurs';
 import { proposer } from '../../metier/proposer';
 import { elementObjet, fenetre, fermerFenetre, nomsPris, useSchemaObjets } from './commun';
@@ -176,26 +177,18 @@ export function AjouterContrainte({ f, fermer }: { f: Fiche; fermer: () => void 
   const attribut = (n: string | null) => (n ? f.definition?.attributes?.[n] : null);
   return (
     <Formulaire<SaisieContrainte> sujet="Nouvelle contrainte" element={elementObjet(f)} depart={CONTRAINTE_VIDE} fermer={fermer} controler={fautesDeContrainte}
-      op={(v) => ({ op: 'ajouterContrainte', module: f.module, entite: f.nom, contrainte: contrainteDe(v, f) })}>
+      op={(v) => ({ op: 'ajouterContrainte', module: f.module, entite: f.nom, contrainte: contrainteDe(v) })}>
       {({ v, poser, erreurs }) => {
-        const cond = attribut(v.condition);
-        const valeurs = cond?.type === 'boolean' ? [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }]
-          : cond?.type === 'enum' ? ((f.listes ?? []).find((l: any) => l.nom === cond.enum)?.valeurs ?? []).map((x: any) => ({ valeur: x.code, libelle: x.label ?? x.code })) : null;
         return (
           <>
             <div className="rangee">
               <ChampChoix label="Attribut" requis valeur={v.champ} erreur={erreurs.champ} options={membres} changer={(champ) => poser({ champ })} />
               <ChampChoix label="Contrainte" valeur={v.regle} options={REGLES} changer={(regle) => poser({ regle })} />
               {v.regle === 'between' ? <><ChampTexte label="Minimum" requis valeur={v.min} erreur={erreurs.min} changer={(min) => poser({ min })} /><ChampTexte label="Maximum" requis valeur={v.max} erreur={erreurs.max} changer={(max) => poser({ max })} /></>
-                : v.regle === 'requiredIf' ? <ChampChoix label="Attribut de la condition" requis valeur={v.condition} erreur={erreurs.condition} options={membres} changer={(condition) => poser({ condition, valeur: '' })} />
+                : v.regle === 'requiredIf' ? null
                   : <ChampChoix label={v.regle === 'unique' ? 'Avec' : 'Autre attribut'} valeur={v.avec} erreur={erreurs.avec} vide={v.regle === 'unique' ? undefined : 'Aucun, une valeur'} options={membres} changer={(avec) => poser({ avec })} />}
             </div>
-            {v.regle === 'requiredIf' && v.condition && (
-              <div className="rangee">
-                <ChampChoix label="Comparaison" valeur={v.egal} options={[{ valeur: true, libelle: 'est' }, { valeur: false, libelle: 'n\'est pas' }]} changer={(egal) => poser({ egal })} />
-                {valeurs?.length ? <ChampChoix label="Valeur" requis valeur={v.valeur === '' ? null : v.valeur} erreur={erreurs.valeur} options={valeurs} changer={(valeur) => poser({ valeur })} /> : <ChampTexte key={v.condition} label="Valeur" requis valeur={String(v.valeur)} erreur={erreurs.valeur} type={NOMBRES.includes(cond?.type) ? 'nombre' : 'texte'} changer={(valeur) => poser({ valeur })} />}
-              </div>
-            )}
+            {v.regle === 'requiredIf' && <PhraseLibre module={f.module!} entite={f.nom!} lignes={v.lignes} erreurs={Boolean(erreurs.lignes)} changer={(lignes) => poser({ lignes })} />}
             {!v.avec && ['after', 'before', 'greaterThan', 'lessThan'].includes(v.regle) && <ChampTexte label="Valeur" valeur={String(v.valeur)} erreur={erreurs.valeur} type={attribut(v.champ)?.type === 'date' ? 'date' : 'texte'} changer={(valeur) => poser({ valeur })} />}
             <ChampTexte label="Message à l'utilisateur" requis={v.regle === 'unique'} valeur={v.message} erreur={erreurs.message} invite="La date de fin doit suivre la date de début" changer={(message) => poser({ message })} />
           </>

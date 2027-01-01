@@ -1,0 +1,18 @@
+.lignes-condition { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.ligne-condition { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.ligne-condition .champ { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; }
+.ligne-condition .champ.est-jours, .ligne-condition .est-jours .champ { width: 72px; }
+.ligne-condition .est-jours { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ligne-condition > .et { flex: none; width: 1.5em; color: var(--ink-secondary); }
+.ligne-condition .champ-controle { max-width: 100%; }
+.condition-et-resultat { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-5); align-items: start; }
+.condition-et-resultat > section { display: grid; gap: var(--space-3); min-width: 0; justify-items: start; }
+.condition-et-resultat > section > * { max-width: 100%; }
+.resultat-condition { width: 100%; }
+.resultat-condition h3 { margin: 0; font: var(--type-body-strong); }
+.resultat-condition ul { display: grid; width: 100%; max-height: 44vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.resultat-condition li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline-soft); overflow-wrap: anywhere; }
+.resultat-condition li small { display: block; color: var(--ink-secondary); }
+.resultat-condition .est-oui { color: var(--added); }
+@media (max-width: 760px) { .condition-et-resultat { grid-template-columns: minmax(0, 1fr); } }
+.condition-et-resultat .lien { display: inline; padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

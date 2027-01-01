@@ -11,9 +11,10 @@ import { Fenetre, Formulaire } from '../atelier/saisie';
 import { aller } from '../cadre/route';
 import { SelonFiche } from '../gabarits';
 import { useMagasin } from '../magasin';
+import { PhraseLibre } from './condition/Phrase';
 import { regleACreer, type ReglePourQuoi } from './LienCreerRegle';
 import { MESSAGE_MEMBRE, MOTIF_MEMBRE } from './noms';
-import { A_DEVELOPPER, adresseComposer, comparables, COMPARAISONS, COMPOSEE, definirRegle, elementRegle, manquesDeLaRegle, parametre, regleVide, saisieDeLaValeur, SIMPLE, sortesDeRegle, USAGES, valeurDeDepart, type NouvelleRegle } from './regles';
+import { A_DEVELOPPER, adresseComposer, COMPOSEE, definirRegle, elementRegle, manquesDeLaRegle, parametre, regleVide, SIMPLE, sortesDeRegle, USAGES, type NouvelleRegle } from './regles';
 
 export default function FenetreRegle() {
   const p = useMagasin(regleACreer);
@@ -25,7 +26,7 @@ export default function FenetreRegle() {
   if (!p) return null;
   const fermer = () => regleACreer.poser(null);
   return (
-    <Fenetre key={JSON.stringify([p.element, p.sujet])} titre="Créer une règle" fermer={fermer}>
+    <Fenetre large key={JSON.stringify([p.element, p.sujet])} titre="Créer une règle" fermer={fermer}>
       {index && !source ? <p>Une règle se range dans une fonctionnalité, et ce module n'en a pas encore. Créez-la sur la page <a href={`#/modele/regles/${p.module}`} onClick={fermer}>Fonctionnalités</a>.</p>
         : <SelonFiche frais requete={requete}>{(f) => <Saisie p={p} choix={f} fonctionnalites={fonctionnalites.map((x) => ({ valeur: x.nom, libelle: x.label }))} fermer={fermer} />}</SelonFiche>}
     </Fenetre>
@@ -38,15 +39,11 @@ function Saisie({ p, choix, fonctionnalites, fermer }: { p: ReglePourQuoi; choix
   const lire = (v: NouvelleRegle) => {
     const s = sortesDeRegle(choix, v.usage, v.entite);
     const sorte = s.sortes.some((x) => x.valeur === v.sorte) ? v.sorte! : s.sortes[0].valeur;
-    const membres = comparables(s.membres);
-    const membre = membres.find((m) => m.nom === v.membre) ?? membres[0];
-    // La phrase part du premier champ, et de la première valeur du champ choisi.
-    const complete: NouvelleRegle = sorte === SIMPLE ? { ...v, membre: membre?.nom ?? null, valeur: v.membre === membre?.nom && v.valeur !== null ? v.valeur : valeurDeDepart(membre) } : v;
-    return { ...s, sorte, membre, complete };
+    return { ...s, sorte };
   };
   const op = (v: NouvelleRegle): AFaire => (fiche) => {
     const l = lire(v);
-    const r = definirRegle(l.complete, l.sorte, l.bibliotheque, (choix.regles ?? []).map((x: any) => x.nom));
+    const r = definirRegle(v, l.sorte, l.bibliotheque, (choix.regles ?? []).map((x: any) => x.nom));
     nom.current = r.nom;
     const creation = { op: 'ajouterRegle', module: p.module, fonctionnalite: v.fonctionnalite!, regle: r.nom, definition: r.definition };
     const suite = p.suite?.({ nom: r.nom, label: v.label.trim() }, fiche);
@@ -56,27 +53,19 @@ function Saisie({ p, choix, fonctionnalites, fermer }: { p: ReglePourQuoi; choix
   return (
     <Formulaire<NouvelleRegle> sujet="Nouvelle règle" element={p.element} depart={depart} bouton={(v) => (lire(v).sorte === COMPOSEE ? 'Créer et composer' : 'Créer la règle')} fermer={fermer} op={op}
       apres={(v) => { p.choisie?.({ nom: nom.current, label: v.label.trim() }); if (lire(v).sorte === COMPOSEE) requestAnimationFrame(() => aller(adresseComposer(elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current })))); }}
-      controler={(v) => { const l = lire(v); return { ...manquesDeLaRegle(l.complete, l.sorte, l.bibliotheque), nom: v.nom.trim() ? lireTexte(v.nom, { motif: MOTIF_MEMBRE, messageMotif: MESSAGE_MEMBRE }).erreur : null, fonctionnalite: v.fonctionnalite ? null : 'Choisissez où la ranger.' }; }}
+      controler={(v) => { const l = lire(v); return { ...manquesDeLaRegle(v, l.sorte, l.bibliotheque), nom: v.nom.trim() ? lireTexte(v.nom, { motif: MOTIF_MEMBRE, messageMotif: MESSAGE_MEMBRE }).erreur : null, fonctionnalite: v.fonctionnalite ? null : 'Choisissez où la ranger.' }; }}
       ouvrir={(v) => (p.suite || p.choisie || lire(v).sorte === COMPOSEE ? null : elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current }))}>
       {({ v, poser, erreurs }) => {
         const l = lire(v);
         const r = l.bibliotheque.find((x) => x.ref === l.sorte);
-        const saisie = saisieDeLaValeur(l.membre);
         return (
           <>
             {p.sujet && <p>Pour {p.sujet}. La règle créée y sera choisie.</p>}
             <ChampTexte label="Nom de la règle" requis valeur={v.label} erreur={erreurs.label} invite="Montant élevé" changer={(label) => poser({ label })} />
             {!p.usage && <ChampChoix label="À quoi sert-elle" valeur={v.usage} options={Object.entries(USAGES).map(([valeur, libelle]) => ({ valeur, libelle }))} changer={(usage) => poser({ usage, sorte: null })} />}
-            {p.entite === undefined && <ChampChoix label="Objet sur lequel elle porte" valeur={v.entite} vide="Aucun objet" options={(choix.entitesModule ?? []).map((e: any) => ({ valeur: e.nom, libelle: e.label }))} changer={(entite) => poser({ entite, sorte: null, membre: null, valeur: null, avec: {} })} />}
+            {p.entite === undefined && <ChampChoix label="Objet sur lequel elle porte" valeur={v.entite} vide="Aucun objet" options={(choix.entitesModule ?? []).map((e: any) => ({ valeur: e.nom, libelle: e.label }))} changer={(entite) => poser({ entite, sorte: null, lignes: null, avec: {} })} />}
             <ChampChoix label="Ce qu'elle dit" valeur={l.sorte} options={l.sortes} changer={(sorte) => poser({ sorte, avec: {} })} />
-            {l.sorte === SIMPLE && l.membre && (
-              <div className="phrase-guidee" role="group" aria-label="La condition, en phrase">
-                <ChampChoix label="Le champ" valeur={l.membre.nom} options={comparables(l.membres).map((m) => ({ valeur: m.nom, libelle: m.label }))} changer={(membre) => poser({ membre, valeur: null })} />
-                <ChampChoix label="Comparaison" valeur={v.comparaison} options={COMPARAISONS} changer={(comparaison) => poser({ comparaison })} />
-                {saisie.type === 'choix' ? <ChampChoix label="Valeur" valeur={l.complete.valeur} options={saisie.options} changer={(valeur) => poser({ membre: l.membre!.nom, valeur })} />
-                  : <ChampTexte key={l.membre.nom} label="Valeur" type={saisie.type} requis valeur={v.valeur === null ? '' : String(v.valeur)} erreur={erreurs.valeur} changer={(t) => poser({ membre: l.membre!.nom, valeur: saisie.type === 'nombre' ? lireTexte(t, { type: 'nombre' }).valeur ?? '' : t })} />}
-              </div>
-            )}
+            {l.sorte === SIMPLE && v.entite && <PhraseLibre key={v.entite} module={p.module} entite={v.entite} usage={v.usage} lignes={v.lignes} erreurs={Boolean(erreurs.lignes)} changer={(lignes) => poser({ lignes })} />}
             {l.sorte === A_DEVELOPPER && <ChampTexte label="Ce que fait la règle" type="zone" requis valeur={v.texte} erreur={erreurs.texte} aide="Écrivez-le pour un développeur : ce qu'elle regarde, et quand elle est vraie." changer={(texte) => poser({ texte })} />}
             {r?.description && <p className="aide">{r.description}</p>}
             {r?.params.map((x) => { const c = parametre(r, x, l.membres, choix.rolesModule ?? []); return <ChampChoix key={`${r.ref}:${x.nom}`} label={c.label} requis={x.requis} valeur={v.avec[x.nom] ?? null} erreur={erreurs[`p:${x.nom}`]} options={c.options} vide={x.requis ? undefined : 'Aucun'} changer={(valeur) => poser({ avec: { ...v.avec, [x.nom]: valeur } })} />; })}
