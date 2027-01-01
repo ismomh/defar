@@ -106,20 +106,19 @@ function MenuProjet() {
     const qui = p.main ? (p.main.id === w!.moi.id ? 'vous modifiez' : `${p.main.nom.split(' ')[0]} modifie`) : 'personne ne modifie';
     return p.archive ? 'Archivé' : p.resume?.brouillon ? `Brouillon, ${qui}` : p.resume?.version ? `Version du ${jour(p.resume.version.date)}` : 'Jamais publié';
   };
+  // Dans le studio local, il n'y a ni membres ni autres projets : le nom mène à la page « Application ».
+  if (!w) return <a className="barre-projet" href="#/modele/application"><strong>{nom}</strong></a>;
   return (
-    <MenuTrigger onOpenChange={(o) => { if (o && w) appelerStudio('GET', '/studio/projets').then((r) => setAutres(r.projets)).catch(() => setAutres([])); }}>
+    <MenuTrigger onOpenChange={(o) => { if (o) appelerStudio('GET', '/studio/projets').then((r) => setAutres(r.projets)).catch(() => setAutres([])); }}>
       <Button className="barre-projet" aria-label={`Projet ${nom}`}><strong>{nom}</strong><Icone nom="bas" taille={12} /></Button>
       <Popover className="surface-flottante" placement="bottom start">
         <Menu className="menu-actions" aria-label={`Projet ${nom}`}>
-          <MenuItem href="#/modele/application" className="menu-actions-geste"><Icone nom="application" taille={16} /><span>Application</span></MenuItem>
-          {w ? <MenuItem href="#/membres" className="menu-actions-geste"><Icone nom="membres" taille={16} /><span>Membres</span></MenuItem> : null}
-          {w ? <Separator /> : null}
-          {w ? (
+          <MenuItem href="#/membres" className="menu-actions-geste"><Icone nom="membres" taille={16} /><span>Membres</span></MenuItem>
+          <Separator />
             <MenuSection><Header>Changer de projet</Header>
               {(autres ?? []).filter((p) => p.id !== w.id).map((p) => <MenuItem key={p.id} id={p.id} textValue={p.libelle} href={`/p/${p.id}/`} className="menu-actions-geste"><span>{p.libelle}<small>{etatDe(p)}</small></span></MenuItem>)}
               <MenuItem href="/" className="menu-actions-geste"><span>{autres ? 'Tous mes projets' : 'Tous mes projets (lecture…)'}</span></MenuItem>
             </MenuSection>
-          ) : null}
         </Menu>
       </Popover>
     </MenuTrigger>
@@ -237,7 +236,7 @@ export function Cadre({ children }: { children: ReactNode }) {
         {w && <Bulle texte="Mes projets"><Button className="bouton-icone barre-large" aria-label="Mes projets" onPress={() => location.assign('/')}><Icone nom="application" /></Button></Bulle>}
         <MenuProjet />
         {w ? <Contexte w={w} /> : projet?.brouillon && <a className="barre-contexte" href="#/brouillon">Brouillon, {pluriel(projet.brouillon.etapes ?? 0, 'étape')}</a>}
-        <span className="barre-ressort" />
+        <EtatSaisie />
         {etat === 'repli' && <span className="barre-etat" role="status">Liaison interrompue</span>}
         <button type="button" className="barre-chercher" aria-label="Chercher ou agir" aria-keyshortcuts="/ Control+K" onClick={() => ouvrirPalette()}><Icone nom="chercher" taille={16} /><span>Chercher ou agir</span><kbd>/</kbd></button>
         <Bouton icone="jouer" onPress={() => void essayer()} aria-label="Essayer l'application">Essayer</Bouton>
@@ -246,7 +245,6 @@ export function Cadre({ children }: { children: ReactNode }) {
       <aside className="cadre-menu"><MenuLateral /></aside>
       <main id="contenu" className="cadre-contenu" tabIndex={-1}><Avis /><Onglets vue={r.vue} />{children}</main>
       {avecAssistant ? <Suspense fallback={null}><PanneauAssistant /></Suspense> : <PanneauDetail />}
-      <EtatSaisie />
       <Confirmation /><Question /><Palette />
       {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}
     </div>

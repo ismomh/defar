@@ -58,7 +58,7 @@ function schemaDesObjets(espace, module) {
     ...(e?.referenceList ? { liste: true } : {}),
     attributs: Object.entries(e?.attributes ?? {}).map(([n, d]) => ({
       nom: n, label: d?.label ?? libelleParDefaut(n), type: ['enum', 'reference'].includes(d?.type) ? 'liste' : L.typeDe(module, d ?? {}, TYPES),
-      ...(d?.required ? { obligatoire: true } : {}), ...(e.display === n ? { affichage: true } : {}),
+      ...(d?.required ? { obligatoire: true } : {}), ...(d?.computed ? { calcule: true } : {}), ...(d?.sequence ? { numero: true } : {}), ...(e.display === n ? { affichage: true } : {}),
     })),
   }));
   const vus = new Set(noeuds.map((n) => n.id));

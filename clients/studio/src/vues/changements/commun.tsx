@@ -75,12 +75,15 @@ export function DetailChangements({ changements, pourquoi, premier }: { changeme
   );
 }
 
-/** Contrôle du modèle après le changement : ce qu'il introduit, ce qu'il corrige. */
+/** Contrôle du modèle après le changement : les erreurs qu'il introduit, ce qu'il laisse à regarder sans rien bloquer, ce qu'il corrige. */
 export function Controle({ introduites, corrigees, bon, dit }: { introduites: Anomalie[]; corrigees: Anomalie[]; bon: string; dit: (n: string) => string }) {
+  const erreurs = introduites.filter((a) => a.gravite === 'erreur');
+  const points = introduites.filter((a) => a.gravite !== 'erreur');
   return (
     <div className="controle">
-      {introduites.length ? <details><summary className="est-faute">{dit(pluriel(introduites.length, 'anomalie'))}</summary><ul className="anomalies">{introduites.map((a, i) => <Une key={i} a={a} />)}</ul></details> : <p>{bon}</p>}
-      {corrigees.length > 0 && <details><summary>{pluriel(corrigees.length, 'anomalie corrigée', 'anomalies corrigées')}</summary><ul className="lignes">{corrigees.map((a, i) => <li key={i}>{a.message} <small>{a.lieu ?? a.fichier}</small></li>)}</ul></details>}
+      {erreurs.length ? <details><summary className="est-faute">{dit(pluriel(erreurs.length, 'erreur'))}</summary><ul className="anomalies">{erreurs.map((a, i) => <Une key={i} a={a} />)}</ul></details> : <p>{bon}</p>}
+      {points.length > 0 && <details><summary>{pluriel(points.length, 'point à regarder', 'points à regarder')}, rien de bloquant</summary><ul className="anomalies">{points.map((a, i) => <Une key={i} a={a} />)}</ul></details>}
+      {corrigees.length > 0 && <details><summary>{pluriel(corrigees.length, 'point réglé', 'points réglés')}</summary><ul className="lignes">{corrigees.map((a, i) => <li key={i}>{a.message} <small>{a.lieu ?? a.fichier}</small></li>)}</ul></details>}
     </div>
   );
 }

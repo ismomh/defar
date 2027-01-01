@@ -27,6 +27,23 @@ const Etape = ({ e }: { e: any }) => (
 );
 const Changement = ({ c }: { c: any }) => <article className="changement est-fige"><h4>{sansPoint(c.resume)} {c.horsEtapes ? <Marque ton="modifie">Hors des étapes</Marque> : <small>{sorteDe({ changements: [c], operation: { op: '' } })}</small>}</h4><DetailChangements changements={[c]} /></article>;
 
+/** « Demandes, Pays et 3 autres » : les premiers noms d'une liste. */
+const quelques = (noms: string[], n = 6) => (noms.length > n ? `${noms.slice(0, n).join(', ')} et ${noms.length - n} autres` : noms.join(', '));
+/** La première version se relit comme une application, avant la liste de ses changements. */
+function Contenu({ c }: { c: any }) {
+  const lignes: [string, string | null][] = [
+    ['Ce qu\'elle gère', quelques(c.objets)], ['Qui s\'en sert', c.roles.length ? quelques(c.roles) : 'Aucun rôle pour l\'instant'],
+    ['Écrans', String(c.ecrans)], ['Circuits d\'approbation', c.circuits ? String(c.circuits) : null], ['Règles', c.regles ? String(c.regles) : null], ['Scénarios qui la vérifient', c.scenarios ? String(c.scenarios) : 'Aucun'],
+  ];
+  return (
+    <section className="changements-groupe contenu-application" aria-label="L'application en bref"><h2>L'application en bref</h2>
+      <p className="aide">C'est la première version : rien n'était encore publié.</p>
+      <dl className="deux-colonnes">{lignes.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <p><LienBouton href="#/dossier?etat=brouillon">Lire le dossier complet</LienBouton></p>
+    </section>
+  );
+}
+
 function UneRelecture({ r }: { r: any }) {
   const { requete } = useRoute();
   const fermee = useFermee();
@@ -45,7 +62,8 @@ function UneRelecture({ r }: { r: any }) {
   const changements = (
     <>
       <RelectureDemandee demandes={b.revues ?? []}><p className="aide">Le brouillon reste à publier ou à abandonner ici.</p></RelectureDemandee>
-      <Controle introduites={r.controle.introduites} corrigees={r.controle.corrigees} bon={r.controle.valide ? 'Le modèle reste valide.' : 'Aucune anomalie introduite ; le projet en avait déjà.'} dit={(x) => `Publier introduirait ${x} dans le projet`} />
+      <Controle introduites={r.controle.introduites} corrigees={r.controle.corrigees} bon={r.controle.valide ? 'Le modèle reste valide.' : 'Aucune erreur de plus ; le projet en avait déjà.'} dit={(x) => `Publier introduirait ${x} dans le projet`} />
+      {r.contenu && <Contenu c={r.contenu} />}
       {h && <Alerte ton="attention" titre={`${h.changements ? pluriel(h.changements.length, 'changement fait', 'changements faits') : 'Brouillon modifié'} à la main, hors des étapes (${h.etape ? `depuis l'étape ${h.etape}` : 'depuis son ouverture'})`}><p>Ils ne viennent d'aucune proposition. Ils sont marqués « hors des étapes » ci-dessous ; un retour à une étape les écarterait.</p></Alerte>}
       <section className="changements-groupe"><h2>Changements par rapport au projet</h2>
         {!n ? <p className="aide">Aucun changement : le brouillon est identique au projet.</p> : groupesDeLaRelecture(r.changements).map((m) => (

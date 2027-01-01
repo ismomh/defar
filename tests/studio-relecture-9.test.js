@@ -104,9 +104,9 @@ describe('relecture de l\'étape 9 : phrase d\'une expression', () => {
   const regle = (modele, ref) => lireExpression(modele.rules[ref].expr, { modele, entite: modele.rules[ref].entity });
 
   test('remarque 3 : comptage par reduce, « est vide » et « est renseigné », négation d\'une condition', () => {
-    assert.equal(regle(guichet, 'personnel:voyageursRenseignes'), 'nombre de Voyageurs > 0');
+    assert.equal(regle(guichet, 'personnel:voyageursRenseignes'), 'nombre de Voyageurs dépasse 0');
     assert.equal(regle(guichet, 'guichet:formulairesReserves'), 'Site réservé est renseigné');
-    assert.equal(regle(achats, 'achats:devisManquant'), 'Total ≥ 1000000 et Devis est vide');
+    assert.equal(regle(achats, 'achats:devisManquant'), 'Total est au moins 1\u202f000\u202f000 et Devis est vide');
     assert.equal(regle(guichet, 'sante:sansRisqueQuestionnaireAccesSite'), 'non (Fièvre ces sept derniers jours ou Contact récent avec une personne malade ou Autres symptômes)');
   });
 
@@ -116,8 +116,8 @@ describe('relecture de l\'étape 9 : phrase d\'une expression', () => {
     const [date] = Object.entries(e.members).find(([, m]) => m.type === 'date') ?? [];
     assert.ok(date, 'une date sur la demande d\'achat');
     const libelle = e.members[date].label;
-    assert.equal(lireExpression({ '>=': [{ daysBetween: [{ today: [] }, { var: date }] }, 5] }, ctx), `nombre de jours entre aujourd'hui et ${libelle} ≥ 5`);
-    assert.equal(lireExpression({ '<': [{ hoursBetween: [{ now: [] }, { var: date }] }, 48] }, ctx), `nombre d'heures entre maintenant et ${libelle} < 48`);
+    assert.equal(lireExpression({ '>=': [{ daysBetween: [{ today: [] }, { var: date }] }, 5] }, ctx), `nombre de jours entre aujourd'hui et ${libelle} est au moins 5`);
+    assert.equal(lireExpression({ '<': [{ hoursBetween: [{ now: [] }, { var: date }] }, 48] }, ctx), `nombre d'heures entre maintenant et ${libelle} est inférieur à 48`);
     assert.equal(lireExpression({ missing: [date] }, ctx), `${libelle} est vide`);
     const [liste, rel] = Object.entries(e.members).find(([, m]) => m.kind === 'relation' && m.relation === 'oneToMany') ?? [];
     assert.ok(liste, 'une relation multiple sur la demande d\'achat');

@@ -208,11 +208,12 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
 .ligne-ajouter { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; color: var(--accent-ink); border-radius: var(--radius-sm); }
 .ligne-ajouter[data-hovered] { text-decoration: underline; text-underline-offset: 2px; }
 
-/* État de la dernière saisie : le même endroit partout */
-.etat-saisie-zone { position: fixed; z-index: 40; left: 50%; bottom: var(--space-4); transform: translateX(-50%); max-width: min(620px, calc(100vw - 24px)); width: max-content; pointer-events: none; }
-.etat-saisie { pointer-events: auto; display: flex; align-items: center; gap: var(--space-2); padding: 5px 6px 5px 14px; min-height: 38px; border-radius: var(--radius-xl); background: var(--bg); border: 1px solid var(--control-border); box-shadow: var(--shadow-window); }
-/* Une page de décision garde sa barre du bas : l'annonce se pose au-dessus. */
-:root:has(.decision) .etat-saisie-zone { bottom: 76px; }
+/* État de la dernière saisie : le même endroit partout, dans la barre du haut. Il ne recouvre ni un bouton ni un champ ;
+   une phrase longue descend sous la barre. */
+.etat-saisie-zone { flex: 1; align-self: start; min-width: 0; height: 100%; position: relative; z-index: 40; display: flex; justify-content: center; align-items: start; padding-top: 7px; pointer-events: none; }
+.etat-saisie { pointer-events: auto; display: flex; align-items: center; gap: var(--space-2); padding: 3px 4px 3px 12px; min-height: 38px; max-width: 560px; border-radius: var(--radius-xl); background: var(--bg); border: 1px solid var(--control-border); }
+.etat-saisie > .icone { flex: none; }
+.etat-saisie p { min-width: 0; overflow-wrap: anywhere; }
 .etat-saisie p a { margin-left: var(--space-2); }
 .etat-saisie.est-ecrit > .icone { color: var(--added); }
 .etat-saisie.est-refus { border-color: var(--removed); }
@@ -235,7 +236,6 @@ textarea.champ-controle { resize: vertical; field-sizing: content; display: bloc
   .tableau:not(.est-matrice) :is(th, td) { padding: 2px 0; }
   .tableau:not(.est-matrice) td:empty { display: none; }
   .tableau:not(.est-matrice) td::before { content: attr(data-titre) " : "; color: var(--ink-secondary); font: var(--type-caption); }
-  .etat-saisie-zone { bottom: var(--space-2); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; } }
 

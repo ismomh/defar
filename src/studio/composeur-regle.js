@@ -1,5 +1,5 @@
 // Composeur de règles (docs/conception-regles-avancees.md) : une expression du modèle en blocs que l'analyste touche,
-// et retour. Module pur, sans dépendance : le client dessine les blocs, le serveur les essaie, et tous deux désignent un
+// et retour. Module pur : le client dessine les blocs, le serveur les essaie, et tous deux désignent un
 // bloc par le même chemin (« /lignes/0/a »).
 //
 // L'aller-retour est exact : ce que l'arbre ne sait pas dire est gardé tel quel (« brut »), montré en lecture, et rien de
@@ -10,6 +10,9 @@
 // règle, rôle… Dans le filtre d'« autres », un champ est lu sur la fiche mesurée, et « ici » sur la fiche jugée. Un bloc
 // { v: 'trou' } reste à choisir : la ligne qui le porte ne compte pas encore.
 
+import { COMMUNS, COMPARAISONS, familleDe } from '../comparaisons-dites.js';
+
+export { FAMILLES, familleDe } from '../comparaisons-dites.js';
 export const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const seule = (x) => (estObjet(x) && Object.keys(x).length === 1 ? Object.keys(x)[0] : null);
 const tab = (x) => (Array.isArray(x) ? x : [x]);
@@ -282,10 +285,6 @@ export function objetDuBloc(voc, objet, relation) {
   if (!relation) return objet;
   return relation.split('.').reduce((ici, s) => (s.startsWith('@') ? objetNomme(voc, s.slice(1)) : ici ? voc.objets[ici]?.champs.find((c) => c.nom === s)?.cible ?? null : null), objet);
 }
-/** Famille d'un type : deux valeurs se comparent quand elles sont de la même. */
-export const FAMILLES = { integer: 'nombre', decimal: 'nombre', amount: 'nombre', percent: 'nombre', date: 'date', datetime: 'instant', time: 'heure', boolean: 'oui', enum: 'liste', relation: 'objet', reference: 'objet', file: 'fichier', image: 'fichier' };
-export const familleDe = (type) => (type ? FAMILLES[type] ?? 'texte' : null);
-
 /** Ce qu'on sait d'une valeur : { famille, valeurs, cible } ; `ici` : objet de la fiche jugée, dans la condition d'une mesure. */
 export function natureDe(n, voc, objet, ici = null) {
   switch (n?.v) {
@@ -308,13 +307,6 @@ export function natureDe(n, voc, objet, ici = null) {
   }
 }
 
-const COMMUNS = { '==': 'est', '!=': 'n\'est pas' };
-const COMPARAISONS = {
-  nombre: { '==': 'est égal à', '!=': 'est différent de', '<': 'est inférieur à', '<=': 'ne dépasse pas', '>': 'dépasse', '>=': 'est au moins' },
-  date: { '==': 'est le même jour que', '!=': 'est un autre jour que', '<': 'est avant', '<=': 'est au plus tard', '>': 'est après', '>=': 'est au plus tôt' },
-  instant: { '==': 'est au même instant que', '!=': 'est à un autre instant que', '<': 'est avant', '<=': 'est au plus tard', '>': 'est après', '>=': 'est au plus tôt' },
-};
-COMPARAISONS.heure = COMPARAISONS.instant;
 /** Comparaisons d'une famille de valeurs : [{ valeur, libelle }] ; `parmi` pour une liste, `contient` pour un texte. */
 export function comparaisonsDe(famille) {
   const base = Object.entries(COMPARAISONS[famille] ?? COMMUNS).map(([valeur, libelle]) => ({ valeur, libelle }));

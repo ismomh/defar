@@ -72,8 +72,15 @@ export function dessinDesObjetsChange(entites: any[], lecture: Lecture): { noeud
 
 // ---- Lignes ------------------------------------------------------------------------------------------------------
 
+/** Mots de la plateforme que l'analyste n'a pas à connaître, et ceux du studio. */
+const MOTS_DU_STUDIO: [RegExp, string][] = [
+  [/\bune entité/g, 'un objet'], [/\bcette entité/g, 'cet objet'], [/entité/g, 'objet'], [/\bworkflow/g, 'cycle de vie'],
+  [/^Modification du manifeste du projet/, 'Réglages de l\'application'], [/\bau manifeste du projet/g, 'aux réglages de l\'application'], [/\bdu manifeste du projet/g, 'des réglages de l\'application'],
+  [/\brôle applicatif/g, 'rôle de l\'application'], [/\brôles applicatifs/g, 'rôles de l\'application'], [/authentification : fournisseur/g, 'connexion par'],
+  [/^(Ajout|Modification|Suppression) de la fiche du module/, '$1 du module'], [/\bparamètre applicatif/g, 'paramètre'], [/\bparamètres applicatifs/g, 'paramètres'], [/^Horloge du jeu d'essai/, 'Date du jeu d\'essai'],
+];
 /** Résumé calculé par la plateforme, dans les mots du studio ; ce qui est entre guillemets est un nom du projet, gardé tel quel. */
-export const enClair = (t: string): string => t.split(/(«[^»]*»)/).map((m, i) => (i % 2 ? m : m.replace(/\bune entité/g, 'un objet').replace(/\bcette entité/g, 'cet objet').replace(/entité/g, 'objet').replace(/\bworkflow/g, 'cycle de vie'))).join('');
+export const enClair = (t: string): string => t.split(/(«[^»]*»)/).map((m, i) => (i % 2 ? m : MOTS_DU_STUDIO.reduce((x, [de, vers]) => x.replace(de, vers), m))).join('');
 export const sansPoint = (t: string) => enClair(t).replace(/\.$/, '');
 /** Nom d'une ligne dans une phrase : son changement sensible quand elle n'en a qu'un, sinon son résumé. */
 export const nomDeLigne = (l: any): string => (l.sensibles?.length === 1 ? l.sensibles[0].titre : sansPoint(titreLigne(l)));

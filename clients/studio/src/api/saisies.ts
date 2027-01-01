@@ -101,17 +101,20 @@ const lireLaFiche = async (element: Element) => { if (element.sorte !== 'besoin'
 const memeLieu = (a: Anomalie, e: Element) => Boolean(a.element) && a.element!.module === e.module && (a.element!.nom === e.nom || a.element!.entite === e.nom);
 
 function direLeResultat(r: Reponse, element: Element): Statut {
-  const introduites = r.introduites ?? [];
+  // Une exigence pas encore couverte n'est pas une faute de cette saisie : la page « Besoin » en tient le compte.
+  const introduites = (r.introduites ?? []).filter((a) => !a.code?.startsWith('exigence-'));
   const ici = introduites.filter((a) => memeLieu(a, element));
   const ailleurs = introduites.filter((a) => !memeLieu(a, element));
   const textes = ['Enregistré dans le brouillon.'];
   if (r.brouillon?.nouveau) textes.push(`Brouillon « ${r.brouillon.nom} » ouvert.`);
-  if (ici.length) textes.push(`À corriger ici : ${ici.map((a) => a.message).join(' ; ')}.`);
+  if (ici.length) textes.push(`À regarder ici : ${ici[0].message}${ici.length > 1 ? ` Et ${pluriel(ici.length - 1, 'autre point', 'autres points')}.` : ''}`);
   if (ailleurs.length) textes.push(`${pluriel(ailleurs.length, 'point d\'attention', 'points d\'attention')} ailleurs.`);
-  const corrigees = r.corrigees ?? [];
-  if (corrigees.length) textes.push(corrigees.length > 1 ? `${corrigees.length} anomalies sont corrigées.` : `L'anomalie « ${corrigees[0].message} » est corrigée.`);
-  const liens = ailleurs.slice(0, 3).map((a) => ({ libelle: a.lieu ?? a.message, href: (a.element && adresseDe(a.element)) || '#/anomalies' }));
-  if (ailleurs.length > 3) liens.push({ libelle: `et ${ailleurs.length - 3} autres`, href: '#/anomalies' });
+  const corrigees = (r.corrigees ?? []).filter((a) => !a.code?.startsWith('exigence-'));
+  if (corrigees.length) textes.push(corrigees.length > 1 ? `${corrigees.length} anomalies sont corrigées.` : 'Une anomalie est corrigée.');
+  const liens = [
+    ...(ici.length > 1 ? [{ libelle: 'Tout voir', href: '#/anomalies' }] : []),
+    ...(ailleurs.length === 1 ? [{ libelle: ailleurs[0].lieu ?? ailleurs[0].message, href: (ailleurs[0].element && adresseDe(ailleurs[0].element)) || '#/anomalies' }] : ailleurs.length ? [{ libelle: 'Voir les anomalies', href: '#/anomalies' }] : []),
+  ];
   return { etat: introduites.some((a) => a.gravite === 'erreur') ? 'attention' : 'ecrit', texte: textes.join(' '), liens, annulable: true };
 }
 

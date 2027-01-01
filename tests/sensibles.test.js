@@ -94,7 +94,7 @@ describe('changements sensibles : conditions et délais', () => {
     const r = une((l) => { const x = regle(l); x.expr = { or: [{ '==': [{ var: 'motif' }, 'x'] }, x.expr] }; });
     assert.equal(r.etiquette, 'Règle assouplie');
     assert.equal(r.titre, 'La règle « Délai de prévenance respecté » est assouplie');
-    assert.match(r.avant, /^Nombre de jours entre aujourd'hui et .+ ≥ la valeur du paramètre « .+ »\.$/);
+    assert.match(r.avant, /^Nombre de jours entre aujourd'hui et .+ est au moins la valeur du paramètre « .+ »\.$/);
     assert.deepEqual(apres((l) => { const x = regle(l); x.expr = { and: [{ '!!': [{ var: 'motif' }] }, x.expr] }; }), [], 'rien de plus n\'est accepté');
     assert.equal(une((l) => { delete l(`${M}/features/demander-acces/rules.json`).rules.prevenanceRespectee; }).apres, 'La règle n\'existe plus.');
     assert.deepEqual(apres((l) => { regle(l).label = 'Autre libellé'; }), []);

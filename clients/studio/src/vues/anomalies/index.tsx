@@ -52,7 +52,7 @@ export const Une = ({ a }: { a: Anomalie }) => (
     <div>
       <p>{a.message}</p>
       <p className="aide">{a.element ? <LienElement element={a.element}>{a.lieu ?? 'Ouvrir l\'élément'}</LienElement> : a.lieu}</p>
-      <details className="technique"><summary>Détail technique</summary><p><code>{[a.fichier, a.chemin].filter(Boolean).join(' ')}</code></p><p>Code : <code>{a.code}</code></p></details>
+      <details className="technique"><summary>Détail technique</summary>{a.technique && <p>{a.technique}</p>}<p><code>{[a.fichier, a.chemin].filter(Boolean).join(' ')}</code></p><p>Code : <code>{a.code}</code></p></details>
     </div>
     {a.correction && <Corriger {...a.correction} />}
   </li>

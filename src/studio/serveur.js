@@ -73,6 +73,7 @@ import { bonEnMarkdown } from '../fabrication/bon.js';
 import { idsTenusAEcart, masquerProposition } from '../assistant/scenarios.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
+import { anomaliesEnMots, enMots, nomsDuProjet } from './en-mots.js';
 import { capaciteActive, etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { tableDesTypes } from '../operations-types.js';
@@ -96,6 +97,14 @@ const fermerServeur = (s) => {
 class ErreurHttp extends Error {
   /** `details` : champs ajoutés au corps de la réponse d'erreur (code, fiche à jour…). */
   constructor(status, message, details = null) { super(message); this.status = status; this.details = details; }
+}
+
+/** Élément à ouvrir pour une anomalie : celui du modèle, ou l'exigence et l'hypothèse de la page « Besoin ». */
+function elementDe(espace, fichier, chemin) {
+  if (fichier !== 'requirements.json') return elementVise(espace, fichier, chemin);
+  const [liste, rang] = segmentsDuPointeur(chemin);
+  const nom = espace.fichiers.get(fichier)?.[liste]?.[rang]?.id;
+  return nom ? { sorte: liste === 'requirements' ? 'exigence' : 'hypothese', nom } : { sorte: 'besoin', nom: 'besoin' };
 }
 
 // ---- Saisies directes (docs/conception-edition-directe.md, décisions 1, 2, 6, 7, 9, 12 et 16 ; sections 5, 10 et 13)
@@ -218,6 +227,7 @@ async function analyser(espace) {
     .map((o) => ({ nom: o.nom, label: o.label ?? o.nom, module: o.module, type: o.type, capacite: disponibles[o.module]?.activation?.label ?? null }));
   const elements = elementsDuModele(espace);
   const lire = lecteurEspace(espace);
+  const noms = nomsDuProjet(espace.fichiers);
   return {
     valide,
     releve,
@@ -238,11 +248,12 @@ async function analyser(espace) {
     operationsTypes,
     compteurs: compteursParModule(elements),
     anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => {
-      const element = elementVise(espace, fichier, chemin);
+      const element = elementDe(espace, fichier, chemin);
       // Fichier illisible (espace tolérant) : le message en français, sans celui du parseur.
       const illisible = code === 'json-illisible' ? espace.illisibles?.get(fichier) : null;
       // Un fichier illisible n'a pas d'élément à ouvrir : son lieu reste un texte.
-      return { gravite, code, fichier, chemin, message: illisible ? `${illisible.message}.` : message, lieu: decrireLieu(fichier, chemin, lire), ...(element && !illisible ? { element } : {}) };
+      const dite = illisible ? { message: `${illisible.message}.`, lieu: decrireLieu(fichier, chemin, lire) } : enMots({ code, fichier, chemin, message }, lire, noms);
+      return { gravite, code, fichier, chemin, message: dite.message, lieu: dite.lieu, ...(dite.technique ? { technique: dite.technique } : {}), ...(element && !illisible ? { element } : {}) };
     }),
   };
 }
@@ -1343,10 +1354,9 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
 
   /** Anomalies avec leur lieu et l'élément qu'elles désignent, comme celles de l'analyse. */
   function anomaliesSituees(espace, anomalies) {
-    const lire = lecteurEspace(espace);
-    return anomalies.map(({ gravite, code, fichier, chemin, message }) => {
-      const element = elementVise(espace, fichier, chemin);
-      return { gravite, code, fichier, chemin, message, lieu: decrireLieu(fichier, chemin, lire), ...(element ? { element } : {}) };
+    return anomaliesEnMots(espace, anomalies).map(({ gravite, code, fichier, chemin, message, lieu, technique }) => {
+      const element = elementDe(espace, fichier, chemin);
+      return { gravite, code, fichier, chemin, message, lieu, ...(technique ? { technique } : {}), ...(element ? { element } : {}) };
     });
   }
 
@@ -1492,7 +1502,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       // n'est plus l'état courant est rejouée ; mêmes résumés, sa base est mise à jour, sinon elle est périmée.
       await session.rejouer(m[1]).catch((e) => { if (!(e instanceof ErreurEcriture)) throw e; });
       const p = session.proposition(m[1]);
-      return p.statut === 'en attente' ? { ...p, ...revueComposee(p) } : p;
+      const dites = { ...(p.introduites ? { introduites: anomaliesEnMots(session.actualiser(), p.introduites) } : {}), ...(p.corrigees ? { corrigees: anomaliesEnMots(session.actualiser(), p.corrigees) } : {}) };
+      return { ...p, ...dites, ...(p.statut === 'en attente' ? revueComposee(p) : {}) };
     }
     m = /^\/api\/propositions\/(p\d+)\/retouches$/.exec(chemin);
     if (methode === 'POST' && m) return { retouches: await session.demanderRetouche(m[1], await lireCorps(req)) };

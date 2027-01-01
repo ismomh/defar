@@ -1,4 +1,7 @@
-/* Les quatre gabarits. Liste et fiche défilent chacune chez elle ; page et décision défilent avec le contenu. */
+/* Les quatre gabarits. Liste et fiche défilent chacune chez elle ; page et décision défilent avec le contenu. Une zone
+   qui défile est en position relative : un texte lu par les seuls lecteurs d'écran (.sr, posé en absolu) y reste, au lieu
+   d'allonger la page entière, qui défilerait alors deux fois. */
+:is(.liste, .fiche-zone, .decision-corps > section, .creation > section, .panneau-corps) { position: relative; }
 .liste-fiche { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
 .liste { border-right: 1px solid var(--hairline); overflow: auto; padding: var(--space-4) var(--space-2) 72px; display: flex; flex-direction: column; gap: var(--space-2); }
 .liste-tete { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 10px; min-height: 32px; }

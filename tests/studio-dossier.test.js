@@ -18,7 +18,7 @@ test('le dossier de gestion-salles dit les objets, le circuit et les règles', a
   const [c] = d.cycles;
   assert.deepEqual([c.chemin, c.issues], [['Brouillon', 'Soumise', 'Validée'], ['Rejetée', 'Annulée']]);
   assert.equal(c.circuits[0].phrase, 'Pour passer de « Soumise » à « Validée », ces accords, l\'un après l\'autre :');
-  assert.deepEqual(c.circuits[0].etapes, ['Chef de service (chef de service du demandeur), relance après 2 jours', 'Gestionnaire des salles', 'Directeur, si Participants > 50']);
+  assert.deepEqual(c.circuits[0].etapes, ['Chef de service (chef de service du demandeur), relance après 2 jours', 'Gestionnaire des salles', 'Directeur, si Participants dépasse 50']);
   assert.equal(c.circuits[0].refus, 'Un refus mène à « Rejetée ».');
   assert.ok(d.regles[0].textes.includes('La fin doit être après le début'));
 });
@@ -64,4 +64,21 @@ test('le chemin ordinaire évite les issues et ne revient pas en arrière', () =
   const t = (de, vers) => ({ de, vers });
   assert.deepEqual(cheminOrdinaire(etats, [t(['A'], 'B'), t(['A', 'B'], 'X'), t(['X'], 'A'), t(['B'], 'C')]), ['A', 'B', 'C']);
   assert.deepEqual(cheminOrdinaire([], []), []);
+});
+
+test('une condition citée se lit avec son seuil, et le besoin dit ce que rien ne tient ni ne prouve', async () => {
+  const achats = await dossier('suivi-achats');
+  const textes = achats.regles.find((r) => r.objet === 'Demande d\'achat').textes;
+  assert.ok(textes.includes('Devis à joindre : Total est au moins 1\u202f000\u202f000 et Devis est vide'), textes.join('\n'));
+  const e = espaceDe('gestion-salles');
+  e.fichiers.set('requirements.json', { requirements: [
+    { id: 'E1', text: 'Réserver', realizedBy: ['reservations:entities.Reservation'], verifiedBy: ['reservations:reservation-validee'] },
+    { id: 'E2', text: 'Compter', realizedBy: ['reservations:entities.Salle'] }, { id: 'E3', text: 'Rappeler' }] });
+  const d = dossierDeLApplication(e, { modele: await modeleResolu(espaceDe('gestion-salles'), catalogue) });
+  assert.deepEqual(d.besoin.exigences.map((x) => x.manque ?? null), [null, 'sans-preuve', 'ouverte']);
+});
+
+test('un champ calculé ou numéroté par l\'application le dit', async () => {
+  const notes = (await dossier('epreuve-documents')).modules.flatMap((m) => m.objets.flatMap((o) => o.champs.map((c) => c.note))).filter(Boolean);
+  assert.ok(notes.includes('numéro donné par l\'application'));
 });

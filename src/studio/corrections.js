@@ -43,7 +43,7 @@ export function correctionDe(espace, anomalie) {
   const modules = espace.fichiers.get('app.json')?.modules?.local ?? [];
 
   if (code === 'capacite-non-activee') {
-    const capacite = /capacité « ([^»]+) »\)/.exec(anomalie.message)?.[1];
+    const capacite = /capacité « ([^»]+) »\)/.exec(anomalie.technique ?? anomalie.message)?.[1];
     if (!CAPACITES_DU_NOYAU[capacite]) return null;
     return { phrase: `Activer la capacité « ${CAPACITES_DU_NOYAU[capacite].label} », dont le modèle se sert déjà.`, element: { sorte: 'application' }, operations: [{ op: 'activerCapacite', capacite }] };
   }

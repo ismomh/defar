@@ -108,7 +108,7 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   // Deux personnes de l'annuaire d'essai, puis ce qu'elles portent.
   const GENS = [['Z901', 'Awa Fictive', 'Demandeur'], ['Z902', 'Omar Fictif', 'Approbateur']] as const;
   await menu('Scénarios');
-  await clic(page.getByRole('navigation', { name: 'Dans cette partie' }).getByRole('link', { name: 'Jeu d\'essai' }));
+  await clic(page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Jeu d\'essai' }));
   await clic(page.getByRole('link', { name: 'Ajoutez son enregistrement' }));
   await bouton(page, 'Ajouter un enregistrement');
   d = page.getByRole('dialog');
@@ -156,4 +156,12 @@ test('parcours 1 : projet vide, demande avec un circuit, scénario vert', async 
   await expect(page.getByRole('region', { name: 'Par où commencer' })).toBeHidden();
   console.log(`parcours 1 : ${JSON.stringify(compte)}`);
   expect(compte.clics).toBeLessThan(117);
+
+  // La première relecture dit d'abord l'application, puis ses changements, sans un mot de l'atelier.
+  await page.goto(page.url().replace(/#.*$/, '#/brouillon/revue'));
+  const bref = page.getByRole('region', { name: 'L\'application en bref' });
+  await expect(bref).toContainText('Circuits d\'approbation');
+  await expect(page.getByText(/manifeste|rôle applicatif/)).toHaveCount(0);
+  await bref.getByRole('link', { name: 'Lire le dossier complet' }).click();
+  await expect(page.getByText(/^Travail en cours, non publié\./)).toBeVisible();
 });

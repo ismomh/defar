@@ -9,7 +9,6 @@ export interface Groupe { titre: string | null; entrees: Entree[]; plus?: Entree
 
 /** Vues réunies sous une même entrée, avec leurs onglets. */
 export const ONGLETS: Record<string, { vue: string; libelle: string; href: string; aussi?: string[]; web?: boolean }[]> = {
-  scenarios: [{ vue: 'scenarios', libelle: 'Scénarios', href: '#/modele/scenarios' }, { vue: 'essai', libelle: 'Jeu d\'essai', href: '#/modele/essai' }],
   changements: [{ vue: 'propositions', libelle: 'Changements', href: '#/propositions', aussi: ['revue', 'nouvelle'] }, { vue: 'brouillon', libelle: 'Brouillon', href: '#/brouillon', aussi: ['relecture', 'publier'] }, { vue: 'versions', libelle: 'Versions publiées', href: '#/versions', web: true }],
   livraison: [{ vue: 'bon', libelle: 'Bon de livraison', href: '#/bon' }, { vue: 'livrees', libelle: 'Mise en service', href: '#/livrees', aussi: ['effet'] }, { vue: 'dossier', libelle: 'Dossier à imprimer', href: '#/dossier' }],
 };
@@ -37,6 +36,7 @@ export function menu({ projet, index, propositions = [], conversation, assistant
     { titre: null, entrees: [
       { cle: 'accueil', libelle: 'Accueil', href: '#/', icone: 'accueil' },
       { cle: 'besoin', libelle: 'Besoin', href: '#/besoin', icone: 'besoin', ...(aConfirmer ? { compteur: aConfirmer, quoi: 'à confirmer' } : {}) },
+      { cle: 'application', libelle: 'Application', href: '#/modele/application', icone: 'application' },
     ] },
     { titre: 'Décrire', entrees: [
       { cle: 'objets', libelle: 'Objets gérés', href: '#/modele/objets', icone: 'objets' },
@@ -48,6 +48,7 @@ export function menu({ projet, index, propositions = [], conversation, assistant
     ], plus: RARES.filter((r) => !enHaut.has(r.cle)).map(rare) },
     { titre: 'Vérifier', entrees: [
       { cle: 'scenarios', libelle: 'Scénarios', href: '#/modele/scenarios', icone: 'scenarios' },
+      { cle: 'essai', libelle: 'Jeu d\'essai', href: '#/modele/essai', icone: 'personne' },
       { cle: 'anomalies', libelle: 'Anomalies', href: '#/anomalies', icone: 'anomalies', ...(erreurs ? { compteur: erreurs, quoi: 'à corriger', alerte: true } : {}) },
     ] },
     { titre: 'Changer', entrees: [
