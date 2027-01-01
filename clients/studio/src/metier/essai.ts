@@ -38,4 +38,12 @@ export function ajouter(f: Fiche, v: Valeurs, sorte: 'sample' | 'seed'): Operati
   const renvoi = f.cleMetier ? {} : { _ref: libre(nomTechnique(valeurs[f.nommant] ?? f.label) ?? 'enregistrement', (f.enregistrements as Enregistrement[]).map((e) => e.valeurs._ref).filter(Boolean), '-') };
   return { op: 'ajouterEnregistrement', ...(f.jeux ? { module: f.module, jeu: f.jeux[sorte], entite: f.nom, sorte } : { entite: `${f.module}:${f.nom}` }), valeurs: { ...renvoi, ...valeurs } };
 }
+/** Changer à quoi sert un enregistrement : il passe d'un jeu du module à l'autre, avec son nom ; `cle` quand l'objet n'en a pas. */
+export function destiner(f: Fiche, e: Enregistrement, sorte: 'sample' | 'seed', cle?: string | null): Construite {
+  return { operations: [
+    ...(cleAChoisir(f, sorte) && cle ? [{ op: 'modifierEntite', module: f.module, entite: f.nom, changements: { key: cle } }] : []),
+    supprimer(f, e),
+    { op: 'ajouterEnregistrement', module: f.module, jeu: f.jeux[sorte], entite: f.nom, sorte, valeurs: e.valeurs },
+  ] as Operation[] };
+}
 export const supprimer = (f: Fiche, e: Enregistrement): Operation => ({ op: 'supprimerEnregistrement', ...designation(f, e), position: e.position, attendu: e.valeurs });

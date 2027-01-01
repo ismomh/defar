@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { creerTraitement, REACTION_VIDE } from '../metier/automatismes';
 import { sansSoi } from '../metier/composeur/Composeur';
 import { dessinDuCycle, modifiablesDe } from '../metier/cycles';
-import { ajouterEnReference, cleAChoisir, reconnaissables } from '../metier/essai';
+import { ajouterEnReference, cleAChoisir, destiner, reconnaissables } from '../metier/essai';
 
 describe('défauts de l\'essai', () => {
   it('sans rien dire, l\'état de départ se montre modifiable', () => {
@@ -36,5 +36,9 @@ describe('défauts de l\'essai', () => {
       { op: 'modifierEntite', module: 'm', entite: 'Pays', changements: { key: 'nom' } },
       { op: 'ajouterEnregistrement', module: 'm', jeu: 'pays-reference', entite: 'Pays', sorte: 'seed', valeurs: { nom: 'Sénégal' } },
     ]);
+    // Un enregistrement déjà saisi change d'usage sans se ressaisir, et garde le nom par lequel d'autres le citent.
+    const e: any = { origine: 'module', jeu: 'pays', sorte: 'sample', position: 2, valeurs: { _ref: 'senegal', nom: 'Sénégal' } };
+    expect((destiner(f, e, 'seed', 'nom') as any).operations.map((o: any) => [o.op, o.jeu, o.valeurs?._ref])).toEqual([['modifierEntite', undefined, undefined], ['supprimerEnregistrement', 'pays', undefined], ['ajouterEnregistrement', 'pays-reference', 'senegal']]);
+    expect((destiner({ ...f, cleMetier: 'nom' }, { ...e, jeu: 'pays-reference', sorte: 'seed' }, 'sample') as any).operations).toHaveLength(2);
   });
 });

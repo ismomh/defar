@@ -61,7 +61,8 @@ const NOUVELLE = { nouvelle: true };
 /** Saisie d'un attribut en une ligne : nom, type, obligatoire. */
 export function AjouterAttribut({ f, fermer }: { f: Fiche; fermer: () => void }) {
   const listes = f.listes ?? [];
-  const types = [...optionsDeType(listes), { valeur: NOUVELLE, libelle: 'Nouvelle liste de valeurs…' }];
+  // « Texte long » se choisit d'emblée, comme depuis un tableau collé.
+  const types = [...optionsDeType(listes).flatMap((o: any) => (o.valeur.type === 'text' ? [o, { valeur: { type: 'text', multiline: true }, libelle: 'Texte long' }] : [o])), { valeur: NOUVELLE, libelle: 'Nouvelle liste de valeurs…' }];
   type V = { label: string; type: any; requis: boolean; valeurs: string };
   return (
     <Formulaire<V> sujet="Nouvel attribut" element={elementObjet(f)} depart={{ label: '', type: { type: 'text' }, requis: false, valeurs: '' }} fermer={fermer} enchainer="Ajouter et continuer"
@@ -84,7 +85,7 @@ export function AjouterAttribut({ f, fermer }: { f: Fiche; fermer: () => void })
             <ChampChoix label="Type" valeur={v.type} options={types} changer={(type) => poser({ type })} />
             <Case label="Obligatoire" valeur={v.requis} changer={(x) => poser({ requis: x })} />
           </div>
-          {v.type.nouvelle && <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Brouillon\nSoumise\nValidée'} changer={(valeurs) => poser({ valeurs })} />}
+          {v.type.nouvelle && <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Avion\nTrain\nVoiture'} changer={(valeurs) => poser({ valeurs })} aide="Pour suivre l'avancement d'une fiche (brouillon, soumise, validée), créez plutôt un cycle de vie." />}
         </>
       )}
     </Formulaire>
@@ -219,8 +220,8 @@ export function CreerListe({ element, module, pris, attribut, libelle = '', ferm
       }}>
       {({ v, poser, erreurs }) => (
         <>
-          <ChampTexte label="Nom de la liste" requis valeur={v.label} erreur={erreurs.label} invite="Statut d'une demande" changer={(label) => poser({ label })} />
-          <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Brouillon\nSoumise\nValidée'} changer={(valeurs) => poser({ valeurs })} />
+          <ChampTexte label="Nom de la liste" requis valeur={v.label} erreur={erreurs.label} invite="Moyen de transport" changer={(label) => poser({ label })} />
+          <ChampTexte label="Valeurs, une par ligne" type="zone" requis valeur={v.valeurs} erreur={erreurs.valeurs} invite={'Avion\nTrain\nVoiture'} changer={(valeurs) => poser({ valeurs })} aide="Pour suivre l'avancement d'une fiche (brouillon, soumise, validée), créez plutôt un cycle de vie." />
         </>
       )}
     </Formulaire>

@@ -205,7 +205,8 @@ export function decrireEtape({ voc, module, scenario, position, nouvelle = false
   }
   if (admises.includes('refused')) {
     const r = lire('refus', xa.refused || null);
-    const options = [...voc.raisons];
+    // Les raisons de l'objet visé d'abord ; « quelle que soit la raison » reste la dernière.
+    const options = [...(o?.refus ?? []), ...voc.raisons];
     if (r && !options.some((y) => y.valeur === r)) options.unshift({ valeur: r, libelle: `autre raison (${r})` });
     groupes.push({ cle: 'attendu-refus', titre: 'Refus', replie: true, plein: Boolean(r), champs: [{ nom: 'refus', type: 'choix', label: 'L\'application doit refuser, parce que…', valeur: r, options, placeholder: 'Non, le geste doit réussir' }] });
     if (r) x.refused = r; else delete x.refused;

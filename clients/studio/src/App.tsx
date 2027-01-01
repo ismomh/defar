@@ -28,6 +28,9 @@ class Garde extends Component<{ children: ReactNode; cle: string }, { erreur: Er
   }
 }
 
+/** Une adresse mal recopiée, ou d'une page qui n'existe plus : le dire plutôt que montrer une autre page. */
+inscrireVue('inconnue', () => Promise.resolve({ default: () => <div className="page"><Vide titre="Cette adresse ne mène à aucune page" action={<a href="#/">Aller à l'accueil</a>}><p>Le menu et la recherche mènent à toutes les pages du projet.</p></Vide></div> }));
+
 export function App() {
   const r = useRoute();
   const { error, data } = useProjet();

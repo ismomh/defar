@@ -46,7 +46,7 @@ function Rattachement({ f }: { f: TypeFiche }) {
   const def = f.definition ?? {};
   const org = f.organisation;
   if (!org) return null;
-  if (!org.active) return <Partie id="structures" titre="Par structure" estVide vide="Ce projet ne répartit pas les fiches par structure. Cela s'active sur la page Application." />;
+  if (!org.active) return <Partie id="structures" titre="Par structure" estVide vide={<>Ce projet ne répartit pas les fiches par structure. Cela s'active sur la page <a href="#/modele/application">Application</a>. Pour « les fiches de mon service » seulement, une règle sur les fiches visibles suffit.</>} />;
   const structures = (org.structures ?? []).map((s: any) => ({ valeur: s.cle, libelle: s.libelle === s.cle ? s.cle : s.libelle, detail: s.libelle === s.cle ? undefined : s.cle }));
   if (def.for?.structure && !structures.some((s: any) => s.valeur === def.for.structure)) structures.unshift({ valeur: def.for.structure, libelle: `${def.for.structure} (absente du jeu d'essai)` });
   const condition = (structure: string | null, dessous: boolean) => ({ op: 'conditionnerRole', module: f.module, role: f.nom, structure, ...(structure === null ? {} : { includeDescendants: dessous }) });

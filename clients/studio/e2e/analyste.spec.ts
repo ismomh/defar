@@ -94,6 +94,13 @@ test('une donnée de référence d\'un objet sans clé', async ({ page, studio }
   await d.getByRole('button', { name: 'Ajouter l\'enregistrement' }).click();
   await expect(d).toBeHidden();
   await expect.poll(async () => (await studio.api(`/api/modele/element?sorte=entite&module=${M}&nom=Pays`)).definition.key).toBe('nom');
+  // Elle change d'usage ensuite, sans se ressaisir.
+  for (const [geste, bouton, origine] of [['Garder pour l\'essai seulement', 'Garder pour l\'essai', 'À essayer'], ['Livrer avec l\'application…', 'Livrer avec l\'application', 'Donnée de référence']] as const) {
+    await page.getByRole('button', { name: 'Actions sur « Sénégal »' }).click();
+    await page.getByRole('menuitem', { name: geste }).click();
+    await page.getByRole('dialog').getByRole('button', { name: bouton, exact: true }).click();
+    await expect(page.getByRole('cell', { name: origine })).toBeVisible();
+  }
   await sain(studio);
 });
 

@@ -11,6 +11,10 @@ it('lit les adresses de l\'ancien studio', () => {
   expect(lireRoute('#/modele/ecrans?nouveau=achats/demander')).toMatchObject({ vue: 'ecrans', creation: { module: 'achats', fonctionnalite: 'demander' } });
   expect(lireRoute('#/modele/objets/a/b/c/d')).toMatchObject({ vue: 'objets', element: null, invalide: true });
 });
+it('une adresse inconnue le dit, au lieu de montrer l\'accueil', () => {
+  for (const a of ['#/livraison', '#/modele/rien', '#/propositions/x']) expect(lireRoute(a).vue).toBe('inconnue');
+  expect(lireRoute('').vue).toBe('accueil');
+});
 it('un attribut ou une transition ouvre le panneau de sa fiche', () => {
   const m = lireRoute('#/modele/objets/achats/Demande?membre=objet');
   expect(m.element).toMatchObject({ sorte: 'entite', nom: 'Demande' });

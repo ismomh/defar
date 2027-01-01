@@ -119,7 +119,7 @@ export function Fiche({ element, sorte, titre, phrase, etat, principale, actions
 }
 
 /** Partie d'une fiche. Vide, elle tient en une ligne, avec « Ajouter ». */
-export function Partie({ id, titre, compte, ajouter, vide, estVide, outils, children }: { id: string; titre: string; compte?: number; ajouter?: { libelle: string; faire: () => void }; vide?: string; estVide?: boolean; outils?: ReactNode; children?: ReactNode }) {
+export function Partie({ id, titre, compte, ajouter, vide, estVide, outils, children }: { id: string; titre: string; compte?: number; ajouter?: { libelle: string; faire: () => void }; vide?: ReactNode; estVide?: boolean; outils?: ReactNode; children?: ReactNode }) {
   const inscrire = useContext(Sommaire);
   const fermee = useLecture();
   const cle = `partie-${id}`;
