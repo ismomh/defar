@@ -17,6 +17,7 @@ import { PageDUneNotification, PageNotifications } from './coquille/Notification
 import { ErreurDeRoute, PageDErreur } from './ecrans/Erreurs';
 import { deviseValide } from './formats/nombres';
 import { fuseauValide } from './formats/dates';
+import { annoncer, ecouterLeStudio, montrer } from './essai/studio';
 import { dossiersRecents } from './modele/dossiersRecents';
 import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
@@ -116,6 +117,28 @@ export function App() {
     );
     return () => { actif = false; };
   }, [essai]);
+
+  // À côté du modèle, dans le studio : la description se relit sur place ; ce qui est ouvert et saisi reste.
+  useEffect(() => {
+    if (etat.phase !== 'pret') return undefined;
+    const { api, fournisseur, publique } = etat.socle;
+    const dire = async () => {
+      const personnes = await api.personas().catch(() => ({}));
+      annoncer(publique, { personnes: Object.entries(personnes).map(([id, p]) => ({ id, label: p.label })), personne: fournisseur.cle() });
+    };
+    const taire = fournisseur.abonner(() => void dire());
+    const cesser = ecouterLeStudio(publique, async ({ personne, relire, vise }) => {
+      if (personne && personne !== fournisseur.cle()) await fournisseur.connecter({ persona: personne });
+      if (!relire) { void dire(); return; }
+      await memoire.invalidateQueries();
+      const a = await api.metaPublique().catch(() => null);
+      if (a) setEtat((e) => (e.phase === 'pret' ? { phase: 'pret', socle: { ...e.socle, publique: a, region: regionalisation(a) } } : e));
+      if (vise) window.requestAnimationFrame(() => montrer(vise));
+    });
+    void dire();
+    return () => { taire(); cesser(); };
+  // Le socle relu garde la même session : on ne se réabonne qu'au démarrage.
+  }, [etat.phase, memoire]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const couleur = etat.phase === 'pret' ? couleurPrimaire(etat.socle.publique) : couleurPrimaire({});
   const police = etat.phase === 'pret' ? familleDePolice(etat.socle.publique) : POLICE;

@@ -16,7 +16,7 @@ import { ErreurEdition } from '../edition.js';
 import { ecrireModelesDeLOrganisation } from '../modeles-organisation.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
-import { fichierDuNouveau, PAGE_NOUVELLE } from '../studio/nouveau.js';
+import { ESSAI_LOCAL, fichierDuNouveau, PAGE_NOUVELLE } from '../studio/nouveau.js';
 import { ecranDeChargement } from '../studio/page.js';
 import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
@@ -212,8 +212,10 @@ export function creerPasserelle(config) {
       const delai = valide ? null : setTimeout(() => { depasse = true; processus.tuer(projet); }, limites.requete);
       const finir = () => { clearTimeout(delai); if (abonne) flux.delete(abonne); liberer(); fini(); };
       const amont = request({ host: '127.0.0.1', port, path: chemin, method: req.method, headers: { ...transmis(req.headers), ...(jeton ? { 'x-defar-jeton': jeton } : {}), ...(personne ? { [ENTETE_ACTEUR]: ecrireActeur(personne) } : {}) } }, (rep) => {
-        // L'application à l'essai s'affiche dans le cadre de la page d'essai, de même origine, et nulle part ailleurs.
-        const entetes = { ...transmis(rep.headers), ...SURS, ...(encadre ? { 'x-frame-options': 'SAMEORIGIN' } : {}) };
+        // L'application à l'essai s'affiche dans le cadre de la page d'essai, de même origine, ou à côté du modèle, dans le
+        // studio ; nulle part ailleurs (frame-ancestors l'emporte sur x-frame-options, gardé pour les anciens navigateurs).
+        const entetes = { ...transmis(rep.headers), ...SURS, ...(encadre ? { 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': `frame-ancestors 'self' ${config.adresse}` } : {}) };
+        if (page && entetes['content-security-policy']) entetes['content-security-policy'] = entetes['content-security-policy'].replace(ESSAI_LOCAL, config.adresseEssai);
         if ((adapter || page) && rep.statusCode < 300) {
           const morceaux = [];
           rep.on('data', (m) => morceaux.push(m));
@@ -362,10 +364,12 @@ export function creerPasserelle(config) {
   /** Réponse de « Essayer » ou des maquettes : l'adresse locale devient un billet à usage unique vers l'adresse d'essai. */
   function adresseDEssai(corps, { sorte, personne, projet, cible, version }) {
     if (sorte === 'essai') {
+      // L'essai qui suit le modèle garde son adresse et sa session : rien à rouvrir.
+      if (!corps.url) { const sien = cible.projet.essais.get(personne.id); if (sien) Object.assign(sien, { ecrans: corps.ecrans, vu: Date.now() }); return corps; }
       cible.projet.porte = Number(new URL(corps.url).port);
       cible.projet.essais.set(personne.id, { interface: corps.interface, ecrans: corps.ecrans, brouillon: corps.brouillon, version, vu: Date.now() });
     }
-    const billet = billets.creer({ personne: personne.id, projet, suite: sorte === 'essai' ? '/__essai' : '/__maquettes/index.html' });
+    const billet = billets.creer({ personne: personne.id, projet, suite: sorte === 'essai' ? (corps.cote ? '/' : '/__essai') : '/__maquettes/index.html' });
     return { ...corps, url: `${config.adresseEssai}/__entrer?billet=${billet}`, ...(corps.commande ? { commande: 'exportez le projet, puis npm run essayer' } : {}) };
   }
 

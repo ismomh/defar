@@ -4,6 +4,7 @@ import { pluriel } from '../atelier/base';
 import { appeler, PROJET_WEB } from '../api/client';
 import { message } from '../api/etat';
 import { apresLesSaisies, direEchec, statut } from '../api/saisies';
+import { voletOuvert } from './Volet';
 import { adresseNouveau } from '../metier/scenarios';
 
 /** Lance l'application à l'essai : sur l'état du brouillon, la dernière saisie comprise. */
@@ -16,7 +17,7 @@ export async function essayer() {
   if (apres !== avant && apres?.etat === 'refus') { onglet?.close(); message.poser({ ton: 'attention', titre: 'L\'essai n\'est pas lancé', texte: 'Votre dernière saisie n\'est pas enregistrée. Corrigez-la, ou cliquez encore sur « Essayer » pour partir sans elle.' }); return; }
   message.poser({ ton: 'info', titre: 'Démarrage de l\'essai…' });
   try {
-    const r = await appeler('POST', '/api/essayer', {});
+    const r = await appeler('POST', '/api/essayer', voletOuvert.lire() ? { garder: true } : {});
     sessionStorage.setItem(ESSAI_LANCE, '1');
     if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
     if (onglet) onglet.location.href = r.url;

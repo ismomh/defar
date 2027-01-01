@@ -95,6 +95,44 @@ test('le studio, dans deux navigateurs : demander, publier, comparer, exporter, 
   } finally { await navigateur.close(); await banc.fermer(); }
 });
 
+test('l\'application à côté, dans le Studio Web : sur l\'adresse d\'essai, et nulle part ailleurs', { skip: raison }, async () => {
+  const banc = await ouvrirBanc({ comptes: true, memeSite: true });
+  const navigateur = await chromium.launch();
+  const erreurs = [];
+  try {
+    for (const n of ['awa', 'moussa']) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom: NOMS[n] });
+    await banc.installer('gestion-salles', { awa: 'concepteur', moussa: 'responsable' });
+    const page = await (await navigateur.newContext({ viewport: { width: 1360, height: 860 } })).newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
+    await page.goto(`${banc.config.adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe('awa')).secret}`);
+    for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
+    await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Enregistrer et entrer' }).click()]);
+    await page.goto(`${banc.config.adresse}/p/gestion-salles/#/modele/objets/reservations/Salle`);
+    await page.getByRole('button', { name: 'Voir l\'application' }).click();
+    const volet = page.getByRole('complementary', { name: 'L\'application' });
+    const app = volet.frameLocator('iframe');
+    await app.locator('.df-entete').waitFor();
+    const cadre = page.frames().find((f) => f.url().startsWith(banc.config.adresseEssai));
+    assert.ok(cadre, 'le cadre est sur l\'adresse d\'essai');
+    await volet.getByRole('button', { name: /Vu par$/ }).click();
+    await page.getByRole('option', { name: /[Gg]estionnaire/ }).first().click();
+    await app.getByRole('link', { name: 'Salles' }).or(app.getByRole('button', { name: 'Afficher le menu' })).first().waitFor();
+    // Une saisie : l'essai la suit, à la même adresse et avec la même session.
+    const avant = cadre.url();
+    await page.getByRole('textbox', { name: 'Nom de l\'objet' }).fill('Pièce');
+    await page.getByRole('textbox', { name: 'Nom de l\'objet' }).press('Enter');
+    await page.getByText(/Enregistré dans le brouillon/).waitFor();
+    await cadre.waitForFunction(async () => (await (await fetch('/api/meta/app', { headers: { authorization: `Basic ${btoa(`${sessionStorage.getItem('defar.essai.persona')}:x`)}` } })).json()).entities['reservations:Salle']?.label?.singular === 'Pièce');
+    assert.equal(cadre.url(), avant);
+    // Une autre page ne peut pas l'encadrer : le navigateur ne laisse entrer que le studio.
+    const r = await page.request.get(`${banc.config.adresseEssai}/`);
+    assert.equal(r.headers()['content-security-policy'], `frame-ancestors 'self' ${banc.config.adresse}`);
+    assert.deepEqual(erreurs, []);
+  } finally { await navigateur.close(); await banc.fermer(); }
+});
+
 test('le studio et mon agent : le connecter, lui passer une demande, relire sa proposition', { skip: raison }, async () => {
   const banc = await ouvrirBanc({ comptes: true });
   const navigateur = await chromium.launch();

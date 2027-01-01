@@ -19,6 +19,7 @@ import { assistantOuvert } from '../metier/assistant';
 import { regleACreer } from '../metier/LienCreerRegle';
 import { conditionAEcrire } from '../metier/condition/LienCondition';
 import { PanneauDetail } from './Panneau';
+import { basculerVolet, Volet, voletOuvert } from './Volet';
 import { abandonner, PAGES, question, useRoute } from './route';
 import { seDeconnecter } from './seance';
 
@@ -208,6 +209,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const regle = useMagasin(regleACreer);
   const condition = useMagasin(conditionAEcrire);
   const demande = useMagasin(assistantOuvert);
+  const cote = useMagasin(voletOuvert);
   const avecAssistant = demande && r.vue !== 'assistant';
   const panneau = JSON.stringify(r.panneau);
   // Un élément ouvert ensuite prend la place de l'assistant ; ce qu'on lui écrivait est gardé.
@@ -216,7 +218,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (
-    <div className={`cadre${replie ? ' est-replie' : ''}`}>
+    <div className={`cadre${replie || cote ? ' est-replie' : ''}${cote ? ' a-volet' : ''}`}>
       <a className="evitement" href="#contenu" onClick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus(); }}>Aller au contenu</a>
       <header className="barre">
         <div className="barre-tiroir"><DialogTrigger isOpen={tiroir} onOpenChange={setTiroir}><BoutonIcone nom="Menu" icone="menu" />
@@ -227,12 +229,14 @@ export function Cadre({ children }: { children: ReactNode }) {
         <EtatSaisie />
         {etat === 'repli' && <span className="barre-etat" role="status">Liaison interrompue</span>}
         <button type="button" className="barre-chercher" aria-label="Chercher ou agir" aria-keyshortcuts="/ Control+K" onClick={() => ouvrirPalette()}><Icone nom="chercher" taille={16} /><span>Chercher ou agir</span><kbd>/</kbd></button>
+        <Bouton icone="ecrans" aria-pressed={cote} aria-label={cote ? 'Cacher l\'application' : 'Voir l\'application'} onPress={() => basculerVolet()}>{cote ? 'Cacher l\'application' : 'Voir l\'application'}</Bouton>
         <Bouton icone="jouer" onPress={() => void essayer()} aria-label="Essayer l'application">Essayer</Bouton>
         {w && <Compte w={w} />}
       </header>
       <aside className="cadre-menu"><MenuLateral /></aside>
       <main id="contenu" className="cadre-contenu" tabIndex={-1}><Avis /><Onglets vue={r.vue} />{children}</main>
       {avecAssistant ? <Suspense fallback={null}><PanneauAssistant /></Suspense> : <PanneauDetail />}
+      {cote && <Volet />}
       <Confirmation /><Question /><Palette />
       {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}
       {condition && <Suspense fallback={null}><FenetreCondition /></Suspense>}

@@ -553,6 +553,10 @@ li.df-ligne-cochee { background: var(--df-accent-doux); }
 .df-essai-absentes { max-width: 420px; }
 .df-essai-absentes ul { padding-left: 18px; margin: 0; }
 .df-essai-absentes li + li { margin-top: 8px; }
+/* À côté du modèle, dans le studio : ce que la dernière saisie a touché. */
+.df-vient-de-changer { outline: 2px solid var(--df-accent, currentColor); outline-offset: 4px; border-radius: 6px; animation: df-changer 2.6s ease-out; }
+@keyframes df-changer { 0%, 70% { outline-color: var(--df-accent, currentColor); } 100% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .df-vient-de-changer { animation: none; } }
 .df-essai :focus-visible { outline-color: var(--df-essai-titre); }
 
 /* ---------- tablette et petits écrans */
