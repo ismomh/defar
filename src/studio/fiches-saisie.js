@@ -190,11 +190,12 @@ export function ajoutsDeLEcran(espace, module, doc) {
   const deja = (cle, v) => present.includes(`${JSON.stringify(cle)}:${JSON.stringify(v)}`);
   const saisie = ['form', 'masterDetail', 'wizard'].includes(doc.template);
   const formulaire = o.ecrans.find((e) => e.forme === 'form');
+  // Le geste attendu d'abord ; « Supprimer » en dernier, pour ne jamais le poser par mégarde.
   const boutons = [
     ...(saisie && !deja('operation', 'save') ? [{ label: 'Enregistrer', button: { content: 'Enregistrer', operation: 'save' } }] : []),
-    ...(['form', 'masterDetail'].includes(doc.template) && !deja('operation', 'delete') ? [{ label: 'Supprimer', button: { ghost: true, content: 'Supprimer', operation: 'delete' } }] : []),
     ...(!saisie && formulaire && !deja('operation', 'create') ? [{ label: `Ajouter (ouvre « ${formulaire.titre} »)`, button: { primary: true, icon: 'plus', content: 'Ajouter', operation: 'create', screen: formulaire.id } }] : []),
     ...(saisie ? o.transitions.filter((t) => !deja('transition', t.id)).map((t) => ({ label: `${t.label} (cycle de vie)`, button: { content: t.label, transition: t.id } })) : []),
+    ...(['form', 'masterDetail'].includes(doc.template) && !deja('operation', 'delete') ? [{ label: 'Supprimer', button: { ghost: true, content: 'Supprimer', operation: 'delete' } }] : []),
   ];
   const regles = new Map();
   for (const [f, d] of espace.fichiers) {

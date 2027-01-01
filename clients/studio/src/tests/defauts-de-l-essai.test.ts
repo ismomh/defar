@@ -1,6 +1,6 @@
 // Défauts de l'essai du studio par un analyste (1er janvier 2027), côté calcul de la page.
 import { describe, expect, it } from 'vitest';
-import { chargeCitee, creerTraitement, REACTION_VIDE } from '../metier/automatismes';
+import { creerTraitement, REACTION_VIDE } from '../metier/automatismes';
 import { sansSoi } from '../metier/composeur/Composeur';
 import { dessinDuCycle, modifiablesDe } from '../metier/cycles';
 import { ajouterEnReference, cleAChoisir, reconnaissables } from '../metier/essai';
@@ -13,15 +13,15 @@ describe('défauts de l\'essai', () => {
     expect(dessinDuCycle(f({ editableStates: ['B', 'V'] })).noeuds[1]!.detail).toBe('Modifiable');
   });
   it('le message d\'un traitement porte sur son événement, qui emporte les champs cités', () => {
-    const v = { ...REACTION_VIDE, nom: 'Rappeler', fonctionnalite: 'f', objet: 'Mission', condition: 'enRetard', role: 'chef', objetMessage: 'Mission {{ objet }}', texteMessage: 'Retour le {{retour}}, {{inconnu}}' };
-    const c: any = { module: 'm', pris: { elements: [], reactions: [], evenements: [], messages: [] }, objets: [{ nom: 'Mission', champs: [{ nom: 'objet', type: 'text' }, { nom: 'retour', type: 'date' }, { nom: 'note', type: 'text' }] }] };
+    const v = { ...REACTION_VIDE, nom: 'Rappeler', fonctionnalite: 'f', objet: 'Mission', condition: 'enRetard', a: { role: 'chef' }, objetMessage: 'Mission {{ objet }}', texteMessage: 'Retour le {{Date de retour}}' };
+    const c: any = { module: 'm', pris: { elements: [], reactions: [], evenements: [], messages: [] }, objets: [{ nom: 'Mission', champs: [['objet', 'text', 'Objet'], ['retour', 'date', 'Date de retour'], ['note', 'text', 'Note']].map(([nom, type, label]) => ({ nom, type, label, chemin: nom })) }] };
     const ops = creerTraitement(c, v, 'message').operations as any[];
     expect(ops[0]).toMatchObject({ op: 'ajouterEvenement', entite: 'Mission', charge: { objet: { type: 'text', from: 'objet' }, retour: { type: 'date', from: 'retour' } } });
     expect(Object.keys(ops[0].charge)).toEqual(['objet', 'retour']);
     const message = ops.find((o) => o.op === 'ajouterNotification').definition;
     expect(message.event).toBe(ops[0].evenement);
     expect(message.entity).toBeUndefined();
-    expect(chargeCitee(undefined, v)).toEqual({});
+    expect(message.body).toBe('Retour le {{retour}}');
   });
   it('ni le calcul en cours ni la règle en cours ne se proposent', () => {
     const voc: any = { objet: 'm:A', objets: { 'm:A': { champs: [{ nom: 'a' }, { nom: 'b' }] } }, regles: [{ ref: 'r1' }, { ref: 'r2' }] };

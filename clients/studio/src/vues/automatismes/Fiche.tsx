@@ -11,10 +11,11 @@ import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisi
 import { Panneau } from '../../cadre/Panneau';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import {
-  ATTENTES, ceQueFait, changerDestinataire, changerMoment, declencheursDe, ecrireHoraire, elementDeLaChaine, FREQUENCES, friseDesEssais, INTERVALLES, JOURS, JOURS_DU_MOIS, lireHoraire,
+  ATTENTES, ceQueFait, changerDestinataire, changerMoment, changerTexte, citablesDe, declencheursDe, ecrireHoraire, elementDeLaChaine, FREQUENCES, friseDesEssais, INTERVALLES, JOURS, JOURS_DU_MOIS, lireHoraire,
   momentDe, MORCEAUX, optionsMoment, PERIODES, reactionsDe, REPONSES, retirerNumero, suitesDe, supprimerTraitement, TENTATIVES, type Chaine, type Declencheur, type Horaire, type NoeudChaine, type Reponse,
 } from '../../metier/automatismes';
 import { avecActuel } from '../../metier/cycles';
+import { destinataireLu, enLibelles, optionsDestinataires } from '../../metier/messages';
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
 import { adresseNouveau, reagirA, useChaine, useEssai, useFormat } from './commun';
 
@@ -242,14 +243,15 @@ const Declencheurs = ({ x }: { x: TypeFiche }) => <ul className="lignes">{x.decl
 const evenementDe = (x: TypeFiche): Element => { const [m, nom] = x.evenement.nom.includes(':') ? x.evenement.nom.split(':') : [x.module, x.evenement.nom]; return { sorte: 'evenement', module: m, nom }; };
 function CeQuElleFait({ x }: { x: TypeFiche }) {
   const m = x.message;
-  const role = x.definition.reaction?.notify?.to?.role ?? null;
-  const message = (cle: string) => (v: unknown) => ({ op: 'modifierNotification', module: x.module, notification: m.nom, changements: { [cle]: v } });
+  const citables = citablesDe(x);
+  const a = destinataireLu(x.definition.reaction?.notify?.to, x.emporte?.charge ?? {});
+  const message = (cle: 'subject' | 'body') => (v: unknown) => (f?: TypeFiche) => changerTexte(f ?? x, cle, v as string | null);
   if (m) {
     return (
       <div>
-        {role ? <Propriete label="Prévenir" type="choix" valeur={role} options={avecActuel(x.roles.map((r: any) => ({ valeur: r.nom, libelle: r.label })), role, role)} op={(v) => (f) => changerDestinataire(f ?? x, v)} /> : <Ligne label="Prévenir"><p>Les personnes sont calculées par une règle.</p></Ligne>}
-        <Propriete label="Objet du message" valeur={m.objet} requis op={message('subject')} />
-        <Propriete label="Texte du message" type="zone" valeur={m.texte} invite="Ajouter un texte" op={message('body')} aide="Ce qui est entre doubles accolades est remplacé par la valeur de l'enregistrement." />
+        {a ? <Propriete label="Prévenir" type="choix" valeur={a} options={avecActuel(optionsDestinataires(x.personnes, x.roles), a, 'role' in a ? a.role : a.personne)} op={(v) => (f) => changerDestinataire(f ?? x, v)} /> : <Ligne label="Prévenir"><p>Les personnes sont calculées par une règle.</p></Ligne>}
+        <Propriete label="Objet du message" valeur={enLibelles(m.objet, citables)} requis op={message('subject')} />
+        <Propriete label="Texte du message" type="zone" valeur={enLibelles(m.texte, citables)} invite="Ajouter un texte" op={message('body')} aide={citables.length ? `Pour y mettre une valeur de la fiche, écrivez par exemple {{${citables[0]!.label}}}. Champs possibles : ${citables.map((c) => c.label).join(', ')}.` : undefined} />
         {m.partage && <p className="aide">D'autres réactions envoient ce même message : le changer vaut pour elles aussi.</p>}
       </div>
     );

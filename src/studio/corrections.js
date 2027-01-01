@@ -68,6 +68,12 @@ export function correctionDe(espace, anomalie) {
     return { phrase: `Retirer du rôle « ${doc.roles[s[1]]?.label ?? s[1]} » ses droits sur « ${s[3]} », qui n'existe plus.`, element: { sorte: 'role', module, nom: s[1] }, operations: [{ op: 'retirerDroits', module, role: s[1], entite: s[3] }] };
   }
 
+  // Un message que plus rien n'envoie (la transition ou la réaction qui le citait n'existe plus), ni aucun scénario n'attend.
+  if (code === 'notification-inutilisee' && s.length === 2 && doc.notifications?.[s[1]]) {
+    if ([...espace.fichiers].some(([f, d]) => f.startsWith(`modules/${module}/`) && f.endsWith('/scenarios.json') && JSON.stringify(d).includes(`"${s[1]}"`))) return null;
+    return { phrase: `Retirer le message « ${doc.notifications[s[1]].label ?? s[1]} », que plus rien n'envoie.`, element: { sorte: 'module', module, nom: module }, operations: [{ op: 'supprimerNotification', module, notification: s[1] }] };
+  }
+
   // Jeu d'essai : la valeur d'un attribut supprimé, dans toutes les lignes du jeu à la fois.
   const jeu = /^modules\/[^/]+\/data\/([^/]+)\.json$/.exec(fichier)?.[1];
   if (code === 'reference-inconnue' && jeu && s[0] === 'rows' && s.length === 3 && !doc.entity?.includes(':')) {

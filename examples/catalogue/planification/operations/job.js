@@ -129,7 +129,8 @@ export default {
     if (!job.forEach) return `${quand} : ${suite}.`;
     const entite = minuscule(libelleEntite(ctx.domaine.entities?.[job.forEach.entity], job.forEach.entity));
     const regle = ctx.regles[job.forEach.filter];
-    const parmi = regle?.label ? `parmi les ${minuscule(regle.label)}` : `retenue par la règle « ${job.forEach.filter} »`;
+    // « parmi les brouillons périmés » quand la règle nomme des fiches, au pluriel ; sinon sa phrase, telle quelle.
+    const parmi = regle?.label ? (/^(?!mes |ses |les |des |nos |vos |plus |moins |pas |dans )[^\s]+[sx](\s|$)/i.test(regle.label) ? `parmi les ${minuscule(regle.label)}` : `qui remplit « ${regle.label} »`) : `retenue par la règle « ${job.forEach.filter} »`;
     return `${quand}, pour chaque ${entite} ${parmi} : ${suite}.`;
   },
 };

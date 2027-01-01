@@ -69,9 +69,11 @@ test('un calcul déjà écrit se modifie sans rien casser, et ne se propose pas 
 
 test('un rappel qui prévient un rôle, avec un champ de la demande', async ({ page, studio }) => {
   await studio.ouvrir(page, `#/modele/automatismes/@nouveau?module=${M}`);
+  await page.getByRole('radio', { name: /Un traitement planifié/ }).check();
   const f = page.getByRole('form', { name: 'Nouveau traitement planifié' });
   await f.getByRole('textbox', { name: /^Nom/ }).fill('Rappeler les brouillons');
   await choisir(page, f, 'Pour chaque', 'Demande de fournitures');
+  await choisir(page, f, 'Seulement si', /^Brouillons dont/);
   await choisir(page, f, 'Ce qui se passe', 'Envoyer un message');
   await choisir(page, f, 'Prévenir', 'Demandeur');
   await f.getByRole('textbox', { name: /Objet du message/ }).fill('Votre demande de {{article}} attend');

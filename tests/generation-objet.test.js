@@ -84,7 +84,12 @@ test('« À traiter » n\'apparaît qu\'à ceux qui décident, avec ce qui les a
   const { roles } = r.apres.fichiers.get(`modules/${M}/roles.json`);
   assert.deepEqual(Object.keys(roles).filter((n) => roles[n].features.includes(traiter.fonctionnalite)).sort(), ['direction', 'responsable']);
   const [regle] = Object.values(r.apres.fichiers.get(`modules/${M}/features/${traiter.fonctionnalite}/rules.json`).rules);
-  assert.deepEqual(regle.expr, { in: [{ var: 'etat' }, ['SOUMISE']] });
+  // Un circuit : ce dont la décision est attendue, pas toute demande soumise ; une fois signée, elle quitte la liste.
+  assert.deepEqual([regle.rule, regle.expr], ['business-lifecycle:awaitingDecision', undefined]);
+  // Sans circuit : l'état où son rôle a un bouton.
+  const simple = generer(depart(), { modele: MODELES_FOURNIS.traitement });
+  const t = simple.ecrans.find((e) => e.forme === 'masterDetail');
+  assert.deepEqual(Object.values(simple.apres.fichiers.get(`modules/${M}/features/${t.fonctionnalite}/rules.json`).rules)[0].expr, { in: [{ var: 'etat' }, ['RECUE', 'EN_COURS']] });
   assert.deepEqual(r.entrees, ['Véhicules', 'Demandes de véhicule à traiter', 'Suivi : demandes de véhicule', 'Calendrier : demandes de véhicule']);
 });
 
@@ -135,9 +140,26 @@ test('des fiches d\'essai déjà là restent valides', async () => {
 
 // ---- Modèles ------------------------------------------------------------------------------------------------------
 
+test('la personne de la demande apprend ce que les autres décident, avec le motif', async () => {
+  const r = generer(depart(), { modele: MODELES_FOURNIS['validation-simple'] });
+  const w = r.apres.fichiers.get(`modules/${M}/features/${r.fonctionnalite}/workflow.json`);
+  const messages = r.apres.fichiers.get(`modules/${M}/notifications.json`).notifications;
+  const suite = (id) => w.transitions.find((t) => t.id === id).onComplete;
+  assert.equal(suite('soumettre'), undefined);
+  const [{ notify }] = suite('refuser');
+  assert.ok(r.apres.fichiers.get(`modules/${M}/domain.json`).entities.DemandeVehicule.relations[notify.to.var]);
+  assert.match(messages[notify.template].subject, / : refusée$/);
+  assert.match(messages[notify.template].body, /^Motif du refus : \{\{\w+\}\}$/);
+  assert.ok(messages[notify.template].screen);
+  assert.deepEqual(r.messages.length, 2);
+  const sans = generer(depart(), { modele: MODELES_FOURNIS['validation-simple'], prevenir: false });
+  assert.ok(!sans.operations.some((o) => o.op === 'ajouterNotification'));
+});
+
 test('un modèle tiré d\'un cycle généré redonne le modèle', () => {
   for (const definition of Object.values(MODELES_FOURNIS)) {
-    const r = generer(depart(), { modele: definition });
+    // Un modèle garde le cycle, pas les messages : ils se redemandent à chaque objet.
+    const r = generer(depart(), { modele: definition, prevenir: false });
     const m = modeleDuCycle(r.apres, { module: M, fonctionnalite: r.fonctionnalite });
     const { label: _l, description: _d, ...attendu } = definition;
     const { label: _m, ...tire } = m.definition;

@@ -4,6 +4,8 @@ import type { Construite } from '../api/saisies';
 import type { Element, Fiche, Operation } from '../api/types';
 import type { Option } from '../atelier/champs';
 import type { LienSchema, NoeudSchema } from '../schema';
+import { MESSAGE_VIDE, type SaisieMessage } from './Message';
+import { ajoutsPour, champInconnu, citablesDeLEvenement, enMots, versDeLEvenement, type ChampDeMessage, type Charge, type Citable, type Destinataire } from './messages';
 import { nomDeChamp, nomDObjet, nomEnTirets } from './noms';
 
 const options = (paires: [any, string][]): Option[] => paires.map(([valeur, libelle]) => ({ valeur, libelle }));
@@ -33,37 +35,57 @@ export function ecrireHoraire(h: Horaire): Record<string, unknown> {
 
 // ---- Réactions -----------------------------------------------------------------------------------------------------
 
-export interface SaisieReaction { sorteReaction: string; role: string | null; objetMessage: string; texteMessage: string; transition: string | null }
-export const REACTION_VIDE: SaisieReaction = { sorteReaction: '', role: null, objetMessage: '', texteMessage: '', transition: null };
-/** Ce qu'une réaction peut faire ici : prévenir un rôle, ou franchir une transition réservée au système. */
+export interface SaisieReaction extends SaisieMessage { sorteReaction: string; transition: string | null }
+export const REACTION_VIDE: SaisieReaction = { ...MESSAGE_VIDE, sorteReaction: '', transition: null };
+/** Ce qu'une réaction peut faire ici : prévenir quelqu'un, ou franchir une transition réservée au système. */
 export const sortesDeReaction = (roles: any[], transitions: any[]): Option[] => options([...(roles.length ? [['message', 'Envoyer un message'] as [string, string]] : []), ...(transitions.length ? [['transition', 'Faire avancer l\'enregistrement'] as [string, string]] : [])]);
 export const sorteChoisie = (v: SaisieReaction, sortes: Option[]): string => (sortes.some((s) => s.valeur === v.sorteReaction) ? v.sorteReaction : sortes[0]?.valeur ?? '');
 
-/** Champs qu'un message cite entre doubles accolades. */
-export const champsCites = (v: Pick<SaisieReaction, 'objetMessage' | 'texteMessage'>): string[] => [...new Set([...`${v.objetMessage} ${v.texteMessage}`.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]!))];
-/** Ce que l'événement doit emporter pour que le message le dise : les champs de l'objet qu'il cite. */
-export const chargeCitee = (champs: { nom: string; type: string }[] = [], v: SaisieReaction) => Object.fromEntries(champsCites(v).flatMap((nom) => champs.filter((c) => c.nom === nom).map((c) => [nom, { type: c.type, from: nom }])));
-
 export interface NomsPris { elements: string[]; reactions: string[]; evenements: string[]; messages: string[] }
+/** Ce que l'événement d'une réaction emporte déjà, et ce que son objet peut dire. */
+export interface Source { champs?: ChampDeMessage[]; charge?: Charge }
+/** Le message d'une réaction tel que le modèle l'écrit, et ce que l'événement doit emporter de plus pour le dire. */
+function ecrireMessage(v: SaisieReaction, { champs = [], charge = {} }: Source) {
+  const citables = citablesDeLEvenement(champs, charge);
+  const { to, ajouts } = versDeLEvenement(v.a!, charge);
+  return { to, subject: enMots(v.objetMessage.trim(), citables), body: enMots(v.texteMessage.trim(), citables), ajouts: { ...ajouts, ...ajoutsPour([v.objetMessage, v.texteMessage], citables) } };
+}
+/** Un événement déjà là emporte ce qu'un message lui demande de plus. */
+const completerLEvenement = (module: string, evenement: string, charge: Charge, ajouts: Charge): Operation[] => (Object.keys(ajouts).length ? [{ op: 'modifierEvenement', module, evenement, changements: { payload: { ...charge, ...ajouts } } }] : []);
 /**
  * Opérations qui ajoutent une réaction à un événement ; un message neuf est écrit avec elle. Il porte sur l'événement,
- * même quand un objet est en jeu : il ne lit que ce que l'événement emporte.
+ * même quand un objet est en jeu : il ne lit que ce que l'événement emporte, complété au besoin (`source`).
  */
-export function ajouterReaction({ module, fonctionnalite, evenement, titre, pris, sorte }: { module: string; fonctionnalite: string; evenement: string; titre: string; pris: NomsPris; sorte: string }, v: SaisieReaction): Operation[] {
+export function ajouterReaction({ module, fonctionnalite, evenement, titre, pris, sorte, source = {} }: { module: string; fonctionnalite: string; evenement: string; titre: string; pris: NomsPris; sorte: string; source?: Source }, v: SaisieReaction): Operation[] {
   const abonnement = nomEnTirets(titre, pris.reactions);
   const abonner = (reaction: unknown): Operation => ({ op: 'ajouterAbonnement', module, fonctionnalite, abonnement, label: titre, evenement, reaction });
   if (sorte === 'transition') return [abonner({ transition: v.transition })];
   const notification = nomEnTirets(titre, pris.messages);
+  const m = ecrireMessage(v, source);
   return [
-    { op: 'ajouterNotification', module, notification, definition: { label: titre, event: evenement, subject: v.objetMessage.trim(), ...(v.texteMessage.trim() ? { body: v.texteMessage.trim() } : {}) } },
-    abonner({ notify: { to: { role: v.role }, template: notification } }),
+    ...completerLEvenement(module, evenement, source.charge ?? {}, m.ajouts),
+    { op: 'ajouterNotification', module, notification, definition: { label: titre, event: evenement, subject: m.subject, ...(m.body ? { body: m.body } : {}) } },
+    abonner({ notify: { to: m.to, template: notification } }),
   ];
 }
 const requis = (v: string | null) => (String(v ?? '').trim() ? null : 'Ce champ est obligatoire.');
-export const controlerReaction = (v: SaisieReaction, sorte: string) => (sorte === 'transition' ? { transition: requis(v.transition) } : { role: requis(v.role), objetMessage: requis(v.objetMessage) });
+export const controlerMessage = (v: SaisieMessage, citables: Citable[]) => ({ a: v.a ? null : 'Choisissez qui prévenir.', objetMessage: requis(v.objetMessage) ?? champInconnu(v.objetMessage, citables), texteMessage: champInconnu(v.texteMessage, citables) });
+export const controlerReaction = (v: SaisieReaction, sorte: string, source: Source = {}) => (sorte === 'transition' ? { transition: requis(v.transition) } : controlerMessage(v, citablesDeLEvenement(source.champs ?? [], source.charge)));
 
 /** Message d'une réaction : à qui (dans la réaction), et ce qu'il dit (dans le message, que d'autres peuvent partager). */
-export const changerDestinataire = (f: Fiche, role: string): Operation => ({ op: 'modifierAbonnement', module: f.module, fonctionnalite: f.fonctionnalite, abonnement: f.nom, changements: { reaction: { notify: { ...f.definition.reaction.notify, to: { role } } } } });
+const sourceDe = (f: Fiche): Source => ({ champs: f.champs ?? [], charge: f.emporte?.charge ?? {} });
+export const citablesDe = (f: Fiche) => { const s = sourceDe(f); return citablesDeLEvenement(s.champs!, s.charge); };
+const completer = (f: Fiche, ajouts: Charge) => (f.emporte ? completerLEvenement(f.module!, f.emporte.evenement, sourceDe(f).charge!, ajouts) : []);
+export function changerDestinataire(f: Fiche, d: Destinataire): Construite {
+  const { to, ajouts } = versDeLEvenement(d, sourceDe(f).charge);
+  return { operations: [{ op: 'modifierAbonnement', module: f.module, fonctionnalite: f.fonctionnalite, abonnement: f.nom, changements: { reaction: { notify: { ...f.definition.reaction.notify, to } } } }, ...completer(f, ajouts)] };
+}
+export function changerTexte(f: Fiche, cle: 'subject' | 'body', texte: string | null): Construite {
+  const citables = citablesDe(f);
+  const erreur = champInconnu(texte ?? '', citables);
+  if (erreur) return { erreur };
+  return { operations: [{ op: 'modifierNotification', module: f.module, notification: f.message.nom, changements: { [cle]: texte === null ? null : enMots(texte, citables) } }, ...completer(f, ajoutsPour([texte ?? ''], citables))] };
+}
 
 /** Suppression d'un traitement : lui, puis ses réactions, leurs messages et son événement s'ils ne servent qu'à lui. */
 export function supprimerTraitement(f: Fiche | undefined): Construite {
@@ -143,11 +165,13 @@ export function creerTraitement(choix: any, v: SaisieTraitement, sorte: string):
   const label = v.nom.trim();
   const element = nomEnTirets(label, pris.elements);
   const evenement = nomDObjet(label, pris.evenements);
-  const charge = sorte === 'transition' ? {} : chargeCitee(choix.objets.find((o: any) => o.nom === v.objet)?.champs, v);
+  // L'événement naît avec ce que son message demande : rien à lui ajouter ensuite.
+  const champs = choix.objets.find((o: any) => o.nom === v.objet)?.champs ?? [];
+  const charge = sorte === 'transition' ? {} : ecrireMessage(v, { champs }).ajouts;
   return {
     operations: [
       { op: 'ajouterEvenement', module, evenement, label, ...(v.objet ? { entite: v.objet } : {}), ...(Object.keys(charge).length ? { charge } : {}) },
-      ...ajouterReaction({ module, fonctionnalite: v.fonctionnalite, evenement, titre: label, pris, sorte }, v),
+      ...ajouterReaction({ module, fonctionnalite: v.fonctionnalite, evenement, titre: label, pris, sorte, source: { champs, charge } }, v),
       { op: 'job.planifier', module, fonctionnalite: v.fonctionnalite, element, label, periodicite: { daily: '08:00' }, evenement, ...(v.objet ? { pourChaque: { entite: v.objet, filtre: v.condition } } : {}) },
     ],
     element: { sorte: 'automatisme', module, fonctionnalite: v.fonctionnalite, nom: element },

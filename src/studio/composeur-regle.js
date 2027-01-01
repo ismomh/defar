@@ -409,6 +409,34 @@ function valeurTapee(texte, nature, noms, voc) {
   if (d && nature.famille === 'date') return { v: 'constante', valeur: `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` };
   return null;
 }
+const NOMBRES_ECRITS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, quinze: 15, vingt: 20, trente: 30, soixante: 60, 'quatre-vingt-dix': 90 };
+const DUREE = '(?:(au moins|plus de|moins de|au plus|exactement) )?(\\d+|[a-z-]+) (jours?|semaines?)';
+/**
+ * Un délai tapé : « quinze jours après la date de retour », « date de retour est passée depuis 15 jours », « 5 jours avant
+ * le départ », « départ est dans moins de 5 jours ». Les jours se comptent entre la date et aujourd'hui. null si ce n'en est pas un.
+ */
+function delaiTape(t, noms, voc, objet) {
+  const dateDe = (mots) => { const c = prefixe(mots.replace(/^(le |la |l'|les )/, ''), noms) ?? prefixe(mots, noms); return c && !c[1] && ['date', 'instant'].includes(String(natureDe(c[0], voc, objet).famille)) ? c[0] : null; };
+  const lu = (m, [precision, nombre, unite, date]) => {
+    const n = /^\d+$/.test(m[nombre]) ? Number(m[nombre]) : NOMBRES_ECRITS[m[nombre]];
+    const a = n === undefined ? null : dateDe(m[date]);
+    return a && { a, n: m[unite].startsWith('semaine') ? n * 7 : n, precision: m[precision] };
+  };
+  const essai = (motif, places) => { const m = new RegExp(`^${motif}$`).exec(t); return m && lu(m, places); };
+  const today = { v: 'today' };
+  const apres = essai(`${DUREE} apres (.+)`, [1, 2, 3, 4]) ?? essai(`(.+?) (?:est |remonte |date )?(?:passee? |depassee? )?(?:depuis|de|a) ${DUREE}`, [2, 3, 4, 1]);
+  if (apres) {
+    const choix = { 'plus de': '>', 'moins de': '<', 'au plus': '<=', exactement: '==' }[apres.precision] ?? '>=';
+    return ligneDe({ choix, a: { v: 'ecart', op: 'daysBetween', de: apres.a, a: today }, b: { v: 'constante', valeur: apres.n } });
+  }
+  const avant = essai(`${DUREE} avant (.+)`, [1, 2, 3, 4]) ?? essai(`(.+?) (?:est |arrive )?dans ${DUREE}`, [2, 3, 4, 1]);
+  if (!avant) return null;
+  const a = { v: 'ecart', op: 'daysBetween', de: today, a: avant.a };
+  const borne = (valeur) => ({ v: 'constante', valeur });
+  if (avant.precision === 'exactement') return ligneDe({ choix: '==', a, b: borne(avant.n) });
+  if (avant.precision === 'plus de' || avant.precision === 'au moins') return ligneDe({ choix: avant.precision === 'plus de' ? '>' : '>=', a, b: borne(avant.n) });
+  return ligneDe({ choix: 'entre', a, min: borne(0), max: borne(avant.precision === 'moins de' ? avant.n - 1 : avant.n) });
+}
 /**
  * Une ligne tapée → { ligne } ou { erreur } : « fin est après début », « statut parmi brouillon ou soumise » ; dans la
  * condition d'une mesure du même objet, « véhicule est le même » compare à la fiche jugée.
@@ -419,6 +447,8 @@ export function lireLigne(texte, voc, objet, ici = null) {
   if (!t) return { erreur: 'Écrivez une ligne : un champ, une comparaison, une valeur.' };
   const chemins = cheminsLisibles(voc, objet, { plusieurs: true });
   const noms = appellations(chemins);
+  const delai = delaiTape(t, noms, voc, objet);
+  if (delai) return { ligne: delai };
   const debut = prefixe(t.replace(/^(le |la |l'|les )/, ''), noms) ?? prefixe(t, noms);
   if (!debut) return { erreur: `Aucun champ ne commence cette ligne. Essayez « ${chemins[0]?.label ?? 'un champ'} ».` };
   const [a, suite] = debut;

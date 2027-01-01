@@ -55,9 +55,9 @@ function Saisie({ p, choix, fonctionnalites, fermer }: { p: ReglePourQuoi; choix
   };
   return (
     <Formulaire<NouvelleRegle> sujet="Nouvelle règle" element={p.element} depart={depart} bouton={(v) => (lire(v).sorte === COMPOSEE ? 'Créer et composer' : 'Créer la règle')} fermer={fermer} op={op}
-      apres={(v) => { if (lire(v).sorte === COMPOSEE) requestAnimationFrame(() => aller(adresseComposer(elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current })))); }}
+      apres={(v) => { p.choisie?.({ nom: nom.current, label: v.label.trim() }); if (lire(v).sorte === COMPOSEE) requestAnimationFrame(() => aller(adresseComposer(elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current })))); }}
       controler={(v) => { const l = lire(v); return { ...manquesDeLaRegle(l.complete, l.sorte, l.bibliotheque), nom: v.nom.trim() ? lireTexte(v.nom, { motif: MOTIF_MEMBRE, messageMotif: MESSAGE_MEMBRE }).erreur : null, fonctionnalite: v.fonctionnalite ? null : 'Choisissez où la ranger.' }; }}
-      ouvrir={(v) => (p.suite || lire(v).sorte === COMPOSEE ? null : elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current }))}>
+      ouvrir={(v) => (p.suite || p.choisie || lire(v).sorte === COMPOSEE ? null : elementRegle({ module: p.module, fonctionnalite: v.fonctionnalite!, nom: nom.current }))}>
       {({ v, poser, erreurs }) => {
         const l = lire(v);
         const r = l.bibliotheque.find((x) => x.ref === l.sorte);

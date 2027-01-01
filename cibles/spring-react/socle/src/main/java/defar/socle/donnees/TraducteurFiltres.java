@@ -1,6 +1,7 @@
 package defar.socle.donnees;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -351,6 +352,9 @@ public final class TraducteurFiltres {
                 return variable((String) Operateurs.arguments(Valeurs.brut(expr)).get(0), portee);
             }
             if (dependDeLEnregistrement(expr, portee, false)) {
+                if (Valeurs.estOperation(expr) && Valeurs.operateur(expr).equals("daysBetween")) {
+                    return joursEntre(Operateurs.arguments(Valeurs.brut(expr)), portee);
+                }
                 throw new ErreurFiltre("un filtre compare des attributs et des valeurs connues avant la requête : « "
                         + Expression.de(expr) + " » n'est ni l'un ni l'autre");
             }
@@ -362,6 +366,37 @@ public final class TraducteurFiltres {
                 }
             });
             return new Constante(Evaluateur.evaluer(expr, contexte.avecParams(connus)));
+        }
+
+        /** Jours calendaires d'une date à une autre, dont l'une au moins est lue sur l'enregistrement : une colonne calculée, de nature nombre. */
+        private Operande joursEntre(List<?> dates, Map<String, Operande> portee) {
+            String debut = jour(dates.get(0), portee);
+            String fin = jour(dates.get(1), portee);
+            return debut == null || fin == null ? new Constante(null)
+                    : new Colonne("(" + fin + " - " + debut + ")", Nature.NOMBRE, jointures.racine(), null);
+        }
+
+        /** Jour d'une date dans le fuseau de l'application, en SQL ; {@code null} si sa valeur, connue avant la requête, est vide. */
+        private String jour(Object expr, Map<String, Operande> portee) {
+            Operande operande = operande(expr, portee);
+            if (operande instanceof Colonne colonne) {
+                return switch (colonne.nature()) {
+                    case DATE -> colonne.sql();
+                    case INSTANT -> "CAST(" + colonne.sql() + " AT TIME ZONE '" + contexte.fuseau().getId().replace("'", "''") + "' AS date)";
+                    default -> throw new ErreurFiltre("« daysBetween » compte les jours entre deux dates : « " + Expression.de(expr) + " » n'en est pas une");
+                };
+            }
+            Object valeur = ((Constante) operande).valeur();
+            if (valeur == null) {
+                return null;
+            }
+            LocalDate date = Temps.lireDate(valeur);
+            Instant instant = date == null ? Temps.lireInstant(valeur, contexte.fuseau()) : null;
+            if (date == null && instant == null) {
+                throw new ErreurFiltre("« daysBetween » compte les jours entre deux dates : « " + valeur + " » n'en est pas une");
+            }
+            // La date vient d'être lue : son écriture ne porte que des chiffres et des tirets.
+            return "DATE '" + Temps.ecrireDate(date != null ? date : instant.atZone(contexte.fuseau()).toLocalDate()) + "'";
         }
 
         /**

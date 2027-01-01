@@ -2,7 +2,9 @@
 // cycle (src/studio/fiches.js) porte déjà ses états, ses transitions et ses circuits.
 import type { Option } from '../atelier/champs';
 import type { Element, Fiche, Operation } from '../api/types';
-import { nomDeChamp } from './noms';
+import type { SaisieMessage } from './Message';
+import { citablesDeLaFiche, destinataireLu, enMots, versDeLaFiche } from './messages';
+import { nomDeChamp, nomEnTirets } from './noms';
 import { tailleDe } from '../schema/taille';
 import type { LienSchema, NoeudSchema } from '../schema/types';
 
@@ -175,4 +177,45 @@ export function quiFaitQuoi(f: Fiche): { cle: string; label: string; role?: stri
   const parRole = new Map<string, { id: string; label: string }[]>();
   for (const t of transitionsDe(f)) if (!t.approval && !t.system) for (const r of liste(t.roles).length ? liste(t.roles) : ['']) parRole.set(r, [...(parRole.get(r) ?? []), { id: t.id, label: t.label ?? t.id }]);
   return [...parRole].map(([r, gestes]) => ({ cle: r || '@tous', label: r ? (f.rolesModule ?? []).find((x: any) => x.nom === r)?.label ?? r : 'Toute personne qui peut modifier la fiche', ...(r ? { role: r } : {}), gestes }));
+}
+
+// ---- Messages envoyés par une transition -----------------------------------------------------------------------------
+
+/** Messages qu'une transition envoie : [{ place (dans « onComplete »), to, modele, message, qui }]. */
+export function suitesDeLaTransition(f: Fiche, transition: string) {
+  const t = transitionsDe(f).find((x) => x.id === transition);
+  return liste(t?.onComplete).flatMap((a: any, place: number) => {
+    if (!a?.notify) return [];
+    const d = destinataireLu(a.notify.to);
+    const qui = d ? ('role' in d ? (f.rolesModule ?? []).find((r: any) => r.nom === d.role) : (f.personnes ?? []).find((p: any) => p.nom === d.personne))?.label : null;
+    return [{ place, to: a.notify.to, modele: a.notify.template as string, message: f.messages?.[a.notify.template] ?? null, qui: qui ?? null }];
+  });
+}
+const avecSuites = (f: Fiche, transition: string, changer: (actions: any[]) => any[]) => {
+  const actions = changer([...liste(transitionsDe(f).find((t) => t.id === transition)?.onComplete)]);
+  return changerTransition(f, transition, { onComplete: actions.length ? actions : null });
+};
+/** Écrit le message d'une transition : neuf, ou celui qui est à cette place. */
+export function ecrireSuite(f: Fiche, transition: string, v: SaisieMessage, place?: number): { operations: Operation[] } | { erreur: string } {
+  const t = transitionsDe(f).find((x) => x.id === transition);
+  if (!t) return { erreur: 'Cette transition n\'existe plus.' };
+  const citables = citablesDeLaFiche(f.champsDeMessage ?? []);
+  const [subject, body] = [enMots(v.objetMessage.trim(), citables), enMots(v.texteMessage.trim(), citables)];
+  const to = versDeLaFiche(v.a!);
+  const ancien = place === undefined ? null : t.onComplete?.[place]?.notify;
+  if (ancien && f.messages?.[ancien.template]) {
+    return { operations: [avecSuites(f, transition, (a) => a.map((x, i) => (i === place ? { notify: { ...ancien, to } } : x))), { op: 'modifierNotification', module: f.module, notification: ancien.template, changements: { subject, body: body || null } }] };
+  }
+  const label = `${t.label ?? t.id} : ${f.entite?.label ?? f.label}`;
+  const nom = nomEnTirets(label, f.messagesPris ?? []);
+  const ecran = ecransDuCycle(f)[0]?.nom;
+  return { operations: [
+    avecSuites(f, transition, (a) => [...a, { notify: { to, template: nom } }]),
+    { op: 'ajouterNotification', module: f.module, notification: nom, definition: { label, entity: objetLocal(f), subject, ...(body ? { body } : {}), ...(ecran ? { screen: ecran } : {}) } },
+  ] };
+}
+/** Ne plus envoyer un message : il disparaît avec l'envoi, sauf si autre chose s'en sert. */
+export function retirerSuite(f: Fiche, transition: string, place: number): { operations: Operation[] } {
+  const modele = transitionsDe(f).find((t) => t.id === transition)?.onComplete?.[place]?.notify?.template;
+  return { operations: [avecSuites(f, transition, (a) => a.filter((_, i) => i !== place)), ...(modele && f.messages?.[modele] && !f.messages[modele].partage && !f.messages[modele].attendu ? [{ op: 'supprimerNotification', module: f.module, notification: modele } as Operation] : [])] };
 }

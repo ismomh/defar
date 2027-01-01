@@ -162,7 +162,7 @@ export async function essayerRegle(espace, corps, { catalogue } = {}) {
   const phrase = qualifiee === null ? null : lireExpression(qualifiee, { modele, entite: d.ref, module: d.module, repli: 'Une règle que le studio ne sait pas encore dire en une phrase' });
   const appelees = qualifiee === null ? [] : dependsDesRegles(qualifiee, modele);
   const signaux = [];
-  if (d.usage === 'filter' && qualifiee !== null && operateursNonTraduisibles(qualifiee).length) signaux.push({ code: 'filtre', ton: 'attention', texte: 'Cette règle choisit les données visibles : elle ne peut ni calculer, ni lire les lignes d\'une liste. Gardez des comparaisons simples.' });
+  if (d.usage === 'filter' && qualifiee !== null && operateursNonTraduisibles(qualifiee).length) signaux.push({ code: 'filtre', ton: 'attention', texte: 'Cette règle choisit les données visibles : elle ne sait compter que des jours entre deux dates, et ne lit pas les lignes d\'une liste. Gardez des comparaisons simples.' });
   const base = { valide: true, phrase, signaux, personas: Object.entries(c.essai?.personas ?? {}).map(([id, p]) => ({ id, label: p.label ?? id })), selonLaPersonne: lit([qualifiee, ...appelees], new Set(['currentUser', 'hasRole'])) };
   const { moteur } = c;
   if (!moteur) return { ...base, verdicts: [], choisi: null };

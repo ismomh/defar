@@ -1079,15 +1079,17 @@ export function operationDansElement(op, element, espace = null) {
 
 const OPERATIONS_DU_MENAGE = new Set(['retirerComposant', 'modifierComposant', 'retirerDroits', 'modifierEnregistrement', 'supprimerEntreeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu']);
 /**
- * Ce qui suit la première opération d'une saisie peut aussi toucher ailleurs, dans quatre cas : le ménage
+ * Ce qui suit la première opération d'une saisie peut aussi toucher ailleurs, dans cinq cas : le ménage
  * d'une suppression (menageDe de src/studio/corrections.js retire ce qui citait l'élément), le bouton d'une transition
- * ajoutée au cycle, posé sur un écran, le rôle de l'application créé avec un rôle de module, et la lecture d'un objet
+ * ajoutée au cycle, posé sur un écran, le message que cette transition envoie, le rôle de l'application créé avec un rôle de module, et la lecture d'un objet
  * donnée à ceux qui voient déjà l'objet qu'on vient de lui relier. Un composant se garde lui-même, par le contenu attendu.
  */
 export function suiteHorsDeLElement(o, premiere) {
   if (/^(supprimer|retirer)/.test(premiere?.op ?? '')) return OPERATIONS_DU_MENAGE.has(o?.op) && (!/Composant$/.test(o.op) || o.attendu !== undefined);
   if (premiere?.op === 'ajouterRole' && o?.op === 'ajouterRoleApplication') return (o.inclut ?? [])[0] === `${premiere.module}:${premiere.role}`;
   if (premiere?.op === 'ajouterRelation' && o?.op === 'modifierDroits') return o.module === premiere.module && o.entite === premiere.definition?.target && o.acces === 'read' && Object.keys(o).length === 5;
+  // « Prévenir quelqu'un » sur une transition : son message s'écrit, se change ou se retire avec elle.
+  if (premiere?.op === 'modifierTransition' && ['ajouterNotification', 'modifierNotification', 'supprimerNotification'].includes(o?.op)) return o.module === premiere.module;
   const bouton = o?.op === 'ajouterComposant' && o.module === premiere?.module ? o.composant?.button : null;
   return Boolean(bouton?.transition) && (o.parent ? o.parentAttendu !== undefined : true);
 }

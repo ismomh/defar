@@ -83,9 +83,11 @@ test('créer un traitement et tout ce qu\'il déclenche, puis le supprimer avec 
   await page.getByRole('button', { name: 'Ajouter un automatisme', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Que voulez-vous automatiser ?' })).toBeVisible();
   await verifier(page, 'ajouter un automatisme');
+  await page.getByRole('radio', { name: /Un traitement planifié/ }).check();
   const f = page.getByRole('form', { name: 'Nouveau traitement planifié' });
   await f.getByRole('textbox', { name: /^Nom/ }).fill('Relancer les demandes');
   await choisir(page, f, 'Pour chaque', 'Demande de fournitures');
+  await choisir(page, f, 'Seulement si', /^Brouillons dont/);
   await choisir(page, f, 'Ce qui se passe', 'Faire avancer l\'enregistrement');
   await choisir(page, f, 'Transition', 'Classer sans suite');
   await f.getByRole('button', { name: 'Créer le traitement' }).click();

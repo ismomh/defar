@@ -57,7 +57,7 @@ function completer(espace, d, organisation) {
     depart, modeles, choisi, ecrans, menus, places,
     demande: {
       module: d.module, entite: d.entite, fonctionnalite: lieu, modele: choisi?.definition ?? null, acteurs,
-      ecrans: ecrans.filter((e) => e.coche).map(({ forme, titre }) => ({ forme, titre })), menu, droits: d.droits !== false, personnes: d.personnes !== false,
+      ecrans: ecrans.filter((e) => e.coche).map(({ forme, titre }) => ({ forme, titre })), menu, droits: d.droits !== false, personnes: d.personnes !== false, prevenir: d.prevenir !== false,
     },
   };
 }
@@ -181,7 +181,7 @@ export async function preparerLaGeneration(espace, demande, organisation, { cata
     cycleExistant: depart.cycle, modeles: c.modeles, modele: choisi?.nom ?? null, cycle: choisi?.definition ?? null,
     places: c.places.map((p) => ({ ...p, choix: c.demande.acteurs[p.id] })), roles: depart.roles,
     fonctionnalites: depart.fonctionnalites.map(({ nom, label, cycle }) => ({ nom, label, cycle: Boolean(cycle) })), fonctionnalite: c.demande.fonctionnalite,
-    ecrans: c.ecrans, menu: c.demande.menu, menus: c.menus, droits: c.demande.droits, personnes: c.demande.personnes,
+    ecrans: c.ecrans, menu: c.demande.menu, menus: c.menus, droits: c.demande.droits, personnes: c.demande.personnes, prevenir: c.demande.prevenir,
   };
   if (depart.impossible) return { ...base, refus: { message: depart.impossible, champ: 'entite' }, remarques: [], phrases: [], ajoutes: [], crees: [], entrees: [], apercu: null };
   let r;
@@ -210,12 +210,12 @@ export async function preparerLaGeneration(espace, demande, organisation, { cata
     inventees = p.inventees;
     rendu = await rendre(p.espace, { module, fonctionnalite: vu.fonctionnalite, ecran: vu.id }, { catalogue, persona: demande.persona ?? null });
   }
-  return { ...base, refus: null, remarques, phrases: c.demande.droits ? phrasesDesDroits(r, c, module, entite) : [], ajoutes: r.ajoutes, crees: r.ecrans, entrees: r.entrees, nouvellesPersonnes: r.personnes.map((p) => p.label), montre, inventees, ...rendu };
+  return { ...base, refus: null, remarques, phrases: c.demande.droits ? phrasesDesDroits(r, c, module, entite) : [], ajoutes: r.ajoutes, crees: r.ecrans, entrees: r.entrees, nouvellesPersonnes: r.personnes.map((p) => p.label), messages: r.messages, montre, inventees, ...rendu };
 }
 
 /** Ce qui vient d'être généré, pour la page qui le dit : chaque élément avec de quoi l'ouvrir. */
 export const resultatDeLaGeneration = (r, module) => ({
   cycle: r.cycle ? { sorte: 'cycle', module, fonctionnalite: r.fonctionnalite, nom: 'workflow' } : null,
   ecrans: r.ecrans.map((e) => ({ titre: e.titre, forme: e.forme, element: { sorte: 'ecran', module, fonctionnalite: e.fonctionnalite, nom: e.id } })),
-  entrees: r.entrees, roles: r.nouveaux.map((x) => x.label), personnes: r.personnes.map((p) => p.label), droits: Object.keys(r.roles).length > 0,
+  messages: r.messages, entrees: r.entrees, roles: r.nouveaux.map((x) => x.label), personnes: r.personnes.map((p) => p.label), droits: Object.keys(r.roles).length > 0,
 });

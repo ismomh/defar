@@ -15,6 +15,7 @@ import { useModeles } from '../../metier/modelesDeCycle';
 import { adresseGenerer } from '../objets/Invitation';
 import { fenetre, fermerFenetre } from './commun';
 import { GarderCommeModele } from './Modeles';
+import { Prevenir } from './Prevenir';
 
 const requis = (v: string) => (v.trim() ? null : 'Ce champ est obligatoire.');
 /** Ouvre ce qui vient d'être créé, une fois la fenêtre fermée. */
@@ -234,7 +235,7 @@ function AjouterEtape({ f, element, circuit }: { f: Fiche; element: Element; cir
 }
 
 type Ordinaire = keyof typeof TITRES;
-const TITRES = { etat: 'Ajouter un état', transition: 'Ajouter une transition', circuit: 'Créer un circuit d\'approbation', etape: 'Ajouter une étape' } as const;
+const TITRES = { prevenir: 'Prévenir quelqu\'un', etat: 'Ajouter un état', transition: 'Ajouter une transition', circuit: 'Créer un circuit d\'approbation', etape: 'Ajouter une étape' } as const;
 export function Fenetres() {
   const o = useMagasin(fenetre);
   const requete = useFiche(o && o.sorte !== 'cycle' ? o.cycle : null);
@@ -246,6 +247,7 @@ export function Fenetres() {
     <Fenetre key={JSON.stringify(o)} titre={TITRES[o.sorte as Ordinaire]} fermer={fermerFenetre}>
       <SelonFiche frais requete={requete}>{(f) => (o.sorte === 'etat' ? <CreerEtat f={f} element={o.cycle} />
         : o.sorte === 'transition' ? <CreerTransition f={f} element={o.cycle} de={o.de} vers={o.vers} />
+          : o.sorte === 'prevenir' ? <Prevenir f={f} element={o.cycle} transition={o.transition} position={o.position} fermer={fermerFenetre} />
           : o.sorte === 'circuit' ? <CreerCircuit f={f} element={o.cycle} transition={o.transition} />
             : o.sorte === 'etape' ? <AjouterEtape f={f} element={o.cycle} circuit={o.circuit} /> : null)}</SelonFiche>
     </Fenetre>

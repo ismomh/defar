@@ -13,6 +13,9 @@
 .liste h2 > a { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); color: var(--ink-secondary); flex: none; }
 .liste h2 > a:hover, .liste h2 > a[aria-current] { background: var(--surface-control); color: var(--ink); }
 .liste-choix-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-3); padding: 0 8px; }
+/* Trois présentations tiennent dans la colonne : le mot suffit, sans son dessin. */
+.liste-choix-vue > .segmente:has(> :nth-child(3)) { max-width: 100%; }
+.liste-choix-vue > .segmente:has(> :nth-child(3)) svg { display: none; }
 .liste h2 button { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; min-height: 32px; padding: 0 10px; text-align: left; font: var(--type-label); border-radius: var(--radius-sm); }
 .liste h2 button:hover { background: var(--surface-muted); }
 .liste-compte { margin-left: auto; font-weight: 400; }
@@ -164,7 +167,7 @@
 .creation h2 { margin-top: var(--space-3); }
 .creation-rendu { background: var(--surface-detail); border-left: 1px solid var(--hairline); }
 .creation-rendu > .champ { max-width: 420px; }
-.creation-formes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.creation-formes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-2); }
 .creation-formes legend { margin-bottom: var(--space-2); }
 .creation-formes label { position: relative; display: grid; gap: 2px; justify-items: start; align-content: start; padding: var(--space-3); border: 1px solid var(--field-border); border-radius: var(--radius-lg); cursor: pointer; overflow-wrap: anywhere; }
 .creation-formes label:hover { background: var(--surface-control); }

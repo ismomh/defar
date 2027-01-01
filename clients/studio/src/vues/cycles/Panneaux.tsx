@@ -11,9 +11,10 @@ import { Partie, SelonFiche } from '../../gabarits';
 import { LienCreerRegle } from '../../metier/LienCreerRegle';
 import { LienElement, useActionsAide, UtilisePar } from '../../metier/Liens';
 import {
-  approbateurChoisi, avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, ecransDuCycle, ecransPourUnBouton, elementDuCycle, joursDe, liste, objetLocal, optionsApprobateursPlus, optionsConditions, optionsEtats, optionsMembres, optionsRoles, poserLeBouton, quiDe, siCondition, surEtape, texteApprobateur,
+  approbateurChoisi, avecActuel, base, changerCircuit, changerTransition, circuitsDe, conditionEtape, departs, elementCycle, ecransDuCycle, ecransPourUnBouton, elementDuCycle, joursDe, liste, objetLocal, optionsApprobateursPlus, optionsConditions, optionsEtats, optionsMembres, optionsRoles, poserLeBouton, quiDe, retirerSuite, suitesDeLaTransition, siCondition, surEtape, texteApprobateur,
   modifiablesDe, texteDelai, trajetDe, transitionLue, transitionsDe,
 } from '../../metier/cycles';
+import { citablesDeLaFiche, enLibelles } from '../../metier/messages';
 import { adresseNouveau, cleTransition, elementScenario, etatEnClair } from '../../metier/scenarios';
 import { useScenarios } from '../scenarios/commun';
 import { fenetre } from './commun';
@@ -77,6 +78,7 @@ export function PanneauTransition({ element }: { element: Element }) {
   const usages = useFiche(element);
   const assistant = useActionsAide();
   const fermee = useLecture();
+  const { occupe, saisir: saisirIci } = useSaisie(parentDe(element)!);
   return (
     <SelonFiche requete={requete}>{(f) => {
       const id = element.nom!;
@@ -87,7 +89,8 @@ export function PanneauTransition({ element }: { element: Element }) {
       const lue = transitionLue(f, id);
       const circuits = circuitsDe(f);
       const decision = Boolean(t.approval) || circuits.some(([, c]) => c.onReject === id);
-      const effets = [...new Set(liste(t.onComplete).flatMap((e) => Object.keys(e ?? {})).map((k) => EFFETS[k]).filter(Boolean))];
+      const effets = [...new Set(liste(t.onComplete).flatMap((e) => Object.keys(e ?? {})).filter((k) => k !== 'notify' || !objetLocal(f)).map((k) => EFFETS[k]).filter(Boolean))];
+      const messages = suitesDeLaTransition(f, id);
       const absents = t.system || ecransDuCycle(f).some((e) => e.transitions.includes(id)) ? [] : ecransPourUnBouton(f, id);
       const supprimer = () => void confirmer({ titre: `Supprimer la transition « ${label} » ?`, element: elementCycle(f), cible: element, vers: page(), op: { op: 'supprimerTransition', ...base(f), transition: id } });
       return (
@@ -104,8 +107,16 @@ export function PanneauTransition({ element }: { element: Element }) {
             <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={objetLocal(f)} element={elementCycle(f)} sujet={`la condition de « ${label} »`} suite={(r) => changerTransition(f, id, { when: { rule: r.nom } }) as Operation} />
             {!t.system && <Propriete label="Approbation" type="choix" valeur={t.approval ?? null} vide="Sans approbation" options={circuits.map(([c, d]) => ({ valeur: c, libelle: d.label ?? c }))} op={op((approval) => ({ approval }))} />}
             {t.approval && <Ligne label="Circuit"><p><LienElement element={elementDuCycle(f, 'circuit', t.approval)}>Voir ses étapes</LienElement></p></Ligne>}
-            {effets.length > 0 && <Ligne label="Ce qui suit" aide="Se modifie par l'assistant."><p>{effets.join(', ')}</p></Ligne>}
+            {effets.length > 0 && <Ligne label="Ce qui suit aussi" aide="Se modifie par l'assistant."><p>{effets.join(', ')}</p></Ligne>}
           </div>
+          {objetLocal(f) && <Partie id="messages" titre="Qui est prévenu" compte={messages.length}>
+            {messages.length > 0 && <ul className="lignes">{messages.map((m, i) => (
+              <li key={m.place} className="ligne-regle">
+                <div><p>{m.qui ?? 'Des personnes calculées par une règle'}</p><p className="aide">{m.message ? enLibelles(m.message.objet, citablesDeLaFiche(f.champsDeMessage ?? [])) : 'Message écrit par l\'assistant'}</p></div>
+                {!fermee && <div className="gestes">{m.qui && m.message && <BoutonIcone petit nom={`Modifier le message à « ${m.qui} »`} icone="crayon" isDisabled={occupe} onPress={() => fenetre.poser({ sorte: 'prevenir', cycle: elementCycle(f), transition: id, position: i })} />}<BoutonIcone petit nom={`Ne plus prévenir « ${m.qui ?? 'ces personnes'} »`} icone="corbeille" isDisabled={occupe} onPress={() => void saisirIci((x) => retirerSuite(x ?? f, id, m.place))} /></div>}
+              </li>))}</ul>}
+            {!fermee && <LigneAjouter faire={() => fenetre.poser({ sorte: 'prevenir', cycle: elementCycle(f), transition: id })}>Prévenir quelqu'un…</LigneAjouter>}
+          </Partie>}
           <Replie titre="Autres réglages" modifies={[t.bulk && 'plusieurs dossiers à la fois'].filter(Boolean) as string[]}>
             <div>
               {!t.system && <Propriete label="Sur plusieurs dossiers à la fois" type="bascule" valeur={t.bulk === true} op={op((v) => ({ bulk: v || null }))} aide={`On coche les dossiers dans une liste, puis on les traite ensemble. Chacun garde ses contrôles et son historique.${decision && t.bulk ? ' Un approbateur pourra décider sans ouvrir chaque dossier ; le bon de livraison le mentionnera.' : ''}`} />}

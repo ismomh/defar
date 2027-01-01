@@ -45,12 +45,14 @@ export function Choisir({ c: demande, fermer }: { c: AChoisir; fermer: () => voi
   const calculs: Choix[] = [];
   const debutDe = (op: string, unite: string) => ({ v: 'date', op, unite, de: actuel && ['date', 'instant'].includes(String(natureDe(actuel, voc, objet, ici).famille)) && actuel.v !== 'date' && !filtre ? actuel : { v: 'today' } });
   if (!famille || famille === 'date') calculs.push(...[['startOf', 'month', 'Le premier jour d\'un mois'], ['endOf', 'month', 'Le dernier jour d\'un mois'], ['startOf', 'year', 'Le premier jour d\'une année'], ['endOf', 'year', 'Le dernier jour d\'une année']].map(([op, unite, label]) => ({ cle: `${op}:${unite}`, label: label!, detail: 'celui d\'une date, ou d\'aujourd\'hui', n: debutDe(op!, unite!) })));
+  const dates = (cheminsLisibles(voc, objet, { profondeur: 1 }) as { chemin: string; champ: Champ }[]).filter((x) => ['date', 'datetime'].includes(x.champ.type ?? '')).map((x) => ({ v: 'champ', chemin: x.chemin }));
+  // Le seul calcul que la base sait faire dans un filtre : des jours entre deux dates, le plus souvent jusqu'à aujourd'hui.
+  if (filtre && (!famille || famille === NOMBRE) && !demande.jours) calculs.push({ cle: 'jours', label: 'Le nombre de jours entre deux dates', detail: 'depuis une date, ou jusqu\'à elle', n: { v: 'ecart', op: 'daysBetween', de: dates[0] ?? TROU, a: { v: 'today' } } });
   if (!filtre) {
     const garde = actuel && actuel.v !== 'trou' && natureDe(actuel, voc, objet).famille === NOMBRE ? actuel : TROU;
     if (!famille || famille === NOMBRE) {
       calculs.push({ cle: 'mois', label: 'Le mois d\'une date', detail: 'de 1 à 12', n: debutDe('datePart', 'month') }, { cle: 'annee', label: 'L\'année d\'une date', n: debutDe('datePart', 'year') });
       calculs.push({ cle: 'calcul', label: garde.v === 'trou' ? 'Un calcul' : 'Ajouter un calcul à cette valeur', detail: 'plus, moins, fois, divisé par', n: { v: 'calcul', op: '+', termes: [garde, TROU] } });
-      const dates = (cheminsLisibles(voc, objet, { profondeur: 1 }) as { chemin: string; champ: Champ }[]).filter((x) => ['date', 'datetime'].includes(x.champ.type ?? '')).map((x) => ({ v: 'champ', chemin: x.chemin }));
       calculs.push({ cle: 'jours', label: 'Le nombre de jours entre deux dates', n: { v: 'ecart', op: 'daysBetween', de: dates[0] ?? TROU, a: dates[1] ?? { v: 'today' } } });
       calculs.push({ cle: 'ouvres', label: 'Le nombre de jours ouvrés entre deux dates', detail: 'du lundi au vendredi, les deux jours compris', n: { v: 'ecart', op: 'workingDays', de: dates[0] ?? TROU, a: dates[1] ?? { v: 'today' } } });
       const instants = dates.filter((x) => champDe(voc, objet, x.chemin).type === 'datetime');

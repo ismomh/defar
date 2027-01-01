@@ -29,12 +29,12 @@ interface Preparation {
   modeles: Modele[]; modele: string | null; cycle: DefinitionModele | null; places: { id: string; label: string; choix: Attribution }[]; roles: { nom: string; label: string }[];
   fonctionnalites: { nom: string; label: string; cycle: boolean }[]; fonctionnalite: string | null;
   ecrans: { forme: Forme; impossible: string | null; dejaLa: string | null; titre: string; titrePropose: string; coche: boolean }[];
-  menu: { libelle: string; icone: string | null; groupe: string | null } | null; menus: { groupes: string[]; repris: string | null; nouveau: string }; droits: boolean; personnes: boolean;
+  menu: { libelle: string; icone: string | null; groupe: string | null } | null; menus: { groupes: string[]; repris: string | null; nouveau: string }; droits: boolean; personnes: boolean; prevenir: boolean; messages?: string[];
   refus: { message: string; champ: string | null } | null; remarques: string[]; phrases: { role: string; nouveau: boolean; texte: string }[]; ajoutes: string[]; crees: { forme: Forme; titre: string }[]; entrees: string[]; nouvellesPersonnes?: string[];
   montre: string | null; inventees?: boolean; apercu: any; statique?: any; empreinteElement: string;
 }
-interface Demande { modele?: string | null; acteurs?: Record<string, Attribution>; fonctionnalite?: string | null; ecrans?: Forme[]; titres?: Record<string, string>; menu?: { libelle?: string; icone?: string | null; groupe?: string | null } | null; droits?: boolean; personnes?: boolean; montre?: string; persona?: string }
-interface Resultat { cycle: Element | null; ecrans: { titre: string; forme: Forme; element: Element }[]; entrees: string[]; roles: string[]; personnes: string[]; droits: boolean }
+interface Demande { modele?: string | null; acteurs?: Record<string, Attribution>; fonctionnalite?: string | null; ecrans?: Forme[]; titres?: Record<string, string>; menu?: { libelle?: string; icone?: string | null; groupe?: string | null } | null; droits?: boolean; personnes?: boolean; prevenir?: boolean; montre?: string; persona?: string }
+interface Resultat { cycle: Element | null; ecrans: { titre: string; forme: Forme; element: Element }[]; entrees: string[]; roles: string[]; personnes: string[]; messages: string[]; droits: boolean }
 
 const AIDES: Record<Forme, string> = {
   form: 'Saisir et consulter ; porte les boutons du cycle.', list: 'Retrouver, filtrer, ouvrir une fiche.', masterDetail: 'Ce qui attend quelqu\'un, l\'un après l\'autre.',
@@ -175,6 +175,8 @@ export default function Generer({ module, entite, modele, sansEcrans }: { module
           <h3>Qui tient chaque rôle du modèle</h3>
           <div className="creation-paire">{r.places.map(attribuer)}</div>
           {r.ajoutes.length > 0 && <p className="aide">Ajoute à l'objet : {r.ajoutes.map((x) => `« ${x} »`).join(', ')}.</p>}
+          <Case label="Prévenir la personne de la demande à chaque décision" lecture={ferme} valeur={r.prevenir} changer={(prevenir) => p.changer({ prevenir })} />
+          {r.prevenir && r.messages && <p className="aide">{r.messages.length ? `Messages créés : ${r.messages.map((x) => `« ${x} »`).join(', ')}.` : 'Ce modèle n\'a pas de décision prise par quelqu\'un d\'autre : aucun message.'}</p>}
         </>}
 
         <h2>Écrans</h2>
@@ -263,6 +265,7 @@ function Fait({ nom, module, element, fait, annuler }: { nom: string; module: st
     ...fait.ecrans.map((e): [NomIcone, string, string, string] => ['ecrans', `${MODELES[e.forme] ?? NOMS[e.forme]} « ${e.titre} »`, adresseDe(e.element)!, 'Ouvrir l\'écran']),
     ...(fait.entrees.length ? [['menu', `${pluriel(fait.entrees.length, 'entrée', 'entrées')} de menu : ${fait.entrees.map((x) => `« ${x} »`).join(', ')}`, '#/modele/application', 'Voir le menu'] as [NomIcone, string, string, string]] : []),
     ...(fait.droits ? [['droits', fait.roles.length ? `Droits donnés, avec ${pluriel(fait.roles.length, 'nouveau rôle', 'nouveaux rôles')} : ${fait.roles.join(', ')}` : 'Droits donnés', `#/modele/droits/${module}`, 'Voir les droits'] as [NomIcone, string, string, string]] : []),
+    ...(fait.messages.length ? [['automatismes', `${pluriel(fait.messages.length, 'message', 'messages')} à la personne de la demande : ${fait.messages.map((x) => `« ${x} »`).join(', ')}`, `${adresseDe(fait.cycle!)}?vue=schema`, 'Voir le cycle'] as [NomIcone, string, string, string]] : []),
     ...(fait.personnes.length ? [['personne', `Au jeu d'essai : ${fait.personnes.join(' ; ')}`, '#/modele/essai', 'Voir le jeu d\'essai'] as [NomIcone, string, string, string]] : []),
   ];
   return (

@@ -72,15 +72,28 @@ export const attributionDeDepart = (acteurs, roles) => Object.fromEntries(acteur
   return [a.id, meme ? { role: meme.nom } : { nouveau: a.label }];
 }));
 
-/** États où quelqu'un d'autre que la première place a un bouton : ce qui est « à traiter ». */
+/** États où quelqu'un d'autre que la première place a un bouton : ce qui est « à traiter ». Ceux d'un circuit, à part. */
 function etatsATraiter(w, premier) {
-  return [...new Set((w.transitions ?? []).filter((t) => !t.system && (t.approval || (t.roles ?? []).some((r) => r !== premier))).flatMap((t) => [t.from].flat()))];
+  const departs = (garder) => [...new Set((w.transitions ?? []).filter((t) => !t.system && garder(t)).flatMap((t) => [t.from].flat()))];
+  const circuits = departs((t) => t.approval);
+  return { tous: departs((t) => t.approval || (t.roles ?? []).some((r) => r !== premier)), circuits };
+}
+
+/**
+ * Ce qui attend la personne connectée : dans un circuit, ce dont sa décision est attendue (une demande qu'elle a déjà
+ * signée quitte la liste) ; ailleurs, l'état où son rôle a un bouton. `decision` : la règle du module des cycles, ou null.
+ */
+function attente(champ, { tous, circuits }, decision) {
+  const autres = decision ? tous.filter((e) => !circuits.includes(e)) : tous;
+  const parEtat = { in: [{ var: champ }, autres] };
+  if (!decision || !circuits.length) return { expr: parEtat };
+  return autres.length ? { expr: { or: [{ rule: decision }, parEtat] } } : { rule: decision };
 }
 
 /**
  * Compose tout ce que la page demande. `demande` : { module, entite, fonctionnalite (nom, ou null pour une nouvelle),
  * modele (définition, ou null), acteurs: { id: { role } | { nouveau: libellé } }, ecrans: [{ forme, titre? }],
- * menu: { libelle, icone?, groupe? } | null, droits, personnes }. Rend { operations, apres, fonctionnalite, cycle, roles,
+ * menu: { libelle, icone?, groupe? } | null, droits, personnes, prevenir }. Rend { operations, apres, fonctionnalite, cycle, roles,
  * ajoutes, ecrans, entrees, personnes, remarques } ; un choix qui ne tient pas est une ErreurEdition avec son champ.
  */
 export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {}) {
@@ -146,6 +159,7 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
   const ajoutes = [];
   const champs = new Map();
   let relation = null;
+  const messages = [];
   if (modele) {
     const f = fournisseurDuCycle(courant, module) ?? refus(depart.sansCycle, 'modele');
     if (!f.declare) {
@@ -196,11 +210,22 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
     const modifiables = modele.states.filter((e) => e.editable).map((e) => e.code);
     const final = modele.states.filter((e) => e.final).map((e) => e.code);
     faire({ op: 'ajouterWorkflow', ...lieu, entite, attributEtat: etat, initial: depart0, label: `Cycle de vie : ${singulier}`, ...(final.length ? { final } : {}), ...(modifiables.length === 1 && modifiables[0] === depart0 ? {} : { modifiables }) });
+    // La personne de la demande apprend ce que les autres en décident (docs/conception-delais-et-destinataires.md, D7).
+    const dAutrui = (t) => t.approval || (modele.approvals ?? []).some((c) => c.onReject === t.id) || (t.actors && !t.actors.some((a) => roles[a] === premier));
+    const annoncer = (t) => {
+      if (demande.prevenir === false || !relation || !autres.length || !dAutrui(t)) return {};
+      const etatAtteint = modele.states.find((e) => e.code === t.to)?.label ?? t.label;
+      const nom = nomEnTirets(`${singulier} ${etatAtteint}`, [...Object.keys(lire('notifications.json')?.notifications ?? {}), ...messages.map((m) => m.notification)]);
+      const nommant = objet().display ?? objet().key;
+      const dits = (t.requires ?? []).map((c) => champs.get(c)).map((c) => `${objet().attributes[c]?.label ?? c} : {{${c}}}`);
+      messages.push({ op: 'ajouterNotification', module, notification: nom, definition: { label: `${singulier} : ${etatAtteint}`, entity: entite, subject: `${singulier}${nommant ? ` « {{${nommant}}} »` : ''} : ${minuscule(etatAtteint)}`, ...(dits.length ? { body: dits.join('\n') } : {}) } });
+      return { onComplete: [{ notify: { to: { var: relation }, template: nom } }] };
+    };
     for (const t of modele.transitions) {
       faire({ op: 'ajouterTransition', ...lieu, transition: {
         id: t.id, label: t.label, from: t.from.length === 1 ? t.from[0] : [...t.from], to: t.to,
         ...(t.actors ? { roles: [...new Set(t.actors.map((a) => roles[a]))] } : {}), ...(t.requires ? { requires: t.requires.map((c) => champs.get(c)) } : {}),
-        ...(t.approval ? { approval: t.approval } : {}), ...(t.bulk ? { bulk: true } : {}),
+        ...(t.approval ? { approval: t.approval } : {}), ...(t.bulk ? { bulk: true } : {}), ...annoncer(t),
       } });
     }
     for (const { id, steps, ...c } of modele.approvals ?? []) {
@@ -286,12 +311,17 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
       }
       const regles = [...courant.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json')).flatMap(([, d]) => Object.keys(d.rules ?? {}));
       const etats = etatsATraiter(w, modele ? premier : createurDe(courant, module, entite));
-      if (etats.length) {
+      if (etats.tous.length) {
+        const f = fournisseurDuCycle(courant, module);
+        const exportee = lecteurAvecCatalogue(courant)(`modules/${f?.nom}/module.json`)?.exports?.rules?.some((r) => (r?.name ?? r) === 'awaitingDecision');
+        const decision = exportee && etats.circuits.length ? `${f.nom}:awaitingDecision` : null;
+        const utilises = (lire('module.json').dependsOn ?? []).find((d) => d.module === f?.nom)?.uses ?? [];
+        if (decision && !utilises.includes('rules.awaitingDecision')) faire({ op: 'ajouterDependance', module, dependance: f.nom, utilise: ['rules.awaitingDecision'] });
         const regle = nomDeRegle(`${pluriel} à traiter`, new Set(regles));
-        faire({ op: 'ajouterRegle', module, fonctionnalite: lieu, regle, definition: { label: `${pluriel} à traiter`, usage: 'filter', entity: entite, expr: { in: [{ var: w.stateField }, etats] } } });
+        faire({ op: 'ajouterRegle', module, fonctionnalite: lieu, regle, definition: { label: `${pluriel} à traiter`, usage: 'filter', entity: entite, ...attente(w.stateField, etats, decision) } });
         choix.filtre = regle;
         o = objetPourUnEcran(courant, module, entite);
-        choix.transitions = o.transitions.filter((t) => { const x = w.transitions.find((y) => y.id === t.id); return [x.from].flat().some((e) => etats.includes(e)); }).map((t) => t.id);
+        choix.transitions = o.transitions.filter((t) => { const x = w.transitions.find((y) => y.id === t.id); return [x.from].flat().some((e) => etats.tous.includes(e)); }).map((t) => t.id);
       }
     }
     const auMenu = menu && forme !== 'form';
@@ -318,6 +348,9 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
   if (menu && crees.length && !entrees.length) remarques.push('Une fiche s\'ouvre depuis une liste : elle n\'a pas d\'entrée de menu.');
 
   // ---- Une personne d'essai par nouveau rôle, pour voir et essayer tout de suite.
+  // Chaque message ouvre la fiche de la demande, maintenant qu'elle existe.
+  const ouverte = fiche ?? objetPourUnEcran(courant, module, entite).ecrans.find((e) => e.forme === 'form')?.id;
+  for (const m of messages) faire({ ...m, definition: { ...m.definition, ...(ouverte ? { screen: ouverte } : {}) } });
   const personnes = [];
   if (demande.personnes !== false && droits) {
     const libres = [...personnesLibres];
@@ -331,7 +364,7 @@ export function genererDepuisObjet(espace, demande, { personnesLibres = [] } = {
       personnes.push({ persona, label });
     }
   }
-  return { operations, apres: courant, fonctionnalite, cycle: modele ? { module, fonctionnalite } : null, roles, nouveaux, ajoutes, ecrans: crees, entrees, personnes, remarques };
+  return { operations, apres: courant, fonctionnalite, cycle: modele ? { module, fonctionnalite } : null, roles, nouveaux, ajoutes, ecrans: crees, entrees, personnes, messages: messages.map((m) => m.definition.label), remarques };
 }
 
 /** Titres proposés pour chaque écran. */
