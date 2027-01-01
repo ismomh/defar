@@ -1,0 +1,184 @@
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+#scene{flex:1;min-height:0;display:flex;flex-direction:column}
+.cadre{flex:1;min-height:0;height:auto}
+.choix{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px 16px;background:#3a2f6b;color:#fff}
+.choix select{color:#1d1d1f;background:#fff;border:0;border-radius:6px;padding:6px 8px;max-width:100%;min-height:32px}
+.menu-m{background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:12px 8px;overflow:auto}
+.menu-m h2{font:var(--type-label);letter-spacing:0;color:var(--ink-secondary);padding:14px 10px 4px}
+.menu-m a{display:flex;gap:10px;align-items:center;min-height:32px;padding:0 10px;color:var(--ink);border-radius:var(--radius-md)}
+.menu-m a.ici{background:var(--surface-active)}
+.cadre-contenu{overflow:auto}
+.page.est-large{max-width:1160px;gap:0}
+.sous{color:var(--ink-secondary);max-width:66ch}
+h1{text-wrap:balance}h1+.sous{margin-top:6px}
+/* L'application fabriquée, à l'essai */
+.essai{flex:1;min-height:0;display:flex;flex-direction:column;background:#eef1f5;color:#1D2939}
+.essai-barre{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:9px 16px;background:#26272b;color:#fff}
+.essai-barre select{background:#3a3b40;color:#fff;border:1px solid #6b6c72;border-radius:7px;min-height:34px;padding:0 8px;max-width:100%}
+.essai-barre button{min-height:34px;border-radius:7px;padding:0 12px;border:1px solid #6b6c72;color:#fff;display:inline-flex;gap:7px;align-items:center;font-weight:500}
+.essai-barre button[aria-pressed=true]{background:#ffd76a;border-color:#ffd76a;color:#33270a}
+.essai-barre .r{flex:1}
+.essai-corps{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.essai-corps.ouvert{grid-template-columns:minmax(0,1fr) 400px}
+.zone{overflow:auto;padding:22px clamp(14px,4vw,44px)}
+.app-f{max-width:860px;margin:auto;background:#fff;border:1px solid #dfe3e9;border-radius:10px;padding:clamp(16px,3vw,26px);display:grid;gap:18px}
+.app-f header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.app-f h2{font-size:20px;color:inherit}
+.st{background:#eef1f5;border-radius:99px;padding:3px 11px;font-size:12px}
+.chps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.chp{display:grid;gap:5px;font-size:12.5px;color:#475467;align-content:start;text-align:left;border-radius:6px}
+.chp .in{border:1px solid #98a2b3;border-radius:6px;padding:8px 10px;min-height:38px;font-size:14px;color:#1D2939;background:#fff}
+.chp .lu{min-height:38px;padding:8px 0;font-size:14px;color:#1D2939}
+.chp.err .in{border-color:#b3261e}.chp em{font-style:normal;color:#b3261e}
+.bts{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e6e9ee;padding-top:16px}
+.bt{border-radius:6px;padding:8px 14px;border:1px solid #98a2b3;font-weight:500;color:#1D2939;min-height:38px}.bt.p{background:#1F4E79;border-color:#1F4E79;color:#fff}
+.interroge .q{outline:2px dashed #b07b00;outline-offset:4px;cursor:help}.interroge .q:hover,.interroge .q.sel{outline-style:solid;background:#fff6dc}
+.bt.absent{border-style:dashed;color:#667085;background:#fafbfc}
+.neuf{outline:2px solid #1e7a3a;outline-offset:4px;border-radius:6px}
+.refus-app{background:#fdecea;color:#7a1b15;border-radius:8px;padding:12px 14px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}.refus-app span{flex:1;min-width:200px}.refus-app button{color:#7a1b15;text-decoration:underline;font-weight:600;min-height:32px}
+/* Le panneau Pourquoi ? */
+.pq{background:var(--bg);color:var(--ink);border-left:1px solid var(--hairline);overflow:auto;padding:20px;display:grid;gap:16px;align-content:start}
+.pq header{display:flex;justify-content:space-between;gap:10px;align-items:start}.pq h2{font-size:18px;line-height:24px}
+.rep{font:400 15px/23px var(--font-sans)}
+.suivi{display:grid}.suivi li{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--hairline-soft)}.suivi b,.suivi small{display:block}.suivi small{color:var(--ink-secondary);font-size:12px}
+.suivi .ok{color:var(--added)}.suivi .non{color:var(--removed)}
+.pq .acts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start}.pq .bouton{white-space:normal;text-align:left;height:auto;max-width:100%}.pq>*{min-width:0}.pq header .bouton{flex:none}
+/* Et maintenant ? */
+.deux{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:28px;align-items:start;margin-top:18px}
+.ligne-c{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+.etat-c{border:1px solid var(--field-border);border-radius:10px;padding:9px 14px;background:var(--bg);font-weight:500}.etat-c.fin{border-style:dashed}
+.geste-c{display:grid;justify-items:center;color:var(--ink-secondary);font-size:12px}.geste-c::after{content:"";width:100%;min-width:84px;height:1px;background:var(--field-border);margin-top:3px}
+.geste-c.nv{color:var(--added);font-weight:600}.geste-c.nv::after{background:var(--added);height:2px}
+.mnt{background:var(--surface-detail);border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:18px;display:grid;gap:4px}
+.mnt h2{font-size:16px}.mnt ol{margin-top:8px;display:grid}
+.mnt li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--hairline)}
+.mnt li b,.mnt li small{display:block}.mnt li small{color:var(--ink-secondary);font-size:12px}.mnt li.fait b{color:var(--ink-secondary)}.mnt .ok{color:var(--added)}
+.rond{width:16px;height:16px;border:1.5px solid var(--field-border);border-radius:50%;margin:auto}
+/* L'application à côté */
+.cote{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:100%}
+.cote>section{overflow:auto;padding:24px}.cote>aside{background:#eef1f5;color:#1D2939;overflow:auto;border-left:1px solid var(--hairline)}
+.cote .tete-app{position:sticky;top:0;z-index:2;background:#26272b;color:#fff;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 14px}.cote .tete-app select{background:#3a3b40;color:#fff;border:1px solid #6b6c72;border-radius:7px;min-height:32px;max-width:100%}.cote .tete-app span{flex:1;min-width:120px}
+.cote .app-f{margin:18px;max-width:none}
+.reg{display:grid;gap:0;margin-top:16px}.reg>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--hairline-soft)}
+.reg input[type=text],.val{border:1px solid var(--field-border);border-radius:var(--radius-md);min-height:34px;padding:0 10px;background:var(--bg);color:var(--ink);width:100%}
+.reg label{display:flex;gap:7px;align-items:center;min-height:34px}.reg input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+/* La condition en une phrase */
+.ou{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}
+.ou button{border:1px solid var(--control-border);border-radius:99px;min-height:34px;padding:0 14px}.ou button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.phrase{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:20px;display:grid;gap:14px;background:var(--surface-detail)}
+.phrase p.dit{font:400 18px/40px var(--font-sans);display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center}
+.phrase select,.phrase input{font:500 16px/20px var(--font-sans);color:var(--accent-ink);background:var(--accent-soft);border:1px solid transparent;border-bottom:2px solid var(--accent);border-radius:7px 7px 3px 3px;min-height:36px;padding:0 9px;max-width:100%}
+.phrase input{width:120px}.phrase input.j{width:64px}
+.ess{display:grid;margin-top:6px}.ess li{display:grid;grid-template-columns:22px minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--hairline-soft)}.ess .ok{color:var(--added)}.ess .gris{color:var(--ink-secondary)}
+.ess.att li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ess.att b{font-weight:500}
+.num{font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lk{color:var(--link);min-height:32px;text-align:left}.lk:hover{text-decoration:underline}
+[hidden]{display:none!important}
+@media(max-width:900px){.menu-m{display:none}.deux{grid-template-columns:minmax(0,1fr)}.cote{grid-template-columns:minmax(0,1fr);height:auto}.cote>aside{border-left:0;border-top:1px solid var(--hairline)}.cote>section,.cote>aside{overflow:visible}
+.essai-corps.ouvert{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1.25fr)}.pq{border-left:0;border-top:1px solid var(--hairline);box-shadow:0 -10px 30px -18px rgba(0,0,0,.5)}}
+@media(max-width:560px){.chps{grid-template-columns:minmax(0,1fr)}.barre-chercher{display:none}.bouton,.ou button,.lk,.essai-barre button,.essai-barre select{min-height:40px}.ess li{grid-template-columns:22px minmax(0,1fr) auto}.ess li .gris.obj{display:none}.essai-barre .nomapp{flex-basis:100%}.essai-barre .r{display:none}.cote>section{padding:18px}.barre .bouton span{display:inline}}
+</style></head><body>
+<div class="choix"><label for="situation">Maquette UX-AN, contenu fictif. Situation :</label><select id="situation"></select></div>
+<div id="scene"></div>
+<script>
+{
+/*ICONES*/
+const $=s=>document.querySelector(s), I=(n,t=18)=>`<svg class="icone" width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}" stroke-width="1.6"/></svg>`;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MENU=[['','accueil:Accueil','besoin:Besoin'],['Décrire','objets:Objets gérés','regles:Fonctionnalités','cycles:Cycles de vie','ecrans:Écrans','droits:Droits'],['Vérifier','scenarios:Scénarios','anomalies:Anomalies'],['Changer','assistant:Assistant','changements:Changements'],['Livrer','livraison:Livraison']];
+const btn=(a,t,c='',i='',plus='')=>`<button class="bouton ${c}" data-a="${a}" ${plus}>${i?I(i,16):''}<span>${t}</span></button>`;
+const SIT={
+ champ:['1. Pourquoi ce champ est vide ?',{v:'essai',q:1,sel:'pays'}],
+ bouton:['1. Pourquoi ce bouton est absent ?',{v:'essai',q:1,sel:'approuver'}],
+ refus:['1. Pourquoi ce refus ?',{v:'essai',refus:1,sel:'refus'}],
+ suite:['2. Et maintenant ? Après un bouton',{v:'suite',quoi:'bouton'}],
+ 'suite-objet':['2. Et maintenant ? Après un objet',{v:'suite',quoi:'objet'}],
+ cote:['3. L\'application à côté',{v:'cote'}],
+ condition:['4. Une condition, partout la même phrase',{v:'cond'}]};
+const DEF={v:'essai',q:0,sel:null,refus:0,pays:0,regle:0,faits:[],quoi:'bouton',neuf:null,app:1,qui:'Awa Diop',
+ c:[{i:'ville',l:'Ville',o:1,m:1},{i:'pays',l:'Pays',o:0,m:1},{i:'dep',l:'Date de départ',o:1,m:1},{i:'ret',l:'Date de retour',o:1,m:1},{i:'mnt',l:'Montant estimé',o:0,m:0}],
+ ou:'etape',ph:[{ch:'montant',op:'>',val:'500000'}]};
+let e;
+const poser=x=>{e={...e,...x};dessiner()};
+const VAL={ville:'Abidjan',pays:'Côte d\'Ivoire',dep:'12/01/2027',ret:'15/01/2027',mnt:'640 000'};
+/* ---- 1. Pourquoi ? ---- */
+const RAISONS={
+ pays:()=>({t:'Pourquoi « Pays » est-il vide ?',r:'Awa Diop n\'a pas le droit de lire la liste des pays. L\'application cache donc le choix.',s:[['ok','Le champ est bien sur l\'écran','Écran « Demande de mission »'],['ok','Awa Diop peut remplir ce champ','Rôle Demandeur'],['non','Aucun rôle d\'Awa Diop ne lit l\'objet « Pays »','Seul le Gestionnaire le lit']],f:'Laisser les demandeurs lire les pays',a:'pays',ou:'Ouvrir les droits sur « Pays »'}),
+ approuver:()=>({t:'Pourquoi « Approuver » n\'apparaît-il pas ?',r:'La demande est encore un brouillon. « Approuver » n\'existe que sur une demande soumise, et seulement pour le chef de service.',s:[['non','La demande est à l\'état « Brouillon »','Le bouton part de l\'état « Soumise »'],['non','Awa Diop n\'est pas le chef de service attendu','Ici, c\'est Modou Sarr']],f:'Continuer comme Modou Sarr',a:'essai',ou:'Ouvrir le cycle de vie'}),
+ refus:()=>({t:'Pourquoi la demande est-elle refusée ?',r:'La règle « Retour après départ » demande une date de retour au plus tôt le jour du départ.',s:[['ok','Date de départ : 12 janvier 2027','Saisie par Awa Diop'],['non','Date de retour : 10 janvier 2027','Deux jours trop tôt']],f:'Corriger la date dans l\'essai',a:'date',ou:'Ouvrir la règle « Retour après départ »'})};
+function essai(){
+ const on=e.q, s=k=>on?`q ${e.sel===k?'sel':''}`:'', r=e.sel&&RAISONS[e.sel]();
+ const ch=(k,l,c)=>`<div class="chp ${s(k)}" ${on?`role="button" tabindex="0" data-a="sel:${k}"`:''}>${l}${c}</div>`;
+ const regle=e.sel==='pays'&&e.pays;
+ return `<div class="essai"><div class="essai-barre"><strong class="nomapp">Essai de Ordres de mission</strong><span class="r"></span><label for="qui">Essayer comme</label><select id="qui"><option>${e.chef?'Modou Sarr, chef de service':'Awa Diop, demandeuse'}</option></select><button data-a="q" aria-pressed="${!!on}">${I('info',16)}Pourquoi ?</button><button data-a="rien">Quitter l'essai</button></div>
+ <div class="essai-corps ${r?'ouvert':''}"><div class="zone ${on?'interroge':''}"><div class="app-f"><header><h2>Demande de mission</h2><span class="st">${e.chef?'Soumise':'Brouillon'}</span></header>
+ ${on&&!r?'<p>Touchez ce qui vous étonne : un champ, un bouton, même un bouton absent.</p>':''}
+ ${e.refus?`<div class="refus-app" role="alert"><span>La date de retour doit être au plus tôt le jour du départ.</span><button data-a="sel:refus">Pourquoi ?</button></div>`:''}
+ <div class="chps">${ch('ville','Ville','<span class="in">Abidjan</span>')}
+ ${e.pays?`<div class="chp neuf">Pays<span class="in">Choisir un pays</span></div>`:ch('pays','Pays','<span class="lu">Aucune valeur</span>')}
+ <div class="chp">Date de départ<span class="in num">12/01/2027</span></div><div class="chp ${e.refus?'err':''}">Date de retour<span class="in num">${e.refus?'10/01/2027':'15/01/2027'}</span></div></div>
+ <div class="bts">${e.chef?'<button class="bt p" data-a="rien">Approuver</button><button class="bt" data-a="rien">Refuser</button>':`<button class="bt p" data-a="soumettre">Soumettre</button><button class="bt" data-a="rien">Enregistrer</button>${on?`<button class="bt absent ${s('approuver')}" data-a="sel:approuver">Approuver, absent</button>`:''}`}</div></div></div>
+ ${r?`<aside class="pq" aria-label="Explication"><header><h2>${regle?'C\'est réglé':r.t}</h2>${btn('ferme','Fermer','est-nu')}</header>
+ ${regle?`<p class="rep" role="status">Les demandeurs lisent maintenant les pays. Le choix est apparu dans l'essai, et ce que vous aviez saisi est gardé.</p><div class="acts">${btn('annulepays','Annuler ce changement')}<button class="lk" data-a="rien">Voir le changement dans le brouillon</button></div>`
+ :`<p class="rep">${r.r}</p><ul class="suivi">${r.s.map(([k,b,p])=>`<li><span class="${k}">${I(k==='ok'?'coche':'fermer',16)}</span><span><b>${b}</b><small>${p}</small></span></li>`).join('')}</ul><div class="acts">${btn('regler:'+r.a,r.f,'est-principal')}<button class="lk" data-a="rien">${r.ou}</button></div>`}</aside>`:''}</div></div>`;
+}
+/* ---- 2. Et maintenant ? ---- */
+const SUITES={
+ bouton:{page:'cycles',t:'Cycle de vie : Demande de mission',fait:'Le bouton « Annuler la demande » est créé',l:[['poser','Le montrer sur la fiche de la demande','Sans cela, personne ne le verra','Le poser','Posé sur « Demande de mission », à côté de « Soumettre »'],['qui','Dire qui peut s\'en servir','Proposé : le demandeur, sur ses propres demandes','Accepter','Demandeur, sur ses propres demandes'],['dire','Prévenir le chef de service','Facultatif','Écrire le message','Message « Mission annulée » créé']]},
+ objet:{page:'objets',t:'Objet : Véhicule',fait:'L\'objet « Véhicule » est créé, avec 4 attributs',l:[['ecrans','Créer sa liste et sa fiche','Sinon, aucun écran ne le montre','Créer les deux','Liste et fiche créées, entrée « Véhicules » au menu'],['qui','Dire qui le lit et qui le tient à jour','Proposé : tous le lisent, le gestionnaire le modifie','Accepter','Tous lisent, le gestionnaire modifie'],['vals','Ajouter quelques véhicules pour l\'essai','Un tableau collé suffit','Coller un tableau','3 véhicules ajoutés au jeu d\'essai'],['rel','Le relier à une demande de mission','Facultatif','Relier','La demande cite un véhicule']]}};
+const suite=()=>{
+ const s=SUITES[e.quoi], f=k=>e.faits.includes(k), n=s.l.filter(x=>!f(x[0])).length;
+ const dessin=e.quoi==='bouton'?`<div class="ligne-c"><span class="etat-c">Brouillon</span><span class="geste-c">Soumettre</span><span class="etat-c">Soumise</span><span class="geste-c nv">Annuler la demande</span><span class="etat-c fin">Annulée</span></div>`
+ :`<ul class="ess att">${[['Immatriculation','Texte, unique'],['Marque','Texte'],['Places','Nombre'],['En service','Oui ou non']].map(r=>`<li><b>${r[0]}</b><span class="gris">${r[1]}</span></li>`).join('')}</ul>`;
+ return `<h1>${s.t}</h1><div class="deux"><section>${dessin}</section><aside class="mnt"><p class="aide" role="status">${s.fait}.</p><h2>${n?'Et maintenant ?':'Tout est prêt'}</h2>${n?'':'<p class="sous">Il ne manque rien pour s\'en servir.</p>'}<ol>${s.l.map(([k,b,p,a,ok])=>`<li class="${f(k)?'fait':''}">${f(k)?`<span class="ok">${I('coche',18)}</span>`:'<span class="rond"></span>'}<span><b>${f(k)?ok:b}</b>${f(k)?'':`<small>${p}</small>`}</span>${f(k)?`<button class="lk" data-a="defaire:${k}">Annuler</button>`:btn('faire:'+k,a)}</li>`).join('')}</ol><div class="acts" style="margin-top:8px">${btn('rien','Essayer',n?'':'est-principal','jouer')}<button class="lk" data-a="rien">${n?'Plus tard, le rappeler à l\'accueil':'Fermer'}</button></div></aside></div>`};
+/* ---- 3. L'application à côté ---- */
+const cote=()=>{
+ const vus=e.c.filter(c=>c.m);
+ return `<div class="${e.app?'cote':''}" ${e.app?'':'style="padding:24px"'}><section><h1>Écran : Demande de mission</h1><p class="sous">Changez un libellé ou une case : l'application suit, sans perdre ce qui est affiché.</p>
+ <div class="reg">${e.c.map(c=>`<div><input type="text" aria-label="Libellé" id="l-${c.i}" data-l="${c.i}" value="${esc(c.l)}"><label><input type="checkbox" id="m-${c.i}" data-m="${c.i}" ${c.m?'checked':''}>Montré</label><label><input type="checkbox" id="o-${c.i}" data-o="${c.i}" ${c.o?'checked':''}>Obligatoire</label></div>`).join('')}</div>
+ <p class="aide" role="status" style="margin-top:14px">${e.neuf?'Enregistré dans le brouillon. <button class="lk" data-a="rien">Annuler</button>':'Le brouillon est à jour.'}</p></section>
+ ${e.app?`<aside aria-label="Application"><div class="tete-app"><label for="qui2">Vu par</label><select id="qui2">${['Awa Diop','Modou Sarr'].map(x=>`<option ${x===e.qui?'selected':''}>${x}</option>`).join('')}</select></div><div class="app-f"><header><h2>Demande de mission</h2><span class="st">${e.qui==='Awa Diop'?'Brouillon':'Soumise'}</span></header><div class="chps">${vus.map(c=>`<div class="chp ${e.neuf===c.i?'neuf':''}"><span>${c.o?'<em>*</em> ':''}${esc(c.l)}</span>${e.qui==='Awa Diop'?`<span class="in num">${VAL[c.i]}</span>`:`<span class="lu num">${VAL[c.i]}</span>`}</div>`).join('')}</div><div class="bts">${e.qui==='Awa Diop'?'<button class="bt p" data-a="rien">Soumettre</button>':'<button class="bt p" data-a="rien">Approuver</button><button class="bt" data-a="rien">Refuser</button>'}</div></div></aside>`:''}</div>`};
+/* ---- 4. Une condition, une phrase ---- */
+const OU={etape:['Étape du circuit','Demander l\'avis de la Direction financière si','L\'étape aura lieu','cycles'],bouton:['Bouton','Montrer « Demander une avance » si','Le bouton est montré','cycles'],champ:['Champ','Rendre « Motif » obligatoire si','Le champ est obligatoire','ecrans'],liste:['Liste','Garder dans « À surveiller » les demandes dont','La demande est dans la liste','ecrans'],regle:['Contrôle','Refuser la demande si','La demande est refusée','regles']};
+const CH={montant:['le montant estimé','n',[['>','dépasse'],['>=','est au moins'],['<','est sous'],['vide','est vide']]],duree:['la date de retour','d',[['plus','est plus de'],['avant','est avant le départ'],['vide','est vide']]],pays:['le pays','l',[['=','est'],['!=','n\'est pas']]]};
+const DEM=[['Atelier à Abidjan','Awa Diop',640000,4,'Côte d\'Ivoire'],['Visite de Thiès','Ibra Fall',45000,1,'Sénégal'],['Formation à Lomé','Khady Ba',820000,12,'Togo'],['Audit à Saint-Louis','Awa Diop',500000,3,'Sénégal']];
+const vrai=(p,d)=>{const n=Number(String(p.val).replace(/\s/g,''));return{montant:{'>':d[2]>n,'>=':d[2]>=n,'<':d[2]<n},duree:{plus:d[3]>n},pays:{'=':d[4]===p.val,'!=':d[4]!==p.val}}[p.ch][p.op]??false};
+const sel=(i,k,l,v)=>`<select id="p${i}-${k}" data-p="${i}:${k}" aria-label="${{ch:'Ce qu\'on regarde',op:'Comparaison',val:'Valeur'}[k]}">${l.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select>`;
+const droite=(p,i)=>['vide','avant'].includes(p.op)?'':p.ch==='montant'?`<input id="p${i}-val" data-p="${i}:val" aria-label="Montant" inputmode="numeric" class="num" value="${Number(String(p.val).replace(/\s/g,'')).toLocaleString('fr-FR')}"> FCFA`:p.ch==='duree'?`<input id="p${i}-val" data-p="${i}:val" aria-label="Jours" inputmode="numeric" class="j num" value="${esc(p.val)}"> jours après la date de départ`:sel(i,'val',['Sénégal','Côte d\'Ivoire','Togo'].map(x=>[x,x]),p.val);
+function cond(){
+ const o=OU[e.ou], oui=DEM.filter(d=>e.ph.every(p=>vrai(p,d)));
+ return `<h1>Une condition s'écrit toujours ainsi</h1><p class="sous">Choisissez où elle sert : les mêmes mots, au même endroit, pour une étape, un bouton, un champ, une liste ou un contrôle.</p>
+ <div class="ou" role="group" aria-label="Où sert la condition">${Object.entries(OU).map(([k,x])=>`<button data-a="ou:${k}" aria-pressed="${k===e.ou}">${x[0]}</button>`).join('')}</div>
+ <div class="deux" style="margin-top:0"><section class="phrase"><h2>${o[1]}</h2>${e.ph.map((p,i)=>`<p class="dit">${i?'et ':''}${sel(i,'ch',Object.entries(CH).map(([k,x])=>[k,x[0]]),p.ch)} ${sel(i,'op',CH[p.ch][2],p.op)} ${droite(p,i)}${i?`<button class="bouton est-nu" data-a="moins:${i}">Retirer</button>`:''}</p>`).join('')}
+ <div class="acts">${e.ph.length<3?btn('plus','Ajouter « et »'):''}${btn('rien','Garder sous un nom','est-nu')}</div><p class="aide">Un cas plus rare, avec « ou » ou un calcul ? <button class="lk" data-a="rien">Ouvrir le composeur</button>, qui reprend cette phrase.</p>
+ <div class="acts">${btn('rien','Enregistrer','est-principal')}${btn('rien','Annuler','est-nu')}</div></section>
+ <section aria-live="polite"><h2 style="font-size:16px">${o[2]} pour ${oui.length} demande${oui.length>1?'s':''} sur ${DEM.length}</h2><p class="aide">Calculé sur vos données d'essai, à chaque changement.</p><ul class="ess">${DEM.map(d=>{const v=oui.includes(d);return`<li><span class="${v?'ok':'gris'}">${v?I('coche',16):''}</span><span>${d[0]}</span><span class="gris obj">${d[4]}, ${d[3]} jour${d[3]>1?'s':''}</span><span class="num">${d[2].toLocaleString('fr-FR')}</span></li>`}).join('')}</ul></section></div>`;
+}
+const PAGE={suite:()=>SUITES[e.quoi].page,cote:()=>'ecrans',cond:()=>OU[e.ou][3]};
+function dessiner(){
+ const a=document.activeElement, id=a?.id, da=a?.dataset?.a, pos=a?.selectionStart, h=$('.cadre-contenu')?.scrollTop;
+ if(e.v==='essai')$('#scene').innerHTML=essai();
+ else{const p=PAGE[e.v]();$('#scene').innerHTML=`<div class="cadre"><header class="barre"><button class="barre-projet"><strong>Ordres de mission</strong></button><span class="barre-ressort"></span>${e.v==='cote'?btn('app',e.app?'Cacher l\'application':'Voir l\'application','','',`aria-pressed="${!!e.app}"`):''}<button class="bouton est-simple" data-a="rien">${I('jouer',16)}<span>Essayer</span></button></header><nav class="cadre-menu menu-m" aria-label="Menu">${MENU.map(([t,...l])=>(t?`<h2>${t}</h2>`:'')+l.map(x=>{const[i,m]=x.split(':');return`<a class="${i===p?'ici':''}">${I(i)}${m}</a>`}).join('')).join('')}</nav><main class="cadre-contenu">${e.v==='cote'?cote():`<div class="page est-large">${e.v==='suite'?suite():cond()}</div>`}</main></div>`;$('.cadre-contenu').scrollTop=h||0}
+ const c=id&&document.getElementById(id)||da&&document.querySelector(`[data-a="${CSS.escape(da)}"]`);
+ if(c){c.focus({preventScroll:true});try{if(pos!=null&&c.type==='text')c.setSelectionRange(pos,pos)}catch{}}
+}
+const agir=b=>{const[a,x]=b.dataset.a.split(':');({
+ q:()=>poser({q:e.q?0:1,sel:null}),sel:()=>RAISONS[x]?poser({sel:x}):0,ferme:()=>poser({sel:null}),annulepays:()=>poser({pays:0}),
+ regler:()=>x==='pays'?poser({pays:1}):x==='date'?poser({refus:0,sel:null}):poser({chef:1,sel:null,q:0}),
+ soumettre:()=>poser({refus:1,q:0,sel:null}),
+ faire:()=>poser({faits:[...e.faits,x]}),defaire:()=>poser({faits:e.faits.filter(k=>k!==x)}),app:()=>poser({app:e.app?0:1}),
+ ou:()=>poser({ou:x}),plus:()=>poser({ph:[...e.ph,{ch:'duree',op:'plus',val:'3'}]}),moins:()=>poser({ph:e.ph.filter((_,i)=>i!==+x)})}[a]??(()=>{}))()};
+document.addEventListener('click',v=>{const b=v.target.closest('[data-a]');if(b)agir(b)});
+document.addEventListener('keydown',v=>{if(v.target.matches?.('div[data-a]')&&/^(Enter| )$/.test(v.key)){v.preventDefault();agir(v.target)}if(v.key==='Escape'&&e.sel)poser({sel:null})});
+document.addEventListener('input',v=>{const k=v.target.dataset?.l;if(k)poser({neuf:k,c:e.c.map(c=>c.i===k?{...c,l:v.target.value}:c)})});
+document.addEventListener('change',v=>{const t=v.target,d=t.dataset;
+ if(d.m||d.o){const k=d.m||d.o;poser({neuf:k,c:e.c.map(c=>c.i===k?{...c,[d.m?'m':'o']:+t.checked}:c)})}
+ if(t.id==='qui2')poser({qui:t.value,neuf:null});
+ if(d.p){const[i,k]=d.p.split(':');poser({ph:e.ph.map((p,n)=>n!==+i?p:k==='ch'?{ch:t.value,op:CH[t.value][2][0][0],val:{montant:'500000',duree:'3',pays:'Sénégal'}[t.value]}:{...p,[k]:t.value})})}});
+$('#situation').innerHTML=Object.entries(SIT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('');
+const aller=()=>{const k=SIT[location.hash.slice(1)]?location.hash.slice(1):'champ';e={...DEF,...SIT[k][1]};$('#situation').value=k;dessiner()};
+$('#situation').onchange=v=>{history.replaceState(null,'','#'+v.target.value);aller()};
+addEventListener('hashchange',aller);
+aller();
+}
+</script></body></html>
