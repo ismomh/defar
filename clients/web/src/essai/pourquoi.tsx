@@ -67,7 +67,7 @@ export function LienPourquoi(p: { champ?: string; message: string }) {
 }
 function LienDuRefus({ champ, message }: { champ?: string; message: string }) {
   const contexte = useContexteDeQuestion();
-  return <Button type="link" size="small" className="df-lien-pourquoi" aria-label={`Pourquoi ? ${message}`} onClick={() => demander({ sujet: 'refus', ...contexte, champ, message })}>Pourquoi ?</Button>;
+  return <>{' '}<Button type="link" size="small" className="df-lien-pourquoi" aria-label={`Pourquoi ? ${message}`} onClick={() => demander({ sujet: 'refus', ...contexte, champ, message })}>Pourquoi ?</Button></>;
 }
 
 const OPERATIONS: Record<string, string> = { create: 'Ajouter', save: 'Enregistrer', delete: 'Supprimer' };
