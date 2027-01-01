@@ -174,11 +174,14 @@ export class Api {
     return Array.isArray(reponse?.errors) ? reponse.errors : [];
   }
 
-  /** Conditions d'affichage d'un écran (attribut when), évaluées sur les valeurs en cours de saisie. */
-  async conditions(ecran: Reference, valeurs: Valeurs, signal?: AbortSignal): Promise<Record<string, boolean>> {
+  /**
+   * Conditions d'affichage d'un écran (attribut when) et valeurs des membres calculés qu'il montre, évaluées sur les
+   * valeurs en cours de saisie.
+   */
+  async conditions(ecran: Reference, valeurs: Valeurs, signal?: AbortSignal): Promise<{ conditions: Record<string, boolean>; computed: Valeurs }> {
     const { module, nom } = decouperReference(ecran);
-    const reponse = await this.http.post<{ conditions?: Record<string, boolean> }>(`/screens/${segment(module)}/${segment(nom)}/conditions`, valeurs, signal);
-    return reponse?.conditions ?? {};
+    const reponse = await this.http.post<{ conditions?: Record<string, boolean>; computed?: Valeurs }>(`/screens/${segment(module)}/${segment(nom)}/conditions`, valeurs, signal);
+    return { conditions: reponse?.conditions ?? {}, computed: reponse?.computed ?? {} };
   }
 
   /** Exporte un tableau d'un écran : le serveur relit toutes ses lignes et écrit le fichier. */

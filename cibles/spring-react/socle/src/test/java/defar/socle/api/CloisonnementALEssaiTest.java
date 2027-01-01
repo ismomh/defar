@@ -268,6 +268,19 @@ class CloisonnementALEssaiTest {
     }
 
     @Test
+    void unCalculSurLaSaisieNeDitRienDUneCibleHorsPortee() {
+        String ecran = "/api/screens/acces/materiel-detail/conditions";
+        Reponse admise = retouche.appeler("POST", ecran, "lea", Map.of("equipement", id(retouche, E, "libelle", "Vidéoprojecteur")));
+        assertEquals("Vidéoprojecteur", valeur(admise, "computed.nomDeLEquipement"), () -> Json.ecrire(admise.corps()));
+        String groupe = id(retouche, E, "libelle", "Groupe électrogène"); // site Sud : hors de la portée de Léa
+        for (Map<String, Object> corps : List.<Map<String, Object>>of(Map.of("equipement", groupe), Map.of("equipementsConcernes", List.of(groupe)))) {
+            Reponse r = retouche.appeler("POST", ecran, "lea", corps);
+            assertEquals(200, r.statut());
+            assertFalse(((Map<?, ?>) r.corps()).containsKey("computed"), () -> Json.ecrire(r.corps()));
+        }
+    }
+
+    @Test
     void laValidationABlancDUnEnregistrementCacheRepondCommeUnIdentifiantInexistant() {
         String lampes = id(socle, D, "objet", "Lampes torches"); // site Sud : caché à Léa
         List<Object[]> paires = List.of(new Object[] { D + "/validate", Map.of() }, new Object[] { D + "/validate", Map.of("transition", "soumettre") },
@@ -518,6 +531,11 @@ class CloisonnementALEssaiTest {
 
     @SuppressWarnings("unchecked")
     private static void retoucher(Map<String, Object> doc) {
+        // Un membre calculé qui lit une relation vers une entité cloisonnée, montré par la fiche.
+        Map<String, Object> calcule = new LinkedHashMap<>(Map.of("kind", "attribute", "type", "text", "label", "Nom de l'équipement", "required", false));
+        calcule.put("computed", Map.of("description", "Nom de l'équipement", "expr", Map.of("var", "equipement.libelle")));
+        ((Map<String, Object>) ((Map<String, Object>) ((Map<String, Object>) doc.get("entities")).get("acces:DemandeMateriel")).get("members")).put("nomDeLEquipement", calcule);
+        ((List<Object>) ((Map<String, Object>) ((Map<String, Object>) doc.get("screens")).get("acces:materiel-detail")).get("content")).add(Map.of("field", Map.of("bind", "nomDeLEquipement")));
         Map<String, Object> roles = (Map<String, Object>) doc.get("moduleRoles");
         Map<String, Object> entites = (Map<String, Object>) ((Map<String, Object>) roles.get("acces:gestionnaire-materiel")).get("entities");
         Map<String, Object> droit = new LinkedHashMap<>();

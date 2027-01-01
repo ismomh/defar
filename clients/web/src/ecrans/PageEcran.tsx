@@ -77,22 +77,28 @@ export function corpsDesConditions(meta: MetaApplication, f: Pick<Formulaire, 'i
   return corps;
 }
 
-/** Conditions d'affichage (when) : demandées au serveur, en un appel groupé et temporisé. */
-function useConditions(ref: Reference, contenu: Noeud[], f: Formulaire | null): Record<string, boolean> | null {
+const SANS_CALCUL: Valeurs = {};
+const SANS_CONDITION: Record<string, boolean> = {};
+/**
+ * Ce que le serveur évalue sur la saisie, en un appel groupé et temporisé : les conditions d'affichage (when), et les
+ * membres calculés que l'écran montre, pour que la personne lise un montant avant d'enregistrer, pas après.
+ */
+function useSaisieEvaluee(ref: Reference, contenu: Noeud[], montres: ReadonlySet<string>, f: Formulaire | null): { conditions: Record<string, boolean> | null; calcules: Valeurs } {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
   const regles = useMemo(() => reglesDAffichage(contenu), [contenu]);
+  const aCalculer = Boolean(f?.modifie) && Object.values(f?.definition.members ?? {}).some((m) => m.computed && montres.has(m.name));
   const corps = useMemo(() => corpsDesConditions(meta, f), [f, meta]);
   const differe = useDiffere(JSON.stringify(corps), 350);
   const { data } = useQuery({
     queryKey: cles.conditions(cle, ref, differe),
     queryFn: ({ signal }) => api.conditions(ref, JSON.parse(differe) as Valeurs, signal),
     // Rien à demander pour un enregistrement illisible (introuvable, refusé) : la page d'erreur s'affiche.
-    enabled: regles.length > 0 && !(f?.chargement ?? false) && !f?.erreur && f?.occupation !== 'delete',
+    enabled: (regles.length > 0 || aCalculer) && !(f?.chargement ?? false) && !f?.erreur && f?.occupation !== 'delete',
     placeholderData: keepPreviousData,
     retry: false,
   });
-  return regles.length === 0 ? {} : data ?? null;
+  return { conditions: regles.length === 0 ? SANS_CONDITION : data?.conditions ?? null, calcules: aCalculer ? data?.computed ?? SANS_CALCUL : SANS_CALCUL };
 }
 
 interface Lieu { pathname: string; search: string }
@@ -213,8 +219,12 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
 
   const contenu = useMemo(() => (genere && entite ? formulaireGenere(meta, entite) : normaliserEcran(ecran.content)), [ecran.content, entite, genere, meta]);
   const affiches = useMemo(() => membresLies(contenu), [contenu]);
-  const formulaire = useFormulaire(avecFormulaire && entite ? { ecran: refEcran, entite, id, creation: enCreation, affiches } : null);
-  const conditions = useConditions(refEcran, contenu, formulaire);
+  const saisie = useFormulaire(avecFormulaire && entite ? { ecran: refEcran, entite, id, creation: enCreation, affiches } : null);
+  const montres = useMemo(() => new Set([...affiches, ...(ecran.header?.values ?? [])]), [affiches, ecran.header]);
+  const { conditions, calcules } = useSaisieEvaluee(refEcran, contenu, montres, saisie);
+  // Les calculs de la saisie en cours se lisent à la place de ceux du dernier enregistrement ; rien d'autre ne change.
+  const formulaire = useMemo(() => (saisie && calcules !== SANS_CALCUL
+    ? { ...saisie, valeurs: { ...saisie.valeurs, ...calcules }, enregistrement: saisie.enregistrement && { ...saisie.enregistrement, ...calcules } } : saisie), [calcules, saisie]);
   const garde = useGarde(formulaire?.modifie ?? false);
   // Ce que l'en-tête de la fiche montre ne se répète pas dessous.
   const lu = formulaire?.enregistrement ?? null;

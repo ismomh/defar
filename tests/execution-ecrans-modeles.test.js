@@ -181,6 +181,37 @@ describe('conditions d\'affichage avec les compositions', () => {
   });
 });
 
+describe('membres calculés sur la saisie en cours (computed)', () => {
+  const evaluer = (corps, qui = 'awa') => achats.appel('POST', '/api/screens/achats/demande-assistant/conditions', qui, corps).corps;
+  test('le total que montre l\'écran se lit avant d\'enregistrer, et ne change rien', () => {
+    achats.reinitialiser();
+    assert.equal(evaluer(demande()).computed.total, 300000);
+    assert.deepEqual(Object.keys(evaluer({}).computed).sort(), ['joursOuvresAvantBesoin', 'total'], 'les seuls calculs que l\'écran montre');
+    const cree = achats.appel('POST', DEMANDES, 'awa', demande()).corps;
+    assert.equal(evaluer({ id: cree.id, lignes: [{ designation: 'Serveur', quantite: 2, prixUnitaire: 600000 }] }).computed.total, 1200000);
+    assert.equal(achats.appel('GET', `${DEMANDES}/${cree.id}`, 'awa').corps.total, 300000);
+  });
+  test('un calcul que la personne ne lit pas n\'est pas servi', () => {
+    achats.reinitialiser();
+    const roles = Object.values(achats.moteur.modele.moduleRoles).map((x) => x.entities?.['achats:DemandeAchat']).filter(Boolean);
+    assert.ok(roles.length);
+    const avant = roles.map((d) => d.attributes);
+    roles.forEach((d) => { d.attributes = { ...d.attributes, total: 'none' }; });
+    try { assert.ok(!Object.hasOwn(evaluer(demande()).computed, 'total')); } finally { roles.forEach((d, i) => { d.attributes = avant[i]; }); }
+  });
+});
+
+describe('étape à venir dont la demande n\'a pas besoin (expected)', () => {
+  test('dite par la condition de l\'étape, sur la demande telle qu\'elle est', async () => {
+    const conges = await ouvrir('conges');
+    conges.reinitialiser();
+    const etapes = (dateFin) => conges.appel('POST', '/api/data/conges/DemandeConge', 'awa', { type: 'ANNUEL', dateDebut: '2027-03-01', dateFin, motif: 'Repos' }, { transition: 'soumettre' }).corps._approval.steps;
+    assert.deepEqual(etapes('2027-03-02').map((e) => [e.status, e.expected]), [['pending', undefined], ['waiting', false]], 'deux jours : la DRH ne sera pas sollicitée');
+    conges.reinitialiser();
+    assert.deepEqual(etapes('2027-03-19').map((e) => [e.status, e.expected]), [['pending', undefined], ['waiting', undefined]], 'trois semaines : elle le sera');
+  });
+});
+
 describe('calendrier : retrait dans /api/meta/app', () => {
   test('servi à qui a l\'écran et lit début et fin partout ; absent sinon', async () => {
     const salles = await ouvrir('gestion-salles');

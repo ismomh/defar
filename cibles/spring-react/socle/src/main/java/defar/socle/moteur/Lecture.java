@@ -36,6 +36,7 @@ import defar.socle.json.Nombres;
 import defar.socle.modele.Entite;
 import defar.socle.modele.Membre;
 import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.RoleModule.Droits;
 import defar.socle.modele.SorteRelation;
 import defar.socle.modele.TypeAttribut;
 import defar.socle.moteur.Acces.RoleSur;
@@ -161,7 +162,7 @@ public final class Lecture {
                 permis.put("documents", moteur.processus().documentsPermis(session, ref, acces));
             }
             sortie.put("_allowed", permis);
-            sortie.put("_approval", moteur.processus().approbationEnCours(session, ref, (String) enr.get(Magasin.ID)));
+            sortie.put("_approval", moteur.processus().approbationEnCours(session, ref, enr));
         }
         Set<String> voulus = champs == null ? null : new HashSet<>(champs.stream().map(c -> c.split("\\.", -1)[0]).toList());
         for (Membre m : e.membres().values()) {
@@ -1062,7 +1063,9 @@ public final class Lecture {
     /**
      * Conditions d'affichage d'un écran (attribut when de ses composants), évaluées sur un brouillon :
      * les valeurs en cours de saisie, posées sur l'enregistrement existant quand il y en a un. Une
-     * valeur illisible est tenue pour vide : la saisie n'est pas finie. Rend {@code { conditions: { règle: booléen } }}.
+     * valeur illisible est tenue pour vide : la saisie n'est pas finie. Rend {@code { conditions: { règle: booléen } }}, et
+     * {@code computed} : la valeur, sur ce même brouillon, des membres calculés que l'écran montre (bind d'un composant)
+     * et que la session lit.
      */
     public Map<String, Object> conditions(Session session, String refEcran, Object entree) {
         Map<String, Object> ecran = ecran(session, refEcran);
@@ -1070,21 +1073,40 @@ public final class Lecture {
             throw Probleme.mauvaiseRequete("un objet est attendu");
         }
         Set<String> regles = new LinkedHashSet<>();
+        Set<String> montres = new HashSet<>();
+        if (ecran.get("header") instanceof Map<?, ?> enTete && enTete.get("values") instanceof List<?> valeurs) {
+            valeurs.forEach(x -> montres.add(String.valueOf(x)));
+        }
         parcourir(ecran.get("content"), composant -> {
             if (composant.get("when") instanceof String regle && !regle.isEmpty()) {
                 regles.add(regle);
             }
+            if (composant.get("bind") instanceof String membre) {
+                montres.add(membre);
+            }
             return false;
         });
+        List<Membre> calcules = ecran.get("entity") instanceof String refEntite
+                ? moteur.entite(refEntite).membres().values().stream().filter(m -> m.estCalcule() && !m.cache() && montres.contains(m.nom())).toList()
+                : List.of();
         // Le brouillon est évalué derrière un point de reprise, annulé à la fin, comme le fait la référence : rien de
         // ce qu'une évaluation pourrait écrire ne survit à la lecture.
         return moteur.transaction(() -> moteur.magasin().essayer(() -> {
-            Object donnees = Map.of();
-            if (ecran.get("entity") instanceof String refEntite && !regles.isEmpty()) {
+            Map<String, Object> donnees = Map.of();
+            List<Membre> lisibles = List.of();
+            if (ecran.get("entity") instanceof String refEntite && !(regles.isEmpty() && calcules.isEmpty())) {
                 Entite e = moteur.entite(refEntite);
                 Object id = saisie.get(Magasin.ID);
-                Map<String, Object> existant = id == null ? null : visible(session, e, String.valueOf(id)).enr();
-                donnees = brouillon(e, existant, saisie, session);
+                Visible visible = id == null ? null : visible(session, e, String.valueOf(id));
+                Map<String, Object> existant = visible == null ? null : visible.enr();
+                List<Recu> recus = new ArrayList<>();
+                donnees = brouillon(e, existant, saisie, session, recus);
+                lisibles = calcules.stream().filter(m -> (visible == null ? moteur.niveauEntite(session, refEntite, m.nom(), Droits::creer)
+                        : visible.acces().niveau(m.nom())) != NiveauAcces.NONE).toList();
+                // Sinon un calcul dirait une valeur d'un enregistrement que l'écriture, elle, refuserait de citer.
+                if (!lisibles.isEmpty() && !recus.stream().allMatch(x -> ciblesAdmises(session, x))) {
+                    lisibles = List.of();
+                }
             }
             Map<String, Object> conditions = new LinkedHashMap<>();
             for (String regle : regles) {
@@ -1092,8 +1114,45 @@ public final class Lecture {
             }
             Map<String, Object> sortie = new LinkedHashMap<>();
             sortie.put("conditions", conditions);
+            if (!lisibles.isEmpty()) {
+                Map<String, Object> valeurs = new LinkedHashMap<>();
+                for (Membre m : lisibles) {
+                    try {
+                        valeurs.put(m.nom(), donnees.get(m.nom()));
+                    } catch (RuntimeException e) {
+                        // Un calcul que la saisie ne permet pas encore ne dit rien ; les autres se montrent.
+                    }
+                }
+                sortie.put("computed", valeurs);
+            }
             return sortie;
         }));
+    }
+
+    /** Enregistrement ou ligne d'un brouillon, avec ses valeurs d'avant ({@code null} pour un neuf) et l'inverse de sa composition. */
+    private record Recu(Entite entite, Map<String, Object> enr, Map<String, Object> avant, String inverse) {
+    }
+
+    /** Les cibles nouvelles d'un enregistrement d'un brouillon sont-elles de celles que la session pourrait écrire ? */
+    private boolean ciblesAdmises(Session session, Recu recu) {
+        for (Membre m : recu.entite().membres().values()) {
+            if (!m.estRelation() || m.composition() || m.nom().equals(recu.inverse()) || !moteur.modele.porteLaRelation(recu.entite(), m)) {
+                continue;
+            }
+            Entite cible = moteur.modele.entite(m.cible());
+            List<?> deja = ids(recu.avant() == null ? null : recu.avant().get(m.nom()));
+            for (Object id : ids(recu.enr().get(m.nom()))) {
+                Map<String, Object> designe = deja.contains(id) ? null : moteur.magasin.lire(cible, String.valueOf(id));
+                if (designe != null && !moteur.cibleAdmise(session, recu.entite(), cible, designe)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static List<?> ids(Object valeur) {
+        return valeur == null ? List.of() : valeur instanceof List<?> liste ? liste : List.of(valeur);
     }
 
     /**
@@ -1106,7 +1165,7 @@ public final class Lecture {
      * qu'en mémoire (la référence les pose dans son magasin le temps de l'évaluation ; une base, elle,
      * refuserait une valeur unique ou une énumération en cours de saisie).
      */
-    private Vue brouillon(Entite e, Map<String, Object> existant, Map<?, ?> saisie, Session session) {
+    private Vue brouillon(Entite e, Map<String, Object> existant, Map<?, ?> saisie, Session session, List<Recu> recus) {
         Map<String, Object> brouillon = new LinkedHashMap<>();
         if (existant != null) {
             brouillon.putAll(existant);
@@ -1133,6 +1192,7 @@ public final class Lecture {
             }
             brouillon.put(nom, moteur.ecriture().convertirOuVide(m, recue.getValue()));
         }
+        recus.add(new Recu(e, brouillon, existant, null));
         Vue vue = moteur.vue(e, brouillon, session);
         lignes.forEach((m, recues) -> {
             Entite enfant = moteur.modele.entite(m.cible());
@@ -1150,6 +1210,7 @@ public final class Lecture {
                     }
                     enr.put(n, moteur.ecriture().convertirOuVide(x, recue.getValue()));
                 }
+                recus.add(new Recu(enfant, enr, null, m.inverse()));
                 enr.put(m.inverse(), brouillon.get(Magasin.ID));
                 Vue ligneVue = moteur.vue(enfant, enr, session);
                 if (m.inverse() != null && enfant.membre(m.inverse()) != null) {

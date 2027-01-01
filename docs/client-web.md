@@ -135,7 +135,9 @@ Aucune valeur de cellule n'est montrée : le serveur n'en sert jamais. Parcours 
 
 Le contenu d'un écran est au format JSON de wf : une chaîne (HTML, assaini avant affichage) ou un objet
 à une clé, le nom du composant. `hidden` masque un nœud ; `when` le masque tant que le serveur n'a pas
-répondu « vrai » pour la règle (`POST /api/screens/…/conditions`, réévalué pendant la saisie). Un
+répondu « vrai » pour la règle (`POST /api/screens/…/conditions`, réévalué pendant la saisie). La même
+réponse porte `computed` : les membres calculés que montre l'écran se lisent pendant la saisie, avant d'enregistrer
+(`useSaisieEvaluee`, `ecrans/PageEcran.tsx`). Un
 composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin ne casse que son composant.
 
 ### En-tête d'une fiche
@@ -266,6 +268,10 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
 - Chaque écriture est précédée de `POST …/validate` : les erreurs s'accrochent aux champs (y compris
   `lignes.2.quantite`), celles sans champ affiché vont dans l'alerte de tête. `409 conflict` propose de recharger.
 - Quitter une saisie en cours demande confirmation.
+- Le circuit se lit de haut en bas dès que la place manque (moins de 190 px par étape, mesurés sur la fiche et non sur la
+  fenêtre) ; une étape dont l'enregistrement n'a pas besoin (`expected: false`) se dit « Pas nécessaire ici ». Après une
+  action qui ouvre un circuit, le message nomme qui doit décider (`bilanDe`, `ecrans/Approbation.tsx`) ; « votre accord
+  est enregistré » est réservé à qui décide une étape.
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
   compteur mènent aux décisions attendues, avec l'étape qui attend la personne, la structure de la demande et
   l'échéance (deux colonnes qui ne paraissent que si une tâche de la page les remplit) ; une carte par tâche sur

@@ -261,6 +261,8 @@ export type StatutDEtape = 'waiting' | 'pending' | 'approved' | 'skipped' | 'rej
 export interface EtapeDApprobation {
   label: string;
   status: StatutDEtape;
+  /** false : étape à venir que cette demande, telle qu'elle est, ferait passer (sa condition ne tient pas). */
+  expected?: false;
   /** Échéance de l'étape attendue, seulement si elle déclare un délai. */
   dueAt?: string;
   /** Échéance dépassée ; servi avec dueAt. */

@@ -117,10 +117,10 @@ describe('opérations du contrat', () => {
     expect(appels[1]!.corps).toEqual({ values: { motifRefus: 'Non' } });
   });
 
-  it("évalue les conditions d'affichage d'un écran", async () => {
-    const { api, appels } = apiSimulee([{ conditions: { 'm:estGrande': true } }, {}]);
-    await expect(api.conditions('m:detail', { capacite: 40 })).resolves.toEqual({ 'm:estGrande': true });
-    await expect(api.conditions('m:detail', {})).resolves.toEqual({});
+  it("évalue les conditions d'affichage d'un écran et ses calculs", async () => {
+    const { api, appels } = apiSimulee([{ conditions: { 'm:estGrande': true }, computed: { surface: 80 } }, {}]);
+    await expect(api.conditions('m:detail', { capacite: 40 })).resolves.toEqual({ conditions: { 'm:estGrande': true }, computed: { surface: 80 } });
+    await expect(api.conditions('m:detail', {})).resolves.toEqual({ conditions: {}, computed: {} });
     expect(appels[0]!.adresse).toBe('/api/screens/m/detail/conditions');
     expect(appels[0]!.corps).toEqual({ capacite: 40 });
   });

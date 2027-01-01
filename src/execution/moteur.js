@@ -1530,7 +1530,7 @@ export class Moteur {
       sortie._allowed = { update: acces.update && modifiable, delete: acces.delete && modifiable, transitions, unavailable };
       // Documents à la demande (docs/contrat-api.md, « Documents ») : seulement pour une entité qui en a.
       if (documents.documentsDeLEntite(this, ref).length) sortie._allowed.documents = documents.documentsPermis(this, session, ref, acces);
-      sortie._approval = flux.approbationEnCours(this, session, ref, enr.id);
+      sortie._approval = flux.approbationEnCours(this, session, ref, enr);
     }
     const lien = (cible, x) => (x ? { id: x.id, _display: this.affichage(cible, x) } : null);
     const voulus = champs ? new Set(champs.map((c) => c.split('.')[0])) : null;
@@ -1711,7 +1711,8 @@ export class Moteur {
    * les valeurs en cours de saisie, posées sur l'enregistrement existant quand il y en a un. Les
    * compositions reçues (lignes en cours de saisie) remplacent, pour l'évaluation, les lignes de
    * l'enregistrement, et les attributs calculés sont évalués sur elles. Une valeur illisible est tenue
-   * pour vide : la saisie n'est pas finie. Rien n'est enregistré. Rend { conditions: { règle: booléen } }.
+   * pour vide : la saisie n'est pas finie. Rien n'est enregistré. Rend { conditions: { règle: booléen } }, et computed :
+   * la valeur, sur ce même brouillon, des membres calculés que l'écran montre (bind d'un composant) et que la session lit.
    */
   conditions(session, refEcran, entree = {}) {
     const ecran = this.modele.screens[refEcran];
@@ -1719,22 +1720,27 @@ export class Moteur {
     if (!session.systeme && !this.fonctionnalitesDe(session).has(ecran.feature)) interdit(`vous n'avez pas accès à l'écran « ${ecran.title} »`);
     if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
     const regles = new Set();
+    const montres = new Set(ecran.header?.values ?? []);
     const visiter = (n) => {
       if (Array.isArray(n)) { n.forEach(visiter); return; }
       if (!estObjet(n)) return;
       const corps = Object.values(n)[0];
       if (!estObjet(corps)) { visiter(corps); return; }
       if (corps.when) regles.add(corps.when);
+      if (typeof corps.bind === 'string') montres.add(corps.bind);
       visiter(corps.content);
       for (const c of Object.values(corps.slots ?? {})) visiter(c);
     };
     visiter(ecran.content);
-    if (!ecran.entity || !regles.size) {
+    const calcules = Object.entries(this.modele.entities[ecran.entity]?.members ?? {}).filter(([nom, m]) => m.kind === 'attribute' && m.computed && !m.hidden && montres.has(nom)).map(([nom]) => nom);
+    if (!ecran.entity || (!regles.size && !calcules.length)) {
       return { conditions: Object.fromEntries([...regles].map((r) => [r, estVrai(this.appelerRegle(r, {}, {}, session))])) };
     }
     const ref = ecran.entity;
-    const existant = entree.id !== undefined && entree.id !== null ? this.visible(session, ref, entree.id).enr : null;
+    const { enr: existant, acces } = entree.id !== undefined && entree.id !== null ? this.visible(session, ref, entree.id) : { enr: null, acces: null };
+    const lisibles = calcules.filter((nom) => (acces ? acces.niveau(nom) : this.niveauEntite(session, ref, nom, (d) => d.create)) !== 'none');
     let conditions;
+    let computed;
     // Le brouillon et ses lignes sont posés dans le magasin le temps de l'évaluation, puis tout est annulé.
     const enCours = this.livraisonEnCours;
     this.livraisonEnCours = true;
@@ -1745,6 +1751,11 @@ export class Moteur {
         else this.magasin.inserer(ref, brouillon);
         const donnees = this.vue(ref, brouillon, session);
         conditions = Object.fromEntries([...regles].map((r) => [r, estVrai(this.appelerRegle(r, {}, donnees, session))]));
+        if (lisibles.length && this.ciblesAdmises(session, ref, existant, brouillon, entree)) {
+          computed = {};
+          // Un calcul que la saisie ne permet pas encore ne dit rien ; les autres se montrent.
+          for (const nom of lisibles) { try { computed[nom] = donnees[nom] ?? null; } catch { /* rien à montrer */ } }
+        }
         throw new Probleme(200, 'essai-termine', '');
       });
     } catch (e) {
@@ -1752,7 +1763,21 @@ export class Moteur {
     } finally {
       this.livraisonEnCours = enCours;
     }
-    return { conditions };
+    return { conditions, ...(computed ? { computed } : {}) };
+  }
+
+  /**
+   * Les cibles nouvelles d'un brouillon, lignes reçues comprises, sont-elles toutes de celles que la session pourrait écrire
+   * (cibleAdmise) ? Sinon un calcul dirait une valeur d'un enregistrement que l'écriture, elle, refuserait de citer.
+   */
+  ciblesAdmises(session, ref, existant, brouillon, entree) {
+    const nouvelles = (refE, enr, avant) => Object.entries(this.modele.entities[refE].members).every(([nom, m]) => {
+      if (m.kind !== 'relation' || m.composition || !this.porteLaRelation(refE, nom, m)) return true;
+      const deja = new Set([].concat(avant?.[nom] ?? []));
+      return [].concat(enr[nom] ?? []).every((id) => { const cible = deja.has(id) ? null : this.magasin.lire(m.target, id); return !cible || this.cibleAdmise(session, refE, m.target, cible); });
+    });
+    return nouvelles(ref, brouillon, existant) && Object.entries(this.modele.entities[ref].members).filter(([nom, m]) => m.composition && Array.isArray(entree[nom]))
+      .every(([nom, m]) => this.lies(ref, brouillon, nom, m).every((x) => nouvelles(m.target, { ...x, [m.inverse]: null }, null)));
   }
 
   /**
