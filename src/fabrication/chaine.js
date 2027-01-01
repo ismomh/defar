@@ -29,7 +29,7 @@ import { decrireMiseAJour } from './bon-mise-a-jour.js';
 import { reserveDeRelecture } from './relecture-des-parties.js';
 import { jouerMiseAJour } from '../mise-a-jour/scenarios.js';
 import { lecteurDeProjet } from '../approbation.js';
-import { couvertureExigence } from '../tracabilite.js';
+import { controlesDeLExigence, couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
 import { chargerTableDesTypes } from '../operations-types.js';
 import { phrasesDuProjet } from '../phrases-primitives.js';
@@ -121,6 +121,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   };
 
   let projet; let modele; let essai; let ressources; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
+  let controles = []; // rang 4, pour les exigences
   let misesAJour = { resultats: [] };
   let implementationsDeReference = null; let bilanReference = null; let releveDuProjet = null;
   // Ce qui vient d'un module du catalogue et que ce projet ne revérifie pas, par module.
@@ -259,6 +260,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
         oracle = transportLocal(creerApi(moteur));
       }
       const bilan = await jouerControles({ modele, essai, transport: transportHttp(application.url), oracle, ressources });
+      controles = bilan.controles;
       return {
         ok: bilan.ok,
         resume: `${bilan.reussis} contrôle(s) sur ${bilan.total}`,
@@ -393,7 +395,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     if (miseAJour.section) bon.miseAJour = miseAJour.section;
     bon.reserves.push(...miseAJour.reserves);
     bon.horsChamp.push(...miseAJour.horsChamp);
-    tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
+    tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1, { controles, modele });
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }
 
@@ -469,9 +471,10 @@ const STATUTS = { toConfirm: 'à confirmer', confirmed: 'confirmée', rejected: 
  * Besoin et traçabilité (requirements.json) : chaque exigence avec les scénarios qui la vérifient et
  * leur résultat sur la cible, chaque hypothèse avec son statut. Une exigence qu'aucun scénario vert ne
  * vérifie, ou une hypothèse non confirmée, devient une réserve. Rien n'est ajouté au bon d'un projet
- * qui ne décrit pas son besoin.
+ * qui ne décrit pas son besoin. `controles` : ceux du rang 4, comptés à côté du verdict quand ils portent sur l'objet
+ * ou le cycle de vie qui réalise l'exigence ; ils ne la couvrent jamais.
  */
-function tracerLeBesoin(bon, projet, bilan, rang) {
+function tracerLeBesoin(bon, projet, bilan, rang, { controles = [], modele = null } = {}) {
   const besoin = projet.requirements?.document;
   if (!besoin) return;
   // Les résultats viennent de la cible (rang 3) ; à défaut, du moteur de référence (rang 1), et le bon le dit.
@@ -479,6 +482,10 @@ function tracerLeBesoin(bon, projet, bilan, rang) {
   const source = bilan && rang !== 3 ? ' sur le moteur de référence (rang 1), l\'application n\'ayant pas joué les scénarios' : '';
   const resultats = new Map((bilan?.resultats ?? []).map((r) => [r.id, r.ok]));
   const resultat = (id) => (resultats.has(id) ? resultats.get(id) : null);
+  const objetDuCycle = (ref) => {
+    const m = /^([^:]+):features\.([^.]+)\.([^.]+)/.exec(ref);
+    return m ? modele?.workflows?.find((w) => w.id === `${m[1]}:${m[2]}/${m[3]}`)?.entity ?? null : null;
+  };
   const scenarios = (refs) => (refs ?? []).map((id) => ({ id, ok: resultat(id) }));
   bon.exigences = (besoin.requirements ?? []).map((e) => {
     // Même calcul que la page « Besoin » du studio (src/tracabilite.js).
@@ -488,7 +495,8 @@ function tracerLeBesoin(bon, projet, bilan, rang) {
     } else if (!verts) {
       bon.reserves.push(`Exigence ${e.id} non couverte : aucun scénario vert ne la vérifie${liste.length ? ` (${liste.map((s) => s.id).join(', ')} : non joués)` : ''} — « ${e.text} »`);
     }
-    return { id: e.id, texte: e.text, elements: e.realizedBy ?? [], scenarios: liste, verdict, ...(e.note ? { note: e.note } : {}) };
+    const n = verdict === 'non couverte' ? controlesDeLExigence(e.realizedBy, controles, objetDuCycle) : 0;
+    return { id: e.id, texte: e.text, elements: e.realizedBy ?? [], scenarios: liste, verdict, ...(n ? { controles: n } : {}), ...(e.note ? { note: e.note } : {}) };
   });
   bon.hypotheses = (besoin.assumptions ?? []).map((h) => {
     const liste = scenarios(h.verifiedBy);

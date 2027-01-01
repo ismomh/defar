@@ -134,7 +134,7 @@ test('capacités, rangées par usage', async ({ page, studio }) => {
   const noyau = avant.find((c: any) => c.origine === 'noyau' && c.verifiee && !c.activee && c.level !== 'core');
   await partie(page, 'À activer au besoin').getByRole('button', { name: `Activer « ${noyau.label} »` }).click();
   await expect.poll(async () => (await capacite(noyau.capacite)).activee).toBe(true);
-  await partie(page, 'Prêtes').getByRole('button', { name: `Désactiver « ${noyau.label} »…` }).click();
+  await partie(page, 'Activées, sans emploi pour l\'instant').getByRole('button', { name: `Désactiver « ${noyau.label} »…` }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Désactiver' }).click();
   await expect.poll(async () => (await capacite(noyau.capacite)).activee).toBe(false);
   await partie(page, 'À activer au besoin').getByRole('button', { name: `Activer « ${(await capacite('planification')).label} »` }).click();

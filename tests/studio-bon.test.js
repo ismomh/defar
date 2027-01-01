@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ouvrirEspace } from '../src/espace.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
 import { decrireReserve, reservesParGroupe } from '../src/studio/reserves.js';
+import { controlesDeLExigence } from '../src/tracabilite.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -76,8 +77,8 @@ test('fabriquer, lire, marquer, signer, périmer, archiver', async () => {
 
     let { bon } = (await appeler('GET', '/api/bon')).corps;
     assert.equal(bon.verdict, 'conforme avec réserves');
-    assert.deepEqual(bon.verifications.map((v) => v.etat), ['reussi', 'reussi', 'reussi', 'reussi', 'reussi', 'reserve']);
-    assert.equal(bon.verifications[5].bilan, '1 vérifiée sur 4');
+    assert.deepEqual(bon.verifications.map((v) => v.etat), ['reussi', 'reussi', 'reussi', 'reussi', 'reussi', 'reussi']);
+    assert.equal(bon.verifications[5].bilan, 'Aucune dans ce projet, 4 du catalogue');
     assert.equal(bon.echecs, null);
     assert.equal(bon.structures.lignes.length, 8);
     // Aucune réserve de l'exemple ne tombe dans le groupe de repli, ni ne montre un nom technique en titre.
@@ -145,3 +146,20 @@ test('un échec : rien à signer ; un scénario tenu à l\'écart n\'entre pas d
   });
 });
 
+
+test('un bon compte, à côté d\'une exigence sans scénario, les contrôles qui portent sur ce qui la réalise', () => {
+  const controles = [
+    { famille: 'droits', description: 'agent ne peut pas lister conges:Demande (403)', ok: true },
+    { famille: 'droits', description: 'agent ne peut pas lister conges:DemandeConge (403)', ok: true },
+    { famille: 'validation', description: 'conges:Demande.motif est obligatoire', ok: true },
+    { famille: 'transitions', description: 'agent : valider conges:Demande est refusé', ok: true },
+    { famille: 'droits', description: 'chef peut lister conges:Demande', ok: false },
+  ];
+  assert.equal(controlesDeLExigence(['conges:entities.Demande'], controles), 3, 'ni un échec, ni un objet au nom plus long');
+  assert.equal(controlesDeLExigence(['conges:entities.Demande.attributes.motif'], controles), 1);
+  assert.equal(controlesDeLExigence(['conges:features.demander.cycle'], controles, () => 'conges:Demande'), 1, 'un cycle de vie ne compte que les siens');
+  assert.equal(controlesDeLExigence(['conges:roles.agent'], controles), 0);
+  const texte = 'Exigence E4 non couverte : aucun scénario vert ne la vérifie — « Chacun voit ses demandes. »';
+  assert.equal(decrireReserve(texte).explication, 'Aucun scénario réussi ne la vérifie.');
+  assert.match(decrireReserve(texte, { controles: new Map([['E4', 3]]) }).explication, /3 contrôles tirés du modèle ont vérifié/);
+});

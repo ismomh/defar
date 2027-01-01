@@ -108,7 +108,7 @@ export function bonEnMarkdown(bon) {
     l.push('|---|---|---|---|');
     for (const e of bon.exigences) {
       const verts = e.scenarios.filter((s) => s.ok === true).length;
-      const verdict = e.verdict === 'couverte' ? `couverte par ${verts} scénario(s) vert(s)` : e.verdict;
+      const verdict = e.verdict === 'couverte' ? `couverte par ${verts} scénario(s) vert(s)` : e.controles ? `${e.verdict} par un scénario (${e.controles} contrôle(s) du rang 4 réussis sur ce qui la réalise)` : e.verdict;
       l.push(`| **${e.id}** ${cellule(e.texte)}${e.note ? `<br>_${cellule(e.note)}_` : ''} | ${elements(e.elements)} | ${scenarios(e.scenarios)} | ${verdict} |`);
     }
     l.push('');
