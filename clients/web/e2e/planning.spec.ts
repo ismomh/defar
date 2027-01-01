@@ -106,7 +106,7 @@ test('une réservation neuve se soumet dès sa création, en un seul geste', asy
   const creation = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/data\/reservations\/Reservation\?transition=soumettre$/.test(r.url()));
   await soumettre.click();
   expect((await creation).status()).toBe(201);
-  await expect(message(page, /action enregistrée/)).toBeVisible();
+  await expect(message(page, /c'est fait\. Décision attendue de/)).toBeVisible();
   await expect(page).toHaveURL(/\/reservation-detail\/[0-9a-f-]{36}$/);
   await expect(page.locator('.df-champ-titre .df-etat')).toHaveText('Soumise');
 });
