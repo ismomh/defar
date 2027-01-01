@@ -4,11 +4,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Popover, Select, Tag } from 'antd';
-import { ClockCircleOutlined, ExperimentOutlined, LoadingOutlined, ReloadOutlined, ToolOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, ExperimentOutlined, LoadingOutlined, QuestionCircleOutlined, ReloadOutlined, ToolOutlined } from '@ant-design/icons';
 import { estErreurApi } from '../api/client';
 import { useApplication, useSocle } from '../contexte';
 import { formaterInstantLong, lireInstant } from '../formats/dates';
 import { cles, saisieEnCours } from '../outils';
+import { enquete, useEnquete } from './pourquoi';
+import { aCoteDuStudio } from './studio';
 
 const USAGES: Record<string, string> = {
   validation: 'règle de validation', condition: 'condition', filter: 'filtre', approver: 'approbateurs', compute: 'calcul',
@@ -19,8 +21,9 @@ const USAGES: Record<string, string> = {
 const encadree = (): boolean => { try { return window.frameElement?.hasAttribute('data-essai') ?? false; } catch { return false; } };
 
 export function BarreDEssai() {
+  const { api, fournisseur, region, publique } = useSocle();
+  const [aCote] = useState(() => aCoteDuStudio(publique));
   const [seule] = useState(() => !encadree());
-  const { api, fournisseur, region } = useSocle();
   const { cle } = useApplication();
   const memoire = useQueryClient();
   const { modal, message } = App.useApp();
@@ -69,12 +72,13 @@ export function BarreDEssai() {
     });
   };
 
+  const { ouvert } = useEnquete();
   const ms = courant ? lireInstant(courant) : null;
   const absentes = manquantes.data ?? [];
   return (
     <section className="df-essai" aria-label="Mode essai">
       <span className="df-essai-titre"><ExperimentOutlined /> Mode essai</span>
-      {seule ? <label className="df-essai-groupe">
+      {seule && !aCote ? <label className="df-essai-groupe">
         <span className="df-essai-libelle">Persona</span>
         <Select
           className="df-essai-persona"
@@ -99,6 +103,7 @@ export function BarreDEssai() {
         <Button size="small" onClick={() => avance.mutate('P1D')} icon={avance.isPending && avance.variables === 'P1D' ? <LoadingOutlined aria-hidden /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'P1D'}>+ 1 jour</Button>
       </span>
       {seule ? <Button size="small" icon={<ReloadOutlined aria-hidden />} onClick={() => avecAccord('Réinitialiser les données ?', reinitialiser)} loading={remise.isPending}>Réinitialiser les données</Button> : null}
+      {publique.studio ? <Button size="small" icon={<QuestionCircleOutlined aria-hidden />} type={ouvert ? 'primary' : 'default'} aria-pressed={ouvert} onClick={() => (ouvert ? enquete.fermer() : enquete.changer({ ouvert: true, vise: true, question: null }))}>Pourquoi ?</Button> : null}
       {absentes.length ? (
         <Popover
           trigger="click"

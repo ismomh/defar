@@ -20,10 +20,12 @@ export const PAGE_NOUVELLE = `/${DOSSIER_NOUVEAU}`;
 /** Construit, donc servi. */
 export const nouveauConstruit = (dossier = CONSTRUIT) => existsSync(join(dossier, 'index.html')) && existsSync(join(dossier, 'fichiers.json'));
 
+/** L'application à côté : l'essai du studio local a son propre port ; la passerelle y met l'adresse d'essai du Studio Web. */
+export const ESSAI_LOCAL = 'http://127.0.0.1:*';
 /** Tout vient du studio, aucun script ni feuille d'ailleurs ; les attributs de style restent permis (schémas, listes). */
 export const POLITIQUE_NOUVEAU = [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self'",
-  "frame-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  `frame-src 'self' ${ESSAI_LOCAL}`, "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 
 /** Page du client, avec l'écran de chargement (page.js). */

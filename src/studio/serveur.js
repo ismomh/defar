@@ -49,6 +49,7 @@ import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from '.
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
 import { octetsDeLApparence } from './fiche-application.js';
+import { restes, suitesDe } from './suites.js';
 import { verificationPartagee } from './verification.js';
 import { schemaDuModele, SchemaInconnu } from './graphes.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
@@ -60,7 +61,9 @@ import { lireLeDocument } from './lire-texte.js';
 import { ecartsDuBesoin, suggestionsPour } from './suggestions-besoin.js';
 import { copiePossible, preparerCopie } from './copie-fonctionnalite.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
-import { etapesDesGestes, fonctionnaliteDesGestes, noterLesGestes } from './gestes-essai.js';
+import { ouvrirEssai } from './essai-suivi.js';
+import { pourLaPage, pourquoi, QuestionInvalide } from './pourquoi.js';
+import { etapesDesGestes, fonctionnaliteDesGestes } from './gestes-essai.js';
 import { creerPassages } from './passages.js';
 import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
 import { phrasesDuPassage, phrasesDuScenario, transitionsDesScenarios } from './phrases-scenario.js';
@@ -434,32 +437,97 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     return { url: maquettes.url, pages: fichiers.filter((f) => f.chemin.endsWith('.html')).length, avertissements };
   }
 
-  /** Lance (ou relance, pour suivre le modèle) l'aperçu du moteur de référence sur un port libre. */
-  async function lancerEssai() {
-    const [{ demarrer }, { creerServeur, ecouter }] = await Promise.all([import('../execution/demarrage.js'), import('../execution/serveur.js')]);
-    const { api: sansNotes, modele } = await demarrer(session.espace.dossier, { catalogue });
-    const { api, gestes } = noterLesGestes(sansNotes);
+  /**
+   * Lance l'application à l'essai. `suivre` : celle qui tourne est portée sur le modèle actuel, à la même adresse, avec ce
+   * qu'on y avait saisi (essai-suivi.js) ; un modèle qui a une erreur la laisse comme elle était, et la réponse le dit.
+   * `garder` : de même, pour l'ouvrir ailleurs, avec son adresse. `cote` : à côté du modèle, sans la page d'essai.
+   */
+  async function lancerEssai(req) {
+    const corps = await lireCorps(req);
     const qui = acteurs ? acteurCourant().id : '';
+    const enCours = acteurs ? essais.has(qui) : Boolean(essai);
+    const brouillon = session.brouillon();
+    const suivi = gestesDesEssais.get(qui);
+    const dire = (s) => ({ application: s.modele.app.label, ecrans: Object.keys(s.modele.screens ?? {}).length });
+    if ((corps.suivre || corps.garder) && enCours && suivi) {
+      let r;
+      try { r = await suivi.suivre(); } catch (e) {
+        if (e.name !== 'ProjetInvalide') throw e;
+        r = { etat: 'garde', erreurs: e.anomalies.filter((a) => a.gravite === 'erreur').length };
+      }
+      if (corps.suivre) return { ...r, ...dire(suivi) };
+      return { ...r, url: acteurs ? (await porte).adresse : essai.adresse, interface: true, ...dire(suivi), ...(corps.cote ? { cote: true } : {}), brouillon: brouillon ? { etapes: etapesActives(brouillon).length } : null };
+    }
+    const [{ demarrer }, { creerServeur, ecouter }] = await Promise.all([import('../execution/demarrage.js'), import('../execution/serveur.js')]);
+    const origine = req.headers.origin ?? null;
+    // Adresse du projet dans le studio, pour les liens de « Pourquoi ? » : la page la dit, jamais autre chose qu'un chemin connu.
+    const base = /^\/(p\/[a-z0-9-]{1,80}\/)?$/.test(corps.base ?? '') ? corps.base : '/';
+    const s = await ouvrirEssai({
+      demarrer: () => demarrer(session.espace.dossier, { catalogue }), studio: () => (origine ? { origine, base } : null),
+      pourquoi: (contexte, q) => pourLaPage(repondre(contexte, q)),
+      corriger: acteurs ? null : (geste, demande, venue) => {
+        if (!essai || venue !== new URL(essai.adresse).origin) throw new ErreurHttp(403, 'requête refusée : elle ne vient pas de l\'essai');
+        return geste === 'corriger' ? corrigerDepuisLEssai(demande) : annulerDepuisLEssai(demande);
+      },
+    });
     gestesDesEssais.delete(qui);
     if (gestesDesEssais.size >= ESSAIS_MAX) gestesDesEssais.delete(gestesDesEssais.keys().next().value);
-    gestesDesEssais.set(qui, { gestes, modele });
+    gestesDesEssais.set(qui, s);
     const parDefaut = new URL('../../clients/web/dist', ICI);
     const statique = existsSync(parDefaut) ? fileURLToPath(parDefaut) : null;
+    const commun = { ...(corps.cote ? { cote: true } : {}), interface: Boolean(statique), ...dire(s) };
     // La commande vise ce qui est essayé : le brouillon ouvert (sa copie de travail), sinon le projet.
-    const brouillon = session.brouillon();
     if (acteurs) {
-      const { id } = acteurCourant();
       porte ??= ouvrirPorte();
       const { adresse } = await porte;
-      essais.delete(id);
+      essais.delete(qui);
       if (essais.size >= ESSAIS_MAX) essais.delete(essais.keys().next().value);
-      essais.set(id, creerServeur(api, { statique }));
-      return { url: adresse, interface: Boolean(statique), application: modele.app.label, brouillon: brouillon ? { etapes: etapesActives(brouillon).length } : null, ecrans: Object.keys(modele.screens ?? {}).length };
+      essais.set(qui, creerServeur(s.api, { statique }));
+      return { url: adresse, ...commun, brouillon: brouillon ? { etapes: etapesActives(brouillon).length } : null };
     }
     if (essai) await fermerServeur(essai.serveur);
-    const { serveur, adresse } = await ecouter(creerServeur(api, { statique }), { port: 0, hote: '127.0.0.1' });
+    const { serveur, adresse } = await ecouter(creerServeur(s.api, { statique }), { port: 0, hote: '127.0.0.1' });
     essai = { serveur, adresse };
-    return { url: adresse, interface: Boolean(statique), application: modele.app.label, ...(brouillon ? { brouillon: brouillon.id } : {}), commande: `npm run essayer -- ${session.espace.dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
+    return { url: adresse, ...commun, ...(brouillon ? { brouillon: brouillon.id } : {}), commande: `npm run essayer -- ${session.espace.dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
+  }
+
+  /** Réponse à « Pourquoi ? » (src/studio/pourquoi.js) ; une correction qui ne s'appliquerait pas n'est pas proposée. */
+  function repondre(contexte, q) {
+    const espace = session.actualiser();
+    let r;
+    try { r = pourquoi(contexte, espace, q); } catch (e) { if (e instanceof QuestionInvalide) throw new ErreurHttp(400, e.message, { code: 'question-invalide' }); throw e; }
+    if (r.geste?.type === 'corriger') { try { appliquerOperations(espace, [r.geste.operation]); } catch (e) { if (!(e instanceof ErreurEdition)) throw e; r.geste = null; } }
+    return r;
+  }
+  /** L'essai suit la saisie qui vient d'être faite, et rend de quoi l'annuler. */
+  async function suivreLaCorrection(suivi, { pile, brouillon }) {
+    let etat;
+    try { etat = await suivi.suivre(); } catch (e) { if (e.name !== 'ProjetInvalide') throw e; etat = { etat: 'garde' }; }
+    return { ...etat, annuler: pile?.annuler ? { numero: pile.annuler.numero, brouillon: brouillon.id } : null };
+  }
+  const essaiEnCours = () => {
+    const suivi = gestesDesEssais.get(acteurs ? acteurCourant().id : '');
+    if (!suivi) throw new ErreurHttp(404, 'l\'essai est arrêté : relancez-le depuis le studio', { code: 'essai-ferme' });
+    return suivi;
+  };
+  /**
+   * POST /api/essai/corriger { …question, cle } : la question est refaite ici, et seule la correction qu'elle rend encore
+   * s'applique, comme une saisie. Elle ne passe pas si elle laisse une erreur de plus dans le modèle.
+   */
+  async function corrigerDepuisLEssai({ cle, ...question }) {
+    const suivi = essaiEnCours();
+    const { geste } = repondre({ modele: suivi.modele, moteur: suivi.moteur, essai: suivi.moteur.essai }, question);
+    if (geste?.type !== 'corriger' || geste.cle !== cle) throw new ErreurHttp(409, 'le modèle a changé : reposez la question', { code: 'reponse-changee' });
+    const saisie = { element: geste.element, operation: geste.operation, empreinteElement: empreinteElement(session.actualiser(), elementDeLaFiche(geste.element)) };
+    const blanc = await saisir({ ...saisie, aBlanc: true });
+    if (blanc.introduites?.some((a) => a.gravite === 'erreur')) throw new ErreurHttp(422, 'cette correction laisserait une erreur dans le modèle : faites-la dans le studio', { code: 'correction-refusee' });
+    const r = await saisir(saisie);
+    return { libelle: geste.libelle, ...await suivreLaCorrection(suivi, r) };
+  }
+  async function annulerDepuisLEssai({ numero, brouillon }) {
+    const suivi = essaiEnCours();
+    const r = await defaire('annuler', { numero, brouillon });
+    return { ...await suivreLaCorrection(suivi, r), annuler: null };
   }
 
   /**
@@ -1598,6 +1666,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/apparence/logo') return apparence('logo');
     if (methode === 'GET' && chemin === '/api/apparence/police') return apparence('police');
     if (methode === 'GET' && chemin === '/api/modele/schema') return schemaCourant(req);
+    // « Et maintenant ? » : ce qu'il reste à faire d'un élément, ou de tout le projet pour l'accueil (suites.js).
+    if (methode === 'GET' && chemin === '/api/suites') { const { espace } = etatCourant(); const q = Object.fromEntries(new URL(req.url, 'http://127.0.0.1').searchParams); return q.sorte ? suitesDe(espace, q) ?? { suites: [] } : { restes: restes(espace) }; }
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
@@ -1804,7 +1874,9 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       return tickets.emettre();
     }
     if (methode === 'POST' && chemin === '/api/maquettes') return genererMaquettes();
-    if (methode === 'POST' && chemin === '/api/essayer') return lancerEssai();
+    if (methode === 'POST' && chemin === '/api/essayer') return lancerEssai(req);
+    if (methode === 'POST' && chemin === '/api/essai/corriger') return corrigerDepuisLEssai(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/essai/annuler') return annulerDepuisLEssai(await lireCorps(req));
     throw new ErreurHttp(404, `ressource inconnue : ${methode} ${chemin}`);
   }
 

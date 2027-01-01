@@ -4,14 +4,14 @@ import type { Fiche } from '../../api/types';
 import { Bouton, BoutonIcone, Ligne, Replie } from '../../atelier/base';
 import { Case, ChampChoix, ChampTexte, type Option } from '../../atelier/champs';
 import { confirmer, Formulaire, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   blocDe, deplacerDUnCran, composantsDe, elementEcran, libelleDe, natureDe, NOM_DU_LIBELLE, optionsAffichage, OUVERTURES, peutOuvrir, planDeLEcran, proprietes, NOMS_DES_LARGEURS, raisonAbsent, rangements, sujetDe, surComposant, surLargeur, surVues, trouver, typeDe, VUES_MAX,
   type AvecChoix, type Composant, type Geste, type GesteVue, type Largeur, type VueDeListe,
 } from '../../metier/ecrans';
 import { largeurDe } from '../../../../../src/studio/agencement-ecran.js';
 import { ProprieteIcone } from '../../metier/ChoixIcone';
-import { LienCreerRegle } from '../../metier/LienCreerRegle';
+import { LienCondition } from '../../metier/condition/LienCondition';
 import { LienElement } from '../../metier/Liens';
 import { avecActuel } from '../../metier/cycles';
 import { colonnageDe, copierBloc, peutSeCopier, peutToutRanger, reglagesDe, surColonnage, type Reglage } from '../../metier/reglages-ecran';
@@ -84,6 +84,7 @@ function Vues({ f, c }: { f: Fiche; c: Composant }) {
           <Replie key={v.name} titre={v.label} niveau={4} resume={montre === v.label ? undefined : montre}>
             <Propriete label="Nom de l'onglet" requis valeur={v.label} op={(valeur) => geste({ geste: 'label', nom: v.name, valeur })} />
             <Propriete label="Elle montre" type="choix" vide="Toute la liste" valeur={v.filter ?? null} options={avecActuel(filtres, v.filter, ecrite ? 'Une règle avec ses paramètres' : `Règle : ${String(v.filter)}`)} op={(valeur) => geste({ geste: 'filter', nom: v.name, valeur })} />
+            {f.entiteLocale && c.liste!.entite === f.entiteLocale && <LienCondition module={f.module!} fonctionnalite={f.fonctionnalite} usage="filter" entite={f.entiteLocale} element={element} actuelle={v.filter} si={`Garder dans « ${v.label} » les fiches dont`} oui="La fiche est dans la vue" suite={(r, x) => geste({ geste: 'filter', nom: v.name, valeur: r.nom })(x) as any} />}
             {tris.length > 0 && <Propriete label="Triée par" type="choix" vide="Le tri de la liste" valeur={v.sort?.length === 1 ? v.sort[0] : null} options={tris} aide={(v.sort?.length ?? 0) > 1 ? 'Triée sur plusieurs champs : choisir un tri les remplace.' : undefined} op={(valeur) => geste({ geste: 'sort', nom: v.name, valeur })} />}
             {!fermee && <div className="gestes">
               {i > 0 && <Bouton petit isDisabled={occupe} onPress={() => void saisir(geste({ geste: 'monter', nom: v.name }))}>Avancer</Bouton>}
@@ -102,7 +103,7 @@ function Vues({ f, c }: { f: Fiche; c: Composant }) {
         </Formulaire>
       ) : !fermee && !plein && (
         <div className="gestes">{filtres.length > 0 && <Bouton petit icone="plus" onPress={ouvrirAjout}>Ajouter une vue</Bouton>}
-          {f.entiteLocale && c.liste!.entite === f.entiteLocale && <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="filter" entite={f.entiteLocale} element={element} sujet="une nouvelle vue, à son nom" suite={(r, x) => surVues(x ?? f, c.pointeur, type, { geste: 'ajouter', label: r.label, filtre: r.nom }) as any} />}
+          {f.entiteLocale && c.liste!.entite === f.entiteLocale && <LienCondition module={f.module!} fonctionnalite={f.fonctionnalite} usage="filter" entite={f.entiteLocale} element={element} si="Une nouvelle vue garde les fiches dont" oui="La fiche est dans la vue" sujet="une nouvelle vue, à son nom" suite={(r, x) => surVues(x ?? f, c.pointeur, type, { geste: 'ajouter', label: r.label, filtre: r.nom }) as any} />}
         </div>
       )}
       {c.liste!.ouvre && <Propriete label="Une ligne s'ouvre" type="choix" vide="Comme d'habitude : à côté" valeur={p.open ?? null} options={OUVERTURES} aide="Une proposition : chacun peut choisir autrement." op={(valeur) => (x) => surComposant(x ?? f, c.pointeur, type, { geste: 'ouverture', valeur })} />}
@@ -123,7 +124,10 @@ function Propres({ f, c, reglages }: { f: Fiche; c: Composant; reglages: Reglage
   const op = (r: Reglage) => (v: any) => (x: Fiche | undefined) => { const e = r.ecrire(v); return 'erreur' in e ? e : surComposant(x ?? f, c.pointeur, type, { geste: 'reglage', ...e }); };
   return <>{reglages.map((r) => (r.type === 'icone'
     ? <Ligne key={r.cle} label={r.label}><ProprieteIcone labelCache label={r.label} sujet={libelleDe(c).texte ?? libelleDe(c).type} usage={type === 'button' || type === 'dropdown' ? 'bouton' : 'menu'} valeur={r.valeur} element={elementEcran(f)} op={op(r)} /></Ligne>
-    : <Propriete key={r.cle} label={r.label} type={r.type} valeur={r.valeur} options={r.options} vide={r.vide} ajouter={r.ajouter} aide={r.aide} requis={r.requis} op={op(r)} />
+    : <Fragment key={r.cle}>
+      <Propriete label={r.label} type={r.type} valeur={r.valeur} options={r.options} vide={r.vide} ajouter={r.ajouter} aide={r.aide} requis={r.requis} op={op(r)} />
+      {r.cle === 'filter' && r.objet && <LienCondition module={f.module!} fonctionnalite={f.fonctionnalite} usage="filter" entite={r.objet} element={elementEcran(f)} actuelle={r.valeur} si="Garder les fiches dont" oui="La fiche est montrée" suite={(x, g) => op(r)(x.nom)(g) as any} />}
+    </Fragment>
   ))}</>;
 }
 
@@ -183,7 +187,7 @@ export function Reglages({ f, c, vus }: { f: Fiche; c: Composant; vus: Set<strin
       {p.transition && p.when === undefined
         ? <Ligne label="Affiché"><p>À qui peut agir, dans l'état voulu : c'est un bouton du cycle de vie.</p></Ligne>
         : <><Propriete label="Affiché" type="choix" vide="Toujours" valeur={p.when ?? null} options={avecActuel(optionsAffichage(f), p.when, typeof p.when === 'string' ? `Règle : ${p.when}` : 'Condition écrite par l\'assistant')} op={op((valeur) => ({ geste: 'when', valeur }))} />
-          <LienCreerRegle module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={f.entiteLocale} element={element} sujet={`la condition de ${sujet}`} suite={(r, x) => surComposant(x ?? f, c.pointeur, type, { geste: 'when', valeur: r.nom }) as any} /></>}
+          <LienCondition module={f.module!} fonctionnalite={f.fonctionnalite} usage="condition" entite={f.entiteLocale} element={element} actuelle={p.when} si={`Montrer ${sujet} si`} oui="Ce bloc est montré" sujet={`la condition de ${sujet}`} suite={(r, x) => surComposant(x ?? f, c.pointeur, type, { geste: 'when', valeur: r.nom }) as any} /></>}
       {nature === 'autre' && !propres.length && <p className="aide">Son contenu ne se modifie pas ici : il est gardé tel quel quand ce bloc se déplace.</p>}
       {membre && objet && <p className="aide"><LienElement element={{ sorte: 'membre', module: objet.module, entite: objet.nom, nom: membre.split('.')[0]! }}>Changer ce champ dans l'objet</LienElement> · <a href={adresseDe({ sorte: 'droits', module: objet.module } as any)!}>Qui voit ce champ</a></p>}
       {!fermee && <div className="gestes">

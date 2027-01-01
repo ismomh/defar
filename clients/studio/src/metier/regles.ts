@@ -4,8 +4,12 @@ import { adresseDe } from '../../../../src/studio/adresses.js';
 import { A_COMPOSER, CALCUL_A_COMPOSER } from '../../../../src/studio/composeur-regle.js';
 import type { Construite } from '../api/saisies';
 import type { Element, Fiche } from '../api/types';
-import type { Option } from '../atelier/champs';
+import { expressionDeLaPhrase, ligneComplete } from '../../../../src/studio/phrase-condition.js';
 import { nomDeChamp } from './noms';
+
+/** Une ligne d'une condition (src/studio/phrase-condition.js). */
+export interface Ligne { champ: string; choix: string; b?: any; min?: any; max?: any; n?: number | null }
+export const phraseComplete = (lignes: Ligne[]) => lignes.length > 0 && lignes.every((l) => ligneComplete(l));
 
 export interface Membre { nom: string; label: string; type: string; valeurs?: { code: string; label: string }[] }
 export interface RegleBibliotheque { ref: string; label: string; usage: string; source: string | null; description?: string; params: { nom: string; description?: string; requis?: boolean; champ?: boolean }[] }
@@ -16,8 +20,6 @@ export const NIVEAUX: Record<string, string> = { prédéfinie: 'Règle toute fai
 /** Usages qui rendent vrai ou faux : le validateur accepte l'un pour l'autre. */
 const BOOLEENS = new Set(['validation', 'condition', 'filter']);
 export const compatible = (usage: string, autre: string) => usage === autre || (BOOLEENS.has(usage) && BOOLEENS.has(autre));
-const NOMBRES = new Set(['integer', 'decimal', 'amount']);
-export const COMPARAISONS: Option[] = [{ valeur: '==', libelle: 'est' }, { valeur: '!=', libelle: 'n\'est pas' }];
 export const elementRegle = (x: { module?: any; fonctionnalite?: any; nom?: any; sorte?: string }): Element => ({ sorte: 'regle', module: x.module, fonctionnalite: x.fonctionnalite, nom: x.nom });
 /** Champs qu'une phrase compare : les attributs (une relation se compare par une règle de la bibliothèque). */
 export const comparables = (membres: Membre[] = []) => membres.filter((m) => m.type !== 'relation');
@@ -25,39 +27,6 @@ export const comparables = (membres: Membre[] = []) => membres.filter((m) => m.t
 /** Une règle se compose quand elle porte sur un objet : ce sont ses champs qu'on compare. */
 export const seCompose = (f: Fiche) => Boolean(f.cible) && Boolean(f.usage);
 export const adresseComposer = (e: Element) => `${adresseDe(e)}?vue=composer`;
-
-// ---- Phrase guidée ---------------------------------------------------------------------------------------------------
-
-export interface Phrase { membre: string; comparaison: '==' | '!='; valeur: any }
-/** Phrase d'une expression simple { "==" | "!=" : [{ var }, valeur] }, ou null si elle en dit plus. */
-export function phraseGuidee(expr: any): Phrase | null {
-  if (!expr || typeof expr !== 'object' || Array.isArray(expr)) return null;
-  const [op, ...reste] = Object.keys(expr);
-  if (reste.length || (op !== '==' && op !== '!=')) return null;
-  const [gauche, droite] = Array.isArray(expr[op]) ? expr[op] : [];
-  if (!gauche || typeof gauche.var !== 'string' || gauche.var.includes('.') || Object.keys(gauche).length !== 1) return null;
-  if (droite !== null && typeof droite === 'object') return null;
-  return { membre: gauche.var, comparaison: op, valeur: droite };
-}
-export const expressionDe = (p: Phrase) => ({ [p.comparaison]: [{ var: p.membre }, p.valeur] });
-/** Champ de saisie de la valeur comparée, selon le type du champ choisi. */
-export function saisieDeLaValeur(m?: Membre): { type: 'choix'; options: Option[] } | { type: 'nombre' | 'texte' } {
-  if (m?.type === 'boolean') return { type: 'choix', options: [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }] };
-  if (m?.valeurs?.length) return { type: 'choix', options: m.valeurs.map((v) => ({ valeur: v.code, libelle: v.label })) };
-  return { type: NOMBRES.has(m?.type ?? '') ? 'nombre' : 'texte' };
-}
-/** Valeur de départ quand un autre champ est choisi : l'ancienne ne vaut plus rien. */
-export const valeurDeDepart = (m?: Membre): any => (m?.type === 'boolean' ? true : m?.valeurs?.length ? m.valeurs[0].code : NOMBRES.has(m?.type ?? '') ? 0 : '');
-
-/** Une partie de la phrase changée, sur la fiche de règle que la page tient. */
-export function surPhrase(f: Fiche | undefined, partie: keyof Phrase, valeur: any): Construite {
-  const p = phraseGuidee(f?.definition?.expr);
-  if (!f || !p) return { erreur: 'la condition de cette règle a changé : relisez-la' };
-  if (valeur === null || valeur === undefined) return { erreur: 'choisissez une valeur' };
-  const suite = { ...p, [partie]: valeur } as Phrase;
-  if (partie === 'membre') suite.valeur = valeurDeDepart((f.membres ?? []).find((x: Membre) => x.nom === valeur));
-  return { op: 'modifierRegle', module: f.module, regle: f.nom, changements: { expr: expressionDe(suite) } };
-}
 
 // ---- Paramètres d'une règle de la bibliothèque -----------------------------------------------------------------------
 
@@ -85,8 +54,8 @@ export const SIMPLE = '@simple';
 /** Une règle à composer ligne par ligne : créée neutre, elle s'ouvre aussitôt dans le composeur. */
 export const COMPOSEE = '@composee';
 export const A_DEVELOPPER = '@developper';
-export interface NouvelleRegle { label: string; nom: string; fonctionnalite: string | null; usage: Usage; entite: string | null; sorte: string | null; membre: string | null; comparaison: '==' | '!='; valeur: any; avec: Record<string, string | null>; texte: string; message: string; description: string }
-export const regleVide = (usage: Usage, entite: string | null): NouvelleRegle => ({ label: '', nom: '', fonctionnalite: null, usage, entite, sorte: null, membre: null, comparaison: '==', valeur: null, avec: {}, texte: '', message: '', description: '' });
+export interface NouvelleRegle { label: string; nom: string; fonctionnalite: string | null; usage: Usage; entite: string | null; sorte: string | null; lignes: Ligne[] | null; avec: Record<string, string | null>; texte: string; message: string; description: string }
+export const regleVide = (usage: Usage, entite: string | null): NouvelleRegle => ({ label: '', nom: '', fonctionnalite: null, usage, entite, sorte: null, lignes: null, avec: {}, texte: '', message: '', description: '' });
 
 /** Sortes de règle offertes pour cet usage et cet objet ; la première est proposée. */
 export function sortesDeRegle(choix: Fiche | undefined, usage: string, entite: string | null) {
@@ -94,7 +63,7 @@ export function sortesDeRegle(choix: Fiche | undefined, usage: string, entite: s
   const membres: Membre[] = e?.membres ?? [];
   const bibliotheque: RegleBibliotheque[] = (choix?.bibliotheque ?? []).filter((r: RegleBibliotheque) => compatible(usage, r.usage) && (e || r.params.every((p) => r.ref === 'roleMembers' || !p.requis)));
   const sortes = [
-    ...(BOOLEENS.has(usage) && comparables(membres).length ? [{ valeur: SIMPLE, libelle: `Un champ de « ${e.label} » est, ou n'est pas, une valeur` }] : []),
+    ...(BOOLEENS.has(usage) && comparables(membres).length ? [{ valeur: SIMPLE, libelle: `Une phrase, sur les champs de « ${e.label} »` }] : []),
     ...(e ? [{ valeur: COMPOSEE, libelle: ['computation', 'approver'].includes(usage) ? 'Un calcul ou un tableau de décision' : 'Plusieurs lignes, comparées comme on veut', detail: 'À composer juste après' }] : []),
     ...bibliotheque.map((r) => ({ valeur: r.ref, libelle: r.label, detail: r.source ? `Bibliothèque, ${r.source}` : 'Bibliothèque' })),
     { valeur: A_DEVELOPPER, libelle: 'Autre chose, dit avec des mots', detail: 'Un développeur l\'écrira' },
@@ -107,7 +76,7 @@ export function manquesDeLaRegle(v: NouvelleRegle, sorte: string, bibliotheque: 
   const requis = (x: unknown) => (x === null || x === undefined || String(x).trim() === '' ? 'Ce champ est obligatoire.' : null);
   const r = bibliotheque.find((x) => x.ref === sorte);
   return {
-    label: requis(v.label), ...(sorte === A_DEVELOPPER ? { texte: requis(v.texte) } : {}), ...(sorte === SIMPLE ? { membre: requis(v.membre), valeur: requis(v.valeur) } : {}), ...(v.usage === 'validation' ? { message: requis(v.message) } : {}),
+    label: requis(v.label), ...(sorte === A_DEVELOPPER ? { texte: requis(v.texte) } : {}), ...(sorte === SIMPLE ? { lignes: phraseComplete(v.lignes ?? []) ? null : 'Complétez la phrase.' } : {}), ...(v.usage === 'validation' ? { message: requis(v.message) } : {}),
     ...Object.fromEntries((r?.params ?? []).filter((p) => p.requis).map((p) => [`p:${p.nom}`, requis(v.avec[p.nom])])),
   };
 }
@@ -118,7 +87,7 @@ export function definirRegle(v: NouvelleRegle, sorte: string, bibliotheque: Regl
   if (sorte === A_DEVELOPPER) Object.assign(def, { toImplement: true, description: v.texte.trim() });
   else {
     if (v.description.trim()) def.description = v.description.trim();
-    if (sorte === SIMPLE) def.expr = expressionDe({ membre: v.membre!, comparaison: v.comparaison, valeur: v.valeur });
+    if (sorte === SIMPLE) def.expr = expressionDeLaPhrase({ lignes: v.lignes ?? [], refuse: v.usage === 'validation' });
     else if (sorte === COMPOSEE) def.expr = structuredClone(['computation', 'approver'].includes(v.usage) ? CALCUL_A_COMPOSER : A_COMPOSER);
     else {
       const r = bibliotheque.find((x) => x.ref === sorte)!;

@@ -1,6 +1,7 @@
 // Panneaux de détail d'un attribut, d'une relation, d'un objet et d'une liste de valeurs : les mêmes depuis une fiche,
 // une autre page ou le schéma.
 import { useState } from 'react';
+import { ObligatoireSi } from '../../metier/condition/Obligatoire';
 import { adresseDe } from '../../../../../src/studio/adresses.js';
 import { useFiche } from '../../api/requetes';
 import type { Element, Fiche } from '../../api/types';
@@ -56,6 +57,7 @@ function CorpsAttribut({ f, nom, a, creer, fermer }: { f: Fiche; nom: string; a:
         <Propriete label="Type" type="choix" valeur={actuel} options={connu ? types : [{ valeur: actuel, libelle: typeLisible(vu ?? a) }, ...types]} op={op((t) => t)} />
         {listeLocale && <Ligne label="Valeurs"><p><LienElement element={{ sorte: 'enumeration', module: f.module, nom: a.enum }}>{vu?.liste?.valeurs?.join(', ') || 'Voir la liste'}</LienElement></p></Ligne>}
         <Propriete label="Obligatoire" type="bascule" valeur={a.required === true} op={op((v) => ({ required: v || null }))} />
+        {!a.required && !a.computed && !a.sequence && <ObligatoireSi f={f} nom={nom} label={a.label ?? vu?.label ?? nom} element={elementObjet(f)} />}
         {a.computed && <Ligne label="Calculé"><p>{(a.computed.description ?? 'Sa valeur se calcule').replace(/\.$/, '')}.{a.computed.toImplement && ' Un développeur doit l\'écrire.'} <a href={calcul}>{a.computed.toImplement ? 'Composer sans code' : 'Composer'}</a></p></Ligne>}
         {a.sequence && <Ligne label="Numéroté"><p>Son numéro s'attribue de lui-même. Il se règle dans les <a href="#/modele/automatismes">automatismes</a>.</p></Ligne>}
       </div>

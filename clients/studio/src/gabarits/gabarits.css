@@ -981,3 +981,16 @@
 .partir-modele h3 { font: var(--type-body-strong); }
 .partir-modele ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
 @media (max-width: 720px) { .generer-ecrans > li, .generer-droits > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* « Et maintenant ? » : ce qu'il reste à faire de ce qu'on vient de créer (metier/Suites.tsx). */
+.et-maintenant { display: grid; gap: var(--space-3); justify-items: start; margin-bottom: var(--space-5); padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--surface-muted); max-width: 44rem; }
+.et-maintenant h3 { font: var(--type-body-strong); margin: 0; }
+.et-maintenant > p { margin: calc(-1 * var(--space-2)) 0 0; }
+.et-maintenant ol { display: grid; gap: var(--space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
+.et-maintenant li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-3); }
+.et-maintenant li p { margin: 0; }
+.et-maintenant li > div { display: grid; gap: var(--space-1); justify-items: start; }
+.et-maintenant li .aide + * { margin-top: var(--space-1); }
+.et-maintenant .rond { width: 16px; height: 16px; margin: 2px; border: 2px solid var(--field-border); border-radius: 50%; }
+.et-maintenant .fait { color: var(--status-ok); }
+.suites-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

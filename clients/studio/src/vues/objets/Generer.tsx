@@ -11,7 +11,7 @@ import { Alerte, Bouton, LienBouton, Replie, Segmente, Silhouette, Vide } from '
 import { Case, ChampChoix, ChampTexte, type Option } from '../../atelier/champs';
 import { Icone, type NomIcone } from '../../atelier/Icone';
 import { useLecture } from '../../atelier/saisie';
-import { essayer } from '../../cadre/Cadre';
+import { essayer } from '../../cadre/essai';
 import { aller, noterEnCours } from '../../cadre/route';
 import { MODELES } from '../../metier/ecrans';
 import { ChoixIcone } from '../../metier/ChoixIcone';

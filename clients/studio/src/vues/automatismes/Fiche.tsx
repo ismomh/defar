@@ -7,13 +7,14 @@ import { useFiche, useIndex } from '../../api/requetes';
 import type { Element, Fiche as TypeFiche } from '../../api/types';
 import { Alerte, Bouton, Ligne, LienBouton, LigneAjouter, Marque, pluriel, Replie, Segmente, Silhouette, type Action } from '../../atelier/base';
 import { ChampTexte } from '../../atelier/champs';
-import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisie';
+import { confirmer, Propriete, useElement, useLecture, useSaisie } from '../../atelier/saisie';
 import { Panneau } from '../../cadre/Panneau';
 import { Fiche, Partie, SelonFiche } from '../../gabarits';
 import {
   ATTENTES, ceQueFait, changerDestinataire, changerMoment, changerTexte, citablesDe, declencheursDe, ecrireHoraire, elementDeLaChaine, FREQUENCES, friseDesEssais, INTERVALLES, JOURS, JOURS_DU_MOIS, lireHoraire,
   momentDe, MORCEAUX, optionsMoment, PERIODES, reactionsDe, REPONSES, retirerNumero, suitesDe, supprimerTraitement, TENTATIVES, type Chaine, type Declencheur, type Horaire, type NoeudChaine, type Reponse,
 } from '../../metier/automatismes';
+import { LienCondition } from '../../metier/condition/LienCondition';
 import { avecActuel } from '../../metier/cycles';
 import { destinataireLu, enLibelles, optionsDestinataires } from '../../metier/messages';
 import { LienElement, useActionsAide, useLibelleModule, UtilisePar } from '../../metier/Liens';
@@ -26,6 +27,7 @@ const elementReaction = (r: any): Element => ({ sorte: 'reaction', module: r.mod
 
 function Quand({ f }: { f: TypeFiche }) {
   const t = f.traitement;
+  const element = useElement();
   const h = lireHoraire(t.horaire);
   const planifier = (changements: Record<string, unknown>) => ({ op: 'job.modifierPlanification', module: f.module, element: f.nom, changements });
   const horaire = (cle: keyof Horaire) => (v: any) => planifier({ periodicite: ecrireHoraire({ ...h, [cle]: v }) });
@@ -36,6 +38,7 @@ function Quand({ f }: { f: TypeFiche }) {
       {h.frequence === 'mois' && <Propriete label="Jour du mois" type="choix" valeur={h.jourDuMois} options={JOURS_DU_MOIS} op={horaire('jourDuMois')} />}
       {h.frequence === 'intervalle' ? <Propriete label="Toutes les" type="choix" valeur={h.intervalle} options={avecActuel(INTERVALLES, h.intervalle, h.intervalle)} op={horaire('intervalle')} /> : <Propriete label="Heure" type="heure" requis valeur={h.heure} op={horaire('heure')} />}
       {t.objet && <Propriete label={`Pour chaque « ${t.objet.label} » qui remplit`} type="choix" valeur={t.condition} options={avecActuel(t.conditions.map((c: any) => ({ valeur: c.nom, libelle: c.label })), t.condition, t.condition)} op={(filtre) => planifier({ pourChaque: { entite: t.objet.nom, filtre } })} />}
+      {t.objet && <LienCondition module={f.module!} fonctionnalite={f.fonctionnalite} usage="filter" entite={t.objet.nom} element={element} actuelle={t.condition} si="Agir sur les fiches dont" oui="Le traitement agit" suite={(r) => planifier({ pourChaque: { entite: t.objet.nom, filtre: r.nom } })} />}
     </div>
   );
 }

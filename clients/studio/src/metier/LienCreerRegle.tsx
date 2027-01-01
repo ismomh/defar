@@ -1,8 +1,5 @@
-// « Créer une règle… » : ouvre la fenêtre du studio (CreerRegle.tsx) depuis une page, un panneau ou un champ de condition.
-import { Button } from 'react-aria-components';
+// « Créer une règle » : ouvre la fenêtre du studio (CreerRegle.tsx) depuis une page, ou depuis la fenêtre d'une condition.
 import type { Element, Fiche, Operation } from '../api/types';
-import { Icone } from '../atelier/Icone';
-import { useLecture } from '../atelier/saisie';
 import { creerMagasin } from '../magasin';
 import type { Usage } from './regles';
 
@@ -24,9 +21,3 @@ export interface ReglePourQuoi {
 }
 export const regleACreer = creerMagasin<ReglePourQuoi | null>(null);
 export const creerUneRegle = (p: ReglePourQuoi) => regleACreer.poser(p);
-
-/** « Créer une règle… » près d'un champ de condition. */
-export function LienCreerRegle(p: ReglePourQuoi) {
-  if (useLecture()) return null;
-  return <Button className="ligne-ajouter" onPress={() => creerUneRegle(p)}><Icone nom="plus" taille={14} />Créer une règle…{p.sujet && <span className="sr"> pour {p.sujet}</span>}</Button>;
-}

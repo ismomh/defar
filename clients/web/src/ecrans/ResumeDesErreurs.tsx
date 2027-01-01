@@ -5,6 +5,7 @@ import { Alert } from 'antd';
 import type { Entite, MetaApplication } from '../api/types';
 import { useApplication } from '../contexte';
 import { libelleParDefaut } from '../modele/modele';
+import { LienPourquoi } from '../essai/pourquoi';
 import type { Formulaire } from './formulaire';
 
 /** « lignes.2.quantite » : « Lignes, ligne 3, Quantité ». */
@@ -21,7 +22,7 @@ export function libelleDuChemin(meta: MetaApplication, definition: Entite, chemi
 const SAISISSABLES = 'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), [role="combobox"], button:not([disabled])';
 
 /** Mène au champ en erreur : ouvre son onglet s'il est fermé, puis y pose le curseur. */
-function allerAuChamp(ecran: Element | null, chemin: string) {
+export function allerAuChamp(ecran: Element | null, chemin: string) {
   const [nom = '', rang] = chemin.split('.');
   const champ = ecran?.querySelector<HTMLElement>(`[data-champ="${CSS.escape(nom)}"]`);
   if (!champ) return;
@@ -51,13 +52,13 @@ export function ResumeDesErreurs({ formulaire, avecLesChamps }: { formulaire: Fo
         type="error"
         showIcon
         role="alert"
-        title={champs.length ? `${n} point${n > 1 ? 's' : ''} à corriger` : seule ? alertes[0] : "L'enregistrement est refusé"}
+        title={champs.length ? `${n} point${n > 1 ? 's' : ''} à corriger` : seule ? <>{alertes[0]}<LienPourquoi message={alertes[0]!} /></> : "L'enregistrement est refusé"}
         description={seule ? undefined : (
           <ul>
-            {alertes.map((a, i) => <li key={i}>{a}</li>)}
+            {alertes.map((a, i) => <li key={i}>{a}<LienPourquoi message={a} /></li>)}
             {champs.map(([chemin, messages]) => (
               <li key={chemin}>
-                <button type="button" className="df-vers-le-champ" onClick={() => allerAuChamp(boite.current?.closest('.df-ecran') ?? null, chemin)}>{libelleDuChemin(meta, definition, chemin)}</button> : {messages.join(' ')}
+                <button type="button" className="df-vers-le-champ" onClick={() => allerAuChamp(boite.current?.closest('.df-ecran') ?? null, chemin)}>{libelleDuChemin(meta, definition, chemin)}</button> : {messages.join(' ')}<LienPourquoi champ={chemin} message={messages[0]!} />
               </li>
             ))}
           </ul>

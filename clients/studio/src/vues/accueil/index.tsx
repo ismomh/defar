@@ -6,6 +6,8 @@ import { adresseProjetWeb, useWeb } from '../../api/etat';
 import { useIndex, useProjet, usePropositions } from '../../api/requetes';
 import { Alerte, date, LienBouton, pluriel, Silhouette } from '../../atelier/base';
 import { useLecture } from '../../atelier/saisie';
+import { suivre } from '../../api/saisies';
+import { useRestes } from '../../metier/Suites';
 import { Icone } from '../../atelier/Icone';
 import { Page } from '../../gabarits';
 import { aFaire, etapesDeDepart, recents, type Etape, type EtapeDepart } from '../../metier/accueil';
@@ -15,7 +17,7 @@ import { Carte } from './Carte';
 
 function Prochaine({ etape, lecture, ensuite }: { etape: Etape | undefined; lecture: boolean; ensuite: Etape[] }) {
   return (
-    <section className="prochaine" aria-labelledby="prochaine-titre">
+    <section className="prochaine" aria-labelledby="prochaine-titre" onClickCapture={(e) => { if (etape?.suivre && (e.target as HTMLElement).closest('a.bouton')) suivre(etape.suivre); }}>
       <div><p className="aide" id="prochaine-titre">{lecture ? 'Où en est le projet' : 'Prochaine étape'}</p>
         <h2>{etape?.titre ?? 'Rien n\'attend'}</h2>
         <p>{etape?.raison ?? (lecture ? 'Le projet est à jour.' : 'Le projet est à jour. Une modification sur une fiche ouvre un brouillon.')}</p></div>
@@ -68,9 +70,10 @@ export default function Accueil() {
   const { data: index } = useIndex();
   const { data: propositions } = usePropositions();
   const { data: scenarios } = useScenarios();
+  const { data: reste } = useRestes();
   const lecture = Boolean(useLecture());
   if (!projet || !index || (PROJET_WEB && !w)) return <Page large titre="Accueil"><Silhouette annonce="Lecture du projet…" /></Page>;
-  const liste = scenarios && propositions ? aFaire({ projet, index, scenarios: scenarios.scenarios as any, propositions, web: w, lecture }) : null;
+  const liste = scenarios && propositions ? aFaire({ projet, index, scenarios: scenarios.scenarios as any, propositions, web: w, lecture, restes: reste?.restes }) : null;
   const etapes = etapesDeDepart(projet, index);
   const neuf = Boolean(w && !w.version);
   const guide = !w?.archive && (etapes.some((e) => !e.fait) || (neuf && w?.depart === 'vide'));

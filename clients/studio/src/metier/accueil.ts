@@ -1,4 +1,5 @@
 // Accueil : ce qui manque à un projet neuf, la prochaine étape et ce qui a changé récemment. Calcul pur, testé sans page.
+import { adresseDe } from '../../../../src/studio/adresses.js';
 import { libelleOrigine } from '../../../../src/studio/interface.js';
 import type { NomIcone } from '../atelier/Icone';
 import type { Index, Projet, ProjetWeb } from '../api/types';
@@ -25,11 +26,11 @@ export function etapesDeDepart(projet: Projet, index: Index): EtapeDepart[] {
   ];
 }
 
-export interface Etape { cle: string; titre: string; raison: string; href: string; /** Bouton de l'étape. */ geste: string; /** Le geste écrit dans le projet : qui ne peut que lire n'a pas le bouton. */ ecrit?: boolean }
-interface Lu { projet: Projet; index: Index; scenarios: { module: string; fonctionnalite: string; nom: string; label: string; etat: string }[]; propositions: any[]; web: ProjetWeb | null; lecture: boolean }
+export interface Etape { cle: string; titre: string; raison: string; href: string; /** Bouton de l'étape. */ geste: string; /** Le geste écrit dans le projet : qui ne peut que lire n'a pas le bouton. */ ecrit?: boolean; /** Élément dont la page doit dire la suite en arrivant. */ suivre?: any }
+interface Lu { projet: Projet; index: Index; scenarios: { module: string; fonctionnalite: string; nom: string; label: string; etat: string }[]; propositions: any[]; web: ProjetWeb | null; lecture: boolean; /** Éléments à qui il manque le nécessaire pour servir (src/studio/suites.js). */ restes?: { element: any; titre: string; detail: string }[] }
 
 /** Tout ce qui attend quelqu'un, dans l'ordre où le faire ; le premier est la « Prochaine étape » de l'accueil. */
-export function aFaire({ projet, index, scenarios, propositions, web, lecture }: Lu): Etape[] {
+export function aFaire({ projet, index, scenarios, propositions, web, lecture, restes = [] }: Lu): Etape[] {
   const manque = etapesDeDepart(projet, index).find((e) => !e.fait);
   const { erreurs } = projet.validation;
   const rouges = scenarios.filter((s) => s.etat === 'rouge');
@@ -40,6 +41,7 @@ export function aFaire({ projet, index, scenarios, propositions, web, lecture }:
   const r: (Etape | false | null | undefined)[] = [
     manque && { cle: `depart-${manque.cle}`, titre: lecture ? manque.manque : manque.titre, raison: manque.detail, href: manque.href, geste: manque.titre, ecrit: true },
     erreurs > 0 && { cle: 'anomalies', titre: lecture ? `${pluriel(erreurs, 'erreur')} à corriger` : `Corriger ${pluriel(erreurs, 'erreur')}`, raison: `L'application ne peut être ni essayée ni publiée tant qu'il en reste.`, href: '#/anomalies?gravite=erreur', geste: erreurs > 1 ? 'Voir les erreurs' : 'Voir l\'erreur' },
+    !manque && restes.length > 0 && { cle: 'suites', titre: `Finir « ${restes[0]!.titre} »`, raison: `${restes[0]!.detail}${restes.length > 1 ? ` ${pluriel(restes.length - 1, 'autre élément attend', 'autres éléments attendent')} aussi.` : ''}`, href: adresseDe(restes[0]!.element)!, geste: 'Finir', ecrit: true, suivre: restes[0]!.element },
     rouges.length > 0 && { cle: 'scenarios', titre: `${pluriel(rouges.length, 'scénario')} en échec`, raison: `« ${rouges[0]!.label} »${rouges.length > 1 ? ` et ${pluriel(rouges.length - 1, 'autre')}` : ''} : l'application ne fait plus ce qui est attendu.`, href: rouges.length > 1 ? '#/modele/scenarios' : `#/modele/scenarios/${rouges[0]!.module}/${rouges[0]!.fonctionnalite}/${rouges[0]!.nom}`, geste: rouges.length > 1 ? 'Voir les scénarios' : 'Voir où il échoue' },
     attente.length > 0 && { cle: 'propositions', titre: attente.length > 1 ? `${attente.length} propositions à relire` : `Relire « ${attente[0].demande ?? attente[0].id} »`, raison: [libelleOrigine(attente[0].source, attente[0].acteur), attente[0].aTrancher ? `${pluriel(attente[0].aTrancher, 'point')} à regarder de près` : null, attente[0].introduites ? pluriel(attente[0].introduites, 'anomalie introduite', 'anomalies introduites') : null].filter(Boolean).join(', '), href: attente.length > 1 ? '#/propositions' : `#/propositions/${attente[0].id}`, geste: 'Relire' },
     brouillon && (web?.demande && web.droit === 'responsable'

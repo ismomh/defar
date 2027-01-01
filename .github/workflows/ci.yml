@@ -159,6 +159,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             clients/studio/package-lock.json
+            clients/web/package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: clients/studio
@@ -172,6 +173,9 @@ jobs:
         run: node --test tests/studio-nouveau.test.js
         env:
           DEFAR_NOUVEAU: obligatoire
+      - name: Client web (clients/web/dist, l'application montrée à côté du studio et « Pourquoi ? »)
+        run: npm ci && npm run build
+        working-directory: clients/web
       - run: npx playwright install --with-deps chromium
         working-directory: clients/studio
       - run: npm run e2e

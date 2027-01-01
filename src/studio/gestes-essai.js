@@ -24,9 +24,10 @@ function heureLocale(v, fuseau) {
 
 /**
  * Enveloppe l'API d'un essai : { api, gestes() }. `api` se sert comme l'autre ; `gestes()` rend { gestes, ignores, trop }
- * depuis le début de l'essai, ou depuis qu'il a été remis à zéro.
+ * depuis le début de l'essai, ou depuis qu'il a été remis à zéro. `avant` : notes d'un essai que celui-ci continue sur un
+ * modèle plus récent (essai-suivi.js).
  */
-export function noterLesGestes(api) {
+export function noterLesGestes(api, avant = null) {
   const { moteur } = api;
   const { modele } = moteur;
   let gestes;
@@ -38,6 +39,11 @@ export function noterLesGestes(api) {
     connus = new Map(Object.entries(refs ?? {}).map(([ref, { entity, id }]) => [`${entity}/${id}`, { ref }]));
   };
   repartir(api.traiter({ methode: 'POST', chemin: '/api/essai/reinitialiser', corps: {} }).corps.refs);
+  if (avant) {
+    const n = avant.notes();
+    gestes = [...n.gestes]; ignores = new Set(n.ignores); trop = n.trop;
+    for (const [cle, d] of n.connus) if (d.cree !== undefined) connus.set(cle, d);
+  }
 
   const lireBrut = (entity, id) => { const enr = moteur.magasin.lire(entity, id); return enr && !enr._deleted ? enr : null; };
   /** Désignation d'un enregistrement ; null si rien ne le désigne dans un autre essai. */
@@ -144,7 +150,7 @@ export function noterLesGestes(api) {
     return r;
   }
 
-  return { api: { ...api, traiter }, gestes: () => ({ gestes: [...gestes], ignores: [...ignores], trop }) };
+  return { api: { ...api, traiter }, gestes: () => ({ gestes: [...gestes], ignores: [...ignores], trop }), notes: () => ({ gestes, ignores, trop, connus }) };
 }
 
 /** Gestes dont un geste a besoin : ceux qui créent les enregistrements qu'il cite. */

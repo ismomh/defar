@@ -553,6 +553,40 @@ li.df-ligne-cochee { background: var(--df-accent-doux); }
 .df-essai-absentes { max-width: 420px; }
 .df-essai-absentes ul { padding-left: 18px; margin: 0; }
 .df-essai-absentes li + li { margin-top: 8px; }
+/* À côté du modèle, dans le studio : ce que la dernière saisie a touché. */
+.df-vient-de-changer { outline: 2px solid var(--df-accent, currentColor); outline-offset: 4px; border-radius: 6px; animation: df-changer 2.6s ease-out; }
+@keyframes df-changer { 0%, 70% { outline-color: var(--df-accent, currentColor); } 100% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .df-vient-de-changer { animation: none; } }
+/* « Pourquoi ? » : ce qu'on peut toucher, puis le panneau qui répond. */
+.df-visee { position: relative; cursor: help; border-radius: 6px; outline: 1.5px dashed var(--df-accent, currentColor); outline-offset: 3px; }
+.df-visee:hover, .df-visee[aria-pressed="true"] { outline-style: solid; outline-width: 2px; }
+.df-visee:focus-visible { outline: 3px solid var(--df-focus); }
+.df-visee-bouton { display: inline-block; }
+.df-visee:not(.df-visee-bouton):has(> .df-visee-dedans) { margin-block: 10px; }
+.df-heading .df-visee, .df-titre-actions .df-visee { margin-block: 0 !important; }
+.df-visee-dedans { display: contents; }
+.df-visee-absent { display: none; padding: 4px 10px; color: var(--df-texte-discret); }
+.df-visee-dedans:empty + .df-visee-absent, .df-visee-absent:only-child { display: inline-block; }
+.df-pourquoi { flex: 0 0 400px; min-height: 0; overflow: auto; padding: 20px; background: var(--df-panneau); border-left: 1px solid var(--df-bordure); }
+.df-pourquoi-tete { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 12px; }
+.df-pourquoi h2 { margin: 0; font-size: 18px; line-height: 24px; outline: none; }
+.df-pourquoi h3 { margin: 16px 0 8px; font-size: 14px; }
+.df-pourquoi p { margin: 0 0 12px; line-height: 1.55; }
+.df-pourquoi ul { list-style: none; margin: 0; padding: 0; }
+.df-pourquoi-controles li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--df-bordure); }
+.df-pourquoi-controles .anticon { margin-top: 3px; color: var(--df-texte-discret); }
+.df-pourquoi-controles [data-ok="true"] .anticon { color: var(--df-succes); }
+.df-pourquoi-controles [data-ok="false"] .anticon { color: var(--df-erreur); }
+.df-pourquoi-controles b, .df-pourquoi-controles small { display: block; }
+.df-pourquoi-controles b { font-weight: 600; }
+.df-pourquoi-controles small { color: var(--df-texte-discret); font-size: 13px; }
+.df-pourquoi-gestes { display: flex; flex-direction: column; align-items: start; gap: 8px; margin-top: 16px; }
+.df-pourquoi-gestes .ant-btn { height: auto; min-height: 32px; white-space: normal; text-align: left; }
+.df-pourquoi-lien { padding-inline: 0; }
+.df-pourquoi-absents { display: flex; flex-wrap: wrap; gap: 8px; }
+.df-pourquoi-echec { margin-top: 12px; color: var(--df-erreur); }
+.df-lien-pourquoi { height: auto; padding: 0 4px; text-decoration: underline; }
+@media (max-width: 991px) { .df-pourquoi { position: absolute; z-index: 95; inset: auto 0 0 0; max-height: 55%; border-left: 0; border-top: 1px solid var(--df-bordure); box-shadow: var(--df-ombre); } .df-coquille:has(> .df-pourquoi) .df-contenu { padding-bottom: 60vh; } }
 .df-essai :focus-visible { outline-color: var(--df-essai-titre); }
 
 /* ---------- tablette et petits écrans */

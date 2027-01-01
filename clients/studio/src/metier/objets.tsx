@@ -3,6 +3,8 @@
 import type { ReactNode } from 'react';
 import type { Option } from '../atelier/champs';
 import type { Fiche } from '../api/types';
+import { direLaPhrase, expressionDeLaPhrase, phraseDeLExpression } from '../../../../src/studio/phrase-condition.js';
+import { phraseComplete, type Ligne } from './regles';
 
 export const TYPES: [string, string][] = [
   ['text', 'Texte'], ['integer', 'Nombre entier'], ['decimal', 'Nombre décimal'], ['amount', 'Montant'], ['date', 'Date'], ['datetime', 'Date et heure'],
@@ -42,21 +44,17 @@ export const REGLES: Option[] = [
   { valeur: 'after', libelle: 'vient après' }, { valeur: 'before', libelle: 'vient avant' }, { valeur: 'greaterThan', libelle: 'est supérieur à' }, { valeur: 'lessThan', libelle: 'est inférieur à' },
   { valeur: 'between', libelle: 'est compris entre' }, { valeur: 'requiredIf', libelle: 'est obligatoire quand' }, { valeur: 'unique', libelle: 'est unique, avec' },
 ];
-type Listes = { nom: string; valeurs?: { code: string; label?: string }[] }[];
 /** Libellé d'un attribut ou d'une relation, tel que la fiche le dit. */
 export const libelleMembre = (f: Fiche, n: string): string => [...(f.attributs ?? []), ...(f.relations ?? [])].find((x: any) => x.nom === n)?.label ?? n;
 
-/** Condition de la phrase guidée : { "==" | "!=": [{ var }, valeur] }, sinon null. */
-function conditionSimple(w: any): { membre: string; egal: boolean; valeur: any } | null {
-  if (!w || typeof w !== 'object') return null;
-  const [op] = Object.keys(w);
-  const args = w[op];
-  return ['==', '!='].includes(op) && Array.isArray(args) && typeof args[0]?.var === 'string' ? { membre: args[0].var, egal: op === '==', valeur: args[1] } : null;
-}
-function texteValeur(v: any, attribut: any, listes: Listes) {
-  if (typeof v === 'boolean') return v ? 'oui' : 'non';
-  return (attribut?.type === 'enum' ? listes.find((l) => l.nom === attribut.enum)?.valeurs?.find((x) => x.code === v)?.label : null) ?? String(v);
-}
+/** Mots de cet objet seul, tels que sa fiche les donne : de quoi relire une condition sans rien demander au serveur. */
+const motsDeLObjet = (f: Fiche) => ({
+  objet: 'ici', personnes: null, reglages: [],
+  objets: { ici: { label: f.label, champs: [
+    ...Object.entries<any>(f.definition?.attributes ?? {}).map(([nom, d]) => ({ nom, label: libelleMembre(f, nom), type: d.type, ...(d.type === 'enum' ? { valeurs: ((f.listes ?? []).find((l: any) => l.nom === d.enum)?.valeurs ?? []).map((v: any) => ({ code: v.code, label: v.label ?? v.code })) } : {}) })),
+    ...Object.keys(f.definition?.relations ?? {}).map((nom) => ({ nom, label: libelleMembre(f, nom), type: 'relation', cible: nom })),
+  ] } },
+});
 /** Phrase d'une contrainte, dans les mots de la fiche ; null pour une condition que seul l'assistant écrit. */
 export function phraseContrainte(c: any, f: Fiche): string | null {
   const m = (n: string) => `«\u00a0${libelleMembre(f, n)}\u00a0»`;
@@ -69,24 +67,22 @@ export function phraseContrainte(c: any, f: Fiche): string | null {
     case 'between': return `${m(c.field)} est compris entre «\u00a0${c.min}\u00a0» et «\u00a0${c.max}\u00a0»`;
     case 'unique': return (c.fields ?? []).length > 1 ? `La combinaison ${c.fields.map(m).join(', ')} est unique` : `${m(c.fields?.[0] ?? '')} est unique`;
     case 'requiredIf': {
-      const cond = conditionSimple(c.when);
-      return cond ? `${m(c.field)} est obligatoire quand ${m(cond.membre)} ${cond.egal ? 'est' : 'n\'est pas'} «\u00a0${texteValeur(cond.valeur, f.definition?.attributes?.[cond.membre], f.listes ?? [])}\u00a0»` : `${m(c.field)} est obligatoire sous une condition écrite par l'assistant`;
+      const cond = phraseDeLExpression(c.when);
+      return cond?.lignes.length && !cond.refuse ? `${m(c.field)} est obligatoire quand ${direLaPhrase(cond, motsDeLObjet(f)).replace(/^./, (x: string) => x.toLowerCase())}` : `${m(c.field)} est obligatoire sous une condition écrite par l'assistant`;
     }
     default: return null;
   }
 }
-export interface SaisieContrainte { regle: string; champ: string | null; avec: string | null; valeur: any; min: string; max: string; condition: string | null; egal: boolean; message: string }
-export const CONTRAINTE_VIDE: SaisieContrainte = { regle: 'after', champ: null, avec: null, valeur: '', min: '', max: '', condition: null, egal: true, message: '' };
+export interface SaisieContrainte { regle: string; champ: string | null; avec: string | null; valeur: any; min: string; max: string; lignes: Ligne[] | null; message: string }
+export const CONTRAINTE_VIDE: SaisieContrainte = { regle: 'after', champ: null, avec: null, valeur: '', min: '', max: '', lignes: null, message: '' };
 const lireNombre = (x: any) => { const n = typeof x === 'string' && x.trim() ? Number(x.trim().replace(/\s/g, '').replace(',', '.')) : NaN; return Number.isFinite(n) ? n : typeof x === 'string' ? x.trim() : x; };
 /** Contrainte écrite depuis la phrase guidée. */
-export function contrainteDe(v: SaisieContrainte, f: Fiche): Record<string, any> {
+export function contrainteDe(v: SaisieContrainte, _f?: Fiche): Record<string, any> {
   const c: Record<string, any> = { rule: v.regle };
   if (v.regle === 'between') Object.assign(c, { field: v.champ, min: lireNombre(v.min), max: lireNombre(v.max) });
   else if (v.regle === 'unique') c.fields = [v.champ, v.avec];
-  else if (v.regle === 'requiredIf') {
-    const type = f.definition?.attributes?.[v.condition ?? '']?.type;
-    Object.assign(c, { field: v.champ, when: { [v.egal ? '==' : '!=']: [{ var: v.condition }, typeof v.valeur === 'boolean' ? v.valeur : NOMBRES.includes(type) ? lireNombre(v.valeur) : String(v.valeur ?? '').trim()] } });
-  } else Object.assign(c, { field: v.champ }, v.avec ? { than: v.avec } : { value: lireNombre(v.valeur) });
+  else if (v.regle === 'requiredIf') Object.assign(c, { field: v.champ, when: expressionDeLaPhrase({ lignes: v.lignes ?? [] }) });
+  else Object.assign(c, { field: v.champ }, v.avec ? { than: v.avec } : { value: lireNombre(v.valeur) });
   if (v.message.trim()) c.message = v.message.trim();
   return c;
 }
@@ -95,7 +91,7 @@ export function fautesDeContrainte(v: SaisieContrainte): Record<string, string |
   const f: Record<string, string | null> = { champ: requis(v.champ) };
   if (v.regle === 'between') Object.assign(f, { min: requis(v.min), max: requis(v.max) });
   else if (v.regle === 'unique') Object.assign(f, { avec: requis(v.avec) ?? (v.avec === v.champ ? 'Choisissez un autre attribut.' : null), message: v.message.trim() ? null : 'Écrivez ce que l\'utilisateur lira en cas de doublon.' });
-  else if (v.regle === 'requiredIf') Object.assign(f, { condition: requis(v.condition), valeur: requis(v.valeur) });
+  else if (v.regle === 'requiredIf') Object.assign(f, { lignes: phraseComplete(v.lignes ?? []) ? null : 'Complétez la phrase.' });
   else if (!v.avec) f.valeur = requis(v.valeur) && 'Choisissez un attribut, ou donnez une valeur.';
   return f;
 }

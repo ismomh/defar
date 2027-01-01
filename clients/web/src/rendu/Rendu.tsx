@@ -5,6 +5,7 @@ import { Component, type ComponentType, type ReactNode } from 'react';
 import { useApplication } from '../contexte';
 import { horsDeVue } from '../modele/modele';
 import { useEcran } from './contexte';
+import { Visee } from '../essai/pourquoi';
 import { Html } from './html';
 import { booleen, texte, type Composant, type Noeud } from './noeuds';
 
@@ -55,12 +56,12 @@ function RenduDeComposant({ c }: { c: Composant }) {
   if (booleen(c, 'hidden')) return null;
   // Condition d'affichage : masqué tant que la règle n'est pas connue vraie.
   const regle = texte(c, 'when');
-  if (regle && conditions?.[regle] !== true) return null;
+  if (regle && conditions?.[regle] !== true) return <Visee c={c} cache />;
   // Ce que l'utilisateur n'a pas le droit de lire disparaît, au lieu de s'afficher vide.
   const chemin = cheminMontre(c);
-  if (chemin && horsDeVue(meta, entite, chemin, [formulaire?.valeurs])) return null;
+  if (chemin && horsDeVue(meta, entite, chemin, [formulaire?.valeurs])) return <Visee c={c} cache />;
   const Dessin = registre.get(c.nom) ?? Repli;
-  return <Barriere nom={c.nom}><Dessin c={c} /></Barriere>;
+  return <Visee c={c}><Barriere nom={c.nom}><Dessin c={c} /></Barriere></Visee>;
 }
 
 export function RenduDeNoeud({ noeud, bloc = false }: { noeud: Noeud; bloc?: boolean }) {

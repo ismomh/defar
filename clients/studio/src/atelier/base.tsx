@@ -35,8 +35,8 @@ export function Bulle({ texte, cote, children }: { texte: string; /** À droite 
 }
 
 /** Lien qui a l'allure d'un bouton : il mène ailleurs, il n'agit pas. */
-export const LienBouton = ({ href, children, variante = 'simple', icone }: { href: string; children: ReactNode; variante?: Variante; icone?: NomIcone }) => (
-  <Link href={href} className={`bouton est-${variante}`}>{icone && <Icone nom={icone} taille={16} />}<span>{children}</span></Link>
+export const LienBouton = ({ href, children, variante = 'simple', icone, petit }: { petit?: boolean; href: string; children: ReactNode; variante?: Variante; icone?: NomIcone }) => (
+  <Link href={href} className={`bouton est-${variante}${petit ? ' est-petit' : ''}`}>{icone && <Icone nom={icone} taille={16} />}<span>{children}</span></Link>
 );
 
 export interface Action { libelle: string; icone?: NomIcone; danger?: boolean; faire?: () => void; href?: string; empeche?: string | null; /** Touche qui fait la même chose, montrée au bout de la ligne. */ touche?: string }

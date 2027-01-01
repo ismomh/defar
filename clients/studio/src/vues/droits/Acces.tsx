@@ -8,7 +8,7 @@ import { confirmer, Propriete, useLecture, useSaisie } from '../../atelier/saisi
 import { Panneau } from '../../cadre/Panneau';
 import { adresseDePage, parentDe, route } from '../../cadre/route';
 import { Partie, SelonFiche } from '../../gabarits';
-import { LienCreerRegle } from '../../metier/LienCreerRegle';
+import { LienCondition } from '../../metier/condition/LienCondition';
 import { LienElement, useLibelleModule } from '../../metier/Liens';
 import { ACCES, ACCES_CHAMP, accesEcrit, AIDE_MODIFICATIONS, elementRole, optionsFiltre, reunir, type RoleDisponible } from '../../metier/droits';
 
@@ -39,7 +39,7 @@ export function PanneauAcces({ element }: { element: Element }) {
               <Propriete label="Supprimer" type="bascule" valeur={d.delete !== false} op={op((suppression) => ({ suppression }))} />
             </>}
             {lit && <Propriete label="Fiches visibles" type="choix" valeur={d.filter ?? null} vide="Toutes" options={optionsFiltre(f.reglesFiltre, entite, d.filter)} op={op((filtre) => ({ filtre }))} />}
-            {lit && <LienCreerRegle module={f.module!} usage="filter" entite={entite} element={role} sujet={`les fiches que voit « ${f.label} »`} suite={(r) => ({ op: 'modifierDroits', ...base, filtre: { rule: r.nom } }) as Operation} />}
+            {lit && <LienCondition module={f.module!} usage="filter" entite={entite} element={role} actuelle={d.filter} si={`« ${f.label} » voit les fiches dont`} oui="La fiche est visible" sujet={`les fiches que voit « ${f.label} »`} suite={(r) => ({ op: 'modifierDroits', ...base, filtre: { rule: r.nom } }) as Operation} />}
             {e.suivie && lit && <Propriete label="Lit les modifications" type="bascule" valeur={d.history === true} op={op((modifications) => ({ modifications }))} aide={AIDE_MODIFICATIONS} />}
           </div>
           {lit && e.membres?.length > 0 && <Replie titre="Exceptions par champ" ouvert={exceptions.length > 0} resume={exceptions.length ? exceptions.map(([n]) => libelleChamp(n)).join(', ') : 'aucune'}>

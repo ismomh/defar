@@ -5,23 +5,26 @@ import { Button, Dialog, DialogTrigger, Link, Menu, MenuItem, MenuSection, MenuT
 import { Bouton, Bulle, heure, jour, pluriel, BoutonIcone } from '../atelier/base';
 import { Icone } from '../atelier/Icone';
 import { Confirmation, EtatSaisie } from '../atelier/saisie';
-import { appeler, appelerStudio, PROJET_WEB } from '../api/client';
-import { agirSurLaMain, lectureDe, liaison, message, useWeb } from '../api/etat';
+import { appelerStudio, PROJET_WEB } from '../api/client';
+import { agirSurLaMain, lectureDe, liaison, useWeb } from '../api/etat';
 import { useConversation, useIndex, useProjet, usePropositions } from '../api/requetes';
-import { apresLesSaisies, direEchec, statut } from '../api/saisies';
+import { direEchec } from '../api/saisies';
 import type { ProjetWeb } from '../api/types';
 import { creerMagasin, useMagasin } from '../magasin';
 import { Avis } from './Avis';
+import { essayer, useRetourDEssai } from './essai';
 import { entreeDe, menu, ONGLETS, utilisees, type Entree } from './menu';
 import { ouvrirPalette, Palette } from './Palette';
 import { assistantOuvert } from '../metier/assistant';
-import { adresseNouveau } from '../metier/scenarios';
 import { regleACreer } from '../metier/LienCreerRegle';
+import { conditionAEcrire } from '../metier/condition/LienCondition';
 import { PanneauDetail } from './Panneau';
+import { basculerVolet, Volet, voletOuvert } from './Volet';
 import { abandonner, PAGES, question, useRoute } from './route';
 import { seDeconnecter } from './seance';
 
 const FenetreRegle = lazy(() => import('../metier/CreerRegle'));
+const FenetreCondition = lazy(() => import('../metier/condition/Fenetre'));
 
 declare global { interface Window { defarTheme?: { sombre(): boolean; choix(): string; basculer(): void } } }
 
@@ -177,42 +180,6 @@ function Compte({ w }: { w: ProjetWeb }) {
   );
 }
 
-/** Lance l'application à l'essai : sur l'état du brouillon, la dernière saisie comprise. */
-export async function essayer() {
-  const avant = statut.lire();
-  // Dans le studio local, l'onglet s'ouvre pendant le geste, sans quoi le navigateur le bloquerait.
-  const onglet = PROJET_WEB ? null : window.open('', '_blank');
-  await apresLesSaisies();
-  const apres = statut.lire();
-  if (apres !== avant && apres?.etat === 'refus') { onglet?.close(); message.poser({ ton: 'attention', titre: 'L\'essai n\'est pas lancé', texte: 'Votre dernière saisie n\'est pas enregistrée. Corrigez-la, ou cliquez encore sur « Essayer » pour partir sans elle.' }); return; }
-  message.poser({ ton: 'info', titre: 'Démarrage de l\'essai…' });
-  try {
-    const r = await appeler('POST', '/api/essayer', {});
-    sessionStorage.setItem(ESSAI_LANCE, '1');
-    if (PROJET_WEB) { location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`); return; }
-    if (onglet) onglet.location.href = r.url;
-    message.poser({ ton: 'succes', titre: 'L\'application est ouverte à l\'essai', texte: 'Elle tourne sur les données d\'essai, dans un autre onglet. Ce que vous y ferez pourra devenir un scénario, dans « Scénarios ».', liens: [{ libelle: 'Ouvrir l\'essai', href: r.url }] });
-  } catch (e) { onglet?.close(); direEchec('L\'essai n\'a pas démarré')(e); }
-}
-
-const ESSAI_LANCE = 'defar.essai-lance';
-/** Au retour de l'essai : ce qu'on vient d'y faire peut devenir un scénario, on le propose une fois, là où l'on revient. */
-function useRetourDEssai() {
-  useEffect(() => {
-    const voir = async () => {
-      if (!sessionStorage.getItem(ESSAI_LANCE) || document.visibilityState === 'hidden') return;
-      const e = await appeler<{ gestes: number; module?: string; fonctionnalite?: string }>('GET', '/api/scenarios/essai').catch(() => null);
-      if (!e?.gestes || !e.module || !sessionStorage.getItem(ESSAI_LANCE)) return;
-      sessionStorage.removeItem(ESSAI_LANCE);
-      if (location.hash.startsWith('#/modele/scenarios')) return; // la page le propose déjà
-      message.poser({ ton: 'info', titre: `Votre essai compte ${pluriel(e.gestes, 'geste')}`, texte: 'Gardez-le comme scénario : il se rejouera seul après chaque changement.', liens: [{ libelle: 'En faire un scénario', href: `${adresseNouveau(e.module, e.fonctionnalite!)}&essai=1` }] });
-    };
-    void voir();
-    window.addEventListener('focus', voir);
-    return () => window.removeEventListener('focus', voir);
-  }, []);
-}
-
 function Onglets({ vue }: { vue: string }) {
   const w = useWeb();
   const onglets = ONGLETS[entreeDe(vue)]?.filter((o) => !o.web || w);
@@ -240,7 +207,9 @@ export function Cadre({ children }: { children: ReactNode }) {
   const replie = useMagasin(menuReplie);
   const [tiroir, setTiroir] = useState(false);
   const regle = useMagasin(regleACreer);
+  const condition = useMagasin(conditionAEcrire);
   const demande = useMagasin(assistantOuvert);
+  const cote = useMagasin(voletOuvert);
   const avecAssistant = demande && r.vue !== 'assistant';
   const panneau = JSON.stringify(r.panneau);
   // Un élément ouvert ensuite prend la place de l'assistant ; ce qu'on lui écrivait est gardé.
@@ -249,7 +218,7 @@ export function Cadre({ children }: { children: ReactNode }) {
   const page = PAGES[r.vue];
   useEffect(() => { document.title = [page, w?.libelle ?? projet?.app.label ?? 'Studio defar'].join(' · '); }, [page, w?.libelle, projet?.app.label]);
   return (
-    <div className={`cadre${replie ? ' est-replie' : ''}`}>
+    <div className={`cadre${replie || cote ? ' est-replie' : ''}${cote ? ' a-volet' : ''}`}>
       <a className="evitement" href="#contenu" onClick={(e) => { e.preventDefault(); document.getElementById('contenu')?.focus(); }}>Aller au contenu</a>
       <header className="barre">
         <div className="barre-tiroir"><DialogTrigger isOpen={tiroir} onOpenChange={setTiroir}><BoutonIcone nom="Menu" icone="menu" />
@@ -260,14 +229,17 @@ export function Cadre({ children }: { children: ReactNode }) {
         <EtatSaisie />
         {etat === 'repli' && <span className="barre-etat" role="status">Liaison interrompue</span>}
         <button type="button" className="barre-chercher" aria-label="Chercher ou agir" aria-keyshortcuts="/ Control+K" onClick={() => ouvrirPalette()}><Icone nom="chercher" taille={16} /><span>Chercher ou agir</span><kbd>/</kbd></button>
+        <Bouton icone="ecrans" aria-pressed={cote} aria-label={cote ? 'Cacher l\'application' : 'Voir l\'application'} onPress={() => basculerVolet()}>{cote ? 'Cacher l\'application' : 'Voir l\'application'}</Bouton>
         <Bouton icone="jouer" onPress={() => void essayer()} aria-label="Essayer l'application">Essayer</Bouton>
         {w && <Compte w={w} />}
       </header>
       <aside className="cadre-menu"><MenuLateral /></aside>
       <main id="contenu" className="cadre-contenu" tabIndex={-1}><Avis /><Onglets vue={r.vue} />{children}</main>
       {avecAssistant ? <Suspense fallback={null}><PanneauAssistant /></Suspense> : <PanneauDetail />}
+      {cote && <Volet />}
       <Confirmation /><Question /><Palette />
       {regle && <Suspense fallback={null}><FenetreRegle /></Suspense>}
+      {condition && <Suspense fallback={null}><FenetreCondition /></Suspense>}
     </div>
   );
 }

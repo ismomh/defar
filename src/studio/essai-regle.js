@@ -70,13 +70,14 @@ export function vocabulaireDeRegle(espace, { module, entite } = {}) {
   file.push(...aMesurer);
   suivre();
   const reglages = Object.entries(lire(`modules/${module}/settings.json`)?.settings ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom), type: d?.type ?? null }));
-  const regles = (manifeste.features ?? []).flatMap((f) => Object.entries(lire(`modules/${module}/features/${f}/rules.json`)?.rules ?? {}))
+  const duModule = (manifeste.features ?? []).flatMap((f) => Object.entries(lire(`modules/${module}/features/${f}/rules.json`)?.rules ?? {}).map(([nom, d]) => [nom, d, f]));
+  const regles = duModule
     .filter(([, d]) => d?.entity && `${resoudre(d.entity, module).module}:${resoudre(d.entity, module).nom}` === ref && !Object.values(d.params ?? {}).some((p) => p?.required))
-    .map(([nom, d]) => ({ ref: nom, label: d.label ?? nom, usage: d.usage ?? null, params: [] }));
+    .map(([nom, d, fonctionnalite]) => ({ ref: nom, label: d.label ?? nom, usage: d.usage ?? null, params: [], fonctionnalite, ...(d.expr !== undefined ? { expr: d.expr } : {}) }));
   const bibliotheque = bibliothequeDuModule(espace, module).map(({ ref: r, label, usage, description, params }) => ({ ref: r, label, usage, description, params }));
   const personne = lire('app.json')?.auth?.user?.entity ?? null;
   return {
-    objet: ref, module, objets, mesurables: aMesurer.map((x) => `${x.module}:${x.nom}`).filter((x) => objets[x]), reglages, regles: [...regles, ...bibliotheque], personnes: typeof personne === 'string' ? personne : null,
+    objet: ref, module, objets, mesurables: aMesurer.map((x) => `${x.module}:${x.nom}`).filter((x) => objets[x]), reglages, regles: [...regles, ...bibliotheque], prises: duModule.map(([nom]) => nom), personnes: typeof personne === 'string' ? personne : null,
     roles: Object.entries(lire(`modules/${module}/roles.json`)?.roles ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom })),
   };
 }

@@ -28,6 +28,7 @@ import { PanneauDeSuivi, PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
 import { MenuDesDocuments } from './Documents';
 import { sansRepetition } from './EnTete';
+import { useEcranDeLEnquete } from '../essai/pourquoi';
 import { ResumeDesErreurs } from './ResumeDesErreurs';
 import { PageDErreur, sorteDe } from './Erreurs';
 import { useFormulaire, type Formulaire } from './formulaire';
@@ -226,6 +227,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   const formulaire = useMemo(() => (saisie && calcules !== SANS_CALCUL
     ? { ...saisie, valeurs: { ...saisie.valeurs, ...calcules }, enregistrement: saisie.enregistrement && { ...saisie.enregistrement, ...calcules } } : saisie), [calcules, saisie]);
   const garde = useGarde(formulaire?.modifie ?? false);
+  useEcranDeLEnquete(refEcran, formulaire?.enregistrement?.id ?? null, formulaire?.valeurs);
   // Ce que l'en-tête de la fiche montre ne se répète pas dessous.
   const lu = formulaire?.enregistrement ?? null;
   const allege = useMemo(() => sansRepetition(contenu, meta, entite, ecran.header, lu), [contenu, ecran.header, entite, lu, meta]);

@@ -58,6 +58,32 @@ export const ecrireEnFile = (chemin: string, corps: unknown) => enFile(async () 
 /** Tenue quand les saisies déjà parties ont leur réponse. */
 export const apresLesSaisies = () => enFile(async () => {});
 
+/**
+ * Éléments créés à l'instant, dont la page dit la suite (« Et maintenant ? », metier/Suites.tsx). Gardés pour l'onglet :
+ * recharger la page ne fait pas perdre le fil ; « Plus tard » les retire.
+ */
+const CREES = 'defar.suites';
+const lus = (): Element[] => { try { const l = JSON.parse(sessionStorage.getItem(CREES) ?? '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+export const suivis = creerMagasin<Element[]>(lus());
+export const cleDeSuivi = (e: Element) => [e.sorte, e.module, e.fonctionnalite, e.nom].join('/');
+export function suivre(e: Element, oui = true) {
+  suivis.poser((l) => [...l.filter((x) => cleDeSuivi(x) !== cleDeSuivi(e)), ...(oui ? [e] : [])].slice(-20));
+  try { sessionStorage.setItem(CREES, JSON.stringify(suivis.lire())); } catch { /* sans mémoire d'onglet, le fil vaut pour cette page */ }
+}
+/** Champ ou bouton touché par la dernière saisie : l'application à côté l'entoure un moment (cadre/Volet.tsx). */
+export const dernierGeste = creerMagasin<{ champ?: string; transition?: string } | null>(null);
+function noterLeGeste(o: any) {
+  const transition = typeof o?.transition === 'string' ? o.transition : o?.transition?.id;
+  const champ = o?.attribut ?? o?.relation ?? o?.membre;
+  dernierGeste.poser(transition ? { transition } : typeof champ === 'string' ? { champ } : null);
+}
+function noterLesCreations(operations: Operation[], element: Element) {
+  for (const o of operations as any[]) {
+    if (o.op === 'ajouterEntite') suivre({ sorte: 'entite', module: o.module, nom: o.entite });
+    if (o.op === 'ajouterTransition') suivre({ sorte: 'transition', module: o.module, fonctionnalite: o.fonctionnalite, cycle: element.sorte === 'cycle' ? element.nom : 'workflow', nom: o.transition?.id });
+  }
+}
+
 // ---- Envoi --------------------------------------------------------------------------------------------------------
 
 export type Construite = Operation | { operations: Operation[] } | { erreur: string };
@@ -147,6 +173,8 @@ export function saisir(element: Element, aFaire: AFaire, { libelle = '', valeur 
       const r: Reponse = await ecrire('/api/saisies', { element, empreinteElement, operation: en.operation, ...(en.suite ? { suite: en.suite } : {}) });
       if (r.sansEffet) { statut.poser({ etat: 'info', texte: 'Rien ne change : rien n\'a été enregistré.' }); return r; }
       statut.poser(direLeResultat(r, element));
+      noterLeGeste(en.operation);
+      noterLesCreations([en.operation, ...(en.suite ?? [])], element);
       // La réponse suffit à redessiner la fiche ; le reste se relit sans retenir la saisie suivante.
       void ranger(r, element);
       return r;

@@ -40,7 +40,9 @@ describe('client construit', { skip: !exige && !nouveauConstruit() && 'clients/s
     assert.equal(r.status, 200);
     const politique = r.headers.get('content-security-policy');
     assert.match(politique, /default-src 'none'; script-src 'self';/);
-    assert.doesNotMatch(politique, /https?:|unsafe-eval/);
+    // L'application à l'essai, et elle seule, s'affiche à côté du studio (DA-51) ; rien d'autre ne vient d'ailleurs.
+    assert.match(politique, /frame-src 'self' http:\/\/(127\.0\.0\.1:\*|localhost:\d+);/);
+    assert.doesNotMatch(politique.replace(/frame-src [^;]*;/, ''), /https?:|unsafe-eval/);
     assert.doesNotMatch(page, /<script(?![^>]*src=)|https?:\/\//, 'ni script en ligne ni adresse d\'ailleurs');
     assert.match(page, /class="chargement"/);
   };

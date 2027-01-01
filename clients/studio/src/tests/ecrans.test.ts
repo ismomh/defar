@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Fiche } from '../api/types';
 import { champsAAjouter, sortesDAjout } from '../metier/ecrans';
-import { definirRegle, phraseGuidee, regleVide } from '../metier/regles';
+import { phraseDeLExpression } from '../../../../src/studio/phrase-condition.js';
+import { definirRegle, regleVide } from '../metier/regles';
 import { manquesDe } from '../vues/regles/Fonctionnalite';
 
 const composant = (rang: number, propriete: Record<string, unknown>) => ({ pointeur: `/content/${rang}`, attendu: { field: propriete } }) as any;
@@ -20,10 +21,9 @@ describe('ajouter à un écran', () => {
 
 describe('règles par phrase', () => {
   it('une phrase écrite se relit', () => {
-    const { nom, definition } = definirRegle({ ...regleVide('condition', 'Demande'), label: 'Montant élevé', membre: 'montant', comparaison: '!=', valeur: 100 } as any, '@simple' as any, [], ['montantEleve']);
+    const { nom, definition } = definirRegle({ ...regleVide('condition', 'Demande'), label: 'Montant élevé', lignes: [{ champ: 'montant', choix: '!=', b: { v: 'constante', valeur: 100 } }] }, '@simple', [], ['montantEleve']);
     expect(nom).not.toBe('montantEleve');
-    expect(definition).toBeTruthy();
-    if ((definition as any).expr) expect(phraseGuidee((definition as any).expr)).toMatchObject({ membre: 'montant', valeur: 100 });
+    expect(phraseDeLExpression((definition as any).expr)).toEqual({ lignes: [{ champ: 'montant', choix: '!=', b: { v: 'constante', valeur: 100 } }], refuse: false });
   });
 });
 
