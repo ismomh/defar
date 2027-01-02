@@ -339,7 +339,7 @@ function etatsMarques(a, b, ea, eb) {
 /** Éléments typés des fonctionnalités, autres que les workflows (job, service…) : [fichier, document]. */
 function elementsTypes(espace) {
   return [...espace.fichiers].filter(([f, d]) => /^modules\/[^/]+\/features\/[^/]+\/[^/]+\.json$/.test(f) && typeof d?.type === 'string' && d.type !== 'workflow'
-    && !/\/(feature|rules|scenarios|subscriptions)\.json$/.test(f));
+    && !/\/(feature|rules|actions|scenarios|subscriptions)\.json$/.test(f));
 }
 
 /**

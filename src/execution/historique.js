@@ -90,9 +90,21 @@ export function rolesFiges(moteur, session, roles) {
   return [...new Set(roles)].sort().map((name) => ({ name, label: moteur.modele.moduleRoles[name]?.label ?? name }));
 }
 
+/**
+ * Acte fait par une action métier (docs/conception-actions-metier.md, A11) : au nom de la personne dont le geste l'a
+ * lancée, avec le nom de l'action ; { session, traces } inchangés hors d'une action.
+ */
+export function parUneAction(moteur, session) {
+  const enCours = session.systeme ? moteur.actionEnCours : null;
+  if (!enCours) return { session, traces: {} };
+  const { action, actionLabel } = moteur.origineDuSysteme;
+  return { session: enCours.auteur ?? session, traces: { action, actionLabel } };
+}
+
 /** Création d'un enregistrement, par une personne ou le système. roles : ceux qui la lui permettent. */
 export function creation(moteur, ref, enr, session, roles = []) {
-  consigner(moteur, ref, enr.id, session, { kind: 'created', roles: rolesFiges(moteur, session, roles) });
+  const acte = parUneAction(moteur, session);
+  consigner(moteur, ref, enr.id, acte.session, { kind: 'created', ...acte.traces, roles: rolesFiges(moteur, session, roles) });
 }
 
 /**
@@ -114,8 +126,10 @@ export function creationParReprise(moteur, ref, enr, session, { reprise, lot, ro
 
 /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
 export function transition(moteur, session, ref, w, t, depart, apres, { pour = null, roles = [] } = {}) {
-  consigner(moteur, ref, apres.id, session, {
+  const acte = parUneAction(moteur, session);
+  consigner(moteur, ref, apres.id, acte.session, {
     kind: 'transition',
+    ...acte.traces,
     transition: t.id,
     transitionLabel: t.label,
     from: depart,

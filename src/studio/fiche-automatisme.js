@@ -19,7 +19,7 @@ import { champsDunMessage, personnesDeLObjet } from './messages.js';
 
 const objet = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 const libelleDe = (d, defaut) => (typeof d?.label === 'string' ? d.label : d?.label?.singular) ?? defaut;
-const RESERVES = /\/(feature|rules|scenarios|subscriptions)\.json$/;
+const RESERVES = /\/(feature|rules|actions|scenarios|subscriptions)\.json$/;
 
 /** Fichiers des fonctionnalités d'un module : [{ fonctionnalite, nom, doc }], sous-dossiers exclus. */
 export function fichiersDe(espace, module) {

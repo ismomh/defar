@@ -58,7 +58,7 @@ export function libelleEvenement(espace, module, evenement) {
 
 /** Élément typé d'un module par son nom (service), sinon null. */
 function element(espace, module, nom) {
-  const trouve = fichiersDesFonctionnalites(espace, module, /\.json$/).find(([f]) => f.endsWith(`/${nom}.json`) && !/\/(feature|rules|scenarios|subscriptions)\.json$/.test(f));
+  const trouve = fichiersDesFonctionnalites(espace, module, /\.json$/).find(([f]) => f.endsWith(`/${nom}.json`) && !/\/(feature|rules|actions|scenarios|subscriptions)\.json$/.test(f));
   return trouve ? trouve[1] : null;
 }
 

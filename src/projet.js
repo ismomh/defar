@@ -264,7 +264,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       const lu = lire(chemin, 'feature', affichee);
       const screens = new Map();
       const elements = new Map();
-      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null, subscriptions: null, scenarios: null };
+      const entree = { document: lu.valide ? lu.document : null, fichier: affichee, screens, elements, rules: null, actions: null, subscriptions: null, scenarios: null };
       charge.features.set(feature, entree);
       // Règles de gestion (fichier du noyau).
       const cheminRegles = join(dossierModule, 'features', feature, 'rules.json');
@@ -272,6 +272,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
         const fichierRegles = `${affiche}/features/${feature}/rules.json`;
         const regles = lire(cheminRegles, 'rules', fichierRegles);
         entree.rules = { document: regles.valide ? regles.document : null, fichier: fichierRegles };
+      }
+      // Actions métier en phrases (fichier du noyau ; docs/conception-actions-metier.md).
+      const cheminActions = join(dossierModule, 'features', feature, 'actions.json');
+      if (existsSync(cheminActions)) {
+        const fichierActions = `${affiche}/features/${feature}/actions.json`;
+        const actions = lire(cheminActions, 'actions', fichierActions);
+        entree.actions = { document: actions.valide ? actions.document : null, fichier: fichierActions };
       }
       // Abonnements aux événements (fichier du noyau).
       const cheminAbonnements = join(dossierModule, 'features', feature, 'subscriptions.json');
@@ -288,7 +295,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
         entree.scenarios = { document: scenarios.valide ? scenarios.document : null, fichier: fichierScenarios };
       }
       // Éléments typés : tout autre fichier JSON du dossier (workflow.json…).
-      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json', 'subscriptions.json', 'scenarios.json']);
+      const FICHIERS_DU_NOYAU = new Set(['feature.json', 'rules.json', 'actions.json', 'subscriptions.json', 'scenarios.json']);
       for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && !FICHIERS_DU_NOYAU.has(n)).sort()) {
         const fichierElement = `${affiche}/features/${feature}/${nomFichier}`;
         try {

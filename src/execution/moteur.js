@@ -11,6 +11,7 @@ import { Probleme, refuser, interdit, introuvable, invalide, mauvaiseRequete } f
 import { ENTITE, estObjet, vide, isoDe, cheminsDe, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
+import * as actions from './actions.js';
 import * as historique from './historique.js';
 import * as journal from './journal.js';
 import * as documents from './documents.js';
@@ -21,7 +22,7 @@ import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
 import { calculeDesDelais } from '../delais.js';
-import { CAPACITE_DES_MOTS, motsEmployes } from '../operateurs.js';
+import { CAPACITE_DES_MOTS, motsDuModele } from '../operateurs.js';
 import { designeUnTableauAExporter } from '../tableaux-exportes.js';
 import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
@@ -43,7 +44,7 @@ const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'enti
   'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement', 'icons'];
 const RUBRIQUES = {
   'defar-modele/1': new Set(RUBRIQUES_1),
-  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings', 'documents', 'imports']),
+  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings', 'documents', 'imports', 'actions']),
 };
 
 /**
@@ -146,8 +147,17 @@ export function controlerModele(modele) {
   }
   // Mots ajoutés aux expressions (docs/conception-regles-avancees.md, section 6).
   if (!(modele.capabilities ?? []).includes(CAPACITE_DES_MOTS)) {
-    const usages = motsEmployes({ ...modele, capabilities: undefined });
+    const usages = motsDuModele(modele);
     if (usages.length) throw new Error(`expressions sans la capacité ${CAPACITE_DES_MOTS} : ${usages.join(', ')}`);
+  }
+  // Actions métier (docs/conception-actions-metier.md) : un socle qui les ignorerait ne ferait qu'une partie de ce qui est promis.
+  if (!(modele.capabilities ?? []).includes('actions/1')) {
+    const usages = [
+      ...Object.keys(modele.actions ?? {}).map((ref) => `action ${ref}`),
+      ...(modele.workflows ?? []).flatMap((w) => (w.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a?.run !== undefined)).map((t) => `action lancée par ${w.id}/${t.id}`)),
+      ...(modele.subscriptions ?? []).filter((a) => a?.reaction?.run !== undefined || a?.blocking).map((a) => `abonnement ${a.id}`),
+    ];
+    if (usages.length) throw new Error(`actions sans la capacité actions/1 : ${usages.join(', ')}`);
   }
   // Reprise de données (docs/conception-reprise.md, section 11) : rubrique imports refusée sans la capacité import/1.
   if (Object.keys(modele.imports ?? {}).length && !(modele.capabilities ?? []).includes('import/1')) {
@@ -250,6 +260,9 @@ export class Moteur {
     this.horlogeFigee = null;
     this.annuaire = new Map();
     this.livraisonEnCours = false;
+    // Actions métier (actions.js) : celle qui s'exécute, et les fiches en cours d'enregistrement (id → { ecrire }).
+    this.actionEnCours = null;
+    this.enregistrements = new Map();
     this.profondeur = 0; // profondeur de ce qu'émet la réaction en cours (0 hors réaction)
     this.simulations = structuredClone(essai?.services ?? {}); // réponses simulées des services (essai)
     this.SYSTEME = SYSTEME;
@@ -619,9 +632,9 @@ export class Moteur {
     return contexte;
   }
 
-  evaluer(expr, donnees, session = SYSTEME, params) {
+  evaluer(expr, donnees, session = SYSTEME, params, action) {
     try {
-      return evaluer(expr, this.contexte(session, donnees, params));
+      return evaluer(expr, action ? { ...this.contexte(session, donnees, params), action } : this.contexte(session, donnees, params));
     } catch (e) {
       if (e instanceof ErreurEvaluation && e.cause instanceof Probleme) throw e.cause;
       throw e;
@@ -1245,6 +1258,7 @@ export class Moteur {
     }
     const createurs = this.rolesSur(session, ref).filter((r) => r.droits.create);
     if (!session.systeme && !createurs.length) interdit(`vous ne pouvez pas créer de ${e.label.singular.toLowerCase()}`);
+    actions.compter(this);
     const resultat = this.magasin.transaction(() => {
       // Les valeurs mal formées sont rendues avec les autres erreurs de validation, après le contrôle
       // des attributs non modifiables (sauf au chargement de données, qui ne valide pas).
@@ -1294,7 +1308,7 @@ export class Moteur {
       historique.creation(this, ref, enr, session, rolesDeCreation);
       journal.creation(this, ref, enr, session, { auteur: options.auteur, roles: options.roles ?? rolesDeCreation });
       journal.ecrire(this, contenus);
-      faits.cycleDeVie(this, ref, 'created', null, enr);
+      actions.pendant(this, enr.id, null, () => faits.cycleDeVie(this, ref, 'created', null, enr, options.auteur ?? session));
       flux.ouvrirCircuits(this, ref, enr.id, session);
       if (options.transition !== undefined) this.transitionALaCreation(session, ref, enr, options.transition);
       return enr;
@@ -1369,6 +1383,7 @@ export class Moteur {
 
   modifier(session, ref, id, entree, options = {}) {
     const e = this.entite(ref);
+    actions.compter(this);
     const resultat = this.magasin.transaction(() => {
       // Le droit sur l'entité d'abord : sans lui, 403 que l'enregistrement existe ou non (comme la lecture).
       this.exigerDroitSurEntite(session, ref);
@@ -1430,7 +1445,7 @@ export class Moteur {
       if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
       journal.modification(this, ref, avant, apres, session, { auteur: options.auteur, roles });
       journal.ecrire(this, contenus);
-      faits.cycleDeVie(this, ref, 'updated', avant, apres);
+      faits.cycleDeVie(this, ref, 'updated', avant, apres, options.auteur ?? session);
       return apres;
     });
     if (options.interne) return resultat;
@@ -1440,6 +1455,7 @@ export class Moteur {
 
   supprimer(session, ref, id, options = {}) {
     const e = this.entite(ref);
+    actions.compter(this);
     this.magasin.transaction(() => {
       this.exigerDroitSurEntite(session, ref);
       const enr = this.magasin.lire(ref, id);
@@ -1477,7 +1493,7 @@ export class Moteur {
       } else {
         this.magasin.retirer(ref, id);
       }
-      faits.cycleDeVie(this, ref, 'deleted', enr, null);
+      faits.cycleDeVie(this, ref, 'deleted', enr, null, options.auteur ?? session);
     });
     if (!options.cascade && !session.systeme) faits.livrer(this);
   }

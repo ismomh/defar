@@ -23,6 +23,8 @@ export const MESSAGE_PARAMETRE = '« setting » attend le nom d\'un paramètre a
 /** « measure » et « self » (docs/expressions.md, « Mesurer d'autres enregistrements »). */
 export const MESSAGE_MESURE = '« measure » attend une mesure (« count », « sum:montant », « min:… », « max:… » ou « list:… »), le nom d\'un objet et, éventuellement, une condition';
 export const MESSAGE_MESURE_IMBRIQUEE = '« measure » ne s\'écrit pas dans la condition d\'une autre mesure';
+export const MESSAGE_DEPART = '« self » attend le nom d\'un champ de la fiche de départ, écrit en clair';
+export const MESSAGE_TROUVEE = '« found » attend le nom d\'une fiche trouvée, écrit en clair (« ligne » ou « ligne.disponible »), et ne s\'écrit que dans une action';
 export const MESSAGE_SOI = '« self » attend le nom d\'un champ, écrit en clair, et ne s\'écrit que dans la condition de « measure »';
 /** Ce qui a été écrit à la place : la valeur seule, ou le nombre d'arguments. */
 const ecrireArguments = (liste) => (liste.length === 1 ? JSON.stringify(liste[0]) ?? String(liste[0]) : `${liste.length} arguments`);
@@ -362,6 +364,12 @@ export const OPERATEUR_PARAMETRE = 'setting';
  */
 export const OPERATEUR_MESURE = 'measure';
 export const OPERATEUR_SOI = 'self';
+/**
+ * Opérateur spécial « found » : une fiche trouvée par une étape « find » d'une action, ou un de ses champs
+ * ({ "found": "ligne" }, { "found": "ligne.disponible" }). Il ne s'écrit que dans une action (actions.json).
+ */
+export const OPERATEUR_TROUVEE = 'found';
+const RE_CHEMIN = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/;
 const RE_MESURE = /^(?:(count)|(sum|min|max|list):([A-Za-z_][\w.]*))$/;
 
 /** Mesure écrite : { fonction, champ (null pour count), entite, condition (undefined si toutes) } ; null si elle est mal formée. */
@@ -387,6 +395,15 @@ export function motsEmployes(valeur, vus = new Set()) {
   return [...vus].sort();
 }
 
+/**
+ * Mots de la capacité expressions/2 qu'emploie un modèle résolu. Dans une action, « self » appartient à actions/1 : il y
+ * désigne la fiche de départ, hors de toute mesure.
+ */
+export function motsDuModele({ actions, capabilities: _capacites, ...modele }) {
+  const dansLesActions = motsEmployes(actions ?? {}).filter((mot) => mot !== OPERATEUR_SOI);
+  return [...new Set([...motsEmployes(modele), ...dansLesActions])].sort();
+}
+
 const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
 
 /**
@@ -400,11 +417,12 @@ const argumentsDe = (valeur) => (Array.isArray(valeur) ? valeur : [valeur]);
  * { hasRole: … } ; mesure d'un objet : details = lireMesure(…), chemin = celui de l'objet { measure: … } ; variable lue
  * sur l'enregistrement mesuré : details = { nom, entite }). Dans la condition d'une mesure, « self » est signalé comme une
  * 'variable' (details.soi vrai), et un appel de règle porte details.mesuree, l'objet mesuré.
+ * Dans une action (action vrai), « self » est signalé 'variable-de-depart' et « found » 'variable-trouvee'.
  * Le chemin est une liste de segments relative à la racine de l'expression.
  */
-export function parcourirExpression(expr, signaler, chemin = [], dansListe = false, mesure = null) {
+export function parcourirExpression(expr, signaler, chemin = [], dansListe = false, mesure = null, action = false) {
   if (Array.isArray(expr)) {
-    expr.forEach((e, i) => parcourirExpression(e, signaler, [...chemin, i], dansListe, mesure));
+    expr.forEach((e, i) => parcourirExpression(e, signaler, [...chemin, i], dansListe, mesure, action));
     return;
   }
   if (expr === null || typeof expr !== 'object') return;
@@ -419,8 +437,19 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
     if (!dansListe && typeof nom === 'string' && nom !== '') signaler(...(mesure ? ['variable-mesuree', cheminArgs, { nom, entite: mesure.entite }] : ['variable', cheminArgs, { nom }]));
     return;
   }
-  if (op === OPERATEUR_SOI) {
+  if (op === OPERATEUR_SOI || op === OPERATEUR_TROUVEE) {
     const liste = argumentsDe(args);
+    if (action) {
+      // Dans une action, « self » est la fiche de départ partout, condition d'une mesure comprise (docs/conception-actions-metier.md, 4).
+      const correct = liste.length === 1 && typeof liste[0] === 'string' && RE_CHEMIN.test(liste[0]);
+      if (correct) signaler(op === OPERATEUR_SOI ? 'variable-de-depart' : 'variable-trouvee', cheminArgs, { nom: liste[0] });
+      else signaler('arite', chemin, { op, attendu: '1 nom écrit en clair', obtenu: liste.length, message: op === OPERATEUR_SOI ? MESSAGE_DEPART : MESSAGE_TROUVEE });
+      return;
+    }
+    if (op === OPERATEUR_TROUVEE) {
+      signaler('arite', chemin, { op, attendu: '1 nom de fiche trouvée, dans une action', obtenu: liste.length, message: MESSAGE_TROUVEE });
+      return;
+    }
     if (!mesure || liste.length !== 1 || typeof liste[0] !== 'string' || liste[0] === '') {
       signaler('arite', chemin, { op, attendu: '1 nom de champ, dans la condition de « measure »', obtenu: liste.length, message: MESSAGE_SOI });
     } else if (!mesure.dansListe) signaler('variable', cheminArgs, { nom: liste[0], soi: true });
@@ -433,7 +462,7 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
       return;
     }
     signaler('mesure', chemin, lue);
-    if (args.length === 3) parcourirExpression(args[2], signaler, [...cheminArgs, 2], false, { entite: lue.entite, dansListe });
+    if (args.length === 3) parcourirExpression(args[2], signaler, [...cheminArgs, 2], false, { entite: lue.entite, dansListe }, action);
     return;
   }
   if (op === OPERATEUR_REGLE) {
@@ -443,7 +472,7 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
       return;
     }
     signaler('regle', chemin, { ref, params: params ?? {}, ...(mesure ? { mesuree: mesure.entite } : {}) });
-    for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe, mesure);
+    for (const [nom, valeur] of Object.entries(params ?? {})) parcourirExpression(valeur, signaler, [...cheminArgs, 1, nom], dansListe, mesure, action);
     return;
   }
   if (op === OPERATEUR_PARAMETRE) {
@@ -466,9 +495,9 @@ export function parcourirExpression(expr, signaler, chemin = [], dansListe = fal
   }
   if (OPERATEURS_DE_LISTE.has(op) && Array.isArray(args)) {
     // Le premier argument (la liste) se lit dans le contexte courant, les suivants sur chaque élément.
-    parcourirExpression(args[0], signaler, [...cheminArgs, 0], dansListe, mesure);
-    args.slice(1).forEach((a, i) => parcourirExpression(a, signaler, [...cheminArgs, i + 1], true, mesure));
+    parcourirExpression(args[0], signaler, [...cheminArgs, 0], dansListe, mesure, action);
+    args.slice(1).forEach((a, i) => parcourirExpression(a, signaler, [...cheminArgs, i + 1], true, mesure, action));
     return;
   }
-  parcourirExpression(args, signaler, cheminArgs, dansListe, mesure);
+  parcourirExpression(args, signaler, cheminArgs, dansListe, mesure, action);
 }

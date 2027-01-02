@@ -16,6 +16,7 @@ export const SCHEMA_PAR_FICHIER = {
   'roles.json': 'https://fabrique.local/schemas/roles/v1.json',
   'feature.json': 'https://fabrique.local/schemas/feature/v1.json',
   'rules.json': 'https://fabrique.local/schemas/rules/v1.json',
+  'actions.json': 'https://fabrique.local/schemas/actions/v1.json',
   'events.json': 'https://fabrique.local/schemas/events/v1.json',
   'settings.json': 'https://fabrique.local/schemas/settings/v1.json',
   'documents.json': 'https://fabrique.local/schemas/documents/v1.json',

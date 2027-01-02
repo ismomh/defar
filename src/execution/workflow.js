@@ -5,6 +5,7 @@ import { estVrai } from '../evaluation.js';
 import { estObjet, vide, sansVide, dureeEnMs, isoDe, ENTITE } from './commun.js';
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
+import * as actions from './actions.js';
 import * as historique from './historique.js';
 import * as journal from './journal.js';
 import * as documents from './documents.js';
@@ -662,7 +663,7 @@ function approuver(moteur, session, ref, enr, w, t, valeurs) {
     const erreurs = moteur.valider(ref, enr, courant, session);
     if (erreurs.length) invalide(erreurs);
     journal.modification(moteur, ref, enr, courant, session, { transition: { id: t.id, label: t.label }, pour: remplaceDans(decidees), roles: [...roles.values()].flat() });
-    faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
+    actions.pendant(moteur, enr.id, null, () => faits.cycleDeVie(moteur, ref, 'updated', enr, courant, session));
   }
   // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
   for (const [i, pour] of decidees) historique.etape(moteur, session, a, i, 'approved', { openedAt: a.steps[i].openedAt, pour, roles: roles.get(i) });
@@ -731,6 +732,8 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
   // Historique : la transition (avec ses attributs exigés, dont le motif d'un refus), puis la clôture des circuits.
   historique.transition(moteur, session, ref, w, t, enr[w.stateField], courant, { pour: enRemplacement, roles });
   fermerCircuits(moteur, ref, enr.id, null, { transition: t.id, session });
+  // Une action, ou un abonné en tout ou rien, qui change cette fiche le fait ici même : le changement est de la transition.
+  const ensemble = (fn) => actions.pendant(moteur, enr.id, (changements) => { courant = ecrire(courant, changements); }, fn);
   for (const action of t.onComplete) {
     if (action.set) {
       const valeur = moteur.evaluer(action.set.value, moteur.vue(ref, courant, session), session);
@@ -741,7 +744,9 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
         faits.notifier(moteur, { to: login, template: action.notify.template, donnees: vue, entity: ref, record: courant });
       }
     } else if (action.emit) {
-      faits.emettreDepuis(moteur, action.emit, ref, courant);
+      ensemble(() => faits.emettreDepuis(moteur, action.emit, ref, courant, { personne: session }));
+    } else if (action.run !== undefined) {
+      ensemble(() => actions.lancer(moteur, action.run, { entity: ref, record: enr.id, personne: session }));
     } else if (action.assign !== undefined) {
       // Référence séquentielle (docs/execution.md, « Références séquentielles ») : le prochain numéro, dans la
       // transaction, seulement si l'attribut est vide (un refus suivi d'une nouvelle soumission garde le numéro).
@@ -761,7 +766,7 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
   }
   // Journal des modifications : les valeurs saisies ou posées par la transition ; l'historique dit déjà l'état.
   journal.modification(moteur, ref, enr, courant, session, { transition: { id: t.id, label: t.label, champEtat: w.stateField }, pour: enRemplacement, roles });
-  faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
+  actions.pendant(moteur, enr.id, null, () => faits.cycleDeVie(moteur, ref, 'updated', enr, courant, session));
   // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
   // ordinaire. Un accord d'approbation ne fait pas de l'approbateur l'auteur : le circuit suivant garde
   // l'auteur du circuit qui vient d'aboutir, qui reste écarté de ses approbateurs.

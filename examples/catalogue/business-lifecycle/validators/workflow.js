@@ -115,6 +115,11 @@ export default function verifierWorkflow(workflow, ctx) {
       if (ctx.verifierAttribution) ctx.verifierAttribution(action.assign, [...chemin, 'assign'], { entity: workflow.entity });
       else ctx.erreur('type-non-supporte', [...chemin, 'assign'], 'cette version de defar ne sait pas attribuer de référence séquentielle (action assign)');
     }
+    // Action du module (2.9.0), sur l'objet du cycle : contrôlée par defar (verifierLancement), qui connaît actions.json.
+    if (action.run !== undefined) {
+      if (ctx.verifierLancement) ctx.verifierLancement(action.run, [...chemin, 'run'], { entity: workflow.entity });
+      else ctx.erreur('type-non-supporte', [...chemin, 'run'], 'cette version de defar ne sait pas lancer d\'action (action run)');
+    }
   }
 
   function verifierApprobateur(approbateur, chemin) {

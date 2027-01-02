@@ -11,6 +11,7 @@ const TITRES = {
   'transition-not-available': 'Transition impossible dans cet état',
   'not-editable': 'Enregistrement non modifiable dans cet état',
   'in-use': 'Enregistrement utilisé ailleurs',
+  'action-refused': 'Refusé par une action',
   validation: 'Données invalides',
   'not-implemented': 'Partie à implémenter absente',
   internal: 'Erreur inattendue',
