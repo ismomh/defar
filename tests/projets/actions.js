@@ -1,6 +1,6 @@
 // Exemples de référence dont une réaction codée à la main est remplacée par une action en phrases
-// (docs/conception-actions-metier.md, section 5) : copies temporaires, les exemples du dépôt ne changent pas tant que
-// spring-react ne sait pas exécuter une action (étape 2).
+// (docs/conception-actions-metier.md, section 5) : copies temporaires, les exemples du dépôt ne changent qu'à
+// l'étape 5. cibles/spring-react/outils/modeles-actions.mjs en tire aussi les modèles de test du socle Java.
 // - suivi-achats : engager le budget d'une demande approuvée, en même temps que l'approbation si bloquant ;
 // - gestion-salles : libérer les salles d'un agent parti, après coup.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

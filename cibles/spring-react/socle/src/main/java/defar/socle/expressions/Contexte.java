@@ -21,19 +21,25 @@ import java.util.function.Consumer;
  *                    absent est alors une erreur)
  * @param enregistrements enregistrements que parcourt l'opérateur « measure », ou {@code null} (l'opérateur échoue alors)
  * @param soi         enregistrement où la mesure en cours est écrite, que lit « self » ; {@code null} hors d'une mesure
+ * @param action      action en cours : la fiche de départ, que lit « self » même dans une mesure, et les fiches trouvées, que lit
+ *                    « found » ; {@code null} hors d'une action (docs/expressions.md, « Dans une action »)
  */
 public record Contexte(Object donnees, Map<String, Object> params, Instant horloge, ZoneId fuseau,
         Utilisateur utilisateur, Regles regles, Consumer<Object> journal, Map<String, Object> parametresApplicatifs,
-        Enregistrements enregistrements, Soi soi) {
+        Enregistrements enregistrements, Soi soi, ActionEnCours action) {
 
     /** Données que lit « self » (elles peuvent être vides : l'absence de mesure en cours se dit par un {@code Soi} nul). */
     public record Soi(Object donnees) {
     }
 
+    /** Fiches que lit une action : celle dont elle part ({@code null} si elle a disparu) et celles qu'elle a trouvées, par leur nom. */
+    public record ActionEnCours(Object depart, Map<String, Object> trouvees) {
+    }
+
     /** Contexte sans enregistrements à mesurer. */
     public Contexte(Object donnees, Map<String, Object> params, Instant horloge, ZoneId fuseau, Utilisateur utilisateur, Regles regles,
             Consumer<Object> journal, Map<String, Object> parametresApplicatifs) {
-        this(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, null, null);
+        this(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, null, null, null);
     }
 
     /** Contexte sans paramètre applicatif. */
@@ -54,43 +60,48 @@ public record Contexte(Object donnees, Map<String, Object> params, Instant horlo
     }
 
     public Contexte avecDonnees(Object autresDonnees) {
-        return new Contexte(autresDonnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(autresDonnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecParams(Map<String, Object> autresParams) {
-        return new Contexte(donnees, autresParams, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(donnees, autresParams, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecHorloge(Instant autreHorloge) {
-        return new Contexte(donnees, params, autreHorloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(donnees, params, autreHorloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecFuseau(ZoneId autreFuseau) {
-        return new Contexte(donnees, params, horloge, autreFuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(donnees, params, horloge, autreFuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecUtilisateur(Utilisateur autreUtilisateur) {
-        return new Contexte(donnees, params, horloge, fuseau, autreUtilisateur, regles, journal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(donnees, params, horloge, fuseau, autreUtilisateur, regles, journal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecRegles(Regles autresRegles) {
-        return new Contexte(donnees, params, horloge, fuseau, utilisateur, autresRegles, journal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(donnees, params, horloge, fuseau, utilisateur, autresRegles, journal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecJournal(Consumer<Object> autreJournal) {
-        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, autreJournal, parametresApplicatifs, enregistrements, soi);
+        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, autreJournal, parametresApplicatifs, enregistrements, soi, action);
     }
 
     public Contexte avecParametresApplicatifs(Map<String, Object> valeurs) {
-        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, valeurs, enregistrements, soi);
+        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, valeurs, enregistrements, soi, action);
     }
 
     public Contexte avecEnregistrements(Enregistrements source) {
-        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, source, soi);
+        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, source, soi, action);
     }
 
     /** Contexte de la condition d'une mesure écrite sur ces données. */
     public Contexte pourLaMesureDe(Object mesurant) {
-        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, new Soi(mesurant));
+        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, new Soi(mesurant), action);
+    }
+
+    /** Contexte d'une expression écrite dans une action. */
+    public Contexte avecAction(ActionEnCours enCours) {
+        return new Contexte(donnees, params, horloge, fuseau, utilisateur, regles, journal, parametresApplicatifs, enregistrements, soi, enCours);
     }
 }

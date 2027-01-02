@@ -41,6 +41,8 @@ import java.util.Map;
  *                        qualifiée → définition telle que l'écrit le modèle résolu, dans l'ordre du modèle ; vide sinon)
  * @param imports         reprises de données ({@code imports}, /2, capacité {@code import/1} : référence qualifiée →
  *                        définition telle que l'écrit le modèle résolu, dans l'ordre du modèle ; vide sinon)
+ * @param actions         actions métier en phrases ({@code actions}, /2, capacité {@code actions/1} : référence qualifiée →
+ *                        définition telle que l'écrit le modèle résolu ; vide sinon)
  * @param circuitsGardes  circuits d'une version précédente que des demandes en cours suivent encore ({@code formerCircuits}, /2,
  *                        capacité {@code formerCircuits/1} : docs/conception-mise-a-jour.md, M7 ; vide sinon)
  * @param icones          dessins des icônes de l'application ({@code icons} : nom → dessin, servis tels quels au client ;
@@ -57,7 +59,7 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
         List<JeuDeDonnees> donneesDeReference, List<PartieAImplementer> aImplementer,
         String format, List<String> capacites, List<Map<String, Object>> minuteurs, Map<String, Map<String, Object>> services,
         Map<String, Map<String, Object>> parametres, Organisation organisation, Map<String, Map<String, Object>> documents,
-        Map<String, Map<String, Object>> imports, List<Map<String, Object>> circuitsGardes,
+        Map<String, Map<String, Object>> imports, Map<String, Map<String, Object>> actions, List<Map<String, Object>> circuitsGardes,
         Map<String, Map<String, Object>> icones, String empreinte) {
 
     /** Format du modèle résolu sans capacité requise. */
@@ -65,7 +67,7 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
     /** Format du modèle résolu qui requiert des capacités (docs/conception-primitives.md, section 5.2). */
     public static final String FORMAT_2 = "defar-modele/2";
     /** Capacités que sait exécuter ce socle. */
-    public static final List<String> CAPACITES = List.of("changes/1", "dataScope/1", "delegation/1", "documentRows/1", "documents/1", "excludedApprovers/1", "exports/1", "expressions/2", "formerCircuits/1", "import/1", "maxItems/1", "organization/1", "sequences/1", "services/1", "settings/1", SourceDesEtapes.CAPACITE,
+    public static final List<String> CAPACITES = List.of("actions/1", "changes/1", "dataScope/1", "delegation/1", "documentRows/1", "documents/1", "excludedApprovers/1", "exports/1", "expressions/2", "formerCircuits/1", "import/1", "maxItems/1", "organization/1", "sequences/1", "services/1", "settings/1", SourceDesEtapes.CAPACITE,
             "systemTransitions/1", "timers/1");
 
     /** Documents d'une entité (référence qualifiée du document → définition), dans l'ordre du modèle. */

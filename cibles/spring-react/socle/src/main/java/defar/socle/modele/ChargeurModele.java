@@ -128,6 +128,7 @@ public final class ChargeurModele {
         verifierMots((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
+        verifierActions((Map<String, Object>) document, capacites, origine);
         if (racine.a("formerCircuits") != capacites.contains("formerCircuits/1")) {
             throw new ErreurModele("modèle résolu (" + origine + ") : la rubrique « formerCircuits » et la capacité formerCircuits/1 vont ensemble");
         }
@@ -156,7 +157,7 @@ public final class ChargeurModele {
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
                 format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
                 avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"),
-                racine.tableBrute("imports"), racine.objetsBruts("formerCircuits"), racine.tableBrute("icons"), empreinte(document));
+                racine.tableBrute("imports"), racine.tableBrute("actions"), racine.objetsBruts("formerCircuits"), racine.tableBrute("icons"), empreinte(document));
     }
 
     /** Empreinte SHA-256 du document lu (ordre des clés du fichier), en hexadécimal minuscule. */
@@ -365,7 +366,7 @@ public final class ChargeurModele {
         if (capacites.contains(Operateurs.CAPACITE_DES_MOTS)) {
             return;
         }
-        Set<String> usages = Operateurs.motsEmployes(document);
+        Set<String> usages = Operateurs.motsDuModele(document);
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : expressions sans la capacité " + Operateurs.CAPACITE_DES_MOTS + " : " + String.join(", ", usages));
         }
@@ -460,11 +461,52 @@ public final class ChargeurModele {
         }
     }
 
+    /**
+     * Actions métier (docs/conception-actions-metier.md) : un socle qui les ignorerait ne ferait qu'une partie de ce qui est
+     * promis ; elles sont refusées sans la capacité {@code actions/1}. Même message que le moteur de référence.
+     */
+    private static void verifierActions(Map<String, Object> document, List<String> capacites, String origine) {
+        if (capacites.contains("actions/1")) {
+            return;
+        }
+        List<String> usages = new ArrayList<>();
+        if (document.get("actions") instanceof Map<?, ?> actions) {
+            actions.keySet().forEach(ref -> usages.add("action " + ref));
+        }
+        for (Map<?, ?> w : objets(document.get("workflows"))) {
+            for (Map<?, ?> t : objets(w.get("transitions"))) {
+                if (objets(t.get("onComplete")).stream().anyMatch(a -> a.containsKey("run"))) {
+                    usages.add("action lancée par " + w.get("id") + "/" + t.get("id"));
+                }
+            }
+        }
+        for (Map<?, ?> a : objets(document.get("subscriptions"))) {
+            if (Boolean.TRUE.equals(a.get("blocking")) || a.get("reaction") instanceof Map<?, ?> reaction && reaction.containsKey("run")) {
+                usages.add("abonnement " + a.get("id"));
+            }
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : actions sans la capacité actions/1 : " + String.join(", ", usages));
+        }
+    }
+
+    private static List<Map<?, ?>> objets(Object liste) {
+        List<Map<?, ?>> trouves = new ArrayList<>();
+        if (liste instanceof List<?> elements) {
+            elements.forEach(x -> {
+                if (x instanceof Map<?, ?> objet) {
+                    trouves.add(objet);
+                }
+            });
+        }
+        return trouves;
+    }
+
     /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement", "icons");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports", "formerCircuits");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports", "actions", "formerCircuits");
 
     /** Rubrique {@code organization} : l'arbre des structures et le rattachement des personnes. */
     private static Organisation organisation(Lecture o) {

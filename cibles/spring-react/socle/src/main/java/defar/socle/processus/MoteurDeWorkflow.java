@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import defar.socle.donnees.Fragment;
@@ -59,10 +60,12 @@ final class MoteurDeWorkflow {
     private final Documents documents;
     private final Historique historique;
     private final Remplacements remplacements;
+    private final Actions actions;
 
     MoteurDeWorkflow(Moteur moteur, Workflows workflows, Approbations approbations, Evenements evenements, Notifications notifications,
-            Historique historique, Documents documents, Remplacements remplacements) {
+            Historique historique, Documents documents, Remplacements remplacements, Actions actions) {
         this.moteur = moteur;
+        this.actions = actions;
         this.documents = documents;
         this.workflows = workflows;
         this.approbations = approbations;
@@ -1053,7 +1056,8 @@ final class MoteurDeWorkflow {
 
     /** Accord d'un approbateur : son étape est approuvée (en parallèle, toutes les siennes), puis le circuit avance. */
     private void approuver(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Map<String, Object> valeurs) {
-        Approbation a = approbations.ouvertes((String) enr.get(Magasin.ID), true).stream().filter(x -> x.transition.equals(t.id())).findFirst().orElseThrow();
+        Approbation a = approbations.ouvertes((String) enr.get(Magasin.ID), true).stream().filter(x -> x.transition.equals(t.id())).findFirst()
+                .orElseThrow(() -> Magasin.conflit("circuit clos entre-temps : " + enr.get(Magasin.ID))); // rejoué, l'acte dit l'état où est la fiche
         Map<Integer, String> decidees = etapesDecidees(session, a);
         if (decidees.isEmpty()) {
             // Décidée par quelqu'un d'autre entre le contrôle des droits et le verrou du circuit.
@@ -1072,7 +1076,7 @@ final class MoteurDeWorkflow {
             Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, valeurs);
             moteur.journal().modification(e, enr, courant, session, Journal.Acte.transition(t.id(), t.libelle(), null, remplaceDans(decidees),
                     roles.values().stream().flatMap(List::stream).toList()));
-            evenements.cycleDeVie(e.ref(), "updated", enr, courant);
+            actions.pendant((String) enr.get(Magasin.ID), null, () -> evenements.cycleDeVie(e.ref(), "updated", enr, courant, session));
         }
         // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
         decidees.forEach((i, pour) -> historique.etape(session, a, i, Approbation.Etape.APPROUVEE, a.etapes.get(i).ouverteLe, pour, roles.get(i)));
@@ -1171,8 +1175,17 @@ final class MoteurDeWorkflow {
                 for (String login : notifications.destinataires(notify.get("to"), vue, session)) {
                     notifications.notifier(login, (String) notify.get("template"), vue, e.ref(), id, Map.of());
                 }
-            } else if (action.get("emit") instanceof String evenement) {
-                evenements.emettreDepuis(evenement, e, courant);
+            } else if (action.get("emit") instanceof String || action.get("run") instanceof String) {
+                // Une action, ou un abonné en tout ou rien, qui change cette fiche le fait ici même : le changement est de la transition.
+                AtomicReference<Map<String, Object>> fiche = new AtomicReference<>(courant);
+                actions.pendant(id, recus -> fiche.set(moteur.ecriture().ecrireParLeProcessus(session, e, fiche.get(), recus)), () -> {
+                    if (action.get("emit") instanceof String evenement) {
+                        evenements.emettreDepuis(evenement, e, fiche.get(), session);
+                    } else {
+                        actions.lancer((String) action.get("run"), e.ref(), id, session);
+                    }
+                });
+                courant = fiche.get();
             } else if (action.get("assign") instanceof String nom) {
                 // Référence séquentielle (docs/execution.md, « Références séquentielles ») : un numéro si l'attribut est
                 // vide ; un numéro déjà attribué est gardé (un refus suivi d'une nouvelle soumission le garde).
@@ -1204,7 +1217,8 @@ final class MoteurDeWorkflow {
         }
         // Journal des modifications : les valeurs saisies ou posées par la transition ; l'historique dit déjà l'état.
         moteur.journal().modification(e, enr, courant, session, Journal.Acte.transition(t.id(), t.libelle(), w.champEtat(), enRemplacement, roles));
-        evenements.cycleDeVie(e.ref(), "updated", enr, courant);
+        Map<String, Object> ecrit = courant;
+        actions.pendant(id, null, () -> evenements.cycleDeVie(e.ref(), "updated", enr, ecrit, session));
         // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
         // ordinaire. Un accord d'approbation ne fait pas de l'approbateur l'auteur : le circuit suivant garde
         // l'auteur du circuit qui vient d'aboutir, qui reste écarté de ses approbateurs.

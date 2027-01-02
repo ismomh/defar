@@ -181,4 +181,25 @@ Ce qui a été précisé en réalisant :
 
 Essais, sur des copies des exemples : `suivi-achats` et `gestion-salles` avec leurs réactions codées remplacées par des phrases, tous leurs scénarios passants, avec l'acte et après coup.
 
-Pas encore là : lignes reprises (`lines`) et « montrer avant d'enregistrer » (étape 3), rejeu d'un échec et essai simultané (étape 2), lancement par un bouton (étape 3), écrans du studio (étape 4). D'ici là, une action s'écrit par les opérations typées, donc par l'assistant.
+Pas encore là : lignes reprises (`lines`) et « montrer avant d'enregistrer » (étape 3), lancement par un bouton (étape 3), écrans du studio (étape 4). D'ici là, une action s'écrit par les opérations typées, donc par l'assistant.
+
+### Étape 2 (2 janvier 2027) : `spring-react`
+
+L'application fabriquée joue les mêmes actions. Détail technique : [`cibles/spring-react.md`](cibles/spring-react.md), « Actions métier ».
+
+Ce qui a été précisé en réalisant :
+
+- **Le conflit se rejoue sur l'acte entier** (A9) : cinq essais au plus, puis « ces données changent en ce moment même : réessayez ». Cela vaut aussi pour deux modifications de la même fiche sans action, où la seconde écrasait la première en silence.
+- **Un échec se rejoue à la demande de l'exploitant**, par `exploitation/rejouer.sh`, jamais tout seul. Il porte sur une réaction à un événement ; un minuteur en échec attend son passage suivant.
+
+Preuves :
+
+| Essai | Résultat |
+|---|---|
+| Vecteurs partagés | 20 sur 20 |
+| Mêmes gestes joués par les deux moteurs, réponses et données comparées | 17 cas sur 17 |
+| Deux approbations en même temps sur la même ligne budgétaire | 12 essais, jamais de dépassement |
+| `suivi-achats`, budget en phrases avec l'acte, puis après coup | conforme, 46 scénarios sur 46 dans les deux cas |
+| `gestion-salles`, réaction en phrases | conforme, 23 scénarios sur 23 |
+
+Les deux applications sont fabriquées depuis des copies : les exemples du dépôt changent à l'étape 5, qui les fera aussi fabriquer par l'intégration continue.

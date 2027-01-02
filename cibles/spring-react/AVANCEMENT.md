@@ -2406,3 +2406,15 @@ pagination (`Routeur.paginer`, `MoteurDeWorkflow.avecStructures`). Aucune table 
 `CloisonnementALEssaiTest.uneTachePorteLaStructureDeSonEnregistrementAvecLesDroitsDeLaPersonne`.
 
 À reporter sur `dotnet-react` (à sa reprise) : la clé `structure` d'une tâche.
+
+## Actions métier (2 janvier 2027)
+
+Étape 2 de `docs/conception-actions-metier.md` (capacité `actions/1`) : `processus.Actions`, abonnés `blocking` et réaction
+`run` d'`Evenements`, `self` et `found` des expressions. Deux colonnes de plus à `defar_echec` (`rejeu_demande_le`,
+`rejoue_le`), tables du système version 16, et `exploitation/rejouer.sh`.
+
+Défauts anciens corrigés au passage : deux écritures simultanées de la même fiche s'écrasaient en silence
+(`Magasin.remplacer` contrôle désormais la version, l'acte est rejoué) ; une décision prise sur un circuit clos entre-temps
+répondait `500`.
+
+À reporter sur `dotnet-react` (à sa reprise) : la capacité, qu'il refuse d'ici là, le contrôle de version et le rejeu.

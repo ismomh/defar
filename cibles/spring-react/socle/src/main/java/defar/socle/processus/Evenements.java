@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,7 +82,7 @@ final class Evenements {
     }
 
     /** Abonnement typé : sa condition gardée en {@link Expression}. */
-    private record Abonnement(String id, Expression quand, Map<String, Object> reaction) {
+    private record Abonnement(String id, Expression quand, Map<String, Object> reaction, boolean bloquant) {
     }
 
     private final Moteur moteur;
@@ -98,6 +99,7 @@ final class Evenements {
     private final ThreadLocal<List<String>> emis = ThreadLocal.withInitial(ArrayList::new);
     private MoteurDeWorkflow workflow;
     private Appels appels;
+    private Actions actions;
 
     Evenements(Moteur moteur, Notifications notifications) {
         this.moteur = moteur;
@@ -110,14 +112,16 @@ final class Evenements {
         });
         for (Map<String, Object> a : moteur.modele().abonnements()) {
             abonnes.computeIfAbsent((String) a.get("event"), e -> new ArrayList<>())
-                    .add(new Abonnement((String) a.get("id"), Workflows.expression(a, "when"), Workflows.objet(a.get("reaction"))));
+                    .add(new Abonnement((String) a.get("id"), Workflows.expression(a, "when"), Workflows.objet(a.get("reaction")),
+                            Boolean.TRUE.equals(a.get("blocking"))));
         }
     }
 
-    /** Branche le moteur de workflow (réaction {@code transition}) et la file des appels (réaction {@code callService}). */
-    void brancher(MoteurDeWorkflow workflow, Appels appels) {
+    /** Branche le moteur de workflow (réaction {@code transition}), la file des appels (réaction {@code callService}) et les actions métier ({@code run}). */
+    void brancher(MoteurDeWorkflow workflow, Appels appels, Actions actions) {
         this.workflow = workflow;
         this.appels = appels;
+        this.actions = actions;
     }
 
     // ---------------------------------------------------------------- émission
@@ -155,6 +159,14 @@ final class Evenements {
 
     /** Consigne un événement à une profondeur donnée (minuteur : 0 ; résultat d'un appel : celle de l'appel + 1). */
     String emettre(String ref, Map<String, Object> charge, String enregistrement, int profondeurDeLEvenement) {
+        return emettre(ref, charge, enregistrement, profondeurDeLEvenement, null);
+    }
+
+    /**
+     * Les abonnés en tout ou rien ({@code blocking}) réagissent ici même, dans la transaction de l'émetteur : leur échec est
+     * le sien. {@code personne} : qui a fait le geste, ou {@code null}.
+     */
+    private String emettre(String ref, Map<String, Object> charge, String enregistrement, int profondeurDeLEvenement, Session personne) {
         Map<String, Object> ev = moteur.modele().evenements().get(ref);
         if (ev == null) {
             throw new IllegalStateException("événement inconnu : " + ref);
@@ -164,21 +176,31 @@ final class Evenements {
                 ev.get("version") instanceof Number version ? version.intValue() : 1, ev.get("entity"), enregistrement, Json.ecrire(charge),
                 moteur.maintenant().atOffset(ZoneOffset.UTC), profondeurDeLEvenement);
         emis.get().add(id);
+        for (Abonnement a : abonnes.getOrDefault(ref, List.of())) {
+            if (a.bloquant() && (a.quand() == null || Valeurs.estVrai(moteur.evaluer(a.quand(), charge, Session.SYSTEME, null)))) {
+                actions.lancer((String) a.reaction().get("run"), (String) ev.get("entity"), enregistrement, personne);
+            }
+        }
         return id;
     }
 
     /** Émet un événement du module à propos d'un enregistrement (action {@code emit} d'une transition). */
-    void emettreDepuis(String refEvenement, Entite entite, Map<String, Object> enr) {
-        emettreDepuis(refEvenement, entite, enr, profondeur.get());
+    void emettreDepuis(String refEvenement, Entite entite, Map<String, Object> enr, Session personne) {
+        emettreDepuis(refEvenement, entite, enr, profondeur.get(), personne);
     }
 
     /** Émet un événement à propos d'un enregistrement, à une profondeur donnée (minuteur {@code forEach} : 0). */
     void emettreDepuis(String refEvenement, Entite entite, Map<String, Object> enr, int profondeurDeLEvenement) {
+        emettreDepuis(refEvenement, entite, enr, profondeurDeLEvenement, null);
+    }
+
+    private void emettreDepuis(String refEvenement, Entite entite, Map<String, Object> enr, int profondeurDeLEvenement, Session personne) {
         Map<String, Object> ev = moteur.modele().evenements().get(refEvenement);
         if (ev == null) {
             throw new IllegalStateException("événement inconnu : " + refEvenement);
         }
-        emettre(refEvenement, chargeDepuis(ev, moteur.vue(entite, enr, Session.SYSTEME)), (String) enr.get(Magasin.ID), profondeurDeLEvenement);
+        emettre(refEvenement, chargeDepuis(ev, moteur.vue(entite, enr, Session.SYSTEME)), (String) enr.get(Magasin.ID), profondeurDeLEvenement,
+                personne);
     }
 
     /** Charge utile d'un événement sans enregistrement : chaque champ déclaré à {@code null}. */
@@ -193,7 +215,7 @@ final class Evenements {
     }
 
     /** Événements émis par le cycle de vie d'une entité ({@code lifecycle}) : {@code created}, {@code updated}, {@code deleted}. */
-    void cycleDeVie(String ref, String quoi, Map<String, Object> avant, Map<String, Object> apres) {
+    void cycleDeVie(String ref, String quoi, Map<String, Object> avant, Map<String, Object> apres, Session personne) {
         for (Map.Entry<String, Map<String, Object>> entree : cycle.getOrDefault(ref, List.of())) {
             Map<String, Object> lifecycle = Workflows.objet(entree.getValue().get("lifecycle"));
             if (!quoi.equals(lifecycle.get("on"))) {
@@ -205,7 +227,8 @@ final class Evenements {
             }
             Map<String, Object> enr = apres != null ? apres : avant;
             Entite entite = moteur.modele().entite(ref);
-            emettre(entree.getKey(), chargeDepuis(entree.getValue(), moteur.vue(entite, enr, Session.SYSTEME)), (String) enr.get(Magasin.ID));
+            emettre(entree.getKey(), chargeDepuis(entree.getValue(), moteur.vue(entite, enr, Session.SYSTEME)), (String) enr.get(Magasin.ID),
+                    profondeur.get(), personne);
         }
     }
 
@@ -306,7 +329,7 @@ final class Evenements {
     }
 
     private void livrerToutSansGarde() {
-        while (moteur.transaction(this::livrerLeSuivant)) {
+        while (moteur.magasin().transactionRejouee(this::livrerLeSuivant)) {
             emis.remove();
         }
     }
@@ -317,7 +340,7 @@ final class Evenements {
      */
     private void livrerBorne(Set<String> cibles) {
         while (!cibles.isEmpty()) {
-            String livre = moteur.transaction(() -> livrerUneCible(cibles));
+            String livre = moteur.magasin().transaction(() -> livrerUneCible(cibles));
             if (livre == null) {
                 return;
             }
@@ -381,8 +404,49 @@ final class Evenements {
             return;
         }
         for (Abonnement abonnement : abonnes.getOrDefault(ev.nom(), List.of())) {
-            reagir(abonnement, ev);
+            if (!abonnement.bloquant()) {
+                reagir(abonnement, ev);
+            }
         }
+    }
+
+    /**
+     * Rejoue les réactions en échec dont l'exploitant a demandé le rejeu ({@code exploitation/rejouer.sh}), dans l'ordre de
+     * leurs échecs : l'échec avait annulé tout ce que la réaction avait écrit, elle recommence donc entière, sur les
+     * données d'aujourd'hui et la charge de l'événement. Réussie, l'échec est daté de son rejeu ; en échec, la demande est
+     * levée et l'échec dit la raison du jour.
+     */
+    void rejouerLesEchecs() {
+        while (moteur.magasin().transactionRejouee(this::rejouerLeSuivant)) {
+            emis.remove(); // livrés par la reprise qui suit
+        }
+    }
+
+    private boolean rejouerLeSuivant() {
+        verrouDeLivraison();
+        List<Map.Entry<UUID, UUID>> demandes = jdbc.query("SELECT \"id\", \"evenement_id\" FROM " + TABLE_ECHECS + " WHERE \"rejeu_demande_le\" IS NOT NULL"
+                + " AND \"rejoue_le\" IS NULL AND \"abonnement\" IS NOT NULL AND \"evenement_id\" IS NOT NULL ORDER BY \"rang\" LIMIT 1 FOR UPDATE SKIP LOCKED",
+                (ligne, n) -> Map.entry(ligne.getObject(1, UUID.class), ligne.getObject(2, UUID.class)));
+        if (demandes.isEmpty()) {
+            return false;
+        }
+        UUID echec = demandes.get(0).getKey();
+        String id = jdbc.queryForObject("SELECT \"abonnement\" FROM " + TABLE_ECHECS + " WHERE \"id\" = ?", String.class, echec);
+        List<Evenement> evs = jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ?", (ligne, n) -> evenement(ligne), demandes.get(0).getValue());
+        Abonnement abonnement = evs.isEmpty() ? null : abonnes.getOrDefault(evs.get(0).nom(), List.of()).stream()
+                .filter(a -> a.id().equals(id) && !a.bloquant()).findFirst().orElse(null);
+        RuntimeException erreur = abonnement == null ? new Probleme(409, "reaction-disparue", "cette réaction n'existe plus dans la version en service")
+                : tenter(abonnement, evs.get(0));
+        if (erreur == null) {
+            jdbc.update("UPDATE " + TABLE_ECHECS + " SET \"rejoue_le\" = ? WHERE \"id\" = ?", moteur.maintenant().atOffset(ZoneOffset.UTC), echec);
+            JOURNAL.info("Réaction de l'abonnement {} à l'événement {} rejouée", id, demandes.get(0).getValue());
+        } else {
+            Probleme probleme = erreur instanceof Probleme p ? p : null;
+            jdbc.update("UPDATE " + TABLE_ECHECS + " SET \"rejeu_demande_le\" = NULL, \"survenu_le\" = ?, \"code\" = ?, \"message\" = ?, \"erreurs\" = CAST(? AS json)"
+                    + " WHERE \"id\" = ?", moteur.maintenant().atOffset(ZoneOffset.UTC), probleme != null ? probleme.code() : "internal", erreur.getMessage(),
+                    Json.ecrire(probleme != null ? probleme.erreurs() : List.of()), echec);
+        }
+        return true;
     }
 
     /** Consigne un échec (réaction, minuteur, chaîne trop longue) dans la transaction en cours. */
@@ -396,6 +460,16 @@ final class Evenements {
 
     /** Exécute la réaction d'un abonnement ; un échec annule cette réaction seule et est consigné. */
     private void reagir(Abonnement abonnement, Evenement ev) {
+        RuntimeException e = tenter(abonnement, ev);
+        if (e != null) {
+            Probleme probleme = e instanceof Probleme p ? p : null;
+            consignerEchec(null, abonnement.id(), ev.nom(), ev.id(), probleme != null ? probleme.code() : "internal", e.getMessage(),
+                    probleme != null ? probleme.erreurs() : List.of());
+        }
+    }
+
+    /** Exécute une réaction derrière un point de reprise ; rend l'erreur qui l'a annulée, ou {@code null}. */
+    private RuntimeException tenter(Abonnement abonnement, Evenement ev) {
         int avant = profondeur.get();
         profondeur.set(ev.profondeur() + 1);
         try {
@@ -405,16 +479,15 @@ final class Evenements {
                 }
                 return null;
             });
+            return null;
         } catch (RuntimeException e) {
             if (ErreursTransitoires.est(e)) {
                 throw e; // toute la livraison de l'événement est annulée, puis reprise
             }
-            Probleme probleme = e instanceof Probleme p ? p : null;
-            if (probleme == null) {
+            if (!(e instanceof Probleme)) {
                 JOURNAL.warn("Réaction de l'abonnement {} à l'événement {} en échec", abonnement.id(), ev.id(), e);
             }
-            consignerEchec(null, abonnement.id(), ev.nom(), ev.id(), probleme != null ? probleme.code() : "internal", e.getMessage(),
-                    probleme != null ? probleme.erreurs() : List.of());
+            return e;
         } finally {
             profondeur.set(avant);
         }
@@ -444,6 +517,8 @@ final class Evenements {
                         + " doit porter un enregistrement");
             }
             workflow.declencher(Session.SYSTEME, ev.entite(), ev.enregistrement(), String.valueOf(r.get("transition")), Map.of("values", Map.of()));
+        } else if (r.get("run") instanceof String action) {
+            actions.lancer(action, ev.entite(), ev.enregistrement(), null);
         } else {
             Map<String, Object> evenement = new LinkedHashMap<>();
             evenement.put("name", ev.nom());

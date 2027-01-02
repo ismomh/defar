@@ -626,8 +626,22 @@ public final class Evaluateur {
 
     // ---------------------------------------------------------------- mesures d'autres enregistrements
 
-    /** Opérateur « self » : un champ de l'enregistrement où la mesure en cours est écrite (jamais un paramètre). */
+    /** Opérateur « found » : une fiche trouvée par l'action en cours, ou un de ses champs. */
+    private static Object lireTrouvee(Appel a) {
+        if (a.env.action() == null || a.n() != 1 || !(a.args.get(0) instanceof String nom) || nom.isEmpty()) {
+            throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, Operateurs.MESSAGE_TROUVEE);
+        }
+        return suivre(a.env.action().trouvees(), nom);
+    }
+
+    /**
+     * Opérateur « self » : un champ de l'enregistrement où la mesure en cours est écrite (jamais un paramètre) ; dans une
+     * action, un champ de la fiche de départ, où que « self » soit écrit.
+     */
     private static Object lireSoi(Appel a) {
+        if (a.env.action() != null && a.n() == 1 && a.args.get(0) instanceof String champ && !champ.isEmpty()) {
+            return suivre(a.env.action().depart(), champ);
+        }
         if (a.env.soi() == null || a.n() != 1 || !(a.args.get(0) instanceof String nom) || nom.isEmpty()) {
             throw a.erreur(ErreurEvaluation.ARITE_OPERATEUR, Operateurs.MESSAGE_SOI);
         }
@@ -783,6 +797,9 @@ public final class Evaluateur {
         if (op.equals(Operateurs.SOI)) {
             return lireSoi(a);
         }
+        if (op.equals(Operateurs.TROUVEE)) {
+            return lireTrouvee(a);
+        }
         if (Operateurs.PLATEFORME.containsKey(op)) {
             return appelerPlateforme(a);
         }
@@ -797,7 +814,11 @@ public final class Evaluateur {
      * ne sont modifiées.
      */
     public static Object evaluer(Expression expression, Contexte contexte) {
-        expression.verifier();
+        if (contexte.action() == null) {
+            expression.verifier();
+        } else {
+            expression.verifierDansUneAction();
+        }
         return valeur(expression.arbre(), contexte.donnees(), contexte, List.of());
     }
 

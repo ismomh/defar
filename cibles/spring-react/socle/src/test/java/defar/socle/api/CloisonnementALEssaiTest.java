@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import defar.socle.donnees.Magasin;
 import defar.socle.ilots.ContexteIlot;
 import defar.socle.ilots.Ilot;
 import defar.socle.ilots.IlotFiltre;
@@ -167,6 +168,7 @@ class CloisonnementALEssaiTest {
             Entite agents = socle.moteur.modele().entite("rh-socle:Agent");
             Map<String, Object> lea = new LinkedHashMap<>(socle.moteur.magasin().lire(agents, id(socle, AGENTS, "matricule", "N101")));
             lea.put("structure", null);
+            lea.put(Magasin.VERSION, ((Number) lea.get(Magasin.VERSION)).intValue() + 1);
             socle.moteur.magasin().remplacer(agents, lea);
             return null;
         });

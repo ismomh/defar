@@ -50,6 +50,12 @@ public final class Operateurs {
     public static final String MESURE = "measure";
     public static final String SOI = "self";
 
+    /**
+     * Opérateur spécial « found » : une fiche trouvée par une étape d'une action, ou un de ses champs
+     * ({@code { "found": "ligne.disponible" }}). Il ne s'écrit que dans une action, où « self » est la fiche de départ.
+     */
+    public static final String TROUVEE = "found";
+
     /** Opérateurs de dates admis dans un filtre quand ils ne lisent pas l'enregistrement. */
     static final Set<String> DATES_CONSTANTES = Set.of("startOf", "endOf", "datePart");
 
@@ -60,6 +66,9 @@ public final class Operateurs {
     static final String MESSAGE_MESURE = "« measure » attend une mesure (« count », « sum:montant », « min:… », « max:… » ou « list:… »), le nom d'un objet et, éventuellement, une condition";
     static final String MESSAGE_MESURE_IMBRIQUEE = "« measure » ne s'écrit pas dans la condition d'une autre mesure";
     static final String MESSAGE_SOI = "« self » attend le nom d'un champ, écrit en clair, et ne s'écrit que dans la condition de « measure »";
+    static final String MESSAGE_DEPART = "« self » attend le nom d'un champ de la fiche de départ, écrit en clair";
+    static final String MESSAGE_TROUVEE = "« found » attend le nom d'une fiche trouvée, écrit en clair (« ligne » ou « ligne.disponible »), et ne s'écrit que dans une action";
+    private static final Pattern RE_CHEMIN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
     private static final Pattern RE_MESURE = Pattern.compile("(?:(count)|(sum|min|max|list):([A-Za-z_][A-Za-z0-9_.]*))");
 
     static final String ARITE_REGLE = "1 nom de règle et, éventuellement, un objet de paramètres";
@@ -123,6 +132,21 @@ public final class Operateurs {
         return vus;
     }
 
+    /**
+     * Mots de la capacité {@link #CAPACITE_DES_MOTS} qu'emploie un modèle résolu. Dans une action, « self » appartient à
+     * {@code actions/1} : il y désigne la fiche de départ, hors de toute mesure.
+     */
+    public static Set<String> motsDuModele(Map<String, Object> modele) {
+        Set<String> vus = motsEmployes(modele.get("actions"));
+        vus.remove(SOI);
+        modele.forEach((rubrique, v) -> {
+            if (!rubrique.equals("actions")) {
+                motsEmployes(v, vus);
+            }
+        });
+        return vus;
+    }
+
     private static void motsEmployes(Object valeur, Set<String> vus) {
         if (valeur instanceof List<?> liste) {
             liste.forEach(v -> motsEmployes(v, vus));
@@ -147,7 +171,7 @@ public final class Operateurs {
         default void operateurInconnu(List<Object> chemin, String op) {
         }
 
-        /** Opérateur de la plateforme ou opérateur spécial mal appelé ; pour « measure » et « self », {@code attendu} est le message entier. */
+        /** Opérateur de la plateforme ou opérateur spécial mal appelé ; pour « measure », « self » et « found », {@code attendu} est le message entier. */
         default void arite(List<Object> chemin, String op, Object attendu, int obtenu) {
         }
 
@@ -183,14 +207,19 @@ public final class Operateurs {
 
     /** Parcourt une expression et signale opérateurs inconnus, arités impossibles, variables, règles et paramètres applicatifs. */
     public static void parcourir(Object expr, Visiteur visiteur) {
-        parcourir(expr, visiteur, List.of(), false, false);
+        parcourir(expr, visiteur, List.of(), false, false, false);
+    }
+
+    /** Même parcours, pour une expression écrite dans une action : « self » et « found » s'y écrivent partout. */
+    public static void parcourirDansUneAction(Object expr, Visiteur visiteur) {
+        parcourir(expr, visiteur, List.of(), false, false, true);
     }
 
     @SuppressWarnings("unchecked")
-    private static void parcourir(Object expr, Visiteur visiteur, List<Object> chemin, boolean dansListe, boolean dansMesure) {
+    private static void parcourir(Object expr, Visiteur visiteur, List<Object> chemin, boolean dansListe, boolean dansMesure, boolean dansAction) {
         if (expr instanceof List<?> liste) {
             for (int i = 0; i < liste.size(); i++) {
-                parcourir(liste.get(i), visiteur, suite(chemin, i), dansListe, dansMesure);
+                parcourir(liste.get(i), visiteur, suite(chemin, i), dansListe, dansMesure, dansAction);
             }
             return;
         }
@@ -209,6 +238,16 @@ public final class Operateurs {
             }
             return;
         }
+        if (dansAction && (op.equals(SOI) || op.equals(TROUVEE))) {
+            if (arguments.size() != 1 || !(arguments.get(0) instanceof String nom) || !RE_CHEMIN.matcher(nom).matches()) {
+                visiteur.arite(chemin, op, op.equals(SOI) ? MESSAGE_DEPART : MESSAGE_TROUVEE, arguments.size());
+            }
+            return;
+        }
+        if (op.equals(TROUVEE)) {
+            visiteur.arite(chemin, op, MESSAGE_TROUVEE, arguments.size());
+            return;
+        }
         if (op.equals(SOI)) {
             if (!dansMesure || arguments.size() != 1 || !(arguments.get(0) instanceof String nom) || nom.isEmpty()) {
                 visiteur.arite(chemin, op, MESSAGE_SOI, arguments.size());
@@ -221,7 +260,7 @@ public final class Operateurs {
                 return;
             }
             if (arguments.size() == 3) {
-                parcourir(arguments.get(2), visiteur, suite(cheminArgs, 2), false, true);
+                parcourir(arguments.get(2), visiteur, suite(cheminArgs, 2), false, true, dansAction);
             }
             return;
         }
@@ -236,7 +275,7 @@ public final class Operateurs {
             Map<String, Object> parametres = (Map<String, Object>) params;
             visiteur.regle(chemin, (String) ref, parametres);
             for (Map.Entry<String, Object> parametre : parametres.entrySet()) {
-                parcourir(parametre.getValue(), visiteur, suite(suite(cheminArgs, 1), parametre.getKey()), dansListe, dansMesure);
+                parcourir(parametre.getValue(), visiteur, suite(suite(cheminArgs, 1), parametre.getKey()), dansListe, dansMesure, dansAction);
             }
             return;
         }
@@ -260,10 +299,10 @@ public final class Operateurs {
         if (DE_LISTE.contains(op) && brut instanceof List<?> liste) {
             // Le premier argument (la liste) se lit dans le contexte courant, les suivants sur chaque élément.
             for (int i = 0; i < liste.size(); i++) {
-                parcourir(liste.get(i), visiteur, suite(cheminArgs, i), dansListe || i > 0, dansMesure);
+                parcourir(liste.get(i), visiteur, suite(cheminArgs, i), dansListe || i > 0, dansMesure, dansAction);
             }
             return;
         }
-        parcourir(brut, visiteur, cheminArgs, dansListe, dansMesure);
+        parcourir(brut, visiteur, cheminArgs, dansListe, dansMesure, dansAction);
     }
 }

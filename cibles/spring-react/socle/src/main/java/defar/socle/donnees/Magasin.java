@@ -70,6 +70,8 @@ public final class Magasin {
     public static final String AUDIT = "_audit";
 
     private static final Object INENREGISTRABLE = new Object();
+    /** Essais au plus d'un acte que d'autres transactions contrarient. */
+    private static final int ESSAIS_MAX = 5;
 
     /** Taille maximale d'un fichier déposé quand rien n'est configuré : celle d'un corps de requête du serveur de référence. */
     public static final long TAILLE_MAXIMALE_PAR_DEFAUT = 12L * 1024 * 1024;
@@ -260,7 +262,61 @@ public final class Magasin {
         String cle = "(hashtext('defar-controles'), hashtext(current_schema()))";
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_xact_lock" + cle, Boolean.class))) {
             jdbc.query("SELECT pg_advisory_xact_lock" + cle, ligne -> null);
+        }
+        ouverte.oublier(); // même sans attente : une autre transaction a pu finir depuis ce qui a été lu
+    }
+
+    /**
+     * Verrouille un enregistrement jusqu'à la fin de la transaction : une saisie simultanée attend. Rend sa version du
+     * moment, -1 s'il n'existe plus ; ce qui a été lu avant est oublié s'il a changé depuis.
+     */
+    public int verrouiller(Entite entite, String id) {
+        Unite ouverte = uniteExigee();
+        UUID uuid = Identifiants.uuid(id);
+        Integer version = uuid == null ? null : jdbc.query("SELECT " + citer(Nommage.VERSION) + " FROM " + citer(Nommage.table(entite)) + " WHERE "
+                + citer(Nommage.ID) + " = ? FOR NO KEY UPDATE", lignes -> lignes.next() ? lignes.getInt(1) : null, uuid);
+        Map<String, Object> lu = ouverte.parIdentifiant.get(entite.ref() + "/" + id);
+        if (version == null || lu == null || ((Number) lu.get(VERSION)).intValue() != version) {
             ouverte.oublier();
+        }
+        return version == null ? -1 : version;
+    }
+
+    /**
+     * Conflit entre deux transactions : l'enregistrement a changé entre sa lecture et son écriture. Il porte l'état SQL
+     * d'un échec de sérialisation : l'acte entier se rejoue sur les données à jour ({@link #transactionRejouee}).
+     */
+    public static RuntimeException conflit(String message) {
+        return new org.springframework.dao.OptimisticLockingFailureException(message, new java.sql.SQLException(message, "40001"));
+    }
+
+    /** L'erreur (ou l'une de ses causes) est-elle un conflit entre deux transactions (sérialisation, interblocage) ? */
+    public static boolean estUnConflit(Throwable erreur) {
+        for (Throwable t = erreur; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof java.sql.SQLException sql && ("40001".equals(sql.getSQLState()) || "40P01".equals(sql.getSQLState()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Exécute une action dans une transaction et la rejoue entière, au plus {@link #ESSAIS_MAX} fois, quand une autre
+     * transaction a changé entre-temps ce qu'elle écrit. Dans une transaction déjà ouverte, le conflit remonte : c'est
+     * elle qui se rejoue.
+     */
+    public <T> T transactionRejouee(Supplier<T> action) {
+        if (unite.get() != null) {
+            return action.get();
+        }
+        for (int essai = 1;; essai++) {
+            try {
+                return transaction(action);
+            } catch (RuntimeException e) {
+                if (essai == ESSAIS_MAX || !estUnConflit(e)) {
+                    throw e;
+                }
+            }
         }
     }
 
@@ -301,6 +357,11 @@ public final class Magasin {
         if (ouverte != null) {
             ouverte.constantes.remove(cle);
         }
+    }
+
+    /** Une transaction du magasin est-elle ouverte sur ce fil ? */
+    public boolean enTransaction() {
+        return unite.get() != null;
     }
 
     private Unite uniteExigee() {
@@ -636,18 +697,23 @@ public final class Magasin {
         retenir(ouverte, entite, enr);
     }
 
-    /** Remplace un enregistrement par une copie modifiée. */
+    /**
+     * Remplace un enregistrement par une copie modifiée, dont la version suit celle qui a été lue. S'il a changé entre-temps,
+     * rien n'est écrit : l'écraser perdrait la saisie d'une autre personne, ou ce que vient d'écrire une action.
+     */
     public void remplacer(Entite entite, Map<String, Object> enr) {
         Unite ouverte = uniteExigee();
         Table table = table(entite);
         Map<String, Object> colonnes = colonnes(table, enr, ouverte.parIdentifiant.get(entite.ref() + "/" + enr.get(ID)));
         Object id = colonnes.remove(Nommage.ID);
         String sql = "UPDATE " + citer(table.nom()) + " SET "
-                + colonnes.keySet().stream().map(c -> citer(c) + " = ?").collect(Collectors.joining(", ")) + " WHERE " + citer(Nommage.ID) + " = ?";
+                + colonnes.keySet().stream().map(c -> citer(c) + " = ?").collect(Collectors.joining(", ")) + " WHERE " + citer(Nommage.ID) + " = ? AND "
+                + citer(Nommage.VERSION) + " = ?";
         List<Object> parametres = new ArrayList<>(colonnes.values());
         parametres.add(id);
+        parametres.add(((Number) enr.get(VERSION)).intValue() - 1);
         if (jdbc.update(sql, parametres.toArray()) != 1) {
-            throw new IllegalStateException("enregistrement absent de " + entite.ref() + " : " + enr.get(ID));
+            throw conflit("enregistrement de " + entite.ref() + " changé ou supprimé entre-temps : " + enr.get(ID));
         }
         ecrireLiaisons(table, enr, true);
         retenir(ouverte, entite, enr);

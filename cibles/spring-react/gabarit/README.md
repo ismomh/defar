@@ -165,6 +165,17 @@ aussi surveiller l'adresse publique (`/sante`) depuis une autre machine.
 | `DEFAR_ALERTE_SAUVEGARDE` | `26` | Âge de la dernière sauvegarde, en heures |
 | `DEFAR_ALERTE_DISQUE` | `80` | Occupation d'un disque, en % (✘ à 95) |
 
+**Rejouer ce qui a échoué.** Ce qui suit un acte (une action métier, une création) peut échouer : aucune ligne budgétaire
+ouverte, par exemple. L'acte reste acquis, et la suite n'a rien laissé derrière elle. Une fois la cause corrigée dans
+l'application :
+
+```bash
+exploitation/rejouer.sh                  # les échecs et leur raison
+exploitation/rejouer.sh <identifiant>    # en rejouer un ; --tous pour tous
+```
+
+L'application rejoue dans la minute, sur les données du jour. Un nouvel échec revient dans la liste avec sa raison.
+
 **Savoir qui s'est vu refuser un accès.** Chaque refus d'une personne connectée laisse une ligne « Accès refusé à », avec son
 identifiant, la page demandée et la raison, sans aucune valeur. Ces lignes vivent dans les journaux des conteneurs, pas dans
 la base : les garder plus longtemps est à votre charge, selon la durée que fixe votre organisation.

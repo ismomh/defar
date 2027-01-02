@@ -346,6 +346,23 @@ public final class Moteur {
         return magasin.transaction(action);
     }
 
+    /**
+     * Acte demandé par une personne : rejoué entier quand une autre transaction a changé entre-temps ce qu'il écrit
+     * ({@link Magasin#transactionRejouee}), pour qu'il soit jugé sur les données à jour ; refusé si cela dure.
+     */
+    public <T> T transactionRejouee(Supplier<T> action) {
+        try {
+            return magasin.transactionRejouee(action);
+        } catch (RuntimeException e) {
+            if (!Magasin.estUnConflit(e) || magasin.enTransaction()) {
+                throw e;
+            }
+            Probleme conflit = new Probleme(409, "conflict", "ces données changent en ce moment même : réessayez");
+            conflit.initCause(e);
+            throw conflit;
+        }
+    }
+
     // ---------------------------------------------------------------- références séquentielles
 
     /** Attributs de l'entité numérotés à sa création (aucune action {@code assign} ne les cite). */
@@ -915,6 +932,31 @@ public final class Moteur {
     /** Évalue une expression écrite en valeurs JSON. */
     public Object evaluer(Object arbre, Object donnees, Session session) {
         return sansEnveloppe(() -> Evaluateur.evaluer(arbre, contexte(session, donnees, null)));
+    }
+
+    /** Évalue une expression écrite dans une action : « self » y lit la fiche de départ, « found » une fiche trouvée. */
+    public Object evaluer(Expression expression, Object donnees, Contexte.ActionEnCours action) {
+        return sansEnveloppe(() -> Evaluateur.evaluer(expression, contexte(Session.SYSTEME, donnees, null).avecAction(action)));
+    }
+
+    /** Enregistrements vivants d'une entité qui remplissent une condition, sans filtre de droits. */
+    public List<Map<String, Object>> retenusParLaCondition(Entite entite, Object condition) {
+        if (Boolean.FALSE.equals(condition)) {
+            return List.of();
+        }
+        Expression expression = Expression.de(condition);
+        Contexte contexte = contexte(Session.SYSTEME, null, null).pourLaMesureDe(null);
+        return new Mesures(this, Session.SYSTEME).enregistrements(entite, condition, contexte).stream()
+                .filter(enr -> Valeurs.estVrai(evaluer(expression, vue(entite, enr, Session.SYSTEME), Session.SYSTEME, null))).toList();
+    }
+
+    /** Un enregistrement vivant remplit-il la condition ? Compté par la base quand elle sait la juger entière. */
+    public boolean existeSelonLaCondition(Entite entite, Object condition) {
+        if (Boolean.FALSE.equals(condition)) {
+            return false;
+        }
+        Long nombre = new Mesures(this, Session.SYSTEME).compter(entite.ref(), condition, contexte(Session.SYSTEME, null, null).pourLaMesureDe(null));
+        return nombre != null ? nombre > 0 : !retenusParLaCondition(entite, condition).isEmpty();
     }
 
     private static <T> T sansEnveloppe(Supplier<T> evaluation) {

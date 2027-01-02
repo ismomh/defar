@@ -66,7 +66,7 @@ public final class Journal {
             + "\"transition\", \"valeurs\", \"contenu\", \"source\", \"requete\"";
     /** Clés de {@code contenu} servies telles quelles, dans l'ordre du contrat ({@code jsonb} ne le garde pas). */
     private static final List<String> PROPRES = List.of("transitionLabel", "onBehalfOf", "roles", "screen", "screenLabel", "format", "lines", "filters", "search");
-    private static final List<String> PROPRES_DE_LA_SOURCE = List.of("import", "importLabel", "run", "subscription");
+    private static final List<String> PROPRES_DE_LA_SOURCE = List.of("import", "importLabel", "run", "subscription", "action", "actionLabel");
     private static final String SYSTEME = "system";
 
     private final Moteur moteur;
@@ -74,6 +74,8 @@ public final class Journal {
     private final ThreadLocal<List<Entree>> differees = new ThreadLocal<>();
     /** Abonnement dont la réaction est en cours : la source de ce que le système écrit. */
     private final ThreadLocal<String> reaction = new ThreadLocal<>();
+    /** Action métier en cours : la source de ce que le système écrit, au nom de la personne dont le geste l'a lancée. */
+    private final ThreadLocal<ActeDAction> action = new ThreadLocal<>();
 
     Journal(Moteur moteur) {
         this.moteur = moteur;
@@ -117,6 +119,27 @@ public final class Journal {
     public record LotDeReprise(String id, String libelle, String lot) {
     }
 
+    /**
+     * Acte fait par une action métier en phrases (docs/conception-actions-metier.md, A11).
+     *
+     * @param ref     référence qualifiée de l'action
+     * @param libelle son libellé
+     * @param auteur  la personne dont le geste l'a lancée, ou {@code null} pour l'application
+     */
+    public record ActeDAction(String ref, String libelle, Session auteur) {
+
+        /** Qui a agi : la personne, sinon le système. */
+        public Session qui() {
+            return auteur != null ? auteur : Session.SYSTEME;
+        }
+
+        /** Ce que l'historique et le journal disent de l'action. */
+        public void tracer(Map<String, Object> contenu) {
+            contenu.put("action", ref);
+            contenu.put("actionLabel", libelle);
+        }
+    }
+
     private record Entree(String entite, String enregistrement, String sorte, String instant, String par, String parLibelle, List<Map<String, Object>> contenants,
             String transition, List<Map<String, Object>> valeurs, Map<String, Object> contenu, String source, String requete) {
     }
@@ -148,7 +171,8 @@ public final class Journal {
             valeurs = differences(e, avant, null, null);
         }
         Map<String, Object> enr = apres != null ? apres : avant;
-        Session qui = session.systeme() && acte.auteur() != null && !acte.auteur().systeme() ? acte.auteur() : session;
+        ActeDAction parUneAction = parUneAction(session);
+        Session qui = session.systeme() && acte.auteur() != null && !acte.auteur().systeme() ? acte.auteur() : parUneAction != null ? parUneAction.qui() : session;
         Map<String, Object> contenu = new LinkedHashMap<>();
         Membre cle = e.cle() == null ? null : e.membre(e.cle());
         contenu.put("key", cle == null || valeursTues(cle) ? null : enr.get(e.cle()));
@@ -166,6 +190,9 @@ public final class Journal {
             contenu.put("import", acte.reprise().id());
             contenu.put("importLabel", acte.reprise().libelle());
             contenu.put("run", acte.reprise().lot());
+        } else if (parUneAction != null) {
+            source = "action";
+            parUneAction.tracer(contenu);
         } else if (qui.systeme()) {
             source = reaction.get() == null ? SYSTEME : "reaction";
             if (reaction.get() != null) {
@@ -252,6 +279,26 @@ public final class Journal {
                 reaction.set(precedent);
             }
         }
+    }
+
+    /** Exécute une action métier : ce que le système y écrit la cite. */
+    public void pendantLAction(ActeDAction acte, Runnable etapes) {
+        ActeDAction precedente = action.get();
+        action.set(acte);
+        try {
+            etapes.run();
+        } finally {
+            if (precedente == null) {
+                action.remove();
+            } else {
+                action.set(precedente);
+            }
+        }
+    }
+
+    /** L'action métier qui fait ce que la session écrit ; {@code null} hors d'une action, ou pour une personne. */
+    public ActeDAction parUneAction(Session session) {
+        return session.systeme() ? action.get() : null;
     }
 
     // ---------------------------------------------------------------- valeurs figées
