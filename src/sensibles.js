@@ -438,7 +438,9 @@ function scenarios(c, module, fonctionnalite, a, b, depart, sortir) {
  */
 export function releverSensibles(avant, apres, { depart = avant } = {}) {
   const trouves = [];
-  const changes = [...avant.fichiers.keys()].filter((f) => !egal(avant.fichiers.get(f), apres.fichiers.get(f)));
+  // Seules les actions et ce qui les lance comptent aussi dans un fichier nouveau : elles agissent au nom de l'application.
+  const nes = [...apres.fichiers.keys()].filter((f) => !avant.fichiers.has(f) && /\/(actions|subscriptions)\.json$/.test(f));
+  const changes = [...nes, ...avant.fichiers.keys()].filter((f) => !egal(avant.fichiers.get(f), apres.fichiers.get(f)));
   if (!changes.length) return trouves;
   const c = { avant: lecteur(avant), apres: lecteur(apres), depart: { lire: lecteurEspace(depart), actions: (m) => actionsDe(depart, m) } };
   const sortir = (x) => trouves.push({ nature: x.nature, sens: x.sens, etiquette: ETIQUETTES[x.nature][x.sens] ?? ETIQUETTES[x.nature].autre, titre: x.titre, avant: x.avant, apres: x.apres, pourquoi: x.pourquoi, ref: x.ref, ...(x.tenu ? { tenu: true } : {}) });

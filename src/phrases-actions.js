@@ -22,11 +22,11 @@ export function phrasesDeLAction(x, module, action) {
     const { sorte, corps } = lireEtape(etape);
     const visee = corps.on === undefined ? corps.entity ?? corps.exists : corps.on === 'self' ? fiches.depart : fiches.trouvees[corps.on];
     const dire = (expr, entite = visee ?? null) => x.dire(expr, module, entite, fiches);
-    const valeurs = (set) => Object.entries(set ?? {}).map(([c, v]) => `${x.L.membre(module, visee, c)} : ${dire(v)}`).join(', ');
+    const valeurs = (set) => Object.entries(set ?? {}).map(([c, v]) => `${dire({ var: c })} : ${dire(v)}`).join(', ');
     const qui = corps.on === 'self' ? 'la fiche de départ' : corps.on !== undefined ? `la fiche ${objet(visee ?? corps.on)} trouvée` : `chaque fiche ${objet(visee)} où ${dire(corps.where ?? null)}`;
     if (sorte === 'check') return `si ${corps.exists ? `une fiche ${objet(corps.exists)} existe où ${dire(corps.where)}` : dire(corps.if, fiches.depart)}, ${suite(corps.then)}`;
     if (sorte === 'find') {
-      const haut = corps.upward ? `, pour ${x.L.membre(module, fiches.depart, corps.upward.from)} de la fiche de départ ou au-dessus` : '';
+      const haut = corps.upward ? `, pour ${dire({ self: corps.upward.from })} ou au-dessus` : '';
       const dit = `trouver la fiche ${objet(corps.entity)} où ${dire(corps.where)}${haut} ; sinon, ${suite(corps.orElse)}`;
       fiches.trouvees[corps.as] = corps.entity;
       return dit;

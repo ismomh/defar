@@ -4,6 +4,7 @@
 import { libelles } from './lieux.js';
 import { lireExpression, REPLI_EXPRESSION } from './maquettes/lecture.js';
 import { lecteurAvecCatalogue } from './phrases-cloisonnement.js';
+import { libelleParDefaut } from './resolution.js';
 
 const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const objet = (x) => (estObjet(x) ? x : {});
@@ -17,9 +18,9 @@ export function lexique(lire, modules) {
     const d = objet(lire(`modules/${m}/domain.json`));
     for (const [n, e] of Object.entries(objet(d.entities))) {
       const members = {};
-      for (const [a, x] of Object.entries(objet(e?.attributes))) members[a] = { kind: 'attribute', type: x?.type, label: x?.label ?? a, ...(x?.enum ? { enum: q(m, x.enum) } : {}) };
-      for (const [r, x] of Object.entries(objet(e?.relations))) members[r] = { kind: 'relation', label: x?.label ?? r, target: q(m, x?.target) };
-      modele.entities[`${m}:${n}`] = { members };
+      for (const [a, x] of Object.entries(objet(e?.attributes))) members[a] = { kind: 'attribute', type: x?.type, label: x?.label ?? libelleParDefaut(a), ...(x?.enum ? { enum: q(m, x.enum) } : {}) };
+      for (const [r, x] of Object.entries(objet(e?.relations))) members[r] = { kind: 'relation', label: x?.label ?? libelleParDefaut(r), target: q(m, x?.target) };
+      modele.entities[`${m}:${n}`] = { name: n, label: e?.label, members };
     }
     for (const [n, x] of Object.entries(objet(d.enums))) modele.enums[`${m}:${n}`] = x;
     for (const [n, x] of Object.entries(objet(lire(`modules/${m}/settings.json`)?.settings))) modele.settings[`${m}:${n}`] = x;

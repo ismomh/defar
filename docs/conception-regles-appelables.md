@@ -47,6 +47,10 @@ Une action reçoit sa fiche de départ, et rien d'autre pour commencer.
 | Une étape du cycle de vie, un événement, une échéance | dans la condition | oui |
 | Un bouton, sans changer d'état | non | **plus tard** : il faut dire qui a le droit |
 
+**Où elle vit** (question d'Ismaël du 2 janvier 2027). Toute règle et toute action appartient à un module. Une règle s'appelle librement dans le sien ; ailleurs, son module l'exporte et l'autre déclare sa dépendance, comme aujourd'hui. Entre projets, elle vit dans un module du catalogue. Une action ne se lance que dans son module : un autre module signale un événement, et le propriétaire y répond. Une règle qui ne nomme aucun objet n'appartient à aucun métier : au premier partage, le studio propose de la ranger dans un module commun du projet, qu'il crée au besoin.
+
+- *Écarté, des règles du projet hors de tout module :* il faudrait une seconde façon de citer, d'exporter et de versionner.
+
 ### F4. Comment elle est faite, sans que ceux qui l'appellent le voient
 
 Dans l'ordre où le studio les propose :
