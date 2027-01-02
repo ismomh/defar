@@ -1,6 +1,6 @@
 # Les actions métier en phrases
 
-> **Statut :** proposée le 2 janvier 2027, **à valider par Ismaël**, avec la maquette [UX-AM](design/maquettes/UX-AM/README.md). Aucun code avant. Elle touche au métamodèle. Fiche au registre (DA-52) à la validation.
+> **Statut :** **validée par Ismaël le 2 janvier 2027** (« Valider et coder »), avec la maquette [UX-AM](design/maquettes/UX-AM/README.md). Registre : DA-52. Étape 1 en cours.
 > **Origine :** le cap fixé par Ismaël le 2 janvier 2027 : un studio et un socle qui pourront aller vers un ERP si besoin, sans modules de gestion pour le moment, et sa question : sans langage de formules, comment gérer la logique métier ?
 
 ## 1. Le besoin

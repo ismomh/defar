@@ -1,6 +1,6 @@
 # UX-AM : les actions métier en phrases
 
-Maquette proposée le 2 janvier 2027, à valider par Ismaël avant tout code. Conception : [`docs/conception-actions-metier.md`](../../../conception-actions-metier.md). Contenu fictif.
+Maquette **validée par Ismaël le 2 janvier 2027**. Conception : [`docs/conception-actions-metier.md`](../../../conception-actions-metier.md). Contenu fictif.
 
 `node construire.mjs <sortie.html>` assemble la page : style et icônes repris de UX-AP et de UX-AN, corps dans `corps.html`. La liste en haut montre chaque situation ; l'adresse la retient (`#phrases`, `#refus`…).
 
