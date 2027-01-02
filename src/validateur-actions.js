@@ -191,7 +191,7 @@ class Action {
 
   /** Condition d'une recherche : traduisible en requête, les fiches connues étant des valeurs. */
   condition(expr, chemin, fiche) {
-    this.expression(expr, chemin, fiche);
+    this.expression(expr, chemin, fiche ?? { m: null, entite: null, ref: null });
     if (!fiche) return;
     jugerLeFiltre(this.v, this.m, { entite: fiche.ref, expr: sansFiches(expr), enBase: true, fichier: this.fichier, base: [...this.base, ...chemin] });
     if (!lit(expr, 'var')) {

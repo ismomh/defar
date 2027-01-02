@@ -57,11 +57,12 @@
     "target": {
       "description": "Fiches visées : une fiche connue (on), ou toutes celles d'un objet qui remplissent une condition (entity et where).",
       "oneOf": [
-        { "type": "object", "required": ["on"], "properties": { "on": true, "entity": false, "where": false } },
-        { "type": "object", "required": ["entity", "where"], "properties": { "on": false, "entity": true, "where": true } }
-      ],
-      "message": "soit « on » (self ou une fiche trouvée), soit « entity » et « where »"
+        { "type": "object", "required": ["on"], "properties": { "on": true, "entity": { "$ref": "#/$defs/otherTarget" }, "where": { "$ref": "#/$defs/otherTarget" } }, "message": "soit « on » (self ou une fiche trouvée), soit « entity » et « where »" },
+        { "type": "object", "required": ["entity", "where"], "properties": { "on": { "$ref": "#/$defs/otherTarget" }, "entity": true, "where": true }, "message": "soit « on » (self ou une fiche trouvée), soit « entity » et « where »" }
+      ]
     },
+    "otherTarget": { "description": "Propriété de l'autre façon de viser.", "not": {}, "message": "soit « on » (self ou une fiche trouvée), soit « entity » et « where »" },
+    "otherCheck": { "description": "Propriété de l'autre façon de vérifier.", "not": {}, "message": "soit « if », soit « exists » et « where »" },
     "action": {
       "type": "object",
       "properties": {
@@ -90,10 +91,9 @@
           },
           "required": ["then"],
           "oneOf": [
-            { "type": "object", "required": ["exists", "where"], "properties": { "exists": true, "where": true, "if": false } },
-            { "type": "object", "required": ["if"], "properties": { "if": true, "exists": false, "where": false } }
+            { "type": "object", "required": ["exists", "where"], "properties": { "exists": true, "where": true, "if": { "$ref": "#/$defs/otherCheck" } }, "message": "soit « if », soit « exists » et « where »" },
+            { "type": "object", "required": ["if"], "properties": { "if": true, "exists": { "$ref": "#/$defs/otherCheck" }, "where": { "$ref": "#/$defs/otherCheck" } }, "message": "soit « if », soit « exists » et « where »" }
           ],
-          "message": "soit « if », soit « exists » et « where »",
           "additionalProperties": false
         },
         "find": {

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://fabrique.local/schemas/actions/v1.json",
+  "actions": {
+    "EngagerBudget": {
+      "label": "Essai fictif",
+      "entity": "Commande",
+      "steps": [
+        {
+          "delete": {
+            "on": "self"
+          }
+        }
+      ]
+    }
+  }
+}
