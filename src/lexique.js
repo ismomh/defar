@@ -38,8 +38,8 @@ export function lecteur(espace) {
   const q = (m, e) => (e && !e.includes(':') ? `${m}:${e}` : e);
   const modules = () => {
     const m = new Set([...espace.fichiers.keys()].map((f) => /^modules\/([^/]+)\//.exec(f)?.[1]).filter(Boolean));
-    for (const n of Object.keys(objet(lire('app.json')?.modules?.catalog))) m.add(n);
-    for (const n of [...m]) for (const d of Object.keys(objet(lire(`modules/${n}/module.json`)?.dependencies))) m.add(d);
+    for (const { name } of liste(lire('app.json')?.modules?.catalog).filter(estObjet)) m.add(name);
+    for (const n of [...m]) for (const d of liste(lire(`modules/${n}/module.json`)?.dependencies)) m.add(estObjet(d) ? d.name : d);
     return m;
   };
   return {

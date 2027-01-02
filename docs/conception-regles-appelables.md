@@ -1,6 +1,6 @@
 # Règles et actions appelables partout, et ce qu'on fait quand il manque une capacité
 
-> **Statut :** proposée le 2 janvier 2027, **à valider par Ismaël**, avec la maquette [UX-FN](design/maquettes/UX-FN/README.md). Aucun code avant. Fiche au registre à la validation.
+> **Statut :** **validée par Ismaël le 2 janvier 2027**, avec la maquette [UX-FN](design/maquettes/UX-FN/README.md) (DA-53). À coder après les étapes 1 et 2 des actions en phrases.
 > **Origine :** Ismaël, 2 janvier 2027 : le code en dernier ressort ; une notion (« action, fonction… ») que l'analyste crée, de plusieurs types, et qu'une règle ou autre chose appelle ; et que le studio, avec l'agent, propose la capacité qui manque au lieu de tout faire développer.
 > **Remplace pour le moment** [`conception-espace-developpeur.md`](conception-espace-developpeur.md), mise de côté (F9).
 
