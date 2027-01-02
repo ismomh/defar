@@ -72,6 +72,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `changes/1` | une entité est suivie (`behaviors.history`) ; pas de rubrique nouvelle. La résolution étend `history` aux entités contenues, garde `historyValues: false` sur les membres et `history: true` sur les droits d'un rôle ([`conception-journal-probant.md`](conception-journal-probant.md)) |
 | `stepDurations/1` | un composant agrégé d'un écran compte les étapes décidées (`source: "steps"`) ; pas de rubrique nouvelle. Un socle qui ignorerait l'attribut compterait des enregistrements à la place ([`conception-rapports.md`](conception-rapports.md), R6) |
 | `expressions/2` | une expression emploie `measure`, `self`, `workingDays`, `startOf`, `endOf`, `datePart`, `unique` ou `normalize` ; pas de rubrique nouvelle, l'objet mesuré est écrit `module:Entité` ([`expressions.md`](expressions.md)) |
+| `actions/1` | une action en phrases est déclarée, ou lancée (`run`), ou un abonnement porte `blocking` ; ajoute la rubrique `actions`. `self` n'y compte pas comme un mot d'`expressions/2`. Une recherche `upward` requiert aussi `organization/1` (moteur de référence ; pas encore `spring-react`) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -122,6 +123,7 @@ Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un
 | `timers` | tableau | `/2` seulement : minuteurs (type `job` de `planification`) |
 | `services` | `{ "module:nom": … }` | `/2` seulement : services externes appelés (type `service` de `integrations`) |
 | `settings` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : paramètres applicatifs |
+| `actions` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : actions en phrases |
 | `documents` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : documents d'un enregistrement, gabarit et inventaire compris |
 | `notifications` | `{ réf: … }` | modèles de notification (intégrés et des modules) |
 | `elements` | tableau | éléments typés sans traducteur, recopiés tels quels (chacun requiert sa capacité) |
@@ -572,6 +574,10 @@ Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données �
 - Le droit de lancer une reprise vit dans `moduleRoles[…].imports` (liste de clés `module:nom`).
 - `moduleRoles[…].replacements` (`"write"`) : le rôle gère les remplacements d'autrui ; présent seulement si un circuit de son module en admet.
 
+### `actions`
+
+`{ id, module, feature, label, description?, entity, steps }` par action (`module:nom`). Les étapes gardent leur forme, références et expressions qualifiées ; une étape qui vise une fiche connue (`on`) porte en plus son objet (`entity`), pour qu'un socle n'ait rien à déduire. Ce qui la lance est à sa place : `{ "run": "module:nom" }` dans `onComplete` d'une transition, ou dans `reaction` d'un abonnement, qui porte `"blocking": true` s'il se fait avec l'acte.
+
 ### `events`
 
 ```json
@@ -610,6 +616,7 @@ Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données �
 `reaction` prend l'une des formes : `{ notify: { to, template } }`, `{ create: { entity, set: { attribut: expression } } }`, `{ callApi: "module:id" }`, `{ toImplement: true, element, description }`, et, en `/2` :
 
 - `{ transition: "<id>" }` : transition du workflow de l'entité de l'événement, franchie par le système sur l'enregistrement de l'événement (`record`), sans contrôle de rôle (capacité `systemTransitions/1`) ;
+- `{ run: "module:nom" }` : action en phrases, lancée sur l'enregistrement de l'événement (capacité `actions/1`) ;
 - `{ callService: { service: "module:nom", operation, with: { nom: expression }, onSuccess?: { emit: "module:Nom", payload?: { champ: "/pointeur" } }, onFailure?: { emit: "module:Nom" } } }` : appel sortant mis en file (capacité `services/1`) ; `with` vaut `{}` s'il n'est pas déclaré ; `onSuccess.payload` associe un champ de l'événement de résultat à un pointeur JSON dans le corps de la réponse.
 
 `when` et les expressions de `set`, de `to` et de `with` portent sur la **charge utile** de l'événement. Un abonnement produit par un traducteur a pour `id` l'identifiant de son élément (`module:fonctionnalité/élément[/…]`) et porte `origin`.

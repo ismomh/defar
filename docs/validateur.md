@@ -194,6 +194,22 @@ Les usages d'un module du catalogue comptent : l'anomalie va alors sur ce que l'
 
 **Relevé.** `verifierProjet` rend, à côté de `{ valide, anomalies }`, un `releve` qui n'est pas une anomalie : `capacites` (pour chaque capacité : `capacite`, `label`, `level`, `origine` noyau ou catalogue, `activee`, `source` parmi `niveau`, `activations` et `modules.catalog`, `verifiee`, `execution` (capacités d'exécution que son usage peut requérir, d'après le descripteur), `usages` `{ fichier, chemin }`) et `differees` (notions sans effet de `NOTIONS_DIFFEREES`, par notion et par lieu : `notion`, `label`, `fichier`, `chemin` ; une notion bloquante n'y figure pas, c'est une erreur ; gestion-salles et suivi-achats y ont `events.delivery.retries` et `events.delivery.deadLetter`). Une capacité figure si elle est utilisée ou si son activation est écrite : « activée et inutilisée » n'est montrée que pour une activation écrite (un module de `modules.catalog`, une clé d'`activations`). Ordre : capacités du noyau dans l'ordre de `CAPACITES_DU_NOYAU`, puis celles du catalogue dans l'ordre de `modules.catalog`. `npm run valider` affiche le relevé comme « Information » (`formaterReleve`) ; il ne change ni le code de sortie, ni le compte des avertissements, et les projets de référence restent à zéro anomalie. Tests : `tests/capacites.test.js` (mutations de gestion-salles, relevé des cinq projets de référence, cohérence avec `capacitesRequises`) et `tests/differe.test.js` (sondes, `notion-differee`, relevé du différé).
 
+### Actions en phrases
+
+`src/validateur-actions.js` ([`conception-actions-metier.md`](conception-actions-metier.md)). Les références, les expressions et les filtres d'une action passent par les mêmes contrôles que partout (`reference-inconnue`, `filtre-non-traduisible`, `condition-constante`, `transition-inconnue`…), avec en plus :
+
+| Code | Fichier | Vérification |
+|---|---|---|
+| `action-en-double` | actions.json | Nom d'action unique dans le module |
+| `action-inconnue` | élément, subscriptions.json | L'action lancée par `run` est déclarée dans le module |
+| `action-jamais-lancee` ⚠ | actions.json | Une transition ou un abonnement la lance |
+| `etape-d-action-invalide` | actions.json | Une condition lit la fiche cherchée ; un nom de fiche trouvée sert une fois ; `upward` mène à une structure des deux côtés ; `advance` ne franchit pas une transition soumise à accord et ne donne que les champs qu'elle exige (⚠ s'il en manque) ; l'action change ou refuse quelque chose |
+| `ecriture-impossible` | actions.json | Le champ écrit l'est par une action : ni état, ni calcul, ni numéro, ni fichier, ni lignes ; les champs obligatoires sont donnés à la création ; l'objet d'un autre module est exporté en `write` |
+| `valeur-invalide` | actions.json | La valeur a la sorte du champ : même objet pour une fiche, même famille pour un texte, un nombre ou une date, codes admis pour une énumération |
+| `personne-dans-une-action` | actions.json | Ni `currentUser` ni `hasRole`, même par une règle appelée : une action agit au nom de l'application |
+| `lancement-d-action-invalide` | élément, subscriptions.json, scenarios.json | L'objet de départ est celui de la transition ou de l'événement ; `blocking` accompagne une action, sur un événement émis par un acte et que son module laisse refuser ; la fiche qu'on enregistre ne peut ni avancer de nouveau ni disparaître ; un `emit` de scénario nomme sa fiche |
+| `boucle-d-actions` | actions.json | Ce qu'une action écrit ne la relance pas ; ⚠ si une étape `check` ou `find` peut arrêter la boucle |
+
 ### Paramètres applicatifs
 
 Paramètres applicatifs ([`conception-parametres.md`](conception-parametres.md), section 10 ; vocabulaire dans [`metamodele.md`](metamodele.md), « Paramètres applicatifs »). Code : `src/parametres.js` (natures, contrôle d'une valeur partagé avec le moteur de référence, lectures, relevé) et `src/validateur-parametres.js` (`verifierParametres`, appelé après les rôles ; `resoudreParametre` et `verifierTypesDesParametres`, appelés par la vérification des expressions sur le signal `parametre` de `parcourirExpression` ; `verifierParametresDuScenario`, appelé par la vérification des scénarios). Tests par mutation de gestion-salles, à qui l'on ajoute en mémoire trois paramètres déclarés, lus, accordés et joués, une mutation par code : `tests/validateur-parametres.test.js`.

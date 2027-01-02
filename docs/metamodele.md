@@ -520,6 +520,47 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
 }
 ```
 
+### Actions en phrases
+
+Une **action** agit sur d'autres fiches, à partir d'une fiche de départ : approuver une demande engage un budget, le départ d'un agent annule ses réservations ([`conception-actions-metier.md`](conception-actions-metier.md), DA-52). Elle vit dans `features/<f>/actions.json`, a un nom (minuscules et tirets) unique dans son module, et se compose de six étapes au choix :
+
+| Étape | Ce qu'elle fait |
+|---|---|
+| `check` | Si une fiche existe (`exists`, `where`), ou si une condition est vraie (`if`) : s'arrêter là (`"stop"`) ou refuser (`{ "refuse": "message" }`) |
+| `find` | Trouver une fiche, et une seule (`entity`, `where`), et la nommer (`as`) ; aucune : `orElse` s'arrête ou refuse ; plusieurs : refus. `upward` cherche pour une structure, sinon pour celle du dessus |
+| `create` | Créer une fiche (`entity`, `set`) |
+| `update` | Modifier une fiche connue (`on` : `self` ou un nom donné par `find`), ou toutes celles qui remplissent une condition (`entity`, `where`) |
+| `advance` | Faire avancer : franchir une `transition`, sur les mêmes cibles ; `set` donne les champs que la transition exige |
+| `delete` | Supprimer, sur les mêmes cibles |
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/actions/v1.json",
+  "actions": {
+    "engager-budget": {
+      "label": "Engager le budget",
+      "entity": "achats:DemandeAchat",
+      "steps": [
+        { "find": { "entity": "LigneBudgetaire", "as": "ligne",
+            "where": { "==": [{ "var": "categorie" }, { "self": "categorie" }] },
+            "upward": { "field": "structure", "from": "demandeur.structure" },
+            "orElse": { "refuse": "Aucune ligne budgétaire ouverte pour cette catégorie" } } },
+        { "create": { "entity": "Engagement", "set": {
+            "montant": { "self": "total" }, "ligne": { "found": "ligne" }, "demande": { "self": "id" } } } }
+      ]
+    }
+  }
+}
+```
+
+- **Lire** : `var` la fiche cherchée ou modifiée, `self` la fiche de départ, `found` une fiche trouvée ([`expressions.md`](expressions.md), « Dans une action »).
+- **Lancer** : par une transition (`"onComplete": [{ "run": "engager-budget" }]`, `business-lifecycle` 2.9.0, déclaré en `^2.9`), ou par un événement (réaction `{ "run": "engager-budget" }` d'un abonnement). Une action ne se lance que dans son module : un autre module émet un événement.
+- **Tout ou rien.** Une action s'exécute en entier ou pas du tout. Lancée par une transition, son refus refuse la transition. Lancée par un événement, elle agit après coup, sauf si l'abonnement porte `"blocking": true` : elle se fait alors avec ce qui émet l'événement, et son refus l'annule. Si l'événement vient d'un autre module, celui-ci doit l'admettre, en le nommant dans `exports.blockingEvents`.
+- **Au nom de l'application** : une action écrit sans regarder les droits de la personne, comme une réaction. C'est pourquoi la relecture pose toujours la question, et qu'une action n'est jamais appliquée d'office. Les contrôles des objets s'appliquent. Écrire sur un objet d'un autre module demande qu'il soit exporté en `write`.
+- **Bornes** : 1 000 fiches touchées par lancement, 20 actions qui s'enchaînent.
+
+`spring-react` ne sait pas encore les exécuter : il refuse un modèle qui en porte (capacité `actions/1`).
+
 ### Sécurité
 
 - **Droits fonctionnels** : chaque module déclare ses rôles ; pour chaque rôle, les fonctionnalités accessibles, puis plus finement les entités et attributs en lecture ou écriture. Présentation analyste : une matrice rôles × fonctionnalités à cocher. Ces droits vivent dans `roles.json`, seule source : `feature.json` ne liste pas ses rôles.
@@ -753,6 +794,7 @@ gestion-salles/
             │   ├── feature.json  # libellé, points d'entrée (menus, API)
             │   ├── screens/
             │   ├── rules.json
+            │   ├── actions.json  # actions en phrases (facultatif)
             │   └── workflow.json
             └── valider-reservation/
                 └── …
@@ -944,7 +986,8 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `documents` (`documents.json`, `renderOnly`, action `produce`) | noyau | au besoin, `requires: ["files"]` | `documents/1`, et `documentRows/1` pour des lignes répétées |
 | `sequences` (propriété `sequence` d'un attribut, action `assign`) | noyau | par défaut | `sequences/1` |
 | `changes` (`behaviors.history` d'une entité) | noyau | par défaut | `changes/1` |
-| `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1`, `excludedApprovers/1`, `delegation/1` |
+| `actions` (`actions.json`, `run`, `blocking`) | noyau | par défaut | `actions/1`, et `organization/1` si une recherche remonte les structures (`upward`) |
+| `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1`, `excludedApprovers/1`, `delegation/1`, `actions/1` |
 | `planification` (type `job`) | catalogue | au besoin | `timers/1` |
 | `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |
 
@@ -1057,7 +1100,7 @@ Un événement peut être émis :
 
 ### Abonnement
 
-- Une fonctionnalité déclare les événements qu'elle écoute et la réaction : notification, création d'une instance (démarrage d'un workflow), appel d'une API, transition réservée au système sur l'enregistrement de l'événement, appel sortant vers un service (`callService`), ou réaction `toImplement`.
+- Une fonctionnalité déclare les événements qu'elle écoute et la réaction : notification, création d'une instance (démarrage d'un workflow), appel d'une API, transition réservée au système sur l'enregistrement de l'événement, appel sortant vers un service (`callService`), action en phrases (`run`), ou réaction `toImplement`.
 - Un module ne peut s'abonner qu'aux événements exportés par ses dépendances.
 
 ### Livraison

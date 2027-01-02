@@ -76,6 +76,18 @@ L'horloge (`today`, `now`) est celle de l'application ; en mode essai elle peut 
 
 Une application qui emploie l'un de ces huit mots requiert la capacité d'exécution `expressions/2` ; `dotnet-react`, en pause, la refuse. Vecteurs : `tests/vecteurs/mesures.json`.
 
+## Dans une action
+
+Dans une action en phrases ([`metamodele.md`](metamodele.md), « Actions en phrases »), une expression lit jusqu'à trois fiches :
+
+- `{ "var": "categorie" }` : la fiche que l'étape cherche ou modifie. À la création, et dans un `check` avec `if`, il n'y en a pas : `var` y est refusé ;
+- `{ "self": "total" }` : la **fiche de départ**, où que `self` soit écrit, condition d'une mesure comprise ;
+- `{ "found": "ligne" }` : une fiche trouvée par une étape précédente, ou un de ses champs (`{ "found": "ligne.disponible" }`). Ce mot n'existe que dans une action.
+
+L'argument de `self` et de `found` est un nom écrit en clair. Les trois lisent l'état du moment : une étape voit ce que les précédentes ont écrit. Une **valeur vide ne correspond à rien** : dans la condition d'une recherche, une comparaison dont `self` ou `found` est vide est fausse, même sous une négation. Chercher l'engagement d'une demande vide ne trouve donc pas les engagements sans demande. Cette condition reste un filtre traduisible en requête ; `currentUser` et `hasRole` sont refusés partout dans une action.
+
+Vecteurs : `tests/vecteurs/actions.json` (capacité d'exécution `actions/1`).
+
 ## Règles nommées
 
 `{ "rule": "capaciteMax" }` ou `{ "rule": ["rh-socle:estResponsable", { "agent": { "var": "demandeur" } }] }` évalue la règle sur l'enregistrement courant, avec les paramètres donnés (eux-mêmes des expressions), et rend son résultat. Une règle « à implémenter » appelle son implémentation ; s'il n'y en a pas, l'évaluation échoue (erreur `not-implemented`), sauf en mode essai où le comportement par défaut de son usage s'applique (voir `docs/execution.md`, « Parties à implémenter »).

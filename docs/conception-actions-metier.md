@@ -1,6 +1,6 @@
 # Les actions métier en phrases
 
-> **Statut :** **validée par Ismaël le 2 janvier 2027** (« Valider et coder »), avec la maquette [UX-AM](design/maquettes/UX-AM/README.md). Registre : DA-52. Étape 1 en cours.
+> **Statut :** **validée par Ismaël le 2 janvier 2027** (« Valider et coder »), avec la maquette [UX-AM](design/maquettes/UX-AM/README.md). Registre : DA-52. Étape 1 réalisée le même jour (section 8).
 > **Origine :** le cap fixé par Ismaël le 2 janvier 2027 : un studio et un socle qui pourront aller vers un ERP si besoin, sans modules de gestion pour le moment, et sa question : sans langage de formules, comment gérer la logique métier ?
 
 ## 1. Le besoin
@@ -164,3 +164,21 @@ Risque principal : l'étape 2. Le tout ou rien entre modules change l'ordre actu
 - Regrouper (une commande par fournisseur depuis vingt demandes) : à reprendre quand un cas réel le demandera.
 - Un événement émis à la main, sans fiche de départ, ne lance pas d'action.
 - `dotnet-react`, en pause.
+
+## 8. Réalisation
+
+### Étape 1 (2 janvier 2027) : modèle, validateur, moteur de référence, outillage
+
+Le format est celui de la section 4, décrit dans [`metamodele.md`](metamodele.md) (« Actions en phrases »). Le comportement à reproduire est dans [`execution.md`](execution.md) (« Actions »).
+
+Ce qui a été précisé en réalisant :
+
+- **Le consentement d'un autre module** (A3) s'écrit `exports.blockingEvents`, une liste d'événements exportés. L'abonnement dit `blocking: true`.
+- **La fiche de départ changée pendant sa propre transition** l'est dans cette transition : une seule version, un seul événement. Elle ne peut alors ni avancer de nouveau, ni disparaître ; le validateur le dit.
+- **Le message d'un refus** ne cite jamais une valeur : « cette valeur est déjà utilisée », sans la donner.
+- **Une valeur vide** (A13) ne correspond à rien, même sous une négation.
+- **Un scénario qui émet un événement** lançant une action doit nommer la fiche (`on`). Ceux des exemples ne le font pas ; ils seront complétés à l'étape 5, avec le retrait des réactions codées.
+
+Essais, sur des copies des exemples : `suivi-achats` et `gestion-salles` avec leurs réactions codées remplacées par des phrases, tous leurs scénarios passants, avec l'acte et après coup.
+
+Pas encore là : lignes reprises (`lines`) et « montrer avant d'enregistrer » (étape 3), rejeu d'un échec et essai simultané (étape 2), lancement par un bouton (étape 3), écrans du studio (étape 4). D'ici là, une action s'écrit par les opérations typées, donc par l'assistant.
