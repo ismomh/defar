@@ -11,9 +11,19 @@ import * as flux from './workflow.js';
 const CODE = 'action-refused';
 const refuser = (message) => { throw new Probleme(409, CODE, message); };
 
+const nomDuChamp = (moteur, ref, chemin) => {
+  const label = moteur.modele.entities[ref]?.members[String(chemin).split('.')[0]]?.label;
+  return label ? `« ${label} » : ` : '';
+};
+
 /** Ce que la personne lit quand une écriture de l'action est refusée : jamais une donnée d'une fiche qu'elle ne verrait pas (A7). */
 function raisonLisible(moteur, e, etape) {
-  if (e.code === 'validation') return [...new Set(e.errors.map((x) => x.message))].join(' ; ');
+  if (e.code === 'validation') {
+    // Le message d'un contrôle est écrit par l'analyste ; ceux qui citent la valeur refusée se disent sans elle.
+    const sansValeur = { unique: 'cette valeur est déjà utilisée', format: 'cette valeur n\'est pas admise' };
+    const dire = (x) => (sansValeur[x.code] ? `${nomDuChamp(moteur, etape?.ref, x.path)}${sansValeur[x.code]}` : x.message);
+    return [...new Set(e.errors.map(dire))].join(' ; ');
+  }
   if (e.code === 'in-use') return 'une fiche à supprimer est encore utilisée ailleurs';
   if (e.code === 'transition-not-available') {
     const t = etape?.transition ? moteur.transitions.get(etape.ref)?.get(etape.transition)?.t : null;
