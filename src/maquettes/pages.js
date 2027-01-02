@@ -495,6 +495,7 @@ export function contenuProcessus(modele, w, format) {
   };
   const effets = (t) => (t.onComplete ?? []).map((a) => {
     if (a.notify) return `notifie « ${modele.notifications?.[a.notify.template]?.label ?? a.notify.template} »`;
+    if (a.run) return `lance « ${modele.actions?.[a.run]?.label ?? a.run} »`;
     if (a.emit) return `émet ${String(a.emit).split(':').pop()}`;
     if (a.set) {
       // { set: { field, value } } ou { set: { attribut: valeur, … } }

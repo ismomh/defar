@@ -261,7 +261,7 @@ function CeQuElleFait({ x }: { x: TypeFiche }) {
   }
   if (x.sorteReaction === 'transition') return <Propriete label="Transition faite par le système" type="choix" valeur={x.definition.reaction.transition} options={avecActuel(x.transitions.map((t: any) => ({ valeur: t.id, libelle: t.label })), x.definition.reaction.transition, x.definition.reaction.transition)} op={(transition) => ({ op: 'modifierAbonnement', ...cible(x), changements: { reaction: { transition } } })} />;
   if (x.service) return <p>Elle appelle <LienElement element={x.service}>{x.service.label}</LienElement>.</p>;
-  return <p>{{ ecriture: 'Elle écrit dans l\'application par une de ses fonctions.', creation: 'Elle crée un enregistrement.', developper: 'Elle est à développer : un développeur l\'écrit.' }[x.sorteReaction as string] ?? 'L\'assistant peut la changer.'}</p>;
+  return <p>{{ ecriture: 'Elle écrit dans l\'application par une de ses fonctions.', creation: 'Elle crée un enregistrement.', action: 'Elle lance une action en phrases.', developper: 'Elle est à développer : un développeur l\'écrit.' }[x.sorteReaction as string] ?? 'L\'assistant peut la changer.'}</p>;
 }
 const nommer = (x: TypeFiche) => (label: unknown) => ({ op: 'modifierAbonnement', ...cible(x), changements: { label } });
 const Quoi = ({ x }: { x: TypeFiche }) => <><p>Quand <LienElement element={evenementDe(x)}>« {x.evenement.label} »</LienElement> survient.</p>{x.conditionnee && <p className="aide">Sous une condition écrite dans le modèle : l'assistant peut la changer.</p>}</>;

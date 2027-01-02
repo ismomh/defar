@@ -83,6 +83,13 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
       }
       return undefined;
     }
+    case 'action': {
+      for (const f of fonctionnalite ? [fonctionnalite] : lire(`modules/${module}/module.json`)?.features ?? []) {
+        const a = lire(`${fct(f)}/actions.json`)?.actions?.[nom];
+        if (a) return a;
+      }
+      return undefined;
+    }
     case 'role': return lire(`modules/${module}/roles.json`)?.roles?.[nom];
     case 'droits': return lire(`modules/${module}/roles.json`);
     case 'roleApplicatif': return lire('app.json')?.roles?.[nom];

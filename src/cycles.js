@@ -7,7 +7,7 @@
 // Une citation dont l'entité ne se déduit pas n'est jamais réécrite au jugé : le lieu est rendu dans `incertains`, et
 // l'opération renommer refuse (reference-incertaine).
 import { lire, renommerCle } from './pointeurs.js';
-import { correspondances, entitesDesEtapes, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
+import { correspondances, entitesDesEtapes, fichesDeLEtape, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
 
 /** Un cycle de vie porte-t-il `reste` : rien de plus, [« transitions », id] ou [« approvals », circuit] ? */
 export function cycleContient(w, reste) {
@@ -101,6 +101,15 @@ export function renommerDansLesCycles(espace, cible) {
     },
     subscriptions(doc, m, f) {
       if (genre === 'transition') (doc.subscriptions ?? []).forEach((s, i) => { if (s.reaction?.transition === ancien && visee(evenement(s.event, m))) noter(f, ['subscriptions', String(i), 'reaction', 'transition']); });
+    },
+    actions(doc, m, f) {
+      if (genre !== 'transition') return;
+      for (const [nom, a] of Object.entries(doc.actions ?? {})) {
+        (a.steps ?? []).forEach((etape, i) => {
+          const ici = ['actions', nom, 'steps', String(i), 'advance', 'transition'];
+          if (etape.advance?.transition === ancien && visee(fichesDeLEtape(doc, { chemin: ici }, m).etape)) noter(f, ici);
+        });
+      }
     },
     documents(doc, m, f) {
       for (const [d, def] of Object.entries(doc.documents ?? {})) {

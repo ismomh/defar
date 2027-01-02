@@ -133,7 +133,7 @@ export function modeleDuCycle(espace, { module, fonctionnalite }) {
 
   const boutons = transitions.map((t) => {
     if (t.when) laisser(`la condition du bouton ${guillemets(t.label ?? t.id)}`);
-    for (const a of t.onComplete ?? []) laisser(a.notify ? 'les messages envoyés' : a.emit ? 'les événements émis' : a.produce ? 'les documents produits' : a.assign ? 'les numéros attribués' : 'les champs remplis par un bouton');
+    for (const a of t.onComplete ?? []) laisser(a.notify ? 'les messages envoyés' : a.emit ? 'les événements émis' : a.produce ? 'les documents produits' : a.assign ? 'les numéros attribués' : a.run ? 'les actions lancées' : 'les champs remplis par un bouton');
     const requires = (t.requires ?? []).map(champ).filter(Boolean);
     return {
       id: t.id, label: t.label ?? t.id, from: [t.from].flat(), to: t.to,

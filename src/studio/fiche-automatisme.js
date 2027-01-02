@@ -99,7 +99,7 @@ export function ficheDuNumero(espace, { module, entite, nom }) {
 
 // ---- Réactions ---------------------------------------------------------------------------------------------------
 
-export const SORTES_DE_REACTION = { notify: 'message', transition: 'transition', callApi: 'ecriture', callService: 'appel', create: 'creation', toImplement: 'developper' };
+export const SORTES_DE_REACTION = { notify: 'message', transition: 'transition', callApi: 'ecriture', callService: 'appel', create: 'creation', run: 'action', toImplement: 'developper' };
 
 /** Une réaction dans une fiche : ce qu'elle fait en une phrase, et ce qu'il faut pour l'ouvrir ou la changer. */
 function reactionLue(espace, module, abonnement) {

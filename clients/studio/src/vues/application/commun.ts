@@ -50,6 +50,7 @@ export const APPORTS: Record<string, string> = {
   aggregates: 'Compter et additionner dans un tableau, un indicateur ou un graphique.',
   files: 'Joindre des fichiers et des images.',
   externalApi: 'Ouvrir une partie de l\'application aux programmes d\'un partenaire.',
+  actions: 'Agir sur d\'autres fiches quand il se passe quelque chose, sans code.',
   settings: 'Des valeurs qu\'un rôle change en service, comme un seuil ou un délai.',
   organization: 'Répartir les droits et les données par structure de l\'organigramme.',
   documents: 'Remplir un formulaire PDF avec les données de l\'application.',

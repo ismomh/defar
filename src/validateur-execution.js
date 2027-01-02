@@ -930,6 +930,9 @@ export function elementInconnu(v, m, element) {
     const connus = [...m.features.values()].flatMap((f) => (f.subscriptions?.document?.subscriptions ?? []).map((a) => a.id));
     return connus.includes(nom) ? null : `l'abonnement « ${nom} » n'existe dans aucune fonctionnalité du module`;
   }
+  if (categorie === 'actions') {
+    return [...m.features.values()].some((f) => Object.hasOwn(f.actions?.document?.actions ?? {}, nom)) ? null : `l'action « ${nom} » n'existe dans aucune fonctionnalité du module`;
+  }
   if (categorie === 'api') {
     const connues = [...m.features.values()].flatMap((f) => (f.document?.api ?? []).map((a) => a.id));
     return connues.includes(nom) ? null : `l'API « ${nom} » n'est déclarée par aucune fonctionnalité du module`;

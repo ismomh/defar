@@ -9,7 +9,7 @@
 //
 // Retenu : les genres entite, membre, parametre (la valeur en service d'un paramètre applicatif,
 // docs/conception-parametres.md, section 12), document (la marque des documents déjà figés,
-// docs/conception-documents.md, décision 20), reprise (les lots déjà appliqués) et code (les valeurs d'une liste,
+// docs/conception-documents.md, décision 20), reprise (les lots déjà appliqués), action (l'historique la nomme) et code (les valeurs d'une liste,
 // états compris), transition, circuit et etape (les circuits enregistrés et l'historique), fonctionnalite (l'identifiant du cycle de vie
 // gardé avec un circuit, celui d'un minuteur) ; les rôles et règles ne touchent pas la base. La cible rapporte la trace
 // au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
@@ -21,8 +21,8 @@ import { join } from 'node:path';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
-const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'reprise', 'code', 'transition', 'circuit', 'etape', 'fonctionnalite']);
-const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document', import: 'reprise', code: 'code', transition: 'transition', circuit: 'circuit', step: 'etape', feature: 'fonctionnalite' };
+const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'reprise', 'action', 'code', 'transition', 'circuit', 'etape', 'fonctionnalite']);
+const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document', import: 'reprise', action: 'action', code: 'code', transition: 'transition', circuit: 'circuit', step: 'etape', feature: 'fonctionnalite' };
 const AVEC_ENTITE = new Set(['membre', 'transition', 'circuit', 'etape']);
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 

@@ -8,7 +8,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { lire, renommerCle } from './pointeurs.js';
-import { contexte, correspondances, descripteursDuFichier, entitesDesEtapes, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
+import { contexte, correspondances, descripteursDuFichier, entitesDesEtapes, fichesDeLEtape, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
+import { lireEtape } from './actions.js';
 
 const COMPARAISONS = new Set(['==', '===', '!=', '!==', 'in']);
 const LISTES = new Set(['map', 'filter', 'all', 'none', 'some', 'reduce']);
@@ -69,6 +70,7 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
     const [op, args] = Object.entries(n)[0] ?? [];
     if (op === 'var') return portee.lireVariable(String(enListe(args)[0]));
     if (op === 'self') return portee.soi?.lireVariable(String(enListe(args)[0])) ?? null;
+    if (op === 'found') return portee.trouvee?.(String(enListe(args)[0])) ?? null;
     if (op === 'setting') return parametre(enListe(args)[0], portee.moduleFichier);
     if (op === 'if' || op === '?:') return enListe(args).filter((_, i, l) => i % 2 === 1 || i === l.length - 1).map((x) => typeDe(x, portee)).find((t) => t?.enumeration) ?? null;
     return null;
@@ -86,11 +88,12 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
       const ici = [...chemin, op];
       const arg = (i) => (Array.isArray(args) ? [...ici, String(i)] : ici);
       const liste = enListe(args);
-      if (op === 'var' || op === 'self' || op === 'setting' || op === 'hasRole') continue;
+      if (op === 'var' || op === 'self' || op === 'found' || op === 'setting' || op === 'hasRole') continue;
       if (op === 'measure') {
-        // Condition d'une mesure : « var » y lit l'objet mesuré, « self » l'enregistrement où elle est écrite.
+        // Condition d'une mesure : « var » y lit l'objet mesuré, « self » l'enregistrement où elle est écrite (dans une
+        // action, la fiche de départ).
         const mesuree = typeof liste[1] === 'string' ? porteeDe(resoudre(liste[1], portee.moduleFichier), portee.moduleFichier) : SANS(portee.moduleFichier);
-        if (liste.length > 2) expression(liste[2], arg(2), { ...mesuree, soi: portee }, null);
+        if (liste.length > 2) expression(liste[2], arg(2), { ...mesuree, soi: portee.trouvee ? portee.soi : portee, trouvee: portee.trouvee }, null);
         continue;
       }
       if (op === 'rule') {
@@ -102,7 +105,7 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
       } else if (LISTES.has(op)) {
         expression(liste[0], arg(0), portee, null);
         const source = estCompose(liste[0]) ? sourceDeListe(liste[0]) : null;
-        const lignes = source ? portee.liste(source) : SANS(portee.moduleFichier);
+        const lignes = { ...(source ? portee.liste(source) : SANS(portee.moduleFichier)), soi: portee.soi, trouvee: portee.trouvee };
         const interne = op !== 'reduce' ? lignes : { ...lignes, lireVariable: (nom) => (nom.startsWith('current.') ? lignes.lireVariable(nom.slice(8)) : null) };
         if (liste.length > 1) expression(liste[1], arg(1), interne, null);
         if (liste.length > 2) expression(liste[2], arg(2), portee, null);
@@ -205,6 +208,23 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
         // Ce qui part vers un service appartient à un contrat extérieur : un code qui y est écrit en clair reste.
       });
     },
+    actions(doc, m) {
+      for (const [nom, a] of Object.entries(doc.actions ?? {})) {
+        (a.steps ?? []).forEach((etape, i) => {
+          const { sorte, corps } = lireEtape(etape);
+          const ici = ['actions', nom, 'steps', String(i), sorte];
+          const { depart, trouvees, etape: lue } = fichesDeLEtape(doc, { chemin: ici }, m);
+          const trouvee = (ref) => {
+            const [f, ...reste] = ref.split('.');
+            const e = trouvees.get(f);
+            return e && reste.length && typeExiste(e, reste.join('.')) ? { connu: true, enumeration: enumDuChemin(e, reste.join('.')) } : null;
+          };
+          const portee = { ...porteeDe(lue, m), soi: porteeDe(depart, m), trouvee };
+          for (const cle of ['where', 'if']) if (corps[cle] !== undefined) expression(corps[cle], [...ici, cle], portee, null);
+          for (const [champ, v] of Object.entries(corps.set ?? {})) expression(v, [...ici, 'set', champ], portee, { connu: true, enumeration: lue && enumDuMembre(lue, champ) });
+        });
+      }
+    },
     imports(doc, m) {
       for (const [nom, r] of Object.entries(doc.imports ?? {})) {
         const entite = resoudre(r.entity, m);
@@ -272,7 +292,7 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
     PAR_SORTE[sorte]?.(document, m);
     // Expressions déclarées par la table des références, celles des types d'éléments comprises. Une valeur à poser
     // (default, computed, set) a un type attendu : elle est traitée ci-dessus.
-    if (sorte === 'subscriptions') continue;
+    if (sorte === 'subscriptions' || sorte === 'actions') continue;
     for (const d of descripteursDuFichier(espace, sorte, m, document)) {
       if (d.genre !== 'expression' && d.genre !== 'expression-regles') continue;
       if (/\/default\/expr$|\/set\/value$/.test(d.motif)) continue;

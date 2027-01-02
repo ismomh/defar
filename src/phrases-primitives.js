@@ -86,6 +86,10 @@ export function phraseReaction(espace, module, abonnement, profondeur = 0) {
     const e = espace.fichiers.get(`modules/${module}/domain.json`)?.entities?.[r.create.entity];
     return `${base ?? `créer « ${libelleDe(e, r.create.entity)} »`}${condition}`;
   }
+  if (r.run) {
+    const action = Object.assign({}, ...fichiersDesFonctionnalites(espace, module, /^actions\.json$/).map(([, d]) => d?.actions ?? {}))[r.run];
+    return `${base ?? minuscule(action?.label ?? r.run)}${condition}${abonnement.blocking ? ', en même temps (un refus arrête tout)' : ''}`;
+  }
   if (r.callApi) return `${base ?? `appeler l'API « ${r.callApi} »`}${condition}`;
   if (r.transition) return `${base ?? `franchir la transition « ${r.transition} »`}${condition}`;
   if (r.toImplement) return `${base ?? minuscule(r.toImplement)}${condition} (à développer)`;

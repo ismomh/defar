@@ -7,13 +7,14 @@ import { lireMesure } from '../operateurs.js';
  * Suit chaque élément du modèle de départ à travers les renommages, dans l'ordre : une chaîne (A → B → C), un nom
  * réutilisé et deux noms échangés donnent le bon élément. Un nom d'arrivée déjà porté par un autre élément veut dire
  * que celui-ci avait été supprimé.
- * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map, codes: Map }} ancienne clé → clé dans le nouveau modèle
+ * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map, actions: Map, codes: Map }} ancienne clé → clé dans le nouveau modèle
  */
 function suivre(avant, renommages) {
   const entites = new Map(Object.keys(avant.entities).map((k) => [k, k]));
   const membres = new Map(Object.entries(avant.entities).map(([k, e]) => [k, new Map(Object.keys(e.members).map((m) => [m, m]))]));
   const parametres = new Map(Object.keys(avant.settings ?? {}).map((k) => [k, k]));
   const documents = new Map(Object.keys(avant.documents ?? {}).map((k) => [k, k]));
+  const actions = new Map(Object.keys(avant.actions ?? {}).map((k) => [k, k]));
   const codes = new Map(Object.entries(avant.enums).map(([k, e]) => [k, new Map(e.values.map((v) => [v.code, v.code]))]));
   const appliquer = (table, de, vers) => {
     const suivi = [...table].find(([, courant]) => courant === de)?.[0];
@@ -25,12 +26,13 @@ function suivre(avant, renommages) {
     if (r.genre === 'entite') appliquer(entites, de, vers);
     else if (r.genre === 'parametre') appliquer(parametres, de, vers);
     else if (r.genre === 'document') appliquer(documents, de, vers);
+    else if (r.genre === 'action') appliquer(actions, de, vers);
     else if (r.genre === 'code') { const table = codes.get(`${r.module}:${r.enumeration}`); if (table) appliquer(table, r.ancien, r.nouveau); } else if (r.genre === 'membre') {
       const entite = [...entites].find(([, courant]) => courant === `${r.module}:${r.entite}`)?.[0];
       if (entite) appliquer(membres.get(entite), r.ancien, r.nouveau);
     }
   }
-  return { entites, membres, parametres, documents, codes };
+  return { entites, membres, parametres, documents, actions, codes };
 }
 
 /**
