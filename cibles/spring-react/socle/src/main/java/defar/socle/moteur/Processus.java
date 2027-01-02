@@ -108,8 +108,11 @@ public interface Processus {
      */
     void declencherALaCreation(Session session, String entite, Map<String, Object> enr, String transition);
 
-    /** Émet les événements du cycle de vie ({@code created}, {@code updated}, {@code deleted}). */
-    void cycleDeVie(String entite, String quoi, Map<String, Object> avant, Map<String, Object> apres);
+    /** Émet les événements du cycle de vie ({@code created}, {@code updated}, {@code deleted}) ; {@code personne} : qui a fait le geste. */
+    void cycleDeVie(String entite, String quoi, Map<String, Object> avant, Map<String, Object> apres, Session personne);
+
+    /** Une fiche de plus créée, modifiée ou supprimée : compte pour l'action métier en cours, s'il y en a une. */
+    void compter();
 
     // ---------------------------------------------------------------- après la transaction
 

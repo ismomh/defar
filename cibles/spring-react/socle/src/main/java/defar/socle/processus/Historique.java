@@ -31,6 +31,7 @@ import defar.socle.modele.RoleModule;
 import defar.socle.modele.SorteRelation;
 import defar.socle.modele.SourceDesEtapes;
 import defar.socle.moteur.Acces;
+import defar.socle.moteur.Journal;
 import defar.socle.moteur.Lecture;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.Probleme;
@@ -176,11 +177,30 @@ final class Historique {
         }
     }
 
+    /** Auteur d'une création ou d'une transition : faite par une action métier, elle la nomme et va à qui l'a lancée. */
+    private Session auteur(Session session, Entree entree) {
+        Journal.ActeDAction acte = moteur.journal().parUneAction(session);
+        if (acte == null) {
+            return session;
+        }
+        acte.tracer(entree.libelles);
+        return acte.qui();
+    }
+
+    /** Action métier qui a fait l'acte, sur une création ou une transition. */
+    private static void servirLAction(Map<String, Object> sortie, Ligne l) {
+        for (String cle : List.of("action", "actionLabel")) {
+            if (l.libelles().get(cle) != null) {
+                sortie.put(cle, l.libelles().get(cle));
+            }
+        }
+    }
+
     /** Création d'un enregistrement, par une personne ou le système ; {@code roles} : ceux qui la lui permettent. */
     void creation(String ref, String id, Session session, List<String> roles) {
         Entree entree = new Entree(CREATION);
         figerLesRoles(entree, session, roles);
-        consigner(ref, id, session, entree);
+        consigner(ref, id, auteur(session, entree), entree);
     }
 
     /**
@@ -227,7 +247,7 @@ final class Historique {
         remplacee(entree, pour);
         figerLesRoles(entree, session, roles);
         entree.valeurs = valeursExigees(t, apres);
-        consigner(e.ref(), (String) apres.get(Magasin.ID), session, entree);
+        consigner(e.ref(), (String) apres.get(Magasin.ID), auteur(session, entree), entree);
     }
 
     /**
@@ -521,6 +541,7 @@ final class Historique {
         sortie.put("kind", l.sorte());
         switch (l.sorte()) {
             case TRANSITION -> {
+                servirLAction(sortie, l);
                 sortie.put("transition", l.transition());
                 sortie.put("transitionLabel", l.libelles().get("transitionLabel"));
                 sortie.put("from", l.depart());
@@ -567,7 +588,7 @@ final class Historique {
                 servirLesRoles(sortie, l);
             }
             default -> {
-                // created : ses rôles seulement, sauf pour une création par une reprise (source import)
+                // created : l'action qui l'a faite et ses rôles, sauf pour une création par une reprise (source import)
                 if ("import".equals(l.source())) {
                     sortie.put("import", l.libelles().get("import"));
                     sortie.put("importLabel", l.libelles().get("importLabel"));
@@ -577,6 +598,7 @@ final class Historique {
                         sortie.put("toLabel", l.libelles().get("toLabel"));
                     }
                 }
+                servirLAction(sortie, l);
                 servirLesRoles(sortie, l);
             }
         }

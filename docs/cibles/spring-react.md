@@ -168,6 +168,30 @@ portage de `src/execution/remplacements.js` ; comportement dans [`execution.md`]
 Tests sur PostgreSQL : `RemplacementsTest` (dont l'arrêt pendant une décision et deux accords simultanés),
 `AnnuairePersistantTest`.
 
+### Actions métier
+
+Actions en phrases (capacité `actions/1` ; [`execution.md`](../execution.md), « Actions » ;
+[`conception-actions-metier.md`](../conception-actions-metier.md), DA-52). `defar.socle.processus.Actions` est le portage
+de `src/execution/actions.js`. Un abonnement `blocking` est joué par `Evenements` au moment où l'événement est émis, dans
+la transaction de l'acte ; un abonnement ordinaire l'est à la livraison.
+
+- **Verrous.** Une action attend d'abord son tour (`Magasin.attendreSonTourDeControle`, le verrou des contrôles qui lisent
+  d'autres enregistrements). Elle verrouille ensuite la fiche de départ et celles qu'elle a trouvées
+  (`FOR NO KEY UPDATE`, `Magasin.verrouiller`), et les relit si leur version a changé.
+- **Version contrôlée à l'écriture.** `Magasin.remplacer` n'écrit que si la ligne porte encore la version lue ; sinon,
+  conflit (SQLSTATE `40001`). Cela vaut pour toute écriture, action ou non.
+- **Rejeu de l'acte.** `Moteur.transactionRejouee` rejoue l'acte entier sur un conflit ou un interblocage, cinq essais au
+  plus, puis répond `409`, `conflict` (« ces données changent en ce moment même : réessayez »). Un circuit clos
+  entre-temps par quelqu'un d'autre y passe aussi, au lieu d'une erreur `500`. La livraison d'un événement en production
+  garde sa règle : une seule reprise, puis la reprise périodique.
+- **Rejouer un échec.** `exploitation/rejouer.sh` liste les réactions en échec (`defar_echec`) et en demande le rejeu,
+  une par une ou toutes (`--tous`). La reprise périodique les joue dans la minute : réussi, l'échec porte `rejoue_le` ;
+  encore en échec, son motif est mis à jour et la demande est levée. Un abonnement disparu du modèle donne
+  `reaction-disparue`. Ni une route ni un écran : c'est un geste d'exploitant.
+
+Tests : `VecteursActionsTest`, `ActionsALEssaiTest` (réponses et données égales à celles de la référence, modèles et cas
+écrits par `outils/modeles-actions.mjs`), `ActionsSimultaneesTest`, `RejeuDesEchecsTest`.
+
 ## Documents d'un enregistrement
 
 Étape 5 de [`conception-documents.md`](../conception-documents.md) (section 12), portage de
@@ -883,7 +907,7 @@ même script, octet pour octet, sur les trois applications de référence) :
   | `defar_evenement` | `id`, `rang`, `evenement`*, `version`* `integer`, `entite`, `enregistrement` (texte), `charge`* `json`, `emis_le`*, `livre` `boolean NOT NULL DEFAULT false` | `ix_defar_evenement_en_attente` sur `rang` `WHERE NOT "livre"` |
   | `defar_approbation` | `id`, `rang`, `entite`*, `enregistrement`* `uuid`, `workflow`*, `transition`*, `circuit`*, `statut`*, `ouverte_par`, `ouverte_le`*, `close_par`, `close_le`, `etapes`* `jsonb` | `enregistrement`, `statut` |
   | `defar_notification` | `id`, `rang`, `destinataire`*, `modele`*, `libelle`, `canaux`* `jsonb`, `sujet`, `corps`, `entite`, `enregistrement` (texte), `ecran`, `emise_le`*, `lue` `boolean NOT NULL DEFAULT false` | `destinataire` |
-  | `defar_echec` | `id`, `rang`, `abonnement`*, `evenement`*, `evenement_id`* `uuid`, `survenu_le`*, `code`*, `message`, `erreurs`* `json` | — |
+  | `defar_echec` | `id`, `rang`, `abonnement`*, `evenement`*, `evenement_id`* `uuid`, `survenu_le`*, `code`*, `message`, `erreurs`* `json`, `rejeu_demande_le`, `rejoue_le` | — |
   | `defar_utilisateur` | `login` (clé primaire), `libelle`, `roles`* `jsonb`, `premiere_connexion`*, `derniere_connexion`* | — |
   | `defar_donnee_initiale` | `entite`*, `identite`* (clé primaire à deux colonnes), `enregistrement`* `uuid`, `version`*, `installee_le`*, `creee`* `boolean` | — |
 
@@ -1129,8 +1153,9 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **14** depuis le 22 décembre 2026 :
-  table `defar_remplacement`, voir « Remplacement d'un approbateur absent » ; 13 le même jour : colonne `definition` de `defar_approbation`, voir « Demandes en cours et mise à jour » ; 12 le même jour : table
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **16** depuis le 2 janvier 2027 :
+  colonnes `rejeu_demande_le` et `rejoue_le` de `defar_echec`, voir « Actions métier » ; 15 : table `defar_modification`,
+  voir « Journal des modifications » ; 14 depuis le 22 décembre 2026 : table `defar_remplacement`, voir « Remplacement d'un approbateur absent » ; 13 le même jour : colonne `definition` de `defar_approbation`, voir « Demandes en cours et mise à jour » ; 12 le même jour : table
   `defar_courriel` de la file des courriels, voir « Courriels » ; 11 le même jour : table `defar_version`, voir
   « Version servie » ; 10 le même jour : index de la
   [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
@@ -1148,7 +1173,7 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 14.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 16.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -1564,7 +1589,8 @@ serveur perdu et reconstruit. Job « Exploitation » de la CI.
   `/actuator/health` et lu seul dans `/actuator/health/connexion` ; pas dans `readiness`, car relancer l'application n'y
   changerait rien.
 - **`exploitation/etat.sh`** réunit tout cela avec le certificat, la dernière sauvegarde, les disques, les événements en
-  attente depuis plus de 15 minutes, et les échecs des dernières 24 heures (`defar_echec`, `defar_appel`).
+  attente depuis plus de 15 minutes, et les échecs des dernières 24 heures (`defar_echec` non rejoués, `defar_appel`).
+- **`exploitation/rejouer.sh`** rejoue une réaction en échec, une fois sa cause corrigée (« Actions métier »).
 - **Limites** : les traitements de fond (événements, minuteurs, appels) ne portent pas la référence de la requête qui les a
   causés ; pas de tableau de bord ni d'export Prometheus ; un serveur éteint n'envoie pas d'alerte ; la cause d'une erreur
   inattendue est journalisée telle que Java la donne et peut, rarement, citer une valeur.

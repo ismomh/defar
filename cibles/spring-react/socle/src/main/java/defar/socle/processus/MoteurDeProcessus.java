@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 
 import defar.socle.donnees.Fragment;
 import defar.socle.donnees.Jointures;
+import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Requete;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Moteur;
@@ -41,6 +42,7 @@ public final class MoteurDeProcessus implements Processus {
     private final Historique historique;
     private final Documents documents;
     private final Remplacements remplacements;
+    private final Actions actions;
     /** Conservation des appels réussis avant leur purge ({@code DEFAR_APPELS_CONSERVATION}, 30 jours par défaut). */
     private volatile long conservationDesAppelsMs = 30L * 86_400_000;
 
@@ -53,12 +55,14 @@ public final class MoteurDeProcessus implements Processus {
         this.historique = new Historique(moteur, workflows, moteur.magasin().jdbc());
         this.documents = new Documents(moteur, historique);
         this.remplacements = new Remplacements(moteur, workflows, notifications);
+        this.actions = new Actions(moteur, workflows);
         this.workflow = new MoteurDeWorkflow(moteur, workflows, new Approbations(moteur.magasin().jdbc()), evenements, notifications, historique,
-                documents, remplacements);
+                documents, remplacements, actions);
         remplacements.brancher(workflow);
+        actions.brancher(workflow);
         this.minuteurs = new Minuteurs(moteur, evenements);
         this.appels = new Appels(moteur, evenements);
-        evenements.brancher(workflow, appels);
+        evenements.brancher(workflow, appels, actions);
     }
 
     Appels appels() {
@@ -254,8 +258,18 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public void cycleDeVie(String entite, String quoi, Map<String, Object> avant, Map<String, Object> apres) {
-        evenements.cycleDeVie(entite, quoi, avant, apres);
+    public void cycleDeVie(String entite, String quoi, Map<String, Object> avant, Map<String, Object> apres, Session personne) {
+        Runnable emission = () -> evenements.cycleDeVie(entite, quoi, avant, apres, personne);
+        if (quoi.equals("created")) {
+            actions.pendant((String) apres.get(Magasin.ID), null, emission); // ses circuits ne sont pas encore ouverts
+        } else {
+            emission.run();
+        }
+    }
+
+    @Override
+    public void compter() {
+        actions.compter();
     }
 
     // ---------------------------------------------------------------- après la transaction
@@ -289,7 +303,7 @@ public final class MoteurDeProcessus implements Processus {
         }
         for (String circuit : moteur.transaction(workflow::circuitsOuverts)) {
             try {
-                moteur.transaction(() -> {
+                moteur.magasin().transactionRejouee(() -> {
                     workflow.echeance(circuit);
                     return null;
                 });
@@ -318,6 +332,11 @@ public final class MoteurDeProcessus implements Processus {
                 JOURNAL.warn("Appels sortants : purge interrompue, reprise au passage suivant", e);
             }
         }
+        try {
+            evenements.rejouerLesEchecs();
+        } catch (RuntimeException e) {
+            JOURNAL.warn("Rejeu des réactions en échec interrompu, reprise au passage suivant", e);
+        }
         evenements.livrerTout();
         if (premiere != null) {
             throw premiere;
@@ -344,7 +363,7 @@ public final class MoteurDeProcessus implements Processus {
 
     @Override
     public void declencher(Session session, String entite, String id, String transition, Map<String, Object> corps) {
-        moteur.transaction(() -> {
+        moteur.transactionRejouee(() -> {
             workflow.declencher(session, entite, id, transition, corps);
             return null;
         });
@@ -354,7 +373,7 @@ public final class MoteurDeProcessus implements Processus {
     @Override
     public List<Map<String, Object>> verifierTransition(Session session, String entite, String id, String transition, Map<String, Object> corps) {
         // Rien n'est livré : les événements émis sont annulés avec le reste.
-        return moteur.transaction(() -> moteur.magasin().essayer(() -> {
+        return moteur.transactionRejouee(() -> moteur.magasin().essayer(() -> {
             try {
                 workflow.declencher(session, entite, id, transition, corps);
                 return List.<Map<String, Object>>of();

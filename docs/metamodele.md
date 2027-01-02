@@ -559,7 +559,7 @@ Une **action** agit sur d'autres fiches, à partir d'une fiche de départ : appr
 - **Au nom de l'application** : une action écrit sans regarder les droits de la personne, comme une réaction. C'est pourquoi la relecture pose toujours la question, et qu'une action n'est jamais appliquée d'office. Les contrôles des objets s'appliquent. Écrire sur un objet d'un autre module demande qu'il soit exporté en `write`.
 - **Bornes** : 1 000 fiches touchées par lancement, 20 actions qui s'enchaînent.
 
-`spring-react` ne sait pas encore les exécuter : il refuse un modèle qui en porte (capacité `actions/1`).
+Capacité d'exécution `actions/1`, que savent la référence et `spring-react` ; une cible qui ne l'a pas refuse un modèle qui en porte.
 
 ### Sécurité
 

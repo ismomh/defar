@@ -56,7 +56,14 @@ public final class Vecteurs {
                 utilisateur == null ? null
                         : new Utilisateur((Map<String, Object>) utilisateur.get("enregistrement"), (List<String>) utilisateur.get("roles")),
                 null, null, (Map<String, Object>) decrit.get("parametresApplicatifs"))
-                .avecEnregistrements(enregistrements((Map<String, Object>) decrit.get("enregistrements")));
+                .avecEnregistrements(enregistrements((Map<String, Object>) decrit.get("enregistrements")))
+                .avecAction(action((Map<String, Object>) decrit.get("action")));
+    }
+
+    /** Action en cours que décrit un vecteur de {@code actions.json} ; sans elle, « found » échoue. */
+    @SuppressWarnings("unchecked")
+    private static Contexte.ActionEnCours action(Map<String, Object> decrite) {
+        return decrite == null ? null : new Contexte.ActionEnCours(decrite.get("depart"), (Map<String, Object>) decrite.get("trouvees"));
     }
 
     /** Enregistrements que décrit un vecteur de {@code mesures.json} (entité → liste) ; sans eux, « measure » échoue. */

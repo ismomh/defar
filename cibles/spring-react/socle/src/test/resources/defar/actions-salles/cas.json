@@ -1,0 +1,4510 @@
+[
+  {
+    "nom": "ce qui précède un refus est défait",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "update": {
+              "entity": "reservations:Salle",
+              "where": {
+                ">=": [
+                  {
+                    "var": "capacite"
+                  },
+                  1
+                ]
+              },
+              "set": {
+                "localisation": "jamais"
+              }
+            }
+          },
+          {
+            "update": {
+              "on": "self",
+              "set": {
+                "commentaire": "écrit puis défait"
+              },
+              "entity": "reservations:Reservation"
+            }
+          },
+          {
+            "check": {
+              "if": {
+                ">": [
+                  {
+                    "self": "participants"
+                  },
+                  1
+                ]
+              },
+              "then": {
+                "refuse": "Trop de monde"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "Trop de monde"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "un contrôle de l'objet créé refuse tout sans citer de valeur",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "create": {
+              "entity": "reservations:Salle",
+              "set": {
+                "nom": {
+                  "self": "salle.nom"
+                },
+                "type": {
+                  "self": "salle.type"
+                },
+                "capacite": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "« Essai fictif » n'a pas pu se faire : « Nom » : cette valeur est déjà utilisée"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "stop garde ce qui précède",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "update": {
+              "on": "self",
+              "set": {
+                "commentaire": "gardé"
+              },
+              "entity": "reservations:Reservation"
+            }
+          },
+          {
+            "check": {
+              "if": {
+                "==": [
+                  {
+                    "self": "participants"
+                  },
+                  5
+                ]
+              },
+              "then": "stop"
+            }
+          },
+          {
+            "update": {
+              "on": "self",
+              "set": {
+                "commentaire": "jamais"
+              },
+              "entity": "reservations:Reservation"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": "gardé",
+            "participants": 5,
+            "_version": 3
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "la fiche de départ change en une seule transition",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "update": {
+              "on": "self",
+              "set": {
+                "participants": {
+                  "+": [
+                    {
+                      "var": "participants"
+                    },
+                    1
+                  ]
+                }
+              },
+              "entity": "reservations:Reservation"
+            }
+          },
+          {
+            "update": {
+              "on": "self",
+              "set": {
+                "commentaire": {
+                  "cat": [
+                    "participants : ",
+                    {
+                      "self": "participants"
+                    }
+                  ]
+                }
+              },
+              "entity": "reservations:Reservation"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": "participants : 6",
+            "participants": 6,
+            "_version": 4
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 6
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "var lit la fiche modifiée, self la fiche de départ",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "update": {
+              "entity": "reservations:Salle",
+              "where": {
+                "==": [
+                  {
+                    "var": "id"
+                  },
+                  {
+                    "self": "salle"
+                  }
+                ]
+              },
+              "set": {
+                "capacite": {
+                  "+": [
+                    {
+                      "var": "capacite"
+                    },
+                    {
+                      "self": "participants"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 2
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 17,
+              "_version": 2
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "une fiche trouvée, lue puis modifiée",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "find": {
+              "entity": "reservations:Salle",
+              "as": "salle",
+              "where": {
+                "==": [
+                  {
+                    "var": "id"
+                  },
+                  {
+                    "self": "salle"
+                  }
+                ]
+              },
+              "orElse": "stop"
+            }
+          },
+          {
+            "update": {
+              "on": "salle",
+              "set": {
+                "localisation": {
+                  "cat": [
+                    {
+                      "found": "salle.nom"
+                    },
+                    ", ",
+                    {
+                      "found": "salle.type.libelle"
+                    }
+                  ]
+                }
+              },
+              "entity": "reservations:Salle"
+            }
+          },
+          {
+            "update": {
+              "on": "self",
+              "set": {
+                "commentaire": {
+                  "found": "salle.localisation"
+                }
+              },
+              "entity": "reservations:Reservation"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": "Baobab, Salle de réunion",
+            "participants": 5,
+            "_version": 3
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Baobab, Salle de réunion",
+              "capacite": 12,
+              "_version": 2
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "plusieurs fiches trouvées : refus",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "find": {
+              "entity": "reservations:Salle",
+              "as": "salle",
+              "where": {
+                ">=": [
+                  {
+                    "var": "capacite"
+                  },
+                  1
+                ]
+              },
+              "orElse": "stop"
+            }
+          },
+          {
+            "update": {
+              "on": "salle",
+              "set": {
+                "localisation": "jamais"
+              },
+              "entity": "reservations:Salle"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "« Essai fictif » cherche salle et en trouve 4 : impossible de choisir parmi ces salles"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "aucune fiche trouvée : arrêt",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "find": {
+              "entity": "reservations:Salle",
+              "as": "salle",
+              "where": {
+                "==": [
+                  {
+                    "var": "nom"
+                  },
+                  {
+                    "self": "objet"
+                  }
+                ]
+              },
+              "orElse": "stop"
+            }
+          },
+          {
+            "update": {
+              "on": "salle",
+              "set": {
+                "localisation": "jamais"
+              },
+              "entity": "reservations:Salle"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 2
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "aucune fiche trouvée : refus écrit par l'analyste",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "find": {
+              "entity": "reservations:Salle",
+              "as": "salle",
+              "where": {
+                "==": [
+                  {
+                    "var": "nom"
+                  },
+                  {
+                    "self": "objet"
+                  }
+                ]
+              },
+              "orElse": {
+                "refuse": "Aucune salle de ce nom"
+              }
+            }
+          },
+          {
+            "update": {
+              "on": "salle",
+              "set": {
+                "localisation": "jamais"
+              },
+              "entity": "reservations:Salle"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "Aucune salle de ce nom"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "une valeur vide ne correspond à rien",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "update": {
+              "entity": "reservations:Salle",
+              "where": {
+                "==": [
+                  {
+                    "var": "localisation"
+                  },
+                  {
+                    "self": "commentaire"
+                  }
+                ]
+              },
+              "set": {
+                "localisation": "jamais"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 2
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "une valeur vide ne correspond à rien, sous une négation",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "update": {
+              "entity": "reservations:Salle",
+              "where": {
+                "!": [
+                  {
+                    "==": [
+                      {
+                        "var": "localisation"
+                      },
+                      {
+                        "self": "commentaire"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "set": {
+                "localisation": "jamais"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 2
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "créer deux fiches puis en supprimer une",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "create": {
+              "entity": "reservations:Reservation",
+              "set": {
+                "objet": "Suite fictive un",
+                "salle": {
+                  "self": "salle"
+                },
+                "debut": "2027-01-21T09:00",
+                "fin": "2027-01-21T10:00",
+                "demandeur": {
+                  "self": "demandeur"
+                }
+              }
+            }
+          },
+          {
+            "create": {
+              "entity": "reservations:Reservation",
+              "set": {
+                "objet": "Suite fictive deux",
+                "salle": {
+                  "self": "salle"
+                },
+                "debut": "2027-01-22T09:00",
+                "fin": "2027-01-22T10:00",
+                "demandeur": {
+                  "self": "demandeur"
+                }
+              }
+            }
+          },
+          {
+            "delete": {
+              "entity": "reservations:Reservation",
+              "where": {
+                "==": [
+                  {
+                    "var": "objet"
+                  },
+                  "Suite fictive deux"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 2
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            },
+            {
+              "objet": "Suite fictive un",
+              "statut": "BROUILLON",
+              "participants": null
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "size": "100"
+        },
+        "choisir": "Suite fictive un",
+        "garder": "r",
+        "voir": [
+          "page"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "fatou",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": "reservations:essai",
+              "actionLabel": "Essai fictif",
+              "roles": null
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "nom": "faire avancer d'autres fiches",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "advance": {
+              "entity": "reservations:Reservation",
+              "where": {
+                "and": [
+                  {
+                    "==": [
+                      {
+                        "var": "objet"
+                      },
+                      "Point projet SI"
+                    ]
+                  },
+                  {
+                    "==": [
+                      {
+                        "var": "statut"
+                      },
+                      "SOUMISE"
+                    ]
+                  }
+                ]
+              },
+              "transition": "annuler"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "code": null,
+            "title": null,
+            "detail": null
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "SOUMISE",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 2
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            },
+            {
+              "kind": "transition",
+              "transition": "soumettre",
+              "to": "SOUMISE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "ANNULEE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "SOUMISE",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "size": "100"
+        },
+        "choisir": "Point projet SI",
+        "garder": "r",
+        "voir": [
+          "page"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            },
+            {
+              "page": null
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "fatou",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "transition",
+              "transition": "annuler",
+              "to": "ANNULEE",
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": "reservations:essai",
+              "actionLabel": "Essai fictif",
+              "roles": null
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "nom": "une fiche visée n'est pas dans l'état attendu",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "create": {
+              "entity": "reservations:Reservation",
+              "set": {
+                "objet": "Suite fictive",
+                "salle": {
+                  "self": "salle"
+                },
+                "debut": "2027-01-21T09:00",
+                "fin": "2027-01-21T10:00",
+                "demandeur": {
+                  "self": "demandeur"
+                }
+              }
+            }
+          },
+          {
+            "advance": {
+              "entity": "reservations:Reservation",
+              "where": {
+                "==": [
+                  {
+                    "var": "objet"
+                  },
+                  "Suite fictive"
+                ]
+              },
+              "transition": "annuler"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "« Essai fictif » n'a pas pu se faire : « Annuler » n'est pas possible dans l'état actuel de la fiche visée"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "la fiche en cours ne peut ni avancer ni disparaître",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "delete": {
+              "entity": "reservations:Reservation",
+              "where": {
+                "==": [
+                  {
+                    "var": "objet"
+                  },
+                  {
+                    "self": "objet"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "« Essai fictif » ne peut ni faire avancer ni supprimer la fiche qui est en train d'être enregistrée"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "une action qui se relance sans fin",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "check": {
+              "if": {
+                "==": [
+                  {
+                    "self": "participants"
+                  },
+                  0
+                ]
+              },
+              "then": "stop"
+            }
+          },
+          {
+            "create": {
+              "entity": "reservations:Reservation",
+              "set": {
+                "objet": "Suite fictive",
+                "salle": {
+                  "self": "salle"
+                },
+                "debut": "2027-01-21T09:00",
+                "fin": "2027-01-21T10:00",
+                "demandeur": {
+                  "self": "demandeur"
+                }
+              }
+            }
+          },
+          {
+            "advance": {
+              "entity": "reservations:Reservation",
+              "where": {
+                "and": [
+                  {
+                    "==": [
+                      {
+                        "var": "objet"
+                      },
+                      "Suite fictive"
+                    ]
+                  },
+                  {
+                    "==": [
+                      {
+                        "var": "statut"
+                      },
+                      "BROUILLON"
+                    ]
+                  }
+                ]
+              },
+              "transition": "soumettre"
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "« Essai fictif » n'a pas pu se faire : « Soumettre » n'est pas possible dans l'état actuel de la fiche visée"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  },
+  {
+    "nom": "existe : la condition lit la base",
+    "actions": {
+      "reservations:essai": {
+        "id": "reservations:essai",
+        "module": "reservations",
+        "feature": "reservations:reserver-salle",
+        "label": "Essai fictif",
+        "entity": "reservations:Reservation",
+        "steps": [
+          {
+            "check": {
+              "exists": "reservations:Salle",
+              "where": {
+                "and": [
+                  {
+                    "==": [
+                      {
+                        "var": "id"
+                      },
+                      {
+                        "self": "salle"
+                      }
+                    ]
+                  },
+                  {
+                    ">": [
+                      {
+                        "var": "capacite"
+                      },
+                      0
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "refuse": "La salle existe"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "requetes": [
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "moussa",
+        "garder": "r",
+        "voir": [
+          "statut"
+        ],
+        "corps": {
+          "objet": "Réunion fictive",
+          "salle": "@reservations:Salle/Baobab",
+          "debut": "2027-01-14T09:00",
+          "fin": "2027-01-14T10:00",
+          "participants": 5
+        },
+        "attendu": {
+          "statut": 201,
+          "corps": {
+            "statut": "BROUILLON"
+          }
+        }
+      },
+      {
+        "methode": "POST",
+        "chemin": "/api/data/reservations/Reservation/{r}/transitions/soumettre",
+        "persona": "moussa",
+        "corps": {},
+        "voir": [
+          "statut",
+          "code",
+          "title",
+          "detail"
+        ],
+        "attendu": {
+          "statut": 409,
+          "corps": {
+            "statut": null,
+            "code": "action-refused",
+            "title": "Refusé par une action",
+            "detail": "La salle existe"
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}",
+        "persona": "moussa",
+        "voir": [
+          "statut",
+          "objet",
+          "commentaire",
+          "participants",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": {
+            "statut": "BROUILLON",
+            "objet": "Réunion fictive",
+            "commentaire": null,
+            "participants": 5,
+            "_version": 1
+          }
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation/{r}/_history",
+        "persona": "moussa",
+        "requete": {
+          "kind": "created,transition"
+        },
+        "voir": [
+          "kind",
+          "transition",
+          "to",
+          "by.label",
+          "source",
+          "action",
+          "actionLabel",
+          "roles"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "kind": "created",
+              "transition": null,
+              "to": null,
+              "by.label": "Moussa Fall",
+              "source": "engine",
+              "action": null,
+              "actionLabel": null,
+              "roles": [
+                {
+                  "name": "reservations:demandeur",
+                  "label": "Demandeur"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Salle",
+        "persona": "fatou",
+        "requete": {
+          "sort": "nom",
+          "size": "100"
+        },
+        "voir": [
+          "nom",
+          "localisation",
+          "capacite",
+          "_version"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "nom": "Baobab",
+              "localisation": "Bâtiment A, 2e étage",
+              "capacite": 12,
+              "_version": 1
+            },
+            {
+              "nom": "Flamboyant",
+              "localisation": "Bâtiment B, rez-de-chaussée",
+              "capacite": 30,
+              "_version": 1
+            },
+            {
+              "nom": "Fromager",
+              "localisation": "Bâtiment A, 3e étage",
+              "capacite": 8,
+              "_version": 1
+            },
+            {
+              "nom": "Teranga",
+              "localisation": "Bâtiment B, 1er étage",
+              "capacite": 120,
+              "_version": 1
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/data/reservations/Reservation",
+        "persona": "fatou",
+        "requete": {
+          "sort": "objet",
+          "size": "100"
+        },
+        "voir": [
+          "objet",
+          "statut",
+          "participants"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": [
+            {
+              "objet": "Atelier budget",
+              "statut": "BROUILLON",
+              "participants": 5
+            },
+            {
+              "objet": "Comité de direction",
+              "statut": "VALIDEE",
+              "participants": 40
+            },
+            {
+              "objet": "Formation sécurité incendie",
+              "statut": "REJETEE",
+              "participants": 25
+            },
+            {
+              "objet": "Point projet SI",
+              "statut": "SOUMISE",
+              "participants": 6
+            },
+            {
+              "objet": "Réunion fictive",
+              "statut": "BROUILLON",
+              "participants": 5
+            }
+          ]
+        }
+      },
+      {
+        "methode": "GET",
+        "chemin": "/api/essai/echecs",
+        "persona": null,
+        "voir": [
+          "message"
+        ],
+        "attendu": {
+          "statut": 200,
+          "corps": []
+        }
+      }
+    ]
+  }
+]

@@ -374,7 +374,7 @@ public final class Ecriture {
         Entite e = moteur.entite(ref);
         String t = transition == null || transition.isEmpty() ? null : transition;
         exigerTransition(e, t);
-        Map<String, Object> cree = moteur.transaction(() -> creerPuisDeclencher(session, e, entree, t));
+        Map<String, Object> cree = moteur.transactionRejouee(() -> creerPuisDeclencher(session, e, entree, t));
         moteur.processus().livrer();
         Object id = cree.get(Magasin.ID);
         return moteur.transaction(() -> {
@@ -412,6 +412,7 @@ public final class Ecriture {
         if (!session.systeme() && moteur.rolesSur(session, ref).stream().noneMatch(r -> r.droits().creer())) {
             throw Probleme.interdit("vous ne pouvez pas créer de " + e.singulier().toLowerCase(Locale.ROOT));
         }
+        moteur.processus().compter();
         // Les valeurs mal formées sont rendues avec les autres erreurs de validation, après le contrôle
         // des attributs non modifiables (sauf au chargement de données, qui ne valide pas).
         List<Map<String, Object>> formats = options.sansControle() ? null : new ArrayList<>();
@@ -493,7 +494,7 @@ public final class Ecriture {
         moteur.processus().consignerCreation(ref, (String) enr.get(Magasin.ID), session, rolesDeCreation);
         moteur.journal().creation(e, enr, session, Journal.Acte.de(options.auteur(), options.roles() != null ? options.roles() : rolesDeCreation));
         moteur.journal().ecrireLesContenus(contenus);
-        moteur.processus().cycleDeVie(ref, "created", null, enr);
+        moteur.processus().cycleDeVie(ref, "created", null, enr, options.auteur() != null ? options.auteur() : session);
         moteur.processus().ouvrirCircuits(ref, (String) enr.get(Magasin.ID), session, false);
         return enr;
     }
@@ -558,7 +559,7 @@ public final class Ecriture {
     /** Modifie un enregistrement et le rend tel que le voit son auteur. */
     public Map<String, Object> modifier(Session session, String ref, String id, Object entree) {
         Entite e = moteur.entite(ref);
-        moteur.transaction(() -> modifier(session, e, id, entree, false));
+        moteur.transactionRejouee(() -> modifier(session, e, id, entree, false));
         moteur.processus().livrer();
         return moteur.transaction(() -> moteur.lecture().presenter(session, e, moteur.magasin.lire(e, id)));
     }
@@ -590,6 +591,7 @@ public final class Ecriture {
      */
     Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne, Session auteur, List<String> rolesDuParent, boolean parLaListe) {
         String ref = e.ref();
+        moteur.processus().compter();
         Map<String, Object> avant = moteur.magasin.lire(e, id);
         Acces acces = accesExige(session, e, avant);
         if (!acces.modification()) {
@@ -681,7 +683,7 @@ public final class Ecriture {
         }
         moteur.journal().modification(e, avant, apres, session, Journal.Acte.de(auteur, roles));
         moteur.journal().ecrireLesContenus(contenus);
-        moteur.processus().cycleDeVie(ref, "updated", avant, apres);
+        moteur.processus().cycleDeVie(ref, "updated", avant, apres, auteur != null ? auteur : session);
         return apres;
     }
 
@@ -695,6 +697,11 @@ public final class Ecriture {
     /** Modification au nom du système (réaction, API), dans la transaction en cours ; rend l'enregistrement enregistré. */
     public Map<String, Object> modifierParLeSysteme(Entite e, String id, Map<String, Object> valeurs) {
         return moteur.transaction(() -> modifier(Session.SYSTEME, e, id, valeurs, true));
+    }
+
+    /** Suppression au nom du système (action métier), dans la transaction en cours. */
+    public void supprimerParLeSysteme(Entite e, String id) {
+        supprimer(Session.SYSTEME, e, id, false, null, null);
     }
 
     /**
@@ -725,7 +732,7 @@ public final class Ecriture {
     /** Supprime un enregistrement (logiquement si l'entité a la suppression logique). */
     public void supprimer(Session session, String ref, String id) {
         Entite e = moteur.entite(ref);
-        moteur.transaction(() -> {
+        moteur.transactionRejouee(() -> {
             supprimer(session, e, id, false, null, null);
             return null;
         });
@@ -740,6 +747,7 @@ public final class Ecriture {
      */
     private void supprimer(Session session, Entite e, String id, boolean cascade, Session auteur, List<String> rolesDuParent) {
         String ref = e.ref();
+        moteur.processus().compter();
         Map<String, Object> enr = moteur.magasin.lire(e, id);
         Acces acces = accesExige(session, e, enr);
         if (!acces.suppression()) {
@@ -769,10 +777,15 @@ public final class Ecriture {
         });
         // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
         moteur.processus().fermerCircuits(ref, id, "cancelled", session, roles);
+        // Relu : une action lancée par la suppression d'un enregistrement contenu a pu le changer.
+        Map<String, Object> aSupprimer = moteur.magasin.lire(e, id);
+        if (((Number) aSupprimer.get(Magasin.VERSION)).intValue() != moteur.magasin.verrouiller(e, id)) {
+            throw Magasin.conflit("enregistrement de " + ref + " changé pendant sa suppression : " + id);
+        }
         if (e.comportements().suppressionLogique()) {
-            Map<String, Object> supprime = new LinkedHashMap<>(enr);
+            Map<String, Object> supprime = new LinkedHashMap<>(aSupprimer);
             supprime.put(Magasin.SUPPRIME, true);
-            supprime.put(Magasin.VERSION, ((Number) enr.get(Magasin.VERSION)).intValue() + 1);
+            supprime.put(Magasin.VERSION, ((Number) aSupprimer.get(Magasin.VERSION)).intValue() + 1);
             auditer(supprime, session, false);
             moteur.magasin.remplacer(e, supprime);
         } else {
@@ -780,7 +793,7 @@ public final class Ecriture {
         }
         moteur.journal().suppression(e, enr, session, Journal.Acte.de(qui, roles));
         moteur.journal().ecrireLesContenus(contenus);
-        moteur.processus().cycleDeVie(ref, "deleted", enr, null);
+        moteur.processus().cycleDeVie(ref, "deleted", enr, null, auteur != null ? auteur : session);
     }
 
     private void refuserSiUtilise(Entite e, Map<String, Object> enr) {
@@ -862,7 +875,7 @@ public final class Ecriture {
             moteur.transaction(() -> moteur.lecture().visible(session, e, String.valueOf(id)));
             throw Probleme.mauvaiseRequete("une transition ne s'enchaîne qu'à la création : un enregistrement existant se modifie, puis sa transition se valide à part");
         }
-        List<Map<String, Object>> erreurs = moteur.transaction(() -> moteur.magasin.essayer(() -> {
+        List<Map<String, Object>> erreurs = moteur.transactionRejouee(() -> moteur.magasin.essayer(() -> {
             try {
                 if (existant) {
                     modifier(session, e, String.valueOf(id), entree, false);

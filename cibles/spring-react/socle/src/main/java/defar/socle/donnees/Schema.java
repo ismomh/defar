@@ -128,9 +128,11 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * {@code defar_remplacement}, une ligne par période déclarée, jamais modifiée ni supprimée, seulement arrêtée.</li>
      * <li>15 : journal des modifications (22 décembre 2026, docs/conception-journal-probant.md) : plus
      * {@code defar_modification}, une ligne par écriture d'une entité suivie et par export, en ajout seul, jamais purgée.</li>
+     * <li>16 : rejeu d'une réaction en échec (2 janvier 2027, docs/conception-actions-metier.md, étape 2) : colonnes
+     * {@code rejeu_demande_le}, écrite par l'exploitant, et {@code rejoue_le} de {@code defar_echec}.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 15;
+    public static final int VERSION_SYSTEME = 16;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -321,11 +323,15 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                     List.of()));
             if (version >= 4) {
                 // Un échec de minuteur n'a ni abonnement ni événement ; une chaîne trop longue n'a pas d'abonnement.
-                ajouter(new Table(Nommage.TABLE_ECHECS, List.of(id, rang,
+                List<Colonne> echecs = new java.util.ArrayList<>(List.of(id, rang,
                         facultatif("abonnement", "text"), facultatif("evenement", "text"), facultatif("evenement_id", "uuid"),
                         requis("survenu_le", "timestamptz"), requis("code", "text"), facultatif("message", "text"), requis("erreurs", "json"),
-                        facultatif("minuteur", "text")),
-                        List.of(Nommage.ID), List.of(), List.of()));
+                        facultatif("minuteur", "text")));
+                if (version >= 16) {
+                    echecs.add(facultatif("rejeu_demande_le", "timestamptz"));
+                    echecs.add(facultatif("rejoue_le", "timestamptz"));
+                }
+                ajouter(new Table(Nommage.TABLE_ECHECS, echecs, List.of(Nommage.ID), List.of(), List.of()));
             } else {
                 ajouter(new Table(Nommage.TABLE_ECHECS, List.of(id, rang,
                         requis("abonnement", "text"), requis("evenement", "text"), requis("evenement_id", "uuid"), requis("survenu_le", "timestamptz"),

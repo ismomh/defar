@@ -50,6 +50,11 @@ final class Mesures implements Enregistrements {
         return moteur.magasin.enregistrements(selection.requete()).stream().map(enr -> moteur.vue(selection.entite(), enr, Session.SYSTEME)).toList();
     }
 
+    /** Enregistrements que retient ce que la base sait juger de la condition : à rejuger en mémoire. */
+    List<Map<String, Object>> enregistrements(Entite entite, Object condition, Contexte contexte) {
+        return moteur.magasin.enregistrements(selection(entite.ref(), condition, contexte).requete());
+    }
+
     @Override
     public Long compter(String ref, Object condition, Contexte contexte) {
         Selection selection = selection(ref, condition, contexte);
@@ -90,7 +95,7 @@ final class Mesures implements Enregistrements {
     /** La partie de condition en filtre, « self » remplacé ; {@code null} si la base ne sait pas la juger. */
     private Filtre traduisible(Entite entite, Object partie, Contexte contexte) {
         try {
-            Object arbre = sansSoi(partie, contexte.soi().donnees());
+            Object arbre = sansSoi(partie, contexte);
             if (!SousEnsembleTraduisible.operateursNonTraduisibles(arbre).isEmpty()) {
                 return null;
             }
@@ -103,17 +108,20 @@ final class Mesures implements Enregistrements {
         }
     }
 
-    private static Object sansSoi(Object expr, Object soi) {
+    /** La condition où « self » (et « found », dans une action) est remplacé par sa valeur. */
+    private static Object sansSoi(Object expr, Contexte contexte) {
         if (expr instanceof List<?> liste) {
             List<Object> sortie = new ArrayList<>(liste.size());
-            liste.forEach(element -> sortie.add(sansSoi(element, soi)));
+            liste.forEach(element -> sortie.add(sansSoi(element, contexte)));
             return sortie;
         }
         if (!(expr instanceof Map<?, ?> objet)) {
             return expr;
         }
-        if (Valeurs.estOperation(expr) && Valeurs.operateur(expr).equals(Operateurs.SOI)) {
-            Object valeur = soi;
+        String op = Valeurs.estOperation(expr) ? Valeurs.operateur(expr) : null;
+        if (Operateurs.SOI.equals(op) || Operateurs.TROUVEE.equals(op)) {
+            Contexte.ActionEnCours action = contexte.action();
+            Object valeur = op.equals(Operateurs.TROUVEE) ? action.trouvees() : action != null ? action.depart() : contexte.soi().donnees();
             for (String segment : String.valueOf(Operateurs.arguments(Valeurs.brut(expr)).get(0)).split("\\.", -1)) {
                 valeur = Valeurs.membre(valeur, segment);
                 if (valeur == null) {
@@ -129,7 +137,7 @@ final class Mesures implements Enregistrements {
             return valeur;
         }
         Map<String, Object> sortie = new LinkedHashMap<>();
-        objet.forEach((cle, valeur) -> sortie.put((String) cle, sansSoi(valeur, soi)));
+        objet.forEach((cle, valeur) -> sortie.put((String) cle, sansSoi(valeur, contexte)));
         return sortie;
     }
 }

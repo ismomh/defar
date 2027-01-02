@@ -18,6 +18,7 @@ public final class Expression {
 
     private final Object arbre;
     private volatile boolean verifiee;
+    private volatile boolean verifieeDansUneAction;
 
     private Expression(Object arbre) {
         this.arbre = arbre;
@@ -38,25 +39,34 @@ public final class Expression {
      * traduction en requête).
      */
     public void verifier() {
-        if (verifiee) {
-            return;
+        if (!verifiee) {
+            Operateurs.parcourir(arbre, CONTROLE);
+            verifiee = true;
         }
-        Operateurs.parcourir(arbre, new Operateurs.Visiteur() {
-            @Override
-            public void operateurInconnu(List<Object> chemin, String op) {
-                throw new ErreurEvaluation(Evaluateur.messageInconnu(op), ErreurEvaluation.OPERATEUR_INCONNU, chemin, null);
-            }
-
-            @Override
-            public void arite(List<Object> chemin, String op, Object attendu, int obtenu) {
-                String message = op.equals(Operateurs.REGLE) ? Evaluateur.MESSAGE_REGLE
-                        : op.equals(Operateurs.PARAMETRE) ? Evaluateur.MESSAGE_PARAMETRE
-                        : op.equals(Operateurs.MESURE) || op.equals(Operateurs.SOI) ? (String) attendu : Evaluateur.messageArite(op, attendu, obtenu);
-                throw new ErreurEvaluation(message, ErreurEvaluation.ARITE_OPERATEUR, chemin, null);
-            }
-        });
-        verifiee = true;
     }
+
+    /** Même contrôle pour une expression évaluée dans une action, où « self » et « found » s'écrivent partout. */
+    void verifierDansUneAction() {
+        if (!verifieeDansUneAction) {
+            Operateurs.parcourirDansUneAction(arbre, CONTROLE);
+            verifieeDansUneAction = true;
+        }
+    }
+
+    private static final Operateurs.Visiteur CONTROLE = new Operateurs.Visiteur() {
+        @Override
+        public void operateurInconnu(List<Object> chemin, String op) {
+            throw new ErreurEvaluation(Evaluateur.messageInconnu(op), ErreurEvaluation.OPERATEUR_INCONNU, chemin, null);
+        }
+
+        @Override
+        public void arite(List<Object> chemin, String op, Object attendu, int obtenu) {
+            String message = op.equals(Operateurs.REGLE) ? Evaluateur.MESSAGE_REGLE
+                    : op.equals(Operateurs.PARAMETRE) ? Evaluateur.MESSAGE_PARAMETRE
+                    : op.equals(Operateurs.MESURE) || op.equals(Operateurs.SOI) || op.equals(Operateurs.TROUVEE) ? (String) attendu : Evaluateur.messageArite(op, attendu, obtenu);
+            throw new ErreurEvaluation(message, ErreurEvaluation.ARITE_OPERATEUR, chemin, null);
+        }
+    };
 
     @Override
     public String toString() {

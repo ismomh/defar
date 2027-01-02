@@ -41,7 +41,7 @@ const GARDES_A_LA_REFABRICATION = ['migrations', 'target', '.env', 'local'];
 /** Fichiers de déploiement rendus depuis le gabarit, tels quels dans la sortie ; ceux de SCRIPTS sont exécutables. */
 export const FICHIERS_DE_DEPLOIEMENT = ['Dockerfile', 'compose.yaml', 'integration.env', 'production.env.exemple', 'README.md', 'mandataire/Caddyfile',
   'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/repeter.sh', 'exploitation/etat.sh',
-  'exploitation/installer-version.sh', 'exploitation/admettre-autorite.sh'];
+  'exploitation/installer-version.sh', 'exploitation/admettre-autorite.sh', 'exploitation/rejouer.sh'];
 /** Ce qu'un serveur reçoit d'une livraison (livraison.js), hors image : ni sources, ni construction, ni essai d'intégration. */
 export const FICHIERS_D_INSTALLATION = [...FICHIERS_DE_DEPLOIEMENT.filter((f) => !['Dockerfile', 'integration.env'].includes(f)), 'base/initdb/10-compte-application.sh'];
 const SCRIPTS = FICHIERS_DE_DEPLOIEMENT.filter((f) => /^exploitation\/(?!commun)/.test(f));
@@ -452,8 +452,10 @@ const cible = {
    * Remplacement d'un approbateur absent (docs/conception-remplacements.md) : defar_remplacement, tables du système
    * version 14.
    * Journal des modifications (docs/conception-journal-probant.md) : defar_modification, tables du système version 15.
+   * Actions en phrases (docs/conception-actions-metier.md, étape 2) : avec l'acte ou après coup, acte rejoué sur
+   * conflit, échecs rejouables (exploitation/rejouer.sh), tables du système version 16.
    */
-  capacites: ['changes/1', 'dataScope/1', 'delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'expressions/2', 'formerCircuits/1', 'import/1', 'maxItems/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['actions/1', 'changes/1', 'dataScope/1', 'delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'expressions/2', 'formerCircuits/1', 'import/1', 'maxItems/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de

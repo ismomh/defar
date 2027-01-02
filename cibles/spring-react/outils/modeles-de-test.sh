@@ -44,6 +44,9 @@ node bin/resoudre.js examples/epreuve-regles -c examples/catalogue -o "$CIBLE/so
 # Références séquentielles : numéro attribué à la création (epreuve-documents sans assign) et enfant de composition
 # numéroté (epreuve-cloisonnement, LigneMateriel.code), comme tests/numerotation.test.js (NumerotationALEssaiTest).
 node "$CIBLE/outils/modeles-numerotation.mjs" "$CIBLE/socle/src/test/resources/defar"
+# Actions métier en phrases (defar-modele/2, actions/1) : budget engagé avec l'approbation (ActionsSimultaneesTest), et
+# suites d'étapes avec les réponses du moteur de référence (ActionsALEssaiTest).
+node "$CIBLE/outils/modeles-actions.mjs" "$CIBLE/socle/src/test/resources/defar"
 # Paramètres applicatifs (defar-modele/2, settings/1) : gestion-salles et neuf paramètres, avec l'OpenAPI et
 # /api/meta/app du moteur de référence par persona (ParametresApplicatifsTest).
 node "$CIBLE/outils/modele-parametres.mjs" "$CIBLE/socle/src/test/resources/defar/parametres"

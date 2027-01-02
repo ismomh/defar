@@ -518,7 +518,7 @@ public final class Routeur {
             }
             case "transition" -> Reponse.ok(restreindre(champs, moteur.transition(session, entite, id, (String) def.get("transition"), corpsDeTransition(c.corps()))));
             default -> {
-                Object reponse = moteur.transaction(() -> moteur.executerApi(api.element(), corpsFacultatif(c.corps()), session));
+                Object reponse = moteur.transactionRejouee(() -> moteur.executerApi(api.element(), corpsFacultatif(c.corps()), session));
                 moteur.processus().livrer();
                 yield Reponse.ok(reponse);
             }
@@ -625,7 +625,7 @@ public final class Routeur {
                     throw Probleme.mauvaiseRequete("« " + nom + " » n'est pas un champ de l'événement " + corps.get("event"));
                 }
             }
-            String id = moteur.transaction(() -> moteur.processus().emettre((String) corps.get("event"), charge, (String) corps.get("record")));
+            String id = moteur.transactionRejouee(() -> moteur.processus().emettre((String) corps.get("event"), charge, (String) corps.get("record")));
             moteur.processus().livrer();
             return Reponse.de(202, Map.of("id", id));
         });
