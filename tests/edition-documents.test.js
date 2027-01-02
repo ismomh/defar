@@ -12,7 +12,7 @@ import { ouvrirEspace } from '../src/espace.js';
 import { appliquerOperations, proposer, ErreurEdition, NOMS_OPERATIONS } from '../src/edition.js';
 import { formaterAnomalies } from '../src/anomalies.js';
 import { schemaOperations, operationDeSaisie, verifierEntree, preparerProposition } from '../src/assistant/outils.js';
-import { masquerTenusAEcart, verifierPourAssistant } from '../src/assistant/scenarios.js';
+import { masquerTenusAEcart, sansCellesDeLAnalyste, verifierPourAssistant } from '../src/assistant/scenarios.js';
 import { deposer } from '../src/depots.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -467,6 +467,10 @@ describe('opérations des documents : l\'assistant et la saisie', () => {
     for (const op of ['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'retirerRessource', 'approuverDocument']) {
       assert.throws(() => verifierPourAssistant({ operations: [{ op }] }, documents), (e) => e.code === 'reserve-a-l-analyste', op);
     }
+    // Leur forme ne lui est pas servie non plus.
+    const servies = new Set(sansCellesDeLAnalyste(schemaOperations()).oneOf.map((v) => v.properties.op.const));
+    for (const op of ['deposerGabarit', 'retirerRessource', 'approuverDocument', 'confirmerHypothese']) assert.ok(!servies.has(op), op);
+    assert.ok(servies.has('lierChampDeDocument') && servies.has('enregistrerAction'));
     // Les autres opérations des documents sont ouvertes à l'assistant.
     verifierPourAssistant({ operations: [{ op: 'autoriserDocument', module: M, role: 'controleur', document: D }] }, documents);
   });
