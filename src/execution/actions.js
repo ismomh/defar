@@ -81,13 +81,16 @@ export function lancer(moteur, ref, { entity, record, personne = null }) {
 
 const ARRET = Symbol('arrêt');
 
-/** Ce que lisent « self » et « found » : les fiches dans leur état du moment ; null si l'une a disparu. */
+/**
+ * Ce que lisent « self » et « found » : les fiches dans leur état du moment ; null si l'une a disparu. La fiche de départ
+ * se lit encore quand elle vient d'être supprimée en gardant sa trace (softDelete) : l'action part alors de sa suppression.
+ */
 function contexte(moteur, enCours) {
-  const vivante = ({ ref, id }) => {
+  const vivante = ({ ref, id }, supprimee = false) => {
     const enr = moteur.magasin.lire(ref, id);
-    return enr && !enr._deleted ? moteur.vue(ref, enr) : null;
+    return enr && (supprimee || !enr._deleted) ? moteur.vue(ref, enr) : null;
   };
-  return { depart: vivante(enCours.depart), trouvees: Object.fromEntries([...enCours.trouvees].map(([nom, x]) => [nom, vivante(x)])) };
+  return { depart: vivante(enCours.depart, true), trouvees: Object.fromEntries([...enCours.trouvees].map(([nom, x]) => [nom, vivante(x)])) };
 }
 
 /** Fiches vivantes d'un objet qui remplissent la condition, dans l'ordre de leur création. retenir : restriction de plus. */

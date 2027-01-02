@@ -57,8 +57,8 @@
     "target": {
       "description": "Fiches visées : une fiche connue (on), ou toutes celles d'un objet qui remplissent une condition (entity et where).",
       "oneOf": [
-        { "required": ["on"], "properties": { "on": true, "entity": false, "where": false } },
-        { "required": ["entity", "where"], "properties": { "on": false, "entity": true, "where": true } }
+        { "type": "object", "required": ["on"], "properties": { "on": true, "entity": false, "where": false } },
+        { "type": "object", "required": ["entity", "where"], "properties": { "on": false, "entity": true, "where": true } }
       ],
       "message": "soit « on » (self ou une fiche trouvée), soit « entity » et « where »"
     },
@@ -90,8 +90,8 @@
           },
           "required": ["then"],
           "oneOf": [
-            { "required": ["exists", "where"], "properties": { "exists": true, "where": true, "if": false } },
-            { "required": ["if"], "properties": { "if": true, "exists": false, "where": false } }
+            { "type": "object", "required": ["exists", "where"], "properties": { "exists": true, "where": true, "if": false } },
+            { "type": "object", "required": ["if"], "properties": { "if": true, "exists": false, "where": false } }
           ],
           "message": "soit « if », soit « exists » et « where »",
           "additionalProperties": false

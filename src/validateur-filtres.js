@@ -99,20 +99,28 @@ export function problemeEnBase(v, m, ref) {
   return problemeDeLaRegle(v, m, ref, true)?.message ?? null;
 }
 
+/**
+ * Juge une expression employée comme filtre, et signale chaque forme que la base ne saurait pas exécuter. params : noms
+ * lus par var sans être des champs ; enBase : le filtre s'exécute toujours en base.
+ */
+export function jugerLeFiltre(v, m, { entite, expr, params = [], enBase, fichier, base }) {
+  // Un seul signalement par branche : some sur une liste de membres est à la fois un opérateur et un chemin refusés.
+  const problemes = problemesDeLExpression(v, m, entite, expr, params, enBase);
+  const retenus = problemes.filter((p) => !problemes.some((q) => q !== p && q.chemin.length < p.chemin.length && q.chemin.every((s, i) => s === p.chemin[i])));
+  for (const { chemin, message } of retenus) signalerLeFiltre(v, fichier, [...base, ...chemin], message);
+}
+
+/** Une même expression ne porte pas deux anomalies au même endroit (opérateur inconnu, mauvaise arité…). */
+function signalerLeFiltre(v, fichier, base, message) {
+  const chemin = pointeur(...base);
+  if (v.anomalies.some((a) => a.gravite === 'erreur' && a.fichier === fichier && a.chemin === chemin)) return;
+  v.erreur('filtre-non-traduisible', fichier, chemin, message);
+}
+
 /** Filtres d'un module : règles d'usage filter et filtres des rôles. Appelé après les règles, les rôles et les paramètres. */
 export function verifierFiltres(v, m) {
-  // Une même expression ne porte pas deux anomalies au même endroit (opérateur inconnu, mauvaise arité…).
-  const signaler = (fichier, base, message) => {
-    const chemin = pointeur(...base);
-    if (v.anomalies.some((a) => a.gravite === 'erreur' && a.fichier === fichier && a.chemin === chemin)) return;
-    v.erreur('filtre-non-traduisible', fichier, chemin, message);
-  };
-  const jugerExpression = (nomEntite, expr, params, fichier, base, enBase) => {
-    // Un seul signalement par branche : some sur une liste de membres est à la fois un opérateur et un chemin refusés.
-    const problemes = problemesDeLExpression(v, m, nomEntite, expr, params, enBase);
-    const retenus = problemes.filter((p) => !problemes.some((q) => q !== p && q.chemin.length < p.chemin.length && q.chemin.every((s, i) => s === p.chemin[i])));
-    for (const { chemin, message } of retenus) signaler(fichier, [...base, ...chemin], message);
-  };
+  const signaler = (fichier, base, message) => signalerLeFiltre(v, fichier, base, message);
+  const jugerExpression = (entite, expr, params, fichier, base, enBase) => jugerLeFiltre(v, m, { entite, expr, params, enBase, fichier, base });
 
   for (const [nom, { def, fichier }] of v.regles(m) ?? []) {
     if (def.usage !== 'filter') continue;

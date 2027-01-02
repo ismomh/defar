@@ -649,6 +649,8 @@ export function verifierScenarios(v, m) {
             }
           }
           if (etape.on !== undefined) cibler(etape.on, pointeur(...cheminEtape, 'on'));
+          // Un événement qui lance une action part d'une fiche (validateur-actions.js).
+          else (v.emissionsSansFiche ??= []).push({ evenement: qualifier(m, etape.emit), fichier, chemin: pointeur(...cheminEtape, 'emit') });
         }
         if (action !== 'emit' && action !== 'validate') verifierValeurs(etape.with, [...cheminEtape, 'with']);
 
