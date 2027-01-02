@@ -35,6 +35,8 @@ export const ROUTES_GARDEES = {
   // Aucune : …/_changes n'est servie que si une entité est suivie (behaviors.history), ce qu'une capacité désactivée
   // interdit (docs/conception-journal-probant.md, J2) ; le journal déjà écrit reste en base.
   changes: [],
+  // Aucune : une action part d'un passage ou d'un événement, jamais d'une route (docs/conception-actions-metier.md).
+  actions: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };

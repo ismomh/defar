@@ -27,13 +27,18 @@
           "message": "événement attendu sous la forme Nom ou module:Nom (ex. ReservationValidee, rh-socle:AgentParti)"
         },
         "when": { "description": "Condition sur la charge utile (JSON Logic).", "$ref": "../domain/v1.json#/$defs/jsonLogic" },
+        "blocking": {
+          "description": "true : la réaction fait partie de ce qui émet l'événement ; si elle échoue, rien n'est enregistré (docs/conception-actions-metier.md, A5). Pour une action (run) et un événement émis par une transition ou un enregistrement. Un événement d'un autre module doit être dans ses exports.blockingEvents.",
+          "const": true,
+          "message": "seule la valeur true se déclare (absent : la réaction est livrée après coup)"
+        },
         "reaction": { "$ref": "#/$defs/reaction" }
       },
       "required": ["id", "event", "reaction"],
       "additionalProperties": false
     },
     "reaction": {
-      "description": "Une seule réaction : notification, création d'une instance (qui démarre son workflow), appel d'une API du module, transition réservée au système sur l'enregistrement de l'événement, appel sortant vers un service du module (mis en file, envoyé après la transaction), ou réaction à développer.",
+      "description": "Une seule réaction : notification, création d'une instance (qui démarre son workflow), appel d'une API du module, transition réservée au système sur l'enregistrement de l'événement, appel sortant vers un service du module (mis en file, envoyé après la transaction), action du module, ou réaction à développer.",
       "type": "object",
       "minProperties": 1,
       "maxProperties": 1,
@@ -75,6 +80,10 @@
           "$ref": "../module/v1.json#/$defs/kebabName"
         },
         "callService": { "$ref": "#/$defs/callService" },
+        "run": {
+          "description": "Action du module (actions.json), lancée sur l'enregistrement de l'événement. Exige un événement rattaché à l'objet de départ de l'action.",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        },
         "toImplement": { "description": "Réaction décrite en langage naturel, à développer.", "type": "string", "minLength": 1 }
       },
       "additionalProperties": false

@@ -7,7 +7,7 @@
 // Aucune dépendance ni accès au disque : le module tourne aussi dans un navigateur.
 import {
   OPERATEURS_STANDARD, OPERATEURS_PLATEFORME, OPERATEUR_REGLE, OPERATEUR_PARAMETRE, MESSAGE_REGLE, MESSAGE_PARAMETRE, parcourirExpression,
-  OPERATEUR_MESURE, OPERATEUR_SOI, MESSAGE_MESURE, MESSAGE_SOI, lireMesure, ariteEnClair,
+  OPERATEUR_MESURE, OPERATEUR_SOI, OPERATEUR_TROUVEE, MESSAGE_MESURE, MESSAGE_SOI, MESSAGE_TROUVEE, lireMesure, ariteEnClair,
   lireDate, lireInstant, lireHeure, verifierFuseau,
 } from './operateurs.js';
 
@@ -457,16 +457,30 @@ function lireParametre(a) {
   return valeurs[nom] ?? null;
 }
 
-/** Opérateur « self » : un champ de l'enregistrement où la mesure en cours est écrite (jamais un paramètre). */
-function lireSoi(a) {
-  const nom = a.n === 1 ? a.args[0] : undefined;
-  if (!a.env.soi || typeof nom !== 'string' || nom === '') a.erreur('arite-operateur', MESSAGE_SOI);
-  let v = a.env.soi.donnees;
+const suivre = (donnees, nom) => {
+  let v = donnees ?? null;
   for (const segment of nom.split('.')) {
     v = membre(v, segment);
     if (v === null) break;
   }
   return v;
+};
+
+/**
+ * Opérateur « self » : un champ de l'enregistrement où la mesure en cours est écrite (jamais un paramètre) ; dans une
+ * action, un champ de la fiche de départ, où que « self » soit écrit.
+ */
+function lireSoi(a) {
+  const nom = a.n === 1 ? a.args[0] : undefined;
+  if (!(a.env.action ?? a.env.soi) || typeof nom !== 'string' || nom === '') a.erreur('arite-operateur', MESSAGE_SOI);
+  return suivre(a.env.action ? a.env.action.depart : a.env.soi.donnees, nom);
+}
+
+/** Opérateur « found » : une fiche trouvée par l'action en cours, ou un de ses champs. */
+function lireTrouvee(a) {
+  const nom = a.n === 1 ? a.args[0] : undefined;
+  if (!a.env.action || typeof nom !== 'string' || nom === '') a.erreur('arite-operateur', MESSAGE_TROUVEE);
+  return suivre(a.env.action.trouvees, nom);
 }
 
 /**
@@ -502,6 +516,7 @@ function valeur(expr, donnees, env, chemin) {
   if (op === OPERATEUR_PARAMETRE) return lireParametre(a);
   if (op === OPERATEUR_MESURE) return mesurer(a);
   if (op === OPERATEUR_SOI) return lireSoi(a);
+  if (op === OPERATEUR_TROUVEE) return lireTrouvee(a);
   if (Object.hasOwn(OPERATEURS_PLATEFORME, op)) return appelerPlateforme(a, OPERATEURS_PLATEFORME[op]);
   if (!Object.hasOwn(OPERATEURS, op)) a.erreur('operateur-inconnu', messageInconnu(op));
   const def = OPERATEURS[op];
@@ -509,6 +524,7 @@ function valeur(expr, donnees, env, chemin) {
   return def.paresseux ? def.paresseux(a) : def.calcul(a.valeurs(), a);
 }
 
+const verifieesDansUneAction = new WeakSet();
 const verifiees = new WeakSet(); // expressions déjà contrôlées : une même expression s'évalue souvent sur de nombreux enregistrements
 
 /**
@@ -516,17 +532,18 @@ const verifiees = new WeakSet(); // expressions déjà contrôlées : une même 
  * appelé, est une erreur même dans une branche qui ne serait pas évaluée (comme pour une cible qui
  * traduit l'expression au lieu de l'interpréter).
  */
-function verifier(expr) {
-  if (expr === null || typeof expr !== 'object' || verifiees.has(expr)) return;
+function verifier(expr, action = false) {
+  const connues = action ? verifieesDansUneAction : verifiees;
+  if (expr === null || typeof expr !== 'object' || connues.has(expr)) return;
   parcourirExpression(expr, (type, chemin, details) => {
     if (type === 'operateur-inconnu') throw new ErreurEvaluation(messageInconnu(details.op), { code: 'operateur-inconnu', chemin });
     if (type === 'arite') {
       const messages = { [OPERATEUR_REGLE]: MESSAGE_REGLE, [OPERATEUR_PARAMETRE]: MESSAGE_PARAMETRE };
-      const message = messages[details.op] ?? ([OPERATEUR_MESURE, OPERATEUR_SOI].includes(details.op) ? details.message : null) ?? messageArite(details.op, details.attendu, details.obtenu);
+      const message = messages[details.op] ?? ([OPERATEUR_MESURE, OPERATEUR_SOI, OPERATEUR_TROUVEE].includes(details.op) ? details.message : null) ?? messageArite(details.op, details.attendu, details.obtenu);
       throw new ErreurEvaluation(message, { code: 'arite-operateur', chemin });
     }
-  });
-  verifiees.add(expr);
+  }, [], false, null, action);
+  connues.add(expr);
 }
 
 /** Contexte complété et contrôlé : horloge figée pour toute l'évaluation, fuseau connu. */
@@ -535,13 +552,14 @@ function environnement(contexte) {
   if (contexte !== undefined && contexte !== null && !estObjet(contexte)) {
     invalide('le contexte d\'évaluation est un objet { donnees, params, horloge, fuseau, utilisateur, regles, parametresApplicatifs }');
   }
-  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal, parametresApplicatifs, enregistrements } = contexte ?? {};
+  const { donnees, params, horloge, fuseau = 'UTC', utilisateur, regles, journal, parametresApplicatifs, enregistrements, action } = contexte ?? {};
   if (params !== undefined && params !== null && !estObjet(params)) invalide('les paramètres (params) sont un objet { nom: valeur }');
   if (parametresApplicatifs !== undefined && parametresApplicatifs !== null && !estObjet(parametresApplicatifs)) {
     invalide('les paramètres applicatifs (parametresApplicatifs) sont un objet { "module:nom": valeur }');
   }
   if (regles !== undefined && regles !== null && typeof regles !== 'function') invalide('« regles » est une fonction (ref, params, contexte) => valeur');
   if (enregistrements !== undefined && enregistrements !== null && typeof enregistrements !== 'function') invalide('« enregistrements » est une fonction (objet) => liste');
+  if (action !== undefined && action !== null && !(estObjet(action) && estObjet(action.trouvees))) invalide('l\'action en cours est un objet { depart, trouvees: { nom: enregistrement } }');
   if (utilisateur !== undefined && utilisateur !== null && !estObjet(utilisateur)) invalide('l\'utilisateur est un objet { enregistrement, roles }');
   if ((utilisateur?.roles ?? null) !== null && !Array.isArray(utilisateur.roles)) invalide('les rôles de l\'utilisateur (roles) sont une liste de noms de rôles du module');
   try {
@@ -564,6 +582,7 @@ function environnement(contexte) {
     parametresApplicatifs: parametresApplicatifs ?? null,
     enregistrements: enregistrements ?? null,
     soi: null,
+    action: action ?? null,
   };
 }
 
@@ -583,7 +602,9 @@ function environnement(contexte) {
  *   parametresApplicatifs : valeurs courantes des paramètres applicatifs, { "module:nom": valeur }, lues par
  *                 l'opérateur « setting » (facultatif ; un nom absent est une erreur) ;
  *   enregistrements : fonction (objet, « module:Entité ») => enregistrements vivants, lus sans filtre de droits, que
- *                 parcourt l'opérateur « measure » (facultatif ; sans elle, « measure » échoue).
+ *                 parcourt l'opérateur « measure » (facultatif ; sans elle, « measure » échoue) ;
+ *   action      : action en cours, { depart, trouvees: { nom: enregistrement } } : la fiche de départ que lit « self » et
+ *                 les fiches trouvées que lit « found » (facultatif ; docs/expressions.md, « Dans une action »).
  * }
  *
  * Rend une valeur JSON ; lève une ErreurEvaluation si l'expression ne peut pas être évaluée. Ni
@@ -591,7 +612,7 @@ function environnement(contexte) {
  */
 export function evaluer(expr, contexte = {}) {
   const env = environnement(contexte);
-  verifier(expr);
+  verifier(expr, env.action !== null);
   return valeur(expr, env.donnees, env, []);
 }
 

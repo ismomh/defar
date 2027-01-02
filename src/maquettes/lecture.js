@@ -69,8 +69,21 @@ const estVar = (x, nom) => x && typeof x === 'object' && !Array.isArray(x) && Ob
  * Expression JSON Logic → texte. `module` : module de l'expression (sinon celui de l'entité), pour les
  * paramètres applicatifs ; `repli` : phrase d'une expression que la lecture ne sait pas dire. Une seule
  * sous-expression illisible suffit à rendre la phrase de repli pour l'expression entière, jamais un mélange.
+ * `fiches` : dans une action, { depart, trouvees } (objets), que lisent « self » et « found ».
  */
-export function lireExpression(expr, { modele, entite, module = null, repli = REPLI_MAQUETTES }) {
+export function lireExpression(expr, { modele, entite, module = null, repli = REPLI_MAQUETTES, fiches = null }) {
+  const nomDObjet = (ref) => `« ${modele.entities?.[ref]?.label?.singular ?? String(ref).split(':').pop()} »`;
+  /** Champ d'une fiche qui n'est pas celle qu'on lit : { entite, chemin, quoi }, ou null. */
+  const ailleurs = (op, nom) => {
+    if (typeof nom !== 'string') return null;
+    if (op === 'self') {
+      if (fiches) return { entite: fiches.depart, chemin: nom === 'id' ? null : nom, quoi: 'la fiche de départ' };
+      return jugee && { entite: jugee, chemin: nom === 'id' ? null : nom, quoi: 'la fiche jugée' };
+    }
+    const [fiche, ...reste] = nom.split('.');
+    const ref = op === 'found' ? fiches?.trouvees?.[fiche] : null;
+    return ref ? { entite: ref, chemin: reste.join('.') || null, quoi: `la fiche ${nomDObjet(ref)} trouvée` } : null;
+  };
   const moduleDe = module ?? (typeof entite === 'string' && entite.includes(':') ? entite.split(':')[0] : null);
   /** Entité des éléments d'une liste (relation vers plusieurs) désignée par une variable. */
   const entiteDeListe = (liste, ent) => {
@@ -139,8 +152,11 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     if (typeof x === 'string') return JOUR.test(x) ? 'date' : null;
     if (x === null || typeof x !== 'object' || Array.isArray(x)) return null;
     const [op] = Object.keys(x);
-    if (op === 'var' || op === 'self') {
-      const m = membreDuChemin(modele, op === 'self' ? jugee : ent, cheminDeVar(x[op]));
+    if (op === 'var' || op === 'self' || op === 'found') {
+      const lu = op === 'var' ? { entite: ent, chemin: cheminDeVar(x.var) } : ailleurs(op, [].concat(x[op])[0]);
+      if (!lu) return null;
+      if (lu.chemin === null) return 'objet';
+      const m = membreDuChemin(modele, lu.entite, lu.chemin);
       return m?.kind === 'relation' ? 'objet' : familleDe(m?.type);
     }
     if (op === 'setting') { const nom = String([].concat(x.setting)[0]); return familleDe(modele?.settings?.[nom.includes(':') ? nom : `${moduleDe}:${nom}`]?.type); }
@@ -163,8 +179,11 @@ export function lireExpression(expr, { modele, entite, module = null, repli = RE
     if ((op === '==' && a.length === 2 && a[0] === 1 && a[1] === 1) || (op === '+' && a.length === 1 && a[0] === 0)) return 'pas encore composée';
     if (op === 'var') return lireVar(x, ent);
     if (op === 'measure' && a.length > 1) return `(${lireMesuree(a, ent)})`;
-    if (op === 'self' && jugee && typeof a[0] === 'string') return a[0] === 'id' ? 'la fiche jugée' : `${libelleDeChemin(modele, jugee, a[0])} de la fiche jugée`;
-    if (op === '!=' && jugee && estVar(a[0], 'id') && a[1]?.self === 'id') return 'ce n\'est pas la fiche jugée';
+    if (op === 'self' || op === 'found') {
+      const { entite: ou, chemin, quoi } = ailleurs(op, a[0]) ?? illisible();
+      return chemin ? `${libelleDeChemin(modele, ou, chemin)} de ${quoi}` : quoi;
+    }
+    if (op === '!=' && estVar(a[0], 'id') && a[1]?.self === 'id' && ailleurs('self', 'id')) return `ce n'est pas ${ailleurs('self', 'id').quoi}`;
     if (op === 'rule') {
       const ref = Array.isArray(x.rule) ? x.rule[0] : x.rule;
       if (typeof ref !== 'string') illisible();

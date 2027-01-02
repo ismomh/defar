@@ -585,6 +585,23 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-05 est respecté : la personne clique, la correction entre au brouillon et s'annule.
 - **Preuves attendues :** `tests/{phrase-condition,suites,essai-suivi,pourquoi,studio-web-pourquoi}.test.js`, `clients/studio/e2e/{condition,suites,volet,pourquoi}.spec.ts`.
 
+### DA-52 — Des actions métier en phrases, pour agir sur d'autres fiches
+- **Statut :** **validée par Ismaël le 2 janv. 2027** (« Valider et coder »), sur la maquette [UX-AM](../design/maquettes/UX-AM/README.md), changement du métamodèle compris. Cinq étapes, chacune soumise à son accord avant fusion. Étape 1 réalisée (modèle, validateur, moteur de référence, outillage). Détail A1 à A14 de [`docs/conception-actions-metier.md`](../conception-actions-metier.md).
+- **Contexte :** une condition, un calcul, un circuit se règlent sans code ; créer, modifier ou faire avancer d'autres fiches demandait un développeur.
+- **Options :** (a) un langage de formules ou de scripts ; (b) six étapes fermées, écrites en phrases, avec les conditions qui existent déjà.
+- **Recommandation et raison :** (b) : tout se relit, s'essaie et se traduit en requête. Ce que les six étapes ne savent pas dire reste une partie à implémenter.
+- **Conséquences :** nouveau fichier `actions.json`, mot `found`, réaction `run`, abonnement `blocking`, `exports.blockingEvents`, `business-lifecycle` 2.9.0, capacité de projet `actions` et d'exécution `actions/1`, deux opérations, refus `409 action-refused`. Un modèle sans action ne change pas. `spring-react` refuse un modèle qui en porte jusqu'à l'étape 2.
+- **Principes :** P-05 : une action écrit au nom de l'application ; la relecture pose donc toujours la question, et rien ne s'applique d'office.
+- **Preuves attendues :** `tests/{execution,validateur,edition}-actions.test.js`, `tests/vecteurs/actions.json` ; les deux réactions codées des exemples remplacées sur des copies, tous leurs scénarios passants. Restent à prouver : les accès simultanés et `spring-react`.
+
+### DA-53 — Règles et actions appelables, capacités manquantes, le code en dernier
+- **Statut :** **validée par Ismaël le 2 janv. 2027** (« Valider pour la suite »), sur la maquette [UX-FN](../design/maquettes/UX-FN/README.md). À coder après les étapes 1 et 2 de DA-52. Détail F1 à F10 de [`docs/conception-regles-appelables.md`](../conception-regles-appelables.md).
+- **Contexte :** Ismaël veut le code en tout dernier ressort, une notion que l'analyste crée et qu'une règle ou autre chose appelle, et un studio qui propose la capacité qui manque au lieu de faire développer.
+- **Options :** (a) un espace où un développeur écrit le code d'une application ; (b) des règles qui reçoivent et rendent des valeurs typées, des actions en phrases, et une demande de capacité générale quand il manque un mot à defar.
+- **Recommandation et raison :** (b) : ce qui manque à une application manque souvent aux autres. L'espace de développement ([`docs/conception-espace-developpeur.md`](../conception-espace-developpeur.md)) est mis de côté.
+- **Conséquences :** une règle répond, une action agit ; chacune appartient à un module, et se partage par un export. Le métamodèle gagne les types de ce qu'une règle reçoit et rend.
+- **Preuves attendues :** définies à sa réalisation.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

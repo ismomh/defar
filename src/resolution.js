@@ -5,6 +5,7 @@
 // Format décrit dans docs/modele-resolu.md.
 import { REGLES_PLATEFORME } from './regles.js';
 import { traducteurCharge } from './types.js';
+import { lireEtape } from './actions.js';
 import { libelleParDefaut } from './noms.js';
 import { extensionDuTransport } from './ressources.js';
 import { dessinsDuModele } from './icones/index.js';
@@ -129,6 +130,7 @@ export function resoudreProjet(projet) {
   const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
   const parametresApplicatifs = {}; // rubrique settings de defar-modele/2 (docs/conception-parametres.md, section 8)
   const documents = {}; // rubrique documents de defar-modele/2 (docs/conception-documents.md, section 8)
+  const actions = {}; // rubrique actions de defar-modele/2 (docs/conception-actions-metier.md, section 4)
   const reprises = {}; // rubrique imports de defar-modele/2 (docs/conception-reprise.md, section 11)
   // Ressources (fichiers non JSON, docs/conception-documents.md, section 8) : celles que citent le modèle (gabarits,
   // logo et police du système de design) ou le jeu d'essai, par l'empreinte de leur contenu ; elles voyagent à côté du
@@ -456,6 +458,7 @@ export function resoudreProjet(projet) {
         for (const a of subscriptions) modele.subscriptions.push({ ...a, origin: origine });
       }
 
+      for (const [nom, a] of Object.entries(f.actions?.document?.actions ?? {})) actions[`${M}:${nom}`] = actionResolue(a, { M, F, nom, expression });
       for (const a of f.subscriptions?.document?.subscriptions ?? []) {
         const { reaction } = a;
         let resolue;
@@ -469,6 +472,8 @@ export function resoudreProjet(projet) {
           resolue = { callApi: `${M}:${reaction.callApi}` };
         } else if (reaction.transition !== undefined) {
           resolue = { transition: reaction.transition };
+        } else if (reaction.run !== undefined) {
+          resolue = { run: `${M}:${reaction.run}` };
         } else if (reaction.callService) {
           const cs = reaction.callService;
           resolue = {
@@ -489,6 +494,7 @@ export function resoudreProjet(projet) {
           id: `${M}:${a.id}`, module: M, feature: F, label: a.label,
           event: qualifier(M, a.event),
           when: a.when === undefined ? undefined : expression(M, a.when),
+          blocking: a.blocking ? true : undefined,
           reaction: resolue,
         }));
       }
@@ -566,7 +572,7 @@ export function resoudreProjet(projet) {
 
   const essai = jeuDEssai(projet, modele, { qualifierRegle, ressources });
   completerLesRemplacements(modele);
-  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents, reprises), essai, ressources };
+  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents, reprises, actions), essai, ressources };
 }
 
 /**
@@ -628,12 +634,13 @@ export function notificationsDesRemplacements() {
  * si organization/1 est requise (un rôle porte for), et les rubriques timers et services après
  * subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1), puis documents s'il déclare un
  * document (documents/1, docs/conception-documents.md, section 8), puis imports s'il déclare une reprise (import/1,
- * docs/conception-reprise.md, section 11).
+ * docs/conception-reprise.md, section 11), puis actions s'il déclare une action (actions/1, docs/conception-actions-metier.md).
  */
-function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}, reprises = {}) {
+function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}, reprises = {}, actions = {}) {
   const settings = Object.keys(parametresApplicatifs).length ? { settings: parametresApplicatifs } : {};
   if (Object.keys(documents).length) settings.documents = documents;
   if (Object.keys(reprises).length) settings.imports = reprises;
+  if (Object.keys(actions).length) settings.actions = actions;
   const capacites = capacitesRequises({ ...modele, ...primitives, ...settings });
   if (!capacites.length) return modele;
   if (capacites.includes('organization/1') && !organization) {
@@ -658,6 +665,27 @@ function fournisseurDuType(projet, m, type, fichier) {
     throw new ErreurResolution(`le type « ${type} » de « ${fichier} » ${candidats.length ? `est fourni par plusieurs dépendances (${candidats.map((c) => c.nom).join(', ')})` : "n'est fourni par aucune dépendance"}`);
   }
   return candidats[0];
+}
+
+/** Action métier : références qualifiées ; une étape sur une fiche connue (on) porte aussi l'objet de cette fiche. */
+function actionResolue(a, { M, F, nom, expression }) {
+  const objets = { self: qualifier(M, a.entity) };
+  const valeurs = (set) => (set ? Object.fromEntries(Object.entries(set).map(([k, v]) => [k, expression(M, v)])) : undefined);
+  const etape = (e) => {
+    const { sorte, corps } = lireEtape(e);
+    const entity = corps.entity ? qualifier(M, corps.entity) : objets[corps.on];
+    if (sorte === 'find') objets[corps.as] = entity;
+    return { [sorte]: sansVide({
+      ...corps,
+      on: corps.on,
+      entity,
+      exists: corps.exists ? qualifier(M, corps.exists) : undefined,
+      where: corps.where === undefined ? undefined : expression(M, corps.where),
+      if: corps.if === undefined ? undefined : expression(M, corps.if),
+      set: valeurs(corps.set),
+    }) };
+  };
+  return sansVide({ id: `${M}:${nom}`, module: M, feature: F, label: a.label, description: a.description, entity: objets.self, steps: a.steps.map(etape) });
 }
 
 /** Contenu d'un écran : format wf conservé, ajouts de la plateforme qualifiés. */
@@ -703,6 +731,7 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
     if (a.set) return { set: { field: a.set.field, value: expression(M, a.set.value) } };
     if (a.produce) return { produce: { document: `${M}:${a.produce.document}`, attachTo: a.produce.attachTo } };
     if (a.assign !== undefined) return { assign: a.assign };
+    if (a.run !== undefined) return { run: `${M}:${a.run}` };
     return { emit: `${M}:${a.emit}` };
   };
   return sansVide({

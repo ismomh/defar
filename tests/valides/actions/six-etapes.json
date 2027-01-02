@@ -1,0 +1,113 @@
+{
+  "$schema": "https://fabrique.local/schemas/actions/v1.json",
+  "actions": {
+    "essai": {
+      "label": "Essai fictif",
+      "entity": "Commande",
+      "steps": [
+        {
+          "check": {
+            "if": {
+              ">": [
+                {
+                  "self": "montant"
+                },
+                1000
+              ]
+            },
+            "then": {
+              "refuse": "Montant trop élevé"
+            }
+          }
+        },
+        {
+          "find": {
+            "entity": "Stock",
+            "as": "stock",
+            "where": {
+              "==": [
+                {
+                  "var": "article"
+                },
+                {
+                  "self": "article"
+                }
+              ]
+            },
+            "orElse": "stop"
+          }
+        },
+        {
+          "create": {
+            "entity": "Mouvement",
+            "set": {
+              "stock": {
+                "found": "stock"
+              }
+            }
+          }
+        },
+        {
+          "update": {
+            "on": "stock",
+            "set": {
+              "quantite": {
+                "-": [
+                  {
+                    "var": "quantite"
+                  },
+                  {
+                    "self": "quantite"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "update": {
+            "entity": "Ligne",
+            "where": {
+              "==": [
+                {
+                  "var": "commande"
+                },
+                {
+                  "self": "id"
+                }
+              ]
+            },
+            "set": {
+              "servie": true
+            }
+          }
+        },
+        {
+          "advance": {
+            "on": "self",
+            "transition": "servir",
+            "set": {
+              "motif": "Servie"
+            }
+          }
+        },
+        {
+          "delete": {
+            "entity": "Reservation",
+            "where": {
+              "==": [
+                {
+                  "var": "commande"
+                },
+                {
+                  "self": "id"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Une étape de chaque sorte"
+    }
+  }
+}

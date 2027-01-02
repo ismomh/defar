@@ -19,7 +19,7 @@ import { releverParametres } from './parametres.js';
  * Capacités du noyau hors cœur, dans l'ordre d'affichage. Mêmes champs que le bloc activation d'un module
  * du catalogue (schemas/module.schema.json, $defs/activation), plus les chemins qui détectent un usage :
  * - fichier : sorte de fichier d'un module (domaine, roles, notifications, evenements, fonctionnalite,
- *   abonnements, ecran) ;
+ *   actions, abonnements, ecran) ;
  * - motif : pointeur dont un segment « * » vaut une clé ou un indice quelconque et « ** » zéro, une ou
  *   plusieurs ;
  * - valeurs : valeurs admises au bout du motif (sinon toute valeur) ;
@@ -101,9 +101,9 @@ export const CAPACITES_DU_NOYAU = {
     requires: [],
     usages: [
       // settings.json non vide (docs/conception-parametres.md, section 9), ou opérateur setting dans une
-      // expression : domaine, règles, abonnements, éléments typés (les écrans ne citent que des règles).
+      // expression : domaine, règles, actions, abonnements, éléments typés (les écrans ne citent que des règles).
       { fichier: 'parametres', motif: '/settings/*' },
-      ...['domaine', 'regles', 'abonnements', 'element'].map((fichier) => ({ fichier, motif: '/**/setting', lieu: 'parent', garder: estLectureDeParametre })),
+      ...['domaine', 'regles', 'actions', 'abonnements', 'element'].map((fichier) => ({ fichier, motif: '/**/setting', lieu: 'parent', garder: estLectureDeParametre })),
     ],
   },
   organization: {
@@ -122,6 +122,8 @@ export const CAPACITES_DU_NOYAU = {
       { fichier: 'roles', motif: '/roles/*/for' },
       { fichier: 'roles', motif: '/roles/*/scope' },
       { fichier: 'domaine', motif: '/entities/*/behaviors/dataScope' },
+      // Recherche d'une action « sinon dans la structure au-dessus » (docs/conception-actions-metier.md, A6).
+      { fichier: 'actions', motif: '/actions/*/steps/*/find/upward' },
     ],
   },
   documents: {
@@ -172,6 +174,20 @@ export const CAPACITES_DU_NOYAU = {
       // Propriété sequence d'un attribut, action assign d'un workflow (décision 19).
       { fichier: 'domaine', motif: '/entities/*/attributes/*/sequence', lieu: 'parent' },
       { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/assign', lieu: 'parent' },
+    ],
+  },
+  actions: {
+    label: 'Actions en phrases',
+    level: 'default',
+    description: 'Agir sur d\'autres fiches par des phrases : chercher, vérifier, créer, modifier, faire avancer, supprimer, en entier ou pas du tout.',
+    // actions/1 : actions.json, run et blocking (docs/conception-actions-metier.md).
+    execution: ['actions/1'],
+    exploitation: ['Une action écrit au nom de l\'application, sans regarder les droits de la personne qui l\'a déclenchée ; l\'historique garde cette personne et le nom de l\'action.'],
+    requires: [],
+    usages: [
+      { fichier: 'actions', motif: '/actions/*' },
+      { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/run', lieu: 'parent' },
+      { fichier: 'abonnements', motif: '/subscriptions/*/reaction/run', lieu: 'parent' },
     ],
   },
   changes: {
@@ -285,7 +301,7 @@ const fonctionnalitesGardees = (m, masques) => [...m.features].filter(([nom]) =>
 /**
  * Fichiers d'un module chargé, par sorte : [{ sorte, document, fichier, type? }] (documents invalides
  * écartés ; fonctionnalités et écrans masqués par hide écartés). Sortes : domaine, roles, notifications,
- * evenements, parametres, documents, reprises, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
+ * evenements, parametres, documents, reprises, fonctionnalite, regles, actions, abonnements, ecran, element (avec le type de l'élément).
  */
 function fichiersDuModule(m, masques) {
   const fichiers = [];
@@ -299,6 +315,7 @@ function fichiersDuModule(m, masques) {
   for (const [, f] of fonctionnalitesGardees(m, masques)) {
     if (f.document) fichiers.push({ sorte: 'fonctionnalite', document: f.document, fichier: f.fichier });
     if (f.rules?.document) fichiers.push({ sorte: 'regles', document: f.rules.document, fichier: f.rules.fichier });
+    if (f.actions?.document) fichiers.push({ sorte: 'actions', document: f.actions.document, fichier: f.actions.fichier });
     if (f.subscriptions?.document) fichiers.push({ sorte: 'abonnements', document: f.subscriptions.document, fichier: f.subscriptions.fichier });
     for (const [id, e] of f.screens) {
       if (e.document && !masques.has(`${m.nom}:screens.${id}`)) fichiers.push({ sorte: 'ecran', document: e.document, fichier: e.fichier });

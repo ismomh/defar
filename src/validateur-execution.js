@@ -649,6 +649,8 @@ export function verifierScenarios(v, m) {
             }
           }
           if (etape.on !== undefined) cibler(etape.on, pointeur(...cheminEtape, 'on'));
+          // Un événement qui lance une action part d'une fiche (validateur-actions.js).
+          else (v.emissionsSansFiche ??= []).push({ evenement: qualifier(m, etape.emit), fichier, chemin: pointeur(...cheminEtape, 'emit') });
         }
         if (action !== 'emit' && action !== 'validate') verifierValeurs(etape.with, [...cheminEtape, 'with']);
 
@@ -927,6 +929,9 @@ export function elementInconnu(v, m, element) {
   if (categorie === 'subscriptions') {
     const connus = [...m.features.values()].flatMap((f) => (f.subscriptions?.document?.subscriptions ?? []).map((a) => a.id));
     return connus.includes(nom) ? null : `l'abonnement « ${nom} » n'existe dans aucune fonctionnalité du module`;
+  }
+  if (categorie === 'actions') {
+    return [...m.features.values()].some((f) => Object.hasOwn(f.actions?.document?.actions ?? {}, nom)) ? null : `l'action « ${nom} » n'existe dans aucune fonctionnalité du module`;
   }
   if (categorie === 'api') {
     const connues = [...m.features.values()].flatMap((f) => (f.document?.api ?? []).map((a) => a.id));

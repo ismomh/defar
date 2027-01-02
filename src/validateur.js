@@ -34,6 +34,7 @@ import { verifierRessources, verifierSystemeDeDesign } from './validateur-ressou
 import { verifierDocuments, verifierDocumentsApresModules, noterProduction } from './validateur-documents.js';
 import { verifierReprises } from './validateur-reprises.js';
 import { verifierRemplacements } from './validateur-remplacements.js';
+import { verifierActions, verifierActionsApresModules, noterLancement, verifierReactionAction } from './validateur-actions.js';
 import { verifierNumerotation, noterAttribution } from './validateur-numerotation.js';
 import { verifierFiltres, problemeDuChampUtilisateur, problemeDePersonne, estUtilisateurCourant } from './validateur-filtres.js';
 
@@ -136,6 +137,7 @@ class Verification {
       verifierReprises(this, m);
       verifierRemplacements(this, m);
       verifierNumerotation(this, m);
+      verifierActions(this, m);
       verifierParametres(this, m);
       verifierFiltres(this, m);
       verifierCyclesDeMesures(this, m);
@@ -157,6 +159,7 @@ class Verification {
     verifierCourriels(this);
     this.verifierCycles();
     verifierCyclesDAppels(this);
+    verifierActionsApresModules(this);
     verifierSystemeDeDesign(this);
     verifierRessources(this);
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
@@ -525,7 +528,12 @@ class Verification {
    * Expression JSON Logic évaluée sur une entité (entite peut valoir null) ; `params` liste des
    * variables supplémentaires (paramètres d'une règle).
    */
-  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false, filtreDeRole = false } = {}) {
+  /**
+   * Vérifie une expression écrite dans le module courant ; var y lit entite, ou un paramètre (params).
+   * action (validateur-actions.js) : l'expression est dans une action. module : celui de l'entité ; sansVariable : ce qu'il
+   * faut écrire à la place de var, s'il ne lit rien ; lire(genre, nom) : problème d'une lecture de self ou de found.
+   */
+  verifierExpression(entite, nomEntite, expr, fichier, base, { params = [], nature = 'paramètre de la règle', variablesInconnues = false, filtreDeRole = false, action = null } = {}) {
     verifierOperateursDeSession(this, this.courant, expr, fichier, base);
     verifierUnites(this, expr, fichier, base);
     // Une condition écrite comme un texte ou un nombre est vraie pour tout le monde, sans que rien ne le dise.
@@ -547,6 +555,15 @@ class Verification {
         if (this.courant) verifierMesure(this, this.courant, details, fichier, ptr);
         return;
       }
+      if (type === 'variable-de-depart' || type === 'variable-trouvee') {
+        const probleme = action.lire(type, details.nom);
+        if (probleme) this.erreur('reference-inconnue', fichier, ptr, probleme);
+        return;
+      }
+      if (type === 'variable' && action?.sansVariable) {
+        this.erreur('reference-inconnue', fichier, ptr, `« var » ne lit aucune fiche ici (« ${details.nom} ») : ${action.sansVariable}`);
+        return;
+      }
       if (type === 'variable-mesuree') {
         if (this.courant) verifierVariableMesuree(this, this.courant, details, fichier, ptr, params);
         return;
@@ -564,7 +581,7 @@ class Verification {
         this.erreur('arite-operateur', fichier, ptr, details.message ?? `« ${details.op} » attend ${details.attendu} argument(s), ${details.obtenu} fourni(s)`);
       } else if (type === 'variable' && !variablesInconnues) {
         const racine = details.nom.split('.')[0];
-        if (details.soi && entite && estIdentifiant(details.nom)) return;
+        if ((details.soi || action) && entite && estIdentifiant(details.nom)) return;
         // « self » ne lit que l'enregistrement, jamais un paramètre de la règle.
         const parametre = !details.soi && params.includes(racine);
         if (!parametre && !(entite && this.membre(entite, racine))) {
@@ -573,11 +590,11 @@ class Verification {
             : `la variable « ${details.nom} » ne correspond à aucun ${nature}${params.length ? ` (${params.join(', ')})` : ''}`);
         } else if (entite && !parametre && details.nom.includes('.') && this.courant) {
           // Variable qui traverse des relations (salle.capacite) : chaque étape doit exister.
-          const probleme = this.problemeDeChemin(this.courant, entite, nomEntite, details.nom);
+          const probleme = this.problemeDeChemin(action?.module ?? this.courant, entite, nomEntite, details.nom);
           if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (variable « ${details.nom} »)`);
         }
       }
-    });
+    }, [], false, null, Boolean(action));
     if (!filtreDeRole) verifierTypesDesParametres(this, this.courant, entite, expr, fichier, base, { params });
   }
 
@@ -895,6 +912,8 @@ class Verification {
       verifierProduction: (produce, chemin, { entity } = {}) => noterProduction(this, m, fichier, produce, chemin, { entity }),
       // Action assign (business-lifecycle 2.5.0) : notée ici, vérifiée avec le domaine (validateur-numerotation.js).
       verifierAttribution: (assign, chemin, { entity } = {}) => noterAttribution(this, m, fichier, assign, chemin, { entity }),
+      // Action run (business-lifecycle 2.9.0) : notée ici, vérifiée avec actions.json (validateur-actions.js).
+      verifierLancement: (run, chemin, { entity } = {}) => noterLancement(this, m, { run, fichier, chemin: ptr(chemin), entite: `${m.nom}:${entity}`, transition: true }),
       erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
       avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
     };
@@ -1099,6 +1118,7 @@ class Verification {
         this.verifierTransition(m, def.entity, reaction.transition, fichier, pointeur(...cheminReaction, 'transition'));
       }
     }
+    verifierReactionAction(this, m, abonnement, def, fichier, base);
     if (reaction.callService) {
       // Paramètres : une expression par paramètre, évaluée sur la charge utile, comme create.set (section 8.3).
       for (const [nom, valeur] of Object.entries(reaction.callService.with ?? {})) expression(valeur, [...cheminReaction, 'callService', 'with', nom]);

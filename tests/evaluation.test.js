@@ -13,6 +13,7 @@ const EXPRESSIONS = lireVecteurs('expressions.json');
 const FILTRES = lireVecteurs('filtres.json');
 const PARAMETRES = lireVecteurs('parametres.json');
 const MESURES = lireVecteurs('mesures.json');
+const ACTIONS = lireVecteurs('actions.json');
 
 /** Registre de règles d'un vecteur (regles : nom → expression, évaluée avec les paramètres de l'appel). */
 const registreDe = (regles) => (regles ? (ref, params, ctx) => {
@@ -72,6 +73,26 @@ describe('vecteurs de conformité : filtres (tests/vecteurs/filtres.json)', () =
       assert.deepStrictEqual(retenus, f.attendus);
     });
   }
+});
+
+describe('vecteurs de conformité : dans une action (tests/vecteurs/actions.json)', () => {
+  for (const v of ACTIONS.expressions) {
+    test(v.nom, () => {
+      const { enregistrements, ...contexte } = { ...v.contexte, donnees: v.donnees, params: v.params };
+      if (enregistrements) contexte.enregistrements = (ref) => enregistrements[ref];
+      if (v.erreur) erreurDe(v.expr, contexte);
+      else assert.deepStrictEqual(evaluer(v.expr, contexte), v.attendu);
+    });
+  }
+
+  test('tenue : noms uniques, valeur ou erreur, chaque vecteur lit « self » ou « found »', () => {
+    const noms = ACTIONS.expressions.map((v) => v.nom);
+    assert.deepEqual(noms.filter((nom, i) => noms.indexOf(nom) !== i), []);
+    for (const v of ACTIONS.expressions) {
+      assert.notEqual('attendu' in v, 'erreur' in v, v.nom);
+      assert.ok(['self', 'found'].some((op) => operateursDe(v.expr).has(op)), v.nom);
+    }
+  });
 });
 
 describe('vecteurs de conformité : paramètres applicatifs (tests/vecteurs/parametres.json)', () => {

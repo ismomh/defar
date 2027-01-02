@@ -98,6 +98,7 @@ function verifierNom(nom, quoi) {
 const SCHEMAS = {
   screen: 'https://fabrique.local/schemas/screen/v1.json',
   rules: 'https://fabrique.local/schemas/rules/v1.json',
+  actions: 'https://fabrique.local/schemas/actions/v1.json',
   scenarios: 'https://fabrique.local/schemas/scenarios/v1.json',
   data: 'https://fabrique.local/schemas/data/v1.json',
   notifications: 'https://fabrique.local/schemas/notifications/v1.json',
@@ -220,6 +221,17 @@ function regleDe(espace, module, regle) {
   return trouve;
 }
 
+/** Actions en phrases d'un module, dans les actions.json de ses fonctionnalités : [chemin, fonctionnalité, document]. */
+const actionDuModule = (espace, module, action) => fichiersDesFonctionnalites(espace, module, /^actions\.json$/).find(([, , doc]) => Object.hasOwn(doc.actions ?? {}, action));
+
+/** Ce qui lance une action dans son module, en phrases. */
+function lancementsDe(espace, module, action) {
+  return fichiersDesFonctionnalites(espace, module, /\.json$/).flatMap(([, , d]) => [
+    ...(d?.type === 'workflow' ? (d.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a?.run === action)).map((t) => `la transition ${enTexte(t, t.id)}`) : []),
+    ...(Array.isArray(d?.subscriptions) ? d.subscriptions.filter((s) => s?.reaction?.run === action).map((s) => `la réaction ${enTexte(s, s.id)}`) : []),
+  ]);
+}
+
 /** Scénario d'un module, cherché dans les scenarios.json de ses fonctionnalités : [scénario, chemin, document]. */
 function scenarioEtFichier(espace, module, id) {
   for (const [chemin, , doc] of fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/)) {
@@ -264,11 +276,12 @@ function verifierReaction(espace, module, evenement, reaction) {
   const sourceLocale = espace.fichiers.has(`modules/${source}/module.json`);
   if (sourceLocale && !evenementsSource?.[nomEvt]) echec(`le module « ${source} » ne déclare pas l'événement « ${nomEvt} » (ajoutez-le d'abord : ajouterEvenement)`, 'evenement-inconnu');
   if (!sourceLocale && source === module) echec(`le module « ${module} » ne déclare pas l'événement « ${nomEvt} »`, 'evenement-inconnu');
-  const sortes = ['notify', 'create', 'callApi', 'transition', 'callService', 'toImplement'];
+  const sortes = ['run', 'notify', 'create', 'callApi', 'transition', 'callService', 'toImplement'];
   const cles = reaction && typeof reaction === 'object' && !Array.isArray(reaction) ? Object.keys(reaction) : [];
   if (cles.length !== 1 || !sortes.includes(cles[0])) echec(`la réaction est un objet à une seule clé parmi ${sortes.join(', ')}`, 'reaction-invalide');
   const [sorte] = cles;
   const valeur = reaction[sorte];
+  if (sorte === 'run' && !actionDuModule(espace, module, valeur)) echec(`le module « ${module} » n'a pas d'action « ${valeur} » (enregistrez-la d'abord : enregistrerAction)`, 'action-inconnue');
   if (sorte === 'callService') {
     if (!valeur || typeof valeur !== 'object' || typeof valeur.service !== 'string' || typeof valeur.operation !== 'string') echec('callService précise le service (élément de type service du module) et l\'opération de son contrat', 'reaction-invalide');
     const trouve = elementDuModule(espace, module, valeur.service);
@@ -808,7 +821,7 @@ function verifierNumeroLibre(espace, id) {
  * API, paramètres, documents, et le cycle de vie d'une fonctionnalité avec ses transitions et ses circuits) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
  */
 function verifierElementCite(espace, reference) {
-  if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings|documents)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
+  if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|actions|roles|screens|events|features|subscriptions|api|settings|documents)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
     echec(`« ${reference} » doit désigner un élément par « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)`, 'reference-inconnue');
   }
   const i = reference.indexOf(':');
@@ -830,6 +843,7 @@ function verifierElementCite(espace, reference) {
     },
     enums: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/domain.json`)?.enums ?? {}, nom),
     rules: () => dansFonctionnalites(/^rules\.json$/, (doc) => Object.hasOwn(doc?.rules ?? {}, nom)),
+    actions: () => dansFonctionnalites(/^actions\.json$/, (doc) => Object.hasOwn(doc?.actions ?? {}, nom)),
     roles: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}, nom),
     screens: () => fichiersDesFonctionnalites(espace, module, /^screens\/[^/]+\.json$/).some(([f]) => f.endsWith(`/screens/${nom}.json`)),
     events: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/events.json`)?.events ?? {}, nom),
@@ -910,7 +924,7 @@ const FICHIER_RENOMMAGES = 'renames.json';
 const SCHEMA_ICONES = 'https://fabrique.local/schemas/icons/v1.json';
 const FICHIER_ICONES = 'icons.json';
 /** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
-const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', code: 'code', transition: 'transition', circuit: 'circuit', etape: 'step', fonctionnalite: 'feature' };
+const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', action: 'action', code: 'code', transition: 'transition', circuit: 'circuit', etape: 'step', fonctionnalite: 'feature' };
 /** Mots que `can` et `cannot` d'un scénario, et `closedBy` de l'historique, lisent comme des actions ordinaires. */
 const MOTS_RESERVES = new Set(['create', 'update', 'delete', 'deleted']);
 
@@ -1227,6 +1241,10 @@ const OPERATIONS = {
         .flatMap(([, doc]) => Object.keys(doc.rules ?? {}));
       if (!noms.includes(ancien)) echec(`la règle « ${ancien} » n'existe pas dans le module « ${module} »`);
       if (noms.includes(nouveau)) echec(`la règle « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'action') {
+      if (!actionDuModule(espace, module, ancien)) echec(`l'action « ${ancien} » n'existe pas dans le module « ${module} »`, 'action-inconnue');
+      verifierNom(nouveau, 'l\'action');
+      if (actionDuModule(espace, module, nouveau)) echec(`l'action « ${nouveau} » existe déjà dans le module « ${module} »`);
     } else if (genre === 'parametre') {
       // Paramètre applicatif : définition, droits write, export, lectures { setting }, scénarios et besoin
       // (REFERENCES_NOYAU) ; la trace des renommages garde la valeur en service (fabrication/renommages.js).
@@ -1399,12 +1417,19 @@ const OPERATIONS = {
     if (inconnue) echec(`la fonctionnalité « ${inconnue} » n'existe pas dans le module « ${module} »`);
     doc.roles[role] = { label, ...(description ? { description } : {}), features: [...fonctionnalites], ...(entites ? { entities: structuredClone(entites) } : {}) };
   },
-  exporter(espace, { module, genre, element, acces = 'read' }) {
+  exporter(espace, { module, genre, element, acces = 'read', refusable }) {
     const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
     const cle = { entite: 'entities', role: 'roles', regle: 'rules', evenement: 'events', parametre: 'settings' }[genre];
     if (!cle) echec(`on ne sait pas exporter un élément de genre « ${genre} » (entite, role, regle, evenement, parametre)`);
     if (genre === 'parametre') parametreDe(espace, module, element);
     const exports = (desc.exports ??= {});
+    // Un autre module pourra refuser ce qui se passe, par une action bloquante (docs/conception-actions-metier.md, A6).
+    if (refusable !== undefined) {
+      if (genre !== 'evenement' || refusable !== true) echec('refusable: true ne vaut que pour un événement', 'parametres-invalides');
+      if ((exports.blockingEvents ?? []).includes(element)) echec(`un autre module peut déjà refuser « ${element} »`);
+      (exports.blockingEvents ??= []).push(element);
+      if ((exports.events ?? []).includes(element)) return;
+    }
     if (cle === 'entities') {
       if (!['read', 'write'].includes(acces)) echec('l\'accès exporté à une entité vaut read ou write');
       if (exports.entities?.[element] === acces) echec(`« ${element} » est déjà exporté par « ${module} »`);
@@ -1646,7 +1671,7 @@ const OPERATIONS = {
   // ---- Workflow
   ajouterWorkflow(espace, { module, fonctionnalite, entite: nomEntite, attributEtat, initial, label, final = [], modifiables, fichier = 'workflow.json' }) {
     const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
-    if (!/^[a-z][a-z0-9-]*\.json$/.test(fichier) || ['feature.json', 'rules.json', 'scenarios.json', 'subscriptions.json'].includes(fichier)) echec(`« ${fichier} » ne peut pas nommer un workflow`);
+    if (!/^[a-z][a-z0-9-]*\.json$/.test(fichier) || ['feature.json', 'rules.json', 'actions.json', 'scenarios.json', 'subscriptions.json'].includes(fichier)) echec(`« ${fichier} » ne peut pas nommer un workflow`);
     if ([...espace.fichiers].some(([f, doc]) => f.startsWith(`${dossier}/`) && doc?.type === 'workflow')) echec(`la fonctionnalité « ${fonctionnalite} » a déjà un workflow`);
     const w = { $schema: SCHEMAS.workflow, type: 'workflow', ...(label ? { label } : {}), entity: nomEntite, stateField: attributEtat, initial, ...(final.length ? { final: [...final] } : {}),
       ...(modifiables ? { editableStates: [...modifiables] } : {}), transitions: [] };
@@ -1694,6 +1719,27 @@ const OPERATIONS = {
       (w.approvals ??= {})[circuit] = c;
     } else if (nouveauCircuit) echec(`le circuit d'approbation « ${circuit} » existe déjà`);
     inserer((c.steps ??= []), structuredClone(etape), position);
+  },
+
+  // ---- Actions en phrases (docs/conception-actions-metier.md)
+  enregistrerAction(espace, { module, fonctionnalite, action, definition }) {
+    verifierNom(action, 'l\'action');
+    verifierObjet(definition, 'la définition de l\'action');
+    const trouve = actionDuModule(espace, module, action);
+    if (trouve && fonctionnalite !== undefined && fonctionnalite !== trouve[1]) echec(`l'action « ${action} » existe déjà dans la fonctionnalité « ${trouve[1]} »`, 'action-existante');
+    if (!trouve && fonctionnalite === undefined) echec(`l'action « ${action} » n'existe pas encore : précisez la fonctionnalité qui la porte`, 'parametres-invalides');
+    const chemin = trouve?.[0] ?? `${dossierFonctionnalite(espace, module, fonctionnalite)}/actions.json`;
+    if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: SCHEMAS.actions, actions: {} });
+    (espace.fichiers.get(chemin).actions ??= {})[action] = structuredClone(definition);
+  },
+  supprimerAction(espace, { module, action }) {
+    const trouve = actionDuModule(espace, module, action);
+    if (!trouve) echec(`l'action « ${action} » n'existe pas dans le module « ${module} »`, 'action-inconnue');
+    const [chemin, , doc] = trouve;
+    const lancements = lancementsDe(espace, module, action);
+    if (lancements.length) echec(`l'action ${enTexte(doc.actions[action], action)} est lancée par ${lancements.join(', ')} : retirez-la d'abord de là`, 'action-utilisee');
+    delete doc.actions[action];
+    if (!Object.keys(doc.actions).length) espace.fichiers.delete(chemin);
   },
 
   // ---- Règles
@@ -2020,7 +2066,7 @@ const OPERATIONS = {
       ...(charge !== undefined ? { payload: structuredClone(charge) } : {}), ...(livraison !== undefined ? { delivery: structuredClone(livraison) } : {}),
     };
   },
-  ajouterAbonnement(espace, { module, fonctionnalite, abonnement, label, evenement, quand, reaction, position }) {
+  ajouterAbonnement(espace, { module, fonctionnalite, abonnement, label, evenement, quand, reaction, bloquant, position }) {
     const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
     if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(abonnement ?? '')) echec(`l'identifiant de l'abonnement « ${abonnement} » s'écrit en minuscules et tirets (ex. declarer-absence-sirh)`, 'nom-invalide');
     const pris = fichiersDesFonctionnalites(espace, module, /^subscriptions\.json$/).flatMap(([, , d]) => (d.subscriptions ?? []).map((s) => s.id));
@@ -2028,7 +2074,7 @@ const OPERATIONS = {
     verifierReaction(espace, module, evenement, reaction);
     const chemin = `${dossier}/subscriptions.json`;
     if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: SCHEMAS.subscriptions, subscriptions: [] });
-    const abo = { id: abonnement, ...(label ? { label } : {}), event: evenement, ...(quand !== undefined ? { when: structuredClone(quand) } : {}), reaction: structuredClone(reaction) };
+    const abo = { id: abonnement, ...(label ? { label } : {}), event: evenement, ...(quand !== undefined ? { when: structuredClone(quand) } : {}), reaction: structuredClone(reaction), ...(bloquant ? { blocking: true } : {}) };
     inserer((espace.fichiers.get(chemin).subscriptions ??= []), abo, position);
   },
   // Modifier et retirer (maquette UX-L5) : ce que les surfaces « Automatismes » du studio envoient, comme l'assistant.
@@ -2051,7 +2097,7 @@ const OPERATIONS = {
   modifierAbonnement(espace, { module, fonctionnalite, abonnement, changements }) {
     const [doc, i] = abonnementDe(espace, module, fonctionnalite, abonnement);
     const s = doc.subscriptions[i];
-    verifierChangements(changements, ['label', 'event', 'when', 'reaction'], 'd\'un abonnement');
+    verifierChangements(changements, ['label', 'event', 'when', 'reaction', 'blocking'], 'd\'un abonnement');
     if (changements.event === null || changements.reaction === null) echec('l\'événement écouté et la réaction d\'un abonnement sont obligatoires', 'parametres-invalides');
     if (changements.event !== undefined || changements.reaction !== undefined) verifierReaction(espace, module, changements.event ?? s.event, changements.reaction ?? s.reaction);
     fusionner(s, structuredClone(changements));

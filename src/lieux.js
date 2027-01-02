@@ -147,7 +147,14 @@ export function libelles(lire = () => undefined) {
     return lire(`modules/${m}/settings.json`)?.settings?.[n]?.label ?? nom;
   };
   const module = (nom) => lire(`modules/${nom}/module.json`)?.label ?? nom;
-  return { entite, membre, valeur, codeEnumeration, typeDe, fonctionnalite, role, regle, evenement, notification, parametre, module, definitionEntite };
+  const action = (module, nom) => {
+    for (const f of lire(`modules/${module}/module.json`)?.features ?? []) {
+      const a = lire(`modules/${module}/features/${f}/actions.json`)?.actions?.[nom];
+      if (a) return a.label ?? nom;
+    }
+    return nom;
+  };
+  return { entite, membre, valeur, codeEnumeration, typeDe, fonctionnalite, role, regle, action, evenement, notification, parametre, module, definitionEntite };
 }
 
 /**
@@ -334,6 +341,9 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
       else if (s[0] === 'api' && s[1] !== undefined) ajouter(`API ${guillemets(liste?.label ?? liste?.id ?? Number(s[1]) + 1)}`);
     } else if (dans === 'rules.json') {
       ajouter(s[0] === 'rules' && s[1] ? `Règle ${guillemets(doc?.rules?.[s[1]]?.label ?? s[1])}` : `Règles de la fonctionnalité ${fct}`);
+    } else if (dans === 'actions.json') {
+      ajouter(s[0] === 'actions' && s[1] ? `Action ${guillemets(doc?.actions?.[s[1]]?.label ?? s[1])}` : `Actions de la fonctionnalité ${fct}`);
+      if (s[2] === 'steps' && s[3] !== undefined) ajouter(`étape n° ${Number(s[3]) + 1}`);
     } else if (dans === 'subscriptions.json') {
       const a = s[0] === 'subscriptions' && s[1] !== undefined ? doc?.subscriptions?.[s[1]] : null;
       ajouter(a || s[1] !== undefined ? `Abonnement ${guillemets(a?.label ?? a?.id ?? Number(s[1]) + 1)}` : `Abonnements de la fonctionnalité ${fct}`);

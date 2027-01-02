@@ -15,6 +15,8 @@ import { clonerEspace } from './espace.js';
 import { renommerDansEspace, sorteDeFichier } from './references.js';
 import { pointeur } from './anomalies.js';
 import { migrerElementsDuType, tableDesTypes, typeVuDuModule } from './operations-types.js';
+import { lecteur } from './lexique.js';
+import { phrasesDeLAction } from './phrases-actions.js';
 import { phraseAbonnement, phraseElement } from './phrases-primitives.js';
 import { CAPACITES_DU_NOYAU, activeeDansLeNoyau } from './capacites.js';
 import { SORTES_DE_RESSOURCES, decrireExtraction, extraireRessource, sorteDeRessource } from './ressources.js';
@@ -75,7 +77,7 @@ const PROPRIETES_ENTITE = {
   behaviors: ['comportements', 'mp'], constraints: ['contraintes', 'fp'],
 };
 const PROPRIETES_DIVERSES = {
-  ...COMMUNES, event: ['événement', 'm'], reaction: ['réaction', 'f'], when: ['condition', 'f'], operation: ['opération', 'f'],
+  ...COMMUNES, event: ['événement', 'm'], reaction: ['réaction', 'f'], blocking: ['en même temps', 'm'], when: ['condition', 'f'], operation: ['opération', 'f'],
   entity: ['entité', 'f'], fields: ['champs', 'mp'], visibility: ['visibilité', 'f'], screen: ['écran', 'm'], icon: ['icône', 'f'],
   category: ['catégorie', 'f'], transition: ['transition', 'f'], filter: ['filtre', 'm'],
   exports: ['éléments exportés', 'mp'], uses: ['éléments utilisés', 'mp'], dependsOn: ['dépendances', 'fp'], features: ['fonctionnalités', 'fp'],
@@ -450,7 +452,7 @@ const SORTES_CITEES = {
   entities: ["l'entité", (L, m, n) => L.entite(m, n)], enums: ["l'énumération", (L, m, n) => n], rules: ['la règle', (L, m, n) => L.regle(m, n)],
   roles: ['le rôle', (L, m, n) => L.role(m, n)], screens: ["l'écran", (L, m, n) => n], events: ["l'événement", (L, m, n) => L.evenement(m, n)],
   features: ['la fonctionnalité', (L, m, n) => L.fonctionnalite(m, n)], subscriptions: ["l'abonnement", (L, m, n) => n],
-  api: ["le point d'entrée", (L, m, n) => n], settings: ['le paramètre applicatif', (L, m, n) => L.parametre(m, n)],
+  api: ["le point d'entrée", (L, m, n) => n], actions: ["l'action", (L, m, n) => L.action(m, n)], settings: ['le paramètre applicatif', (L, m, n) => L.parametre(m, n)],
 };
 
 /** Élément cité par une exigence (« module:entities.Nom ») en clair : « l'entité « Réservation » (reservations) ». */
@@ -878,6 +880,23 @@ const COMPARATEURS = {
     });
   },
 
+  // Actions en phrases (docs/conception-actions-metier.md) : ce que fait chaque étape, telle que l'analyste la relira.
+  actions(L, module, fichier, avant, apres, sortie, ctx = {}) {
+    const bloc = 'regles';
+    const x = ctx.espace ? lecteur(ctx.espacePhrases ?? ctx.espace) : null;
+    const etapes = (a) => (x ? { details: phrasesDeLAction(x, module, a).map(premiereMajuscule) } : {});
+    parCle(avant.actions, apres.actions, {
+      ajout: (nom, a) => sortie({ nature: 'ajout', bloc, fichier, chemin: pointeur('actions', nom), resume: `Ajout de l'action ${guillemets(a.label ?? nom)}, qui part d'une fiche ${guillemets(L.entite(module, a.entity))}.`, ...etapes(a) }),
+      suppression: (nom, a) => sortie({ nature: 'suppression', bloc, fichier, chemin: pointeur('actions', nom), resume: `Suppression de l'action ${guillemets(a.label ?? nom)}.` }),
+      modification: (nom, a, b) => {
+        const phrases = phrasesProprietes(PROPRIETES_DIVERSES, a, b, { ignorer: ['steps'], lisible: (k, v) => (k === 'entity' ? L.entite(module, v) : v) });
+        const [n, m] = [(a.steps ?? []).length, (b.steps ?? []).length];
+        if (!egal(a.steps, b.steps)) phrases.push(n === m ? `${pluriel(a.steps.filter((e, i) => !egal(e, b.steps[i])).length, 'étape modifiée', 'étapes modifiées')}` : `${pluriel(m, 'étape')} au lieu de ${n}`);
+        sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('actions', nom), resume: `Modification de l'action ${guillemets(b.label ?? nom)}${deuxPoints(phrases)}.`, technique: technique(a, b, 'actions', nom), ...(egal(a.steps, b.steps) ? {} : etapes(b)) });
+      },
+    });
+  },
+
   events(L, module, fichier, avant, apres, sortie) {
     const bloc = 'evenements';
     parCle(avant.events, apres.events, {
@@ -1243,6 +1262,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx = {}) {
   const circuit = (nom) => guillemets((apres.approvals?.[nom] ?? avant.approvals?.[nom])?.label ?? nom);
   const condition = (w) => (w?.rule ? `la règle ${guillemets(L.regle(module, w.rule, fonctionnalites))}` : 'une condition');
   const action = (a) => {
+    if (a?.run) return `l'action ${guillemets(L.action(module, a.run))}`;
     if (a?.emit) return `l'événement ${guillemets(L.evenement(module, a.emit))}`;
     if (a?.notify) return `la notification ${guillemets(L.notification(module, a.notify.template))}`;
     if (a?.assign !== undefined) return `l'attribution d'un numéro à ${guillemets(L.membre(module, entite, a.assign))} (s'il est vide)`;

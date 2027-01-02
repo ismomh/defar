@@ -5,6 +5,7 @@
 import { ErreurEdition } from '../edition.js';
 import { tableDesTypes } from '../operations-types.js';
 import { DESCRIPTION_OPERATIONS, schemaOperations } from './outils.js';
+import { sansCellesDeLAnalyste } from './scenarios.js';
 
 const resumerOperation = (s) => { const { op, ...reste } = s.properties; return { op: op.const, ...(s.description ? { description: s.description } : {}), parametres: Object.keys(reste).map((k) => (s.required.includes(k) ? k : `${k}?`)).join(', ') }; };
 
@@ -14,7 +15,7 @@ export const outilOperationsLire = (catalogue) => ({
   description: 'Opérations admises par proposer. Sans argument, leur liste, avec leurs paramètres (« ? » : facultatif). Avec « noms », le schéma JSON complet de celles-ci : à lire avant de s\'en servir.',
   inputSchema: { type: 'object', properties: { noms: { type: 'array', items: { type: 'string' }, description: 'Noms d\'opérations, par exemple ["ajouterEntite", "ajouterRelation"]' } } },
   executer: ({ noms } = {}) => {
-    const toutes = schemaOperations(tableDesTypes(catalogue)).oneOf;
+    const toutes = sansCellesDeLAnalyste(schemaOperations(tableDesTypes(catalogue))).oneOf;
     if (!noms?.length) return { commun: DESCRIPTION_OPERATIONS, operations: toutes.map(resumerOperation) };
     const inconnues = noms.filter((n) => !toutes.some((s) => s.properties.op.const === n));
     if (inconnues.length) throw new ErreurEdition(`opération inconnue : ${inconnues.join(', ')} (appelez operations_lire sans argument pour la liste)`);

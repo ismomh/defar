@@ -4,7 +4,7 @@
 // (qualification par le module), contexte et appel vérifié d'un traducteur, nom des variables de
 // configuration d'un service, version d'un élément typé.
 import { calculeDesDelais } from './delais.js';
-import { CAPACITE_DES_MOTS, lireMesure, motsEmployes } from './operateurs.js';
+import { CAPACITE_DES_MOTS, lireMesure, motsDuModele } from './operateurs.js';
 import { designeUnTableauAExporter } from './tableaux-exportes.js';
 import { createHash } from 'node:crypto';
 import { ajvPartage, valider } from './schemas.js';
@@ -287,7 +287,7 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['changes/1', 'dataScope/1', 'delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'expressions/2', 'import/1', 'maxItems/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['actions/1', 'changes/1', 'dataScope/1', 'delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'expressions/2', 'import/1', 'maxItems/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
@@ -299,6 +299,7 @@ export const CAPACITES_D_EXECUTION = ['changes/1', 'dataScope/1', 'delegation/1'
  * exports/1 (un bouton d'export qui désigne son tableau par target, docs/conception-rapports.md, décision R1),
  * maxItems/1 (une composition à nombre de lignes borné) et documentRows/1 (un document à lignes répétées), même document,
  * décision R7,
+ * actions/1 (une action, ce qui la lance ou un abonnement blocking, docs/conception-actions-metier.md),
  * changes/1 (une entité suivie par behaviors.history, docs/conception-journal-probant.md, J2),
  * stepDurations/1 (un composant agrégé de source « steps », même document, décision R6),
  * expressions/2 (un des huit mots measure, self, workingDays, startOf, endOf, datePart, unique, normalize,
@@ -335,10 +336,14 @@ export function capacitesRequises(modele) {
   // stepDurations/1 : un socle qui ignorerait source compterait les enregistrements à la place des étapes.
   if (Object.values(modele.screens ?? {}).some((s) => calculeDesDelais(s.content))) requises.add('stepDurations/1');
   // expressions/2 : un socle qui ignorerait ces mots ne saurait pas évaluer les règles qui les emploient.
-  if (motsEmployes({ ...modele, capabilities: undefined }).length) requises.add(CAPACITE_DES_MOTS);
+  if (motsDuModele(modele).length) requises.add(CAPACITE_DES_MOTS);
   // maxItems/1 et documentRows/1 : un socle qui les ignorerait accepterait trop de lignes, ou n'en écrirait aucune.
   if (Object.values(modele.entities ?? {}).some((e) => Object.values(e.members ?? {}).some((m) => m.maxItems !== undefined))) requises.add('maxItems/1');
   if (Object.values(modele.documents ?? {}).some((d) => d.rows)) requises.add('documentRows/1');
+  // actions/1 et, pour une recherche qui remonte l'organigramme, organization/1 (docs/conception-actions-metier.md, A6).
+  const actions = Object.values(modele.actions ?? {});
+  if (actions.length) requises.add('actions/1');
+  if (actions.some((a) => a.steps.some((e) => e.find?.upward))) requises.add('organization/1');
   // import/1 (docs/conception-reprise.md, décision 19) : une reprise de données déclarée.
   if (Object.keys(modele.imports ?? {}).length) requises.add('import/1');
   const reactions = (modele.subscriptions ?? []).map((a) => a.reaction ?? {});

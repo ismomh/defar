@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { estObjet, entierLu } from './commun.js';
 import { interdit, introuvable, mauvaiseRequete } from './probleme.js';
 import * as organisation from './organisation.js';
-import { TAILLE_MAXIMALE, TAILLE_PAR_DEFAUT, personne, remplacee, rolesFiges } from './historique.js';
+import { TAILLE_MAXIMALE, TAILLE_PAR_DEFAUT, parUneAction, personne, remplacee, rolesFiges } from './historique.js';
 
 export const TABLE = '_changes';
 
@@ -102,10 +102,12 @@ function consigner(moteur, ref, kind, avant, apres, session, { auteur = null, ro
     if (!values.length) return;
   } else if (kind === 'deleted' && !e.behaviors.softDelete) values = differences(moteur, ref, avant, null);
   const enr = apres ?? avant;
-  const qui = session.systeme && auteur && !auteur.systeme ? auteur : session;
+  const acte = parUneAction(moteur, session);
+  const qui = session.systeme && auteur && !auteur.systeme ? auteur : acte.session;
   const parents = contenants(moteur, ref, enr);
   const source = reprise ? { source: 'import', import: reprise.reprise.id, importLabel: reprise.reprise.label, run: reprise.lot }
-    : qui.systeme ? { ...(moteur.origineDuSysteme ?? { source: 'system' }) } : { source: 'user' };
+    : acte.traces.action ? { source: 'action', ...acte.traces }
+      : qui.systeme ? { ...(moteur.origineDuSysteme ?? { source: 'system' }) } : { source: 'user' };
   const entree = {
     entity: ref,
     record: enr.id,

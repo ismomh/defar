@@ -14,7 +14,7 @@ import { resoudre } from '../references.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
 
 const EST_FICHIER_FONCTIONNALITE = /^[^/]+\.json$/;
-const RESERVES = /^(feature|rules|scenarios|subscriptions)\.json$/;
+const RESERVES = /^(feature|rules|actions|scenarios|subscriptions)\.json$/;
 const court = (doc) => empreinteCourte(empreinteDocument(doc));
 const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 

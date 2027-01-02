@@ -11,6 +11,7 @@ Schémas dans [`schemas/`](../schemas/) (draft 2020-12), validés par `npm test`
 | `roles.schema.json` | `https://fabrique.local/schemas/roles/v1.json` | Rôles `roles.json` |
 | `screen.schema.json` | `https://fabrique.local/schemas/screen/v1.json` | Écran `features/<nom>/screens/<id>.json` |
 | `rules.schema.json` | `https://fabrique.local/schemas/rules/v1.json` | Règles `features/<nom>/rules.json` |
+| `actions.schema.json` | `https://fabrique.local/schemas/actions/v1.json` | Actions en phrases `features/<nom>/actions.json`, facultatif |
 | `events.schema.json` | `https://fabrique.local/schemas/events/v1.json` | Événements `events.json` (racine du module) |
 | `subscriptions.schema.json` | `https://fabrique.local/schemas/subscriptions/v1.json` | Abonnements `features/<nom>/subscriptions.json` |
 | `settings.schema.json` | `https://fabrique.local/schemas/settings/v1.json` | Paramètres applicatifs `settings.json` (racine du module), facultatif |
@@ -289,6 +290,16 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`app`** : capacité `changes` sous `activations`.
 - **`scenarios`** : constat `changes`, liste d'entrées ou `{ "last": [...] }`, comme `history`.
 - **`primitives`** (`$defs/resolved`) : la capacité `changes/1`.
+
+## Actions en phrases
+
+[`conception-actions-metier.md`](conception-actions-metier.md) (2 janvier 2027).
+
+- **`actions`** : une étape est un objet à une seule clé, parmi six. Une cible est soit `on`, soit `entity` et `where` ; une suppression ou une modification de masse a donc toujours une condition. `orElse` est obligatoire : pas de défaut caché quand rien n'est trouvé. Un nom de fiche trouvée ne peut pas être `self`.
+- **`subscriptions`** : réaction `run`, et `blocking` sur l'abonnement.
+- **`module`** : `exports.blockingEvents`.
+- **`app`** : capacité `actions` sous `activations`.
+- **`workflow`** (`business-lifecycle` 2.9.0) : action `run` d'`onComplete`.
 
 ## Modèles de cycle de vie
 

@@ -197,6 +197,12 @@
           "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
           "uniqueItems": true
         },
+        "blockingEvents": {
+          "description": "Événements exportés qu'un autre module peut écouter en tout ou rien : si son action échoue, ce qui émet l'événement est refusé (docs/conception-actions-metier.md, A5). Chacun figure aussi dans events.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "uniqueItems": true
+        },
         "settings": {
           "description": "Paramètres applicatifs (settings.json) que les autres modules peuvent lire par « module:nom ». Le droit de les modifier reste au module qui les déclare (roles.json).",
           "type": "array",
@@ -235,7 +241,7 @@
             "type": "object",
             "properties": {
               "motif": { "description": "Pointeur JSON avec jokers : *, ** et {nom}.", "type": "string", "pattern": "^(/[^/]+)+$" },
-              "genre": { "enum": ["entite", "cle-entite", "membre", "cle-membre", "chemin", "expression", "expression-regles", "role", "cle-role", "role-qualifie", "regle", "cle-regle", "element", "cle-element", "document"] },
+              "genre": { "enum": ["entite", "cle-entite", "membre", "cle-membre", "chemin", "expression", "expression-regles", "role", "cle-role", "role-qualifie", "regle", "cle-regle", "action", "cle-action", "element", "cle-element", "document"] },
               "entite": { "description": "Entité de référence : {x}, @/pointeur ou ^cle.", "type": "string", "pattern": "^(\\{\\w+\\}|@(/[^/]+)+|\\^\\w+)$" },
               "module": { "description": "Module visé par un chemin d'élément : ^cle.", "type": "string", "pattern": "^\\^\\w+$" }
             },

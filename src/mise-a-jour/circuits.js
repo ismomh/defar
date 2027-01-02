@@ -19,6 +19,7 @@ function actionTraduite(noms, w, t, aujourdHui) {
     ...noms.traduire(a, w.entity),
     ...(a.set ? { set: { ...a.set, field: membre(a.set.field), value: noms.traduire(a.set.value, w.entity) } } : {}),
     ...(a.assign ? { assign: membre(a.assign) } : {}),
+    ...(a.run ? { run: noms.suivi.actions.get(a.run) ?? a.run } : {}),
     ...(a.produce ? { produce: { ...a.produce, document: noms.suivi.documents.get(a.produce.document) ?? a.produce.document, attachTo: membre(a.produce.attachTo) } } : {}),
   });
   return {
@@ -106,6 +107,7 @@ export function obstacles(noms, w, t, apres) {
       existe(apres.notifications, a.notify?.template, 'le modèle de notification', avant.notifications);
       existe(apres.events, a.emit, 'l\'événement', avant.events);
       existe(apres.documents, a.produce?.document, 'le document');
+      existe(apres.actions, a.run, 'l\'action', avant.actions);
       for (const m of [a.set?.field, a.assign, a.produce?.attachTo]) if (m) chemin(m);
     }
   }

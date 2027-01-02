@@ -112,7 +112,7 @@ export function lecturesDuDocument(document) {
 }
 
 /**
- * Documents d'un module chargé où une expression peut lire un paramètre : domaine, règles, abonnements,
+ * Documents d'un module chargé où une expression peut lire un paramètre : domaine, règles, actions, abonnements,
  * éléments typés, rôles (refusé, mais relevé) ; écrans : leurs when et filter sont des noms de règles.
  * [{ document, fichier }] (documents invalides écartés).
  */
@@ -122,6 +122,7 @@ export function documentsAExpressions(m) {
   if (m.roles) docs.push({ document: m.roles, fichier: m.fichiers?.roles });
   for (const f of m.features?.values() ?? []) {
     if (f.rules?.document) docs.push({ document: f.rules.document, fichier: f.rules.fichier });
+    if (f.actions?.document) docs.push({ document: f.actions.document, fichier: f.actions.fichier });
     if (f.subscriptions?.document) docs.push({ document: f.subscriptions.document, fichier: f.subscriptions.fichier });
     for (const e of (f.elements ?? new Map()).values()) if (estObjet(e.document)) docs.push({ document: e.document, fichier: e.fichier });
   }

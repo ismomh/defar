@@ -51,7 +51,7 @@ const jsonPur = (valeur) => JSON.parse(JSON.stringify(valeur ?? null));
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const NOM_OPERATION = /^[a-z][A-Za-z0-9]*$/;
 /** Fichiers d'une fonctionnalité qui ne sont jamais un élément typé créé par une opération de type. */
-export const NOMS_RESERVES = new Set(['feature', 'rules', 'scenarios', 'subscriptions', 'workflow']);
+export const NOMS_RESERVES = new Set(['feature', 'rules', 'actions', 'scenarios', 'subscriptions', 'workflow']);
 /** Paramètres posés par le noyau autour de ceux d'une opération de type : un type ne les redéfinit pas. */
 const PARAMETRES_DU_NOYAU = ['op', 'module', 'element', 'fonctionnalite', 'pourquoi', 'hypothese'];
 const TABLE_VIDE = Object.freeze({ catalogue: null, types: new Map(), operations: new Map(), parNom: new Map(), modules: new Map(), anomalies: [] });
@@ -369,7 +369,7 @@ function cite(valeur, chemin) {
 
 /** Élément typé d'un module, cherché par son nom dans toutes ses fonctionnalités : [chemin, fonctionnalité, document] ou null. */
 export function elementDuModule(espace, module, nom) {
-  const trouve = fichiersDuModule(espace, module).find(([f]) => f.endsWith(`/${nom}.json`) && !/\/(feature|rules|scenarios|subscriptions)\.json$/.test(f));
+  const trouve = fichiersDuModule(espace, module).find(([f]) => f.endsWith(`/${nom}.json`) && !/\/(feature|rules|actions|scenarios|subscriptions)\.json$/.test(f));
   return trouve ? [trouve[0], trouve[0].split('/')[3], trouve[1]] : null;
 }
 

@@ -330,7 +330,7 @@ Dans la transaction de l'appel :
 
 1. Écriture de l'état d'arrivée et des `values` (`_version` + 1, audit), puis validation (`422`).
 2. Fermeture des circuits ouverts de l'enregistrement : celui de cette transition → `approved` (étapes non décidées : `skipped`) ; celui dont elle est le `onReject` → `rejected` (étapes en attente de l'appelant : `rejected`, les autres `cancelled`) ; les autres → `cancelled`.
-3. Actions `onComplete`, dans l'ordre : `set` (valeur évaluée sur l'enregistrement, écrite et validée comme une écriture interne), `notify` (destinataires évalués sur l'enregistrement), `emit` (charge utile tirée de l'enregistrement à ce moment).
+3. Actions `onComplete`, dans l'ordre : `set` (valeur évaluée sur l'enregistrement, écrite et validée comme une écriture interne), `notify` (destinataires évalués sur l'enregistrement), `emit` (charge utile tirée de l'enregistrement à ce moment), `run` (une action, « Actions » ci-dessous).
 4. Événements `lifecycle: updated` (comparaison avant la transition / après les actions).
 5. Ouverture des circuits des transitions soumises à approbation qui partent du nouvel état. L'auteur de la demande est l'appelant ; si la transition a été franchie par l'aboutissement d'un circuit, l'auteur du circuit précédent est conservé (l'approbateur ne devient pas l'auteur).
 
@@ -529,6 +529,20 @@ Garanti par la référence depuis l'étape 2 du chantier de la reprise ([`concep
 - **Écritures** : créations et modifications sans action de transition, sans événement, sans notification et sans appel sortant ; un état admis est écrit tel quel. Marque `_import` (table `_import_marks`, clé `module:Entité|id` : reprise, lot, issue, instant, opérateur), servie sur la fiche de l'enregistrement (pas dans les listes) ; `_audit` à l'opérateur ; historique ouvert par une entrée `created` de source `import` (`import`, `importLabel`, `run`, état atteint). Un numéro séquentiel vide est attribué ; un numéro repris avance le compteur de sa période. Un circuit d'un état d'attente s'ouvre (`openCircuits`) avec l'opérateur pour ouvreur et l'auteur déclaré écarté des approbateurs ; une ligne dont le circuit n'aurait aucun approbateur (`circuit-sans-approbateur`) ou se franchirait d'office (`circuit-franchi`) est refusée.
 - **Reprise répétée** : une ligne dont les valeurs reprises sont égales à l'enregistrement (cellule vide comparée au défaut, numéro vide au numéro attribué) est `unchanged` ; avec `update`, un enregistrement écrit par cette reprise et inchangé depuis (version de la marque) est modifié, sinon `modifie-depuis` ; un enregistrement saisi dans l'application, `existe`.
 - **Confidentialité** : aucun message, compte rendu ou journal ne cite la valeur d'une cellule ; le compte rendu (`GET …/report`, CSV en UTF-8 avec marque d'ordre des octets, séparateur `;`) donne ligne, issue, nature, colonne, chemin, code et message fixe.
+
+## Actions
+
+Actions en phrases ([`conception-actions-metier.md`](conception-actions-metier.md), DA-52 ; `src/execution/actions.js`). Exécutées par la référence ; `spring-react` les refuse jusqu'à l'étape 2 du chantier.
+
+- **Quand.** Une action lancée par une transition (`run`) ou par un abonnement `blocking` s'exécute **dans la transaction** de l'acte, à sa place parmi les autres actions de la transition. Lancée par un abonnement ordinaire, elle s'exécute à la livraison, dans la transaction de cette réaction ; un échec est consigné comme pour toute réaction.
+- **Fiche de départ.** Celle de la transition ou de l'événement. Une action qui la modifie pendant sa transition écrit dans cette transition : une seule version, un seul événement `updated`. Elle ne peut alors ni la faire avancer, ni la supprimer. Une action partie d'une suppression lit encore la fiche supprimée.
+- **Étapes**, dans l'ordre. Les fiches qu'une étape vise sont relevées avant qu'elle écrive ; l'ordre est celui de leur création. `find` refuse s'il trouve plusieurs fiches, en disant combien. `upward` cherche pour la structure donnée, puis pour celle du dessus, jusqu'à la racine, et s'arrête à la première qui a une réponse ; une structure vide ne trouve rien.
+- **Écritures** : par les mêmes chemins qu'une personne (contrôles, calculs, numéros, historique, journal des modifications, événements), sans ses droits.
+- **Refus.** `409`, `action-refused` : rien n'est enregistré, l'acte qui a lancé l'action non plus. Le message est celui de l'analyste, ou « « Engager le budget » n'a pas pu se faire : … » avec le message du contrôle qui a refusé. Il ne cite jamais la valeur d'une fiche que la personne ne lirait pas.
+- **Bornes** : 1 000 fiches touchées (`FICHES_MAX`), lignes comprises, et 20 actions en chaîne (`ACTIONS_EN_CHAINE_MAX`), comptées pour tout ce qu'un même lancement entraîne dans sa transaction ; au-delà, refus.
+- **Trace.** Dans `_history`, l'entrée porte la personne dont le geste a lancé l'action et, en plus, `action` et `actionLabel`, figés. Dans `_changes`, `source` vaut `action`, avec les mêmes champs. Lancée après coup, l'action est au nom du système.
+
+Ce que la référence ne prouve pas : deux personnes en même temps (elle traite une requête à la fois).
 
 ## Événements
 

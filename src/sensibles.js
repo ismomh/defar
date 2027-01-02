@@ -9,8 +9,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { decrireContrainte, decrireDroits } from './comparaison.js';
 import { attenteChangee } from './etapes-scenario.js';
 import { guillemets, enumerer, lecteurEspace, libelles } from './lieux.js';
-import { lireExpression, REPLI_EXPRESSION } from './maquettes/lecture.js';
-import { lecteurAvecCatalogue, texteCondition, texteCourtPortee, texteChemin, textePortee } from './phrases-cloisonnement.js';
+import { lecteur } from './lexique.js';
+import { phrasesDeLAction, pouvoirsDeLAction } from './phrases-actions.js';
+import { texteCondition, texteCourtPortee, texteChemin, textePortee } from './phrases-cloisonnement.js';
 import { entitesSuivies } from './validateur-execution.js';
 import { dureeLisible, phrasesDuScenario } from './studio/phrases-scenario.js';
 
@@ -23,6 +24,9 @@ const enListe = (v, mot = 'et') => (v.length > 1 ? `${v.slice(0, -1).join(', ')}
 const majuscule = (t) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 const phrase = (t) => `${majuscule(String(t))}${/[.!?]$/.test(String(t)) ? '' : '.'}`;
 
+/** Actions d'un module, toutes fonctionnalités réunies. */
+const actionsDe = (espace, module) => Object.assign({}, ...[...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/actions.json')).map(([, d]) => objet(d?.actions)));
+
 /** Étiquettes, par nature et par sens (« plus » : élargi ou assoupli ; « moins » : restreint ; « autre » : à relire). */
 const ETIQUETTES = {
   portee: { plus: 'Portée élargie', moins: 'Portée réduite', autre: 'Portée modifiée' },
@@ -34,44 +38,8 @@ const ETIQUETTES = {
   attente: { autre: 'Attente modifiée' },
   trace: { moins: 'Trace retirée' },
   scenario: { moins: 'Vérification retirée' },
+  action: { autre: 'Écriture automatique' },
 };
-
-/** Modèle résolu réduit à ce que demande lireExpression : libellés des membres, des codes, des règles et des paramètres. */
-function lexique(lire, modules) {
-  const modele = { entities: {}, enums: {}, rules: {}, settings: {} };
-  const q = (m, n) => (typeof n !== 'string' || n.includes(':') ? n : `${m}:${n}`);
-  for (const m of modules) {
-    const d = objet(lire(`modules/${m}/domain.json`));
-    for (const [n, e] of Object.entries(objet(d.entities))) {
-      const members = {};
-      for (const [a, x] of Object.entries(objet(e?.attributes))) members[a] = { kind: 'attribute', type: x?.type, label: x?.label ?? a, ...(x?.enum ? { enum: q(m, x.enum) } : {}) };
-      for (const [r, x] of Object.entries(objet(e?.relations))) members[r] = { kind: 'relation', label: x?.label ?? r, target: q(m, x?.target) };
-      modele.entities[`${m}:${n}`] = { members };
-    }
-    for (const [n, x] of Object.entries(objet(d.enums))) modele.enums[`${m}:${n}`] = x;
-    for (const [n, x] of Object.entries(objet(lire(`modules/${m}/settings.json`)?.settings))) modele.settings[`${m}:${n}`] = x;
-    for (const f of liste(lire(`modules/${m}/module.json`)?.features)) {
-      for (const [n, x] of Object.entries(objet(lire(`modules/${m}/features/${f}/rules.json`)?.rules))) modele.rules[`${m}:${n}`] = x;
-    }
-  }
-  return modele;
-}
-
-/** Ce qu'il faut pour dire un espace en phrases, préparé à la demande et gardé le temps d'un relevé. */
-function lecteur(espace) {
-  let modele = null;
-  const lire = lecteurAvecCatalogue(espace);
-  const modules = () => {
-    const m = new Set([...espace.fichiers.keys()].map((f) => /^modules\/([^/]+)\//.exec(f)?.[1]).filter(Boolean));
-    for (const n of Object.keys(objet(lire('app.json')?.modules?.catalog))) m.add(n);
-    for (const n of [...m]) for (const d of Object.keys(objet(lire(`modules/${n}/module.json`)?.dependencies))) m.add(d);
-    return m;
-  };
-  return {
-    lire, L: libelles(lire),
-    dire: (expr, module, entite = null) => lireExpression(expr, { modele: (modele ??= lexique(lire, modules())), entite: entite && !entite.includes(':') ? `${module}:${entite}` : entite, module, repli: REPLI_EXPRESSION }),
-  };
-}
 
 // ---- Une condition en vaut-elle une autre ? --------------------------------------------------------
 
@@ -319,6 +287,34 @@ function reprises(c, module, a, b, depart, sortir) {
   }
 }
 
+// ---- Actions en phrases (docs/conception-actions-metier.md, A7) ----------------------------------------
+
+/**
+ * Une action écrit au nom de l'application, sans regarder les droits de la personne : ce qui l'autorise, c'est la
+ * relecture. Elle est donc signalée même quand la proposition la crée.
+ */
+function actions(c, module, fonctionnalite, a, b, sortir) {
+  for (const [nom, ab] of Object.entries(objet(b?.actions))) {
+    const aa = objet(a?.actions)[nom];
+    if (aa && egal(aa.steps, ab.steps) && aa.entity === ab.entity) continue;
+    const pouvoirs = pouvoirsDeLAction(c.apres, module, ab);
+    const dire = (x, def) => phrase(phrasesDeLAction(x, module, def).join(' ; '));
+    sortir({ nature: 'action', sens: 'autre', titre: pouvoirs.length ? `L'application peut ${enListe(pouvoirs)}, à la place des personnes` : `L'action ${guillemets(ab.label ?? nom)} ${aa ? 'change' : 'est ajoutée'}`,
+      avant: aa ? dire(c.avant, aa) : 'L\'application ne le fait pas.', apres: dire(c.apres, ab), pourquoi: 'Cette action agit sans regarder les droits de la personne qui la déclenche.', ref: { sorte: 'action', module, fonctionnalite, nom } });
+  }
+}
+
+/** Ce qui lance une action qui existait déjà, ou la rend bloquante. */
+function lancements(c, module, fonctionnalite, a, b, depart, sortir) {
+  for (const s of liste(b?.subscriptions)) {
+    const avant = liste(a?.subscriptions).find((x) => x?.id === s?.id);
+    if (!s?.reaction?.run || !objet(depart?.actions)[s.reaction.run]) continue;
+    if (avant?.reaction?.run === s.reaction.run && avant.event === s.event && Boolean(avant.blocking) === Boolean(s.blocking)) continue;
+    const dire = (x, r) => (r?.reaction?.run ? phrase(`lancée quand ${guillemets(x.L.evenement(module, r.event))} se produit, ${r.blocking ? 'en même temps que lui : un refus l\'empêche' : 'juste après'}`) : 'Rien ne la lance à ce moment.');
+    sortir({ nature: 'action', sens: 'autre', titre: `L'action ${guillemets(depart.actions[s.reaction.run].label ?? s.reaction.run)} ne se lance plus pareil`, avant: dire(c.avant, avant), apres: dire(c.apres, s), pourquoi: 'Elle agit sans regarder les droits de la personne qui la déclenche.', ref: { sorte: 'reaction', module, fonctionnalite, nom: s.id } });
+  }
+}
+
 // ---- Cycles de vie et circuits ---------------------------------------------------------------------
 
 function cycle(c, module, fonctionnalite, a, b, sortir) {
@@ -357,6 +353,10 @@ function cycle(c, module, fonctionnalite, a, b, sortir) {
     if (departs.length) sortir({ nature: 'condition', sens: 'plus', titre: `${nom} sur ${quel} est possible depuis davantage d'états`, avant: phrase(`depuis ${etats(liste(ta.from), c.avant)}`), apres: phrase(`depuis ${etats(liste(tb.from), c.apres)}`), pourquoi: 'Le passage sera possible dans des cas où il ne l\'était pas.', ref });
     if (tb.bulk && !ta.bulk && (tb.approval || Object.values(objet(b.approvals)).some((x) => x?.onReject === tb.id))) {
       sortir({ nature: 'circuit', sens: 'autre', titre: `${nom} sur ${quel} peut se faire sur plusieurs dossiers à la fois`, avant: 'La décision se prend dossier par dossier.', apres: 'La décision peut se prendre sur plusieurs dossiers cochés.', pourquoi: 'Un approbateur pourra décider sans ouvrir chaque dossier.', ref });
+    }
+    const lances = (t) => liste(t.onComplete).map((x) => x?.run).filter(Boolean);
+    for (const n of lances(tb).filter((x) => !lances(ta).includes(x) && objet(c.depart.actions(module))[x])) {
+      sortir({ nature: 'action', sens: 'autre', titre: `${nom} sur ${quel} lance l'action ${guillemets(c.depart.actions(module)[n].label ?? n)}`, avant: 'Le passage ne la lance pas.', apres: 'Le passage la lance, en même temps que lui : si elle refuse, il n\'a pas lieu.', pourquoi: 'Elle agit sans regarder les droits de la personne qui la déclenche.', ref });
     }
     if (ta.approval && ta.approval !== tb.approval) {
       const dire = (t, w) => (t.approval ? phrase(`passe par ${guillemets(w.approvals?.[t.approval]?.label ?? t.approval)}`) : 'Aucune approbation.');
@@ -438,9 +438,11 @@ function scenarios(c, module, fonctionnalite, a, b, depart, sortir) {
  */
 export function releverSensibles(avant, apres, { depart = avant } = {}) {
   const trouves = [];
-  const changes = [...avant.fichiers.keys()].filter((f) => !egal(avant.fichiers.get(f), apres.fichiers.get(f)));
+  // Seules les actions et ce qui les lance comptent aussi dans un fichier nouveau : elles agissent au nom de l'application.
+  const nes = [...apres.fichiers.keys()].filter((f) => !avant.fichiers.has(f) && /\/(actions|subscriptions)\.json$/.test(f));
+  const changes = [...nes, ...avant.fichiers.keys()].filter((f) => !egal(avant.fichiers.get(f), apres.fichiers.get(f)));
   if (!changes.length) return trouves;
-  const c = { avant: { ...lecteur(avant), espace: avant }, apres: { ...lecteur(apres), espace: apres }, depart: { lire: lecteurEspace(depart) } };
+  const c = { avant: lecteur(avant), apres: lecteur(apres), depart: { lire: lecteurEspace(depart), actions: (m) => actionsDe(depart, m) } };
   const sortir = (x) => trouves.push({ nature: x.nature, sens: x.sens, etiquette: ETIQUETTES[x.nature][x.sens] ?? ETIQUETTES[x.nature].autre, titre: x.titre, avant: x.avant, apres: x.apres, pourquoi: x.pourquoi, ref: x.ref, ...(x.tenu ? { tenu: true } : {}) });
   for (const f of changes) {
     const [a, b, d] = [avant.fichiers.get(f), apres.fichiers.get(f), depart.fichiers.get(f)];
@@ -453,6 +455,8 @@ export function releverSensibles(avant, apres, { depart = avant } = {}) {
     else if (sorte === 'settings') parametres(c, module, a, b, d, sortir);
     else if (sorte === 'imports') reprises(c, module, a, b, d, sortir);
     else if (reste === 'rules') regles(c, module, fonctionnalite, a, b, d, sortir);
+    else if (reste === 'actions') actions(c, module, fonctionnalite, a, b, sortir);
+    else if (reste === 'subscriptions') lancements(c, module, fonctionnalite, a, b, { actions: actionsDe(depart, module) }, sortir);
     else if (reste === 'scenarios') scenarios(c, module, fonctionnalite, a, b, d, sortir);
     else if (d) cycle(c, module, fonctionnalite, a, b, sortir);
   }

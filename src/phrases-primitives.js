@@ -58,7 +58,7 @@ export function libelleEvenement(espace, module, evenement) {
 
 /** Élément typé d'un module par son nom (service), sinon null. */
 function element(espace, module, nom) {
-  const trouve = fichiersDesFonctionnalites(espace, module, /\.json$/).find(([f]) => f.endsWith(`/${nom}.json`) && !/\/(feature|rules|scenarios|subscriptions)\.json$/.test(f));
+  const trouve = fichiersDesFonctionnalites(espace, module, /\.json$/).find(([f]) => f.endsWith(`/${nom}.json`) && !/\/(feature|rules|actions|scenarios|subscriptions)\.json$/.test(f));
   return trouve ? trouve[1] : null;
 }
 
@@ -85,6 +85,10 @@ export function phraseReaction(espace, module, abonnement, profondeur = 0) {
   if (r.create) {
     const e = espace.fichiers.get(`modules/${module}/domain.json`)?.entities?.[r.create.entity];
     return `${base ?? `créer « ${libelleDe(e, r.create.entity)} »`}${condition}`;
+  }
+  if (r.run) {
+    const action = Object.assign({}, ...fichiersDesFonctionnalites(espace, module, /^actions\.json$/).map(([, d]) => d?.actions ?? {}))[r.run];
+    return `${base ?? minuscule(action?.label ?? r.run)}${condition}${abonnement.blocking ? ', en même temps (un refus arrête tout)' : ''}`;
   }
   if (r.callApi) return `${base ?? `appeler l'API « ${r.callApi} »`}${condition}`;
   if (r.transition) return `${base ?? `franchir la transition « ${r.transition} »`}${condition}`;

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://fabrique.local/schemas/actions/v1.json",
+  "actions": {
+    "engager-budget": {
+      "label": "Engager le budget",
+      "entity": "achats:DemandeAchat",
+      "steps": [
+        {
+          "check": {
+            "exists": "Engagement",
+            "where": {
+              "==": [
+                {
+                  "var": "demande"
+                },
+                {
+                  "self": "id"
+                }
+              ]
+            },
+            "then": "stop"
+          }
+        },
+        {
+          "find": {
+            "entity": "LigneBudgetaire",
+            "as": "ligne",
+            "where": {
+              "==": [
+                {
+                  "var": "categorie"
+                },
+                {
+                  "self": "categorie"
+                }
+              ]
+            },
+            "upward": {
+              "field": "structure",
+              "from": "demandeur.structure"
+            },
+            "orElse": {
+              "refuse": "Aucune ligne budgétaire ouverte"
+            }
+          }
+        },
+        {
+          "create": {
+            "entity": "Engagement",
+            "set": {
+              "montant": {
+                "self": "total"
+              },
+              "ligne": {
+                "found": "ligne"
+              },
+              "demande": {
+                "self": "id"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

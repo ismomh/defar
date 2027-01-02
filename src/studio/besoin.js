@@ -86,6 +86,7 @@ export function libelleElement(espace, reference) {
   if (sorte === 'settings') return `Paramètre « ${libelle(espace.fichiers.get(`${prefixe}settings.json`)?.settings?.[nom]?.label) ?? nom} »`;
   if (sorte === 'documents') return `Document « ${libelle(espace.fichiers.get(`${prefixe}documents.json`)?.documents?.[nom]?.label) ?? nom} »`;
   if (sorte === 'events') return `Événement « ${libelle(espace.fichiers.get(`${prefixe}events.json`)?.events?.[nom]?.label) ?? nom} »`;
+  if (sorte === 'actions') return `Action « ${libelle(fichiers.map(([f, doc]) => (f.endsWith('/actions.json') ? doc?.actions?.[nom] : null)).find(Boolean)?.label) ?? nom} »`;
   const dans = (fichier, cle) => fichiers.flatMap(([f, doc]) => (f.endsWith(`/${fichier}.json`) ? doc?.[cle] ?? [] : [])).find((x) => x?.id === nom);
   if (sorte === 'subscriptions') return `Réaction « ${libelle(dans('subscriptions', 'subscriptions')?.label) ?? nom} »`;
   if (sorte === 'api') return `Point d'accès « ${libelle(dans('feature', 'api')?.label) ?? nom} »`;

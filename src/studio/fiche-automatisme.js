@@ -19,7 +19,7 @@ import { champsDunMessage, personnesDeLObjet } from './messages.js';
 
 const objet = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 const libelleDe = (d, defaut) => (typeof d?.label === 'string' ? d.label : d?.label?.singular) ?? defaut;
-const RESERVES = /\/(feature|rules|scenarios|subscriptions)\.json$/;
+const RESERVES = /\/(feature|rules|actions|scenarios|subscriptions)\.json$/;
 
 /** Fichiers des fonctionnalités d'un module : [{ fonctionnalite, nom, doc }], sous-dossiers exclus. */
 export function fichiersDe(espace, module) {
@@ -99,7 +99,7 @@ export function ficheDuNumero(espace, { module, entite, nom }) {
 
 // ---- Réactions ---------------------------------------------------------------------------------------------------
 
-export const SORTES_DE_REACTION = { notify: 'message', transition: 'transition', callApi: 'ecriture', callService: 'appel', create: 'creation', toImplement: 'developper' };
+export const SORTES_DE_REACTION = { notify: 'message', transition: 'transition', callApi: 'ecriture', callService: 'appel', create: 'creation', run: 'action', toImplement: 'developper' };
 
 /** Une réaction dans une fiche : ce qu'elle fait en une phrase, et ce qu'il faut pour l'ouvrir ou la changer. */
 function reactionLue(espace, module, abonnement) {

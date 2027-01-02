@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/actions/v1.json",
+  "actions": {
+    "essai": {
+      "label": "Essai fictif",
+      "entity": "Commande",
+      "steps": [
+        {
+          "check": {
+            "if": {
+              "self": "a"
+            },
+            "then": {
+              "refuse": ""
+            }
+          }
+        }
+      ]
+    }
+  }
+}

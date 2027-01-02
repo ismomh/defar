@@ -7,7 +7,7 @@ import { SORTES_FICHE } from '../studio/fiches.js';
 import { tableDesTypes } from '../operations-types.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { questionsLues } from './questions.js';
-import { masquerAnomalies, masquerProposition, masquerTenusAEcart, verifierPourAssistant } from './scenarios.js';
+import { masquerAnomalies, masquerProposition, masquerTenusAEcart, sansCellesDeLAnalyste, verifierPourAssistant } from './scenarios.js';
 
 /** Consigne générale donnée au client à l'initialisation du serveur MCP. */
 export const INSTRUCTIONS = 'Outils pour faire évoluer une application defar décrite par un modèle. Lisez le projet (projet_resume, avec « module » quand la demande vise un module, puis element_lire pour un élément, avant projet_lire pour un fichier entier), proposez des changements par opérations typées (proposer), jouez les scénarios (scenarios_jouer, au besoin sur la proposition avant acceptation), présentez à l\'analyste les résumés calculés et les signalements, puis appliquez seulement ce qu\'il accepte (accepter). Une capacité non activée (projet_resume, « capacites ») s\'active par une ligne activerCapacite placée avant les lignes qui s\'en servent, dans la même proposition ; une capacité « onDemand » ne s\'active qu\'en citant dans le pourquoi le besoin qui l\'exige. Pour lever une ambiguïté, posez-lui une question par un cas concret (questions_poser).';
@@ -183,7 +183,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
             demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
             perimetre: PERIMETRE,
             ...PRESENTATION,
-            operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: sansRedites(schemaOperations(tableDesTypes(session.espace?.catalogue))), minItems: 1 },
+            operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: sansRedites(sansCellesDeLAnalyste(schemaOperations(tableDesTypes(session.espace?.catalogue)))), minItems: 1 },
             ...(office ? { aRelire: { type: 'boolean', description: 'Vrai : ne pas appliquer d\'office, laisser la personne décider.' } } : {}),
           },
           required: ['demande', 'perimetre', 'operations'],

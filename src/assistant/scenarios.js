@@ -19,6 +19,12 @@ import { appliquerOperations, ErreurEdition } from '../edition.js';
 /** Opérations réservées à l'analyste : ressources et approbation des documents. */
 const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'deposerFichierDImport', 'retirerRessource', 'approuverDocument', 'ajouterIcone', 'modifierIcone', 'supprimerIcone']);
 
+/** Sans la forme des opérations que verifierPourAssistant refuse toujours : l'assistant ne lit que ce qu'il peut proposer. */
+export const sansCellesDeLAnalyste = (schema) => ({
+  ...schema,
+  oneOf: schema.oneOf.filter(({ properties: { op } }) => !OPERATIONS_DE_L_ANALYSTE.has(op.const) && !['confirmerHypothese', 'rejeterHypothese'].includes(op.const)),
+});
+
 /** Opérations qui désignent un scénario existant par son identifiant (`module`, `scenario`). */
 export const OPERATIONS_SUR_UN_SCENARIO = ['ajouterEtape', 'modifierScenario', 'supprimerScenario', 'modifierEtape', 'deplacerEtape', 'retirerEtape'];
 

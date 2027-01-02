@@ -20,6 +20,7 @@ import { ElementInconnu } from '../src/studio/modele.js';
 import { apercuEcran, contexteDExecution, viderContextes } from '../src/studio/apercu.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
 import { CIBLES } from './studio-echelle/cibles.js';
+import { achatsAvecAction } from './projets/actions.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
@@ -58,10 +59,15 @@ describe('index « où est utilisé » (décision 9, section 8)', () => {
     for (const l of indexDesUtilisations(ouvrir('epreuve-documents')).utilisations.values()) for (const u of l) vus.add(u.cause);
     // Les reprises (reprise : rubrique imports d'un rôle) ne paraissent que dans le projet d'épreuve de la reprise.
     for (const l of indexDesUtilisations(ouvrir('epreuve-reprise')).utilisations.values()) for (const u of l) vus.add(u.cause);
-    // cle-role, cle-regle et cle-reprise désignent la définition même d'un rôle, d'une règle ou d'une reprise : pas une utilisation. cle-document
+    // Une action en phrases (action) n'est lancée que dans les copies de tests/projets/actions.js.
+    const avecAction = achatsAvecAction();
+    try {
+      for (const l of indexDesUtilisations(ouvrirEspace(avecAction.dossier, { catalogue: CATALOGUE })).utilisations.values()) for (const u of l) vus.add(u.cause);
+    } finally { avecAction.effacer(); }
+    // cle-action, cle-role, cle-regle et cle-reprise désignent la définition même d'une action, d'un rôle, d'une règle ou d'une reprise : pas une utilisation. cle-document
     // aussi dans documents.json, mais la clé « module:nom » de signoffs.json est l'approbation du document (étape 7).
     // expression-regles n'apparaît dans aucun projet d'exemple : éprouvé ci-dessous sur une variante.
-    assert.deepEqual([...genres].filter((g) => !vus.has(g)).sort(), ['cle-regle', 'cle-reprise', 'cle-role', 'expression-regles']);
+    assert.deepEqual([...genres].filter((g) => !vus.has(g)).sort(), ['cle-action', 'cle-regle', 'cle-reprise', 'cle-role', 'expression-regles']);
     const e = ouvrir('gestion-salles');
     clonerEspace(e);
     e.fichiers.get('modules/reservations/domain.json').entities.Reservation.attributes.objet.default = { expr: { rule: 'aTraiter' } };

@@ -153,7 +153,7 @@ export function dupliquerFonctionnalite(espace, { module, fonctionnalite, copie,
   const emis = new Set((cycle?.transitions ?? []).flatMap((t) => (t.onComplete ?? []).map((a) => (typeof a.emit === 'string' ? a.emit : a.emit?.event))).filter(Boolean));
   const evenements = [...emis].filter((e) => Object.hasOwn(evenementsDuModule, e));
   const abonnements = desSources(/\/subscriptions\.json$/).flatMap(([f, d]) => d.subscriptions.map((s, i) => ({ f, i, s })));
-  const estReprise = ({ s }) => evenements.includes(s.event) && !s.reaction?.callService;
+  const estReprise = ({ s }) => evenements.includes(s.event) && !s.reaction?.callService && !s.reaction?.run;
   const modeles = lire(espace, 'notifications.json')?.notifications ?? {};
   const notifications = Object.keys(modeles).filter((n) => cite([cycle, ...abonnements.filter(estReprise).map((x) => x.s)], new Set([n])) && (estCopiee(modeles[n].entity) || evenements.includes(modeles[n].event)));
   const documents = Object.entries(lire(espace, 'documents.json')?.documents ?? {}).filter(([, d]) => estCopiee(d.entity)).map(([n]) => n);
@@ -297,7 +297,7 @@ export function dupliquerFonctionnalite(espace, { module, fonctionnalite, copie,
     const valeur = pour(renomme.fichiers.get(x.f).subscriptions[x.i]);
     operations.push({ op: 'ajouterAbonnement', module, fonctionnalite: vers(x.f), abonnement: nouveauNom(x.s.id, versTirets, (y) => `${copie.nom}-${y}`, new Set([x.s.id])), ...(valeur.label ? { label: valeur.label } : {}), evenement: valeur.event, ...(valeur.when !== undefined ? { quand: valeur.when } : {}), reaction: valeur.reaction });
   }
-  if (nonReprises.length) remarques.push(`Réactions à un événement partagé ou à un service, non reprises : ${nonReprises.join(', ')}.`);
+  if (nonReprises.length) remarques.push(`Réactions à un événement partagé, à un service ou par une action, non reprises : ${nonReprises.join(', ')}.`);
   const ailleurs = duModule(/\/subscriptions\.json$/).filter(([x]) => !fonctionnalites.has(source(x))).flatMap(([, d]) => d.subscriptions).filter((s) => tables.evenements.has(s.event));
   if (ailleurs.length) remarques.push(`Réactions d'une autre fonctionnalité à l'original, qui ne répondront pas à la copie : ${ailleurs.map((s) => s.label ?? s.id).join(', ')}.`);
   const types = desSources(/\/features\/[^/]+\/[^/]+\.json$/).filter(([, d]) => d?.type && d.type !== 'workflow').map(([, d]) => d.label ?? d.type);

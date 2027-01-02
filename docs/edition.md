@@ -40,7 +40,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterEnumeration` | `module`, `enumeration`, `label`, `valeurs` (`[{ code, label }]`) |
 | `ajouterValeurEnumeration` | `module`, `enumeration`, `code`, `label` |
 | `accorderFonctionnalite`, `retirerFonctionnalite` | `module`, `role`, `fonctionnalite` |
-| `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`, `parametre`), `ancien`, `nouveau`, `entite` (pour un membre) |
+| `renommer` | `module`, `genre` (`entite`, `membre`, `role`, `regle`, `parametre`, `action`), `ancien`, `nouveau`, `entite` (pour un membre) |
 | `creerApplication` | `nom`, `label`, `description`, `version` (0.1.0), `cible` (spring-react), `langue` (fr), `fuseau`, `devise` — crée `app.json` dans un projet vide |
 | `ajouterModule` | `module`, `label`, `description`, `version` — crée `module.json`, `domain.json`, `roles.json` et inscrit le module dans `app.json` (`modules.local`) |
 | `ajouterDependance` | `module`, `dependance`, `version` (obligatoire pour un module du catalogue, à la première déclaration), `utilise` (éléments exportés) — complète une dépendance existante ; un module du catalogue est aussi déclaré dans `app.json` (`modules.catalog`) |
@@ -48,7 +48,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `desactiverCapacite` | `capacite` — du noyau, écrit `false` dans `activations` ; du catalogue, retire son module de `modules.catalog` et les dépendances des modules locaux qui le visent (le journal garde `dependancesRetirees`) ; ne cherche pas les usages, qui sortent en anomalies introduites |
 | `ajouterFonctionnalite` | `module`, `fonctionnalite`, `label`, `description` — crée `features/<nom>/feature.json` et l'inscrit dans `module.json` |
 | `ajouterRole` | `module`, `role`, `label`, `description`, `fonctionnalites`, `entites` (droits, forme de `roles.json`) |
-| `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`, `parametre`), `element`, `acces` (entité : `read` ou `write`) |
+| `exporter` | `module`, `genre` (`entite`, `role`, `regle`, `evenement`, `parametre`), `element`, `acces` (entité : `read` ou `write`), `refusable` (événement : un autre module peut refuser l'acte) |
 | `ajouterParametre` | `module`, `parametre` (camelCase), `definition` (forme de `settings.json` : `label`, `type`, `default`, `min` et `max` pour un nombre, `enum`, `unit`, `description`) — crée `settings.json` au besoin (voir « Paramètres applicatifs ») |
 | `modifierParametre` | `module`, `parametre`, `changements` (`null` retire) |
 | `supprimerParametre` | `module`, `parametre` — refusée tant qu'une expression le lit ; retire aussi ses droits `write` et son export |
@@ -99,7 +99,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
 | `reglerCourriels` | `contenu` : `notice` (les courriels ne citent rien de la demande) ou `full` (défaut, `email` retiré d'`app.json`) |
 | `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
-| `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `toImplement`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
+| `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `run`, `toImplement`), `bloquant` (avec `run`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
 | `modifierEvenement`, `supprimerEvenement` | `module`, `evenement`, et `changements` (label, description, version, payload) : l'entité d'un événement ne change pas ; un événement émis, écouté, exporté ou cité par un message ne se supprime pas |
 | `modifierAbonnement`, `supprimerAbonnement` | `module`, `fonctionnalite`, `abonnement`, et `changements` (label, event, when, reaction ; `when: null` retire la condition), contrôlés comme à l'ajout |
 | `modifierNotification`, `supprimerNotification` | `module`, `notification`, et `changements` (label, description, channels, subject, body, screen) ; un message encore envoyé ne se supprime pas |
@@ -501,6 +501,20 @@ appliquerOperations(espace, [
 - **Renommage** : `renommer` de genre `reprise` met à jour la clé, la rubrique `imports` des rôles, les étapes `import` des scénarios et le besoin ; les en-têtes, la table `values` et les fichiers d'import d'essai ne se renomment pas.
 - **Comparaison** : phrases de `src/phrases-reprises.js`, les mêmes que le bon et la fiche du studio (« La colonne « Date de la demande » remplit « Date de la demande d'origine » : au format jour/mois/année (17/02/2025). », « Le rôle « Reprise des données » peut désormais lancer la reprise « … ». »).
 - **Vérification** : `tests/edition-reprises.test.js` (liste, aller-retour qui reconstruit la reprise `demandes` d'`epreuve-reprise` à l'identique, phrases, suppression, renommage, refus, activation, dépôt réservé à l'analyste).
+
+## Actions en phrases
+
+Deux opérations, et le renommage ([`conception-actions-metier.md`](conception-actions-metier.md), A14) :
+
+| Opération | Paramètres | Refus |
+|---|---|---|
+| `enregistrerAction` | `module`, `action` (minuscules et tirets), `definition` (`{ label, entity, steps }`, l'action entière), `fonctionnalite` à la création | `nom-invalide`, `action-existante` (dans une autre fonctionnalité) |
+| `supprimerAction` | `module`, `action` ; le fichier part avec la dernière | `action-inconnue`, `action-utilisee` (quelque chose la lance encore) |
+
+- **Lancer** : `{ "run": "nom" }` dans `onComplete` d'une transition, ou réaction `run` d'`ajouterAbonnement` et `modifierAbonnement` ; `bloquant` (`blocking` en modification) pour agir avec l'acte. L'action doit exister : `action-inconnue` sinon.
+- **Laisser un autre module refuser** : `exporter` de genre `evenement` avec `refusable: true` (`exports.blockingEvents`).
+- **`renommer`** de genre `action` met à jour ce qui la lance. Les renommages d'un objet, d'un champ, d'une transition ou d'un code suivent dans ses étapes, chaque champ selon la fiche qu'il lit.
+- **Comparaison et relecture** : chaque étape se dit en une phrase (`src/phrases-actions.js`), d'après les libellés (`src/lexique.js`). Une action nouvelle ou changée est un changement **sensible** (nature `action`, « Écriture automatique ») : la relecture pose la question, et rien ne s'applique d'office.
 
 ## Modèles de cycle de vie
 
