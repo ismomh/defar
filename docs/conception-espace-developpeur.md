@@ -1,6 +1,6 @@
 # L'espace développeur : des parties codées, écrites une fois, isolées, relues
 
-> **Statut :** proposée le 2 janvier 2027, **à valider par Ismaël**, avec la maquette [UX-ED](design/maquettes/UX-ED/README.md). Aucun code avant. Fiche au registre à la validation.
+> **Statut :** proposée le 2 janvier 2027, puis **mise de côté le même jour** à la demande d'Ismaël : le code vient en dernier, après les règles et actions appelables partout et les capacités manquantes ([`conception-regles-appelables.md`](conception-regles-appelables.md), F9). Maquette : [UX-ED](design/maquettes/UX-ED/README.md). Rien n'est à coder.
 > **Origine :** question d'Ismaël du 2 janvier 2027 : quelle approche quand un développeur peut ou doit intervenir, et quand l'analyste est un ancien développeur ?
 
 ## 1. Le besoin

@@ -1,0 +1,148 @@
+.page.est-large{max-width:1180px}
+.tete{display:flex;flex-wrap:wrap;gap:12px;align-items:start;justify-content:space-between}.tete h1{margin:0}
+.fil{display:flex;align-items:center;gap:6px;color:var(--ink-secondary);margin-bottom:6px}
+.onglets-s{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.onglets-s button{border:1px solid var(--control-border);border-radius:99px;min-height:34px;padding:0 14px}.onglets-s button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+.lignes{display:grid;margin-top:14px;border-top:1px solid var(--hairline)}
+.lignes li{display:grid;grid-template-columns:22px minmax(0,1fr) 190px 150px;gap:4px 16px;align-items:start;padding:14px 0;border-bottom:1px solid var(--hairline-soft)}
+.lignes li>svg{margin-top:2px;color:var(--ink-tertiary)}.lignes b{font:600 15px/22px var(--font-sans)}.lignes p{color:var(--ink-secondary);max-width:62ch}
+.lignes .f{color:var(--ink-secondary);font-size:13px;line-height:22px}
+.notif{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border:1px solid var(--hairline);border-radius:var(--radius-lg);background:var(--surface-detail);padding:12px 14px;margin-top:16px}.notif>span{flex:1;min-width:min(100%,260px)}
+.atelier{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:32px;margin-top:20px;align-items:start}
+.bloc{display:grid;gap:10px;padding:18px 0;border-top:1px solid var(--hairline-soft)}.bloc:first-child{border-top:0;padding-top:0}.bloc h2{font-size:16px;line-height:22px}
+.recus{display:grid}.recus li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0}
+.formule{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:16px;line-height:24px}
+.jeton{border:1px solid var(--control-border);border-radius:var(--radius-md);padding:5px 10px;background:var(--bg);font-weight:500}.jeton.r{background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)}
+.ex{width:100%;border-collapse:collapse}.ex th{font:var(--type-label);letter-spacing:0;color:var(--ink-secondary);text-align:left;padding:0 8px 6px 0}.ex td{padding:5px 8px 5px 0;border-top:1px solid var(--hairline-soft);vertical-align:middle}
+.ex input{width:100%;min-width:0;min-height:34px;border:1px solid var(--field-border);border-radius:var(--radius-md);padding:0 9px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.ex .ok{color:var(--added)}.ex .non{color:var(--removed)}.ex .etat{white-space:nowrap}
+.verdict{font:600 15px/22px var(--font-sans)}.verdict.ok{color:var(--added)}.verdict.non{color:var(--removed)}
+.cote-b{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:18px;display:grid;gap:12px;background:var(--surface-detail)}.cote-b h2{font-size:16px}
+.emplois{display:grid}.emplois li{padding:9px 0;border-top:1px solid var(--hairline-soft)}.emplois li:first-child{border-top:0}.emplois small{display:block;color:var(--ink-secondary)}
+.err-l{color:var(--removed);display:flex;gap:8px;align-items:start}
+.pas-l{display:grid;gap:20px;margin-top:20px;max-width:780px}.pas-l>li{display:grid;gap:6px}
+.pas-l h2{font-size:16px}
+.tente{display:grid}.tente li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;padding:8px 0;border-top:1px solid var(--hairline-soft)}.tente svg{margin-top:2px;color:var(--ink-tertiary)}.tente small{display:block;color:var(--ink-secondary)}
+.ecrit{width:100%;border:1px solid var(--field-border);border-radius:var(--radius-md);padding:8px 10px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+.voies{display:grid;gap:0;border-top:1px solid var(--hairline-soft)}.voies label{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--hairline-soft);cursor:pointer}.voies input{width:16px;height:16px;margin-top:3px;accent-color:var(--accent)}.voies small{display:block;color:var(--ink-secondary)}
+.quest{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--hairline-soft)}.quest:first-of-type{border-top:0}
+.cap{display:grid;gap:10px;padding:18px 0;border-bottom:1px solid var(--hairline-soft)}.cap h2{font-size:17px}.cap .acts{margin-top:2px}.caps{border-top:1px solid var(--hairline);margin-top:18px}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:20px}.compare>section{display:grid;gap:10px;align-content:start}.compare h2{font-size:16px}
+.tete+.sous{margin-top:8px}.compare .ex th:first-child{width:116px}
+.nv{position:fixed;left:-9999px}
+@media(max-width:1000px){.atelier,.compare{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.lignes li{grid-template-columns:22px minmax(0,1fr)}.lignes .f{grid-column:2;line-height:20px}.ex input{font-size:16px}.onglets-s button{min-height:40px}}
+</style></head><body>
+<div class="choix"><label for="situation">Maquette UX-FN, contenu fictif. Situation :</label><select id="situation"></select></div>
+<div id="scene"></div>
+<script>
+{
+/*ICONES*/
+const $=s=>document.querySelector(s), I=(n,t=18)=>`<svg class="icone" width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}" stroke-width="1.6"/></svg>`;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), F=n=>Number(n).toLocaleString('fr-FR').replace(/\u202f/g,'\u00a0');
+const MENU=[['','accueil:Accueil','besoin:Besoin'],['Décrire','objets:Objets gérés','ranger:Fonctionnalités','regles:Règles et actions','cycles:Cycles de vie','ecrans:Écrans','droits:Droits','automatismes:Automatismes'],['Vérifier','scenarios:Scénarios','anomalies:Anomalies'],['Changer','assistant:Assistant','changements:Changements'],['Livrer','livraison:Livraison']];
+const MENU_ADMIN=[['','accueil:Projets','droits:Membres'],['Studio','regles:Capacités manquantes','documents:Journal']];
+const btn=(a,t,c='',i='',plus='')=>`<button class="bouton ${c}" data-a="${a}" ${plus}>${i?I(i,16):''}<span>${t}</span></button>`;
+const SIT={
+ liste:['1. Les règles et les actions, au même endroit',{}],
+ regle:['2. Une règle : ce qu\'elle reçoit, ce qu\'elle rend, ses exemples',{}],
+ appel:['3. L\'appeler, et se tromper',{}],
+ manque:['4. Il manque une capacité',{}],
+ admin:['5. Ce que les projets demandent',{admin:1}],
+ arrivee:['6. La capacité est arrivée',{}]};
+
+/* ---- Calculs, vraiment faits ici ---- */
+const U=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'],D={2:'vingt',3:'trente',4:'quarante',5:'cinquante',6:'soixante',8:'quatre-vingt'};
+const cent=(n,f)=>{if(n<20)return U[n];const d=Math.floor(n/10),u=n%10;if(d===7||d===9)return D[d-1]+(n===71?' et ':'-')+U[10+u];return u?D[d]+(u===1&&d!==8?' et un':'-'+U[u]):D[d]+(d===8&&f?'s':'')};
+const mille=(n,f)=>{const c=Math.floor(n/100),r=n%100;return[c?(c>1?U[c]+' ':'')+'cent'+(c>1&&!r&&f?'s':''):'',r?cent(r,f):''].filter(Boolean).join(' ')};
+const lettres=n=>{if(!Number.isInteger(n)||n<0||n>999999999)return null;if(!n)return'zéro';const m=Math.floor(n/1e6),k=Math.floor(n/1000)%1000,r=n%1000;return[m?mille(m,true)+(m>1?' millions':' million'):'',k?(k>1?mille(k,false)+' ':'')+'mille':'',r?mille(r,true):''].filter(Boolean).join(' ')};
+const nombre=t=>{const x=String(t).replace(/[\s\u00a0\u202f]/g,'').replace(',','.');return x!==''&&Number.isFinite(Number(x))?Number(x):null};
+const taxe=(m,t)=>m===null||t===null?null:Math.round(m*(1+t/100));
+
+const REGLES=[
+ {s:'regle',n:'Montant avec taxe',d:'Le montant augmenté du taux donné.',f:'Des blocs',q:'Utilisée 3 fois',a:'vers:regle'},
+ {s:'regle',n:'Achat urgent',d:'Vrai quand le besoin est dans moins de 5 jours ouvrés.',f:'Une phrase',q:'Utilisée 2 fois'},
+ {s:'regle',n:'Niveau d\'approbation',d:'Le rôle qui approuve, selon le montant et la catégorie.',f:'Un tableau de décision',q:'Utilisée 1 fois'},
+ {s:'action',n:'Engager le budget',d:'Trouve la ligne budgétaire ouverte et y crée un engagement.',f:'3 étapes',q:'Lancée par « Approuver »'},
+ {s:'action',n:'Préparer la réception',d:'Crée une réception avec les lignes qui restent à recevoir.',f:'2 étapes',q:'Lancée par « Commander »'},
+ {s:'attente',n:'Montant en toutes lettres',d:'Écrit un nombre en toutes lettres.',f:'Il manque une capacité',q:'Utilisée 1 fois',a:'vers:manque'}];
+const DEP=()=>({quoi:'tout',faite:0,taux:[['100 000','18','118 000'],['59 900','0','59 900'],['250 000','10','275 000']],lecture:'dateBesoin',voie:'demander',envoye:0,general:'Écrire un nombre en toutes lettres, en français.',rep:{},dec:{},prise:0,ex:[['1 200 000','un million deux cent mille'],['71 000','soixante et onze mille'],['80','quatre-vingts'],['0','zéro']]});
+let e=DEP(),page='liste';
+const poser=x=>{e={...e,...x};dessiner()};
+
+/* ---- 1 ---- */
+const liste=()=>{const N={regle:['regles','Règle'],action:['automatismes','Action'],attente:['info','Règle en attente']};
+ const L=REGLES.filter(r=>e.quoi==='tout'||r.s===e.quoi||(e.quoi==='regle'&&r.s==='attente'));
+ const L2=e.faite?[{s:'regle',n:'Dossier transmis',d:'Vrai quand le dossier est validé, en cours ou traité.',f:'Une phrase',q:'Utilisée 4 fois'},...L.filter(()=>e.quoi!=='action')]:L;
+ return `<div class="tete"><h1>Règles et actions</h1><div class="acts">${btn('rien','Nouvelle action')}${btn('rien','Nouvelle règle','est-principal')}</div></div><p class="sous">Une règle répond sans rien changer. Une action trouve, crée ou modifie des fiches.</p>
+ ${e.faite?`<div class="notif" role="status"><span>« Dossier transmis » remplace les 4 copies, dans une proposition à relire.</span>${btn('annuler','Annuler')}</div>`:`<div class="notif"><span><b>La même condition est écrite 4 fois</b> : « le statut est Validé, En cours ou Traité ». Une règle la dirait une seule fois.</span>${btn('faire','En faire une règle')}</div>`}
+ <div class="onglets-s" role="group" aria-label="Montrer">${[['tout','Tout'],['regle','Règles'],['action','Actions']].map(([k,t])=>`<button data-a="quoi:${k}" aria-pressed="${e.quoi===k}">${t}</button>`).join('')}</div>
+ <ul class="lignes">${(e.quoi==='action'?L:L2).map(r=>`<li>${I(N[r.s][0])}<div>${r.a?`<button class="lk" style="min-height:0" data-a="${r.a}"><b>${r.n}</b></button>`:`<b>${r.n}</b>`}<p>${r.d}</p></div><span class="f">${r.s==='attente'?`<span class="marque est-modifie">${r.f}</span>`:r.f}</span><span class="f">${r.q}</span></li>`).join('')}</ul>`};
+
+/* ---- 2 ---- */
+const exemples=(cols,rows,calc,cle)=>{const R=rows.map(r=>{const rendu=calc(r);return{r,rendu,ok:rendu!==null&&(typeof rendu==='number'?rendu===nombre(r.at(-1)):rendu===r.at(-1).trim())}}),n=R.filter(x=>!x.ok).length;
+ return `<table class="ex"><thead><tr>${cols.map(c=>`<th scope="col">${c}</th>`).join('')}<th scope="col">Résultat</th></tr></thead><tbody>${R.map((x,i)=>`<tr>${x.r.map((v,j)=>`<td><input id="${cle}-${i}-${j}" aria-label="${cols[j]}, exemple ${i+1}" value="${esc(v)}"></td>`).join('')}<td class="etat ${x.ok?'ok':'non'}">${x.ok?I('coche',16)+'<span class="nv">Juste</span>':x.rendu===null?'rien':typeof x.rendu==='number'?`rend ${F(x.rendu)}`:'différent'}</td></tr>`).join('')}</tbody></table><p class="verdict ${n?'non':'ok'}" role="status">${n?`${n} exemple${n>1?'s':''} sur ${R.length} ne ${n>1?'donnent':'donne'} pas ce que vous attendez`:`Les ${R.length} exemples sont justes`}</p>`};
+const regle=()=>`<button class="lk fil" data-a="vers:liste">${I('retour',14)}Règles et actions</button><div class="tete"><h1>Montant avec taxe</h1></div><p class="sous">Le montant augmenté du taux donné.</p>
+ <div class="atelier"><div>
+ <section class="bloc"><h2>Ce qu'elle reçoit</h2><ul class="recus"><li><span><b style="font-weight:500">Montant</b></span><span>un montant, obligatoire</span>${btn('rien','Changer','est-nu est-petit')}</li><li><span><b style="font-weight:500">Taux, en %</b></span><span>un nombre, obligatoire</span>${btn('rien','Changer','est-nu est-petit')}</li></ul><div>${btn('rien','Ajouter une valeur reçue','','plus')}</div></section>
+ <section class="bloc"><h2>Ce qu'elle rend : un montant</h2><div class="formule"><span class="jeton r">Montant</span><span>×</span><span>( 1 +</span><span class="jeton r">Taux</span><span>÷ 100 )</span></div><div class="acts">${btn('rien','Modifier les blocs')}${btn('rien','Passer à un tableau de décision','est-nu')}</div></section>
+ <section class="bloc"><h2>Exemples</h2><p class="aide">Rejoués à chaque changement, et avant chaque livraison. Changez une valeur pour voir.</p>${exemples(['Montant','Taux','Attendu'],e.taux,r=>taxe(nombre(r[0]),nombre(r[1])),'taux')}<div>${btn('plus:taux','Ajouter un exemple','','plus')}</div></section>
+ </div><aside class="cote-b"><h2>Utilisée 3 fois</h2><ul class="emplois"><li>Total avec taxe<small>Calcul d'une demande d'achat</small></li><li>Engager le budget<small>Action, étape 3</small></li><li>Achat important<small>Condition pour passer par la direction</small></li></ul><p class="aide">Changer ce qu'elle reçoit demande de revoir ces trois endroits. Changer la façon dont elle est faite, non.</p></aside></div>`;
+
+/* ---- 3 ---- */
+const LUS={total:['Total de la demande','un montant'],dateBesoin:['Date du besoin','une date'],demandeur:['Demandeur','une fiche d\'agent']};
+const appel=()=>{const bon=e.lecture==='total';return `<button class="lk fil" data-a="rien">${I('retour',14)}Demande d'achat</button><div class="tete"><h1>Calcul de « Total avec taxe »</h1></div><p class="sous">Un champ calculé, qui appelle une règle déjà écrite.</p>
+ <div class="atelier"><section class="cote-b" style="background:none"><h2>${I('regles',16)} Montant avec taxe</h2>
+ <div class="champ"><label class="champ-label" for="lecture">Montant</label><select class="champ-controle" id="lecture" ${bon?'':'aria-invalid="true" aria-describedby="pq"'}>${Object.entries(LUS).map(([k,[t]])=>`<option value="${k}" ${k===e.lecture?'selected':''}>${t}</option>`).join('')}</select>${bon?'':`<p class="champ-erreur" id="pq">« Montant avec taxe » attend un montant, et « ${LUS[e.lecture][0]} » est ${LUS[e.lecture][1]}.</p>`}</div>
+ <div class="champ"><label class="champ-label" for="t18">Taux, en %</label><input class="champ-controle" id="t18" value="18" readonly></div>
+ <div class="acts">${btn('rien','Enregistrer','est-principal','',bon?'':'aria-disabled="true"')}${bon?'':btn('corriger','Prendre « Total de la demande »')}</div></section>
+ <aside class="cote-b"><h2>Sur une demande du jeu d'essai</h2>${bon?`<p>Ordinateurs du service, 480 000</p><p class="verdict ok">Total avec taxe : ${F(taxe(480000,18))}</p>`:'<p class="aide">Le résultat paraît quand les valeurs données conviennent.</p>'}</aside></div>
+ <p class="aide" style="margin-top:18px;max-width:72ch">Aujourd'hui, cette erreur ne se voit qu'à l'essai. Dans le studio, seul « Total de la demande » serait proposé ; la liste montre ici les autres pour faire voir le refus, qui vaut aussi pour un agent.</p>`};
+
+/* ---- 4 ---- */
+const manque=()=>{if(e.envoye)return `<button class="lk fil" data-a="vers:liste">${I('retour',14)}Règles et actions</button><h1>Montant en toutes lettres</h1><div class="notif" role="status"><span>${e.voie==='demander'?'<b>Demande envoyée.</b> La règle existe déjà, en attente : le bon de commande peut l\'appeler. L\'application ne se livrera pas tant qu\'elle attend.':e.voie==='passer'?'<b>Contournement retenu.</b> La personne saisit le montant en lettres. La demande reste notée, pour plus tard.':'<b>Confiée à un développeur.</b> Il reçoit cette description et ces exemples, et son code sera jugé sur eux.'}</span>${btn(e.voie==='demander'?'vers:admin':'vers:liste',e.voie==='demander'?'Voir ce que verra l\'administrateur':'Retour à la liste')}</div>`;
+ return `<button class="lk fil" data-a="vers:liste">${I('retour',14)}Règles et actions</button><div class="tete"><h1>Montant en toutes lettres</h1><span class="marque est-modifie">Il manque une capacité</span></div><p class="sous">« Le total du bon de commande doit être écrit en toutes lettres. » Préparé par l'assistant, à relire.</p>
+ <ol class="pas-l"><li><h2>Ce qui a été essayé</h2><ul class="tente"><li>${I('regles',16)}<span>Des blocs<small>Ils collent des morceaux de texte, mais ne savent pas nommer un nombre.</small></span></li><li>${I('liste',16)}<span>Un tableau de décision<small>Il faudrait une ligne par montant possible.</small></span></li><li>${I('chercher',16)}<span>Une règle qui existe déjà<small>Aucune ne reçoit un nombre pour rendre un texte.</small></span></li></ul></li>
+ <li><h2><label for="general">Ce qui manque, dit pour toutes les applications</label></h2><textarea class="ecrit" id="general" rows="2">${esc(e.general)}</textarea>${/demande|commande|bon|achat/i.test(e.general)?'<p class="champ-erreur">Cette phrase nomme un objet de votre application. Dite plus largement, la capacité servirait à d\'autres.</p>':'<p class="aide">Reçoit un nombre, rend un texte.</p>'}</li>
+ <li><h2>Des exemples</h2><table class="ex"><thead><tr><th scope="col">Je reçois</th><th scope="col">Je rends</th></tr></thead><tbody>${e.ex.map(x=>`<tr><td style="width:160px" class="num">${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</tbody></table></li>
+ <li><h2 id="voie">Que faire maintenant ?</h2><div class="voies" role="radiogroup" aria-labelledby="voie">${[['demander','Demander cette capacité à defar','Conseillé : elle est générale. Si elle est ajoutée, toutes les applications l\'auront.'],['passer','Faire autrement pour le moment','La personne saisit le texte ; un contrôle vérifie qu\'il n\'est pas vide.'],['coder','La faire développer pour cette application seulement','En dernier : un code à relire, à garder et à corriger.']].map(([k,t,d])=>`<label><input type="radio" name="voie" value="${k}" ${e.voie===k?'checked':''}><span><b style="font-weight:500">${t}</b><small>${d}</small></span></label>`).join('')}</div><div class="acts" style="margin-top:8px">${btn('envoyer',{demander:'Envoyer la demande',passer:'Retenir ce contournement',coder:'Confier à un développeur'}[e.voie],'est-principal')}</div>${e.voie==='demander'?'<p class="aide">Partent la phrase générale et les exemples. Ni le nom du projet, ni aucune donnée.</p>':''}</li></ol>`};
+
+/* ---- 5 ---- */
+const Q=[['nom','Se dit-elle sans nommer un objet d\'une application ?'],['metier','Un autre métier la demanderait-il ?'],['cas','Quelques exemples suffisent-ils à dire ses cas limites ?']];
+const CAPS=[{k:'lettres',t:'Un nombre en toutes lettres',d:'Demandée par 3 projets. 4 exemples.',q:1},{k:'repart',t:'Répartir un montant sur plusieurs lignes, sans perdre un franc',d:'Demandée par 2 projets. 6 exemples.'},{k:'prime',t:'Barème des primes d\'ancienneté d\'avant 1987',d:'Demandée par 1 projet. 11 exemples.'}];
+const ISSUE={ajouter:['est-ajoute','Retenue pour defar'],attendre:['','Attend une deuxième demande'],unique:['est-modifie','Cas unique']};
+const admin=()=>{const tous=Q.every(q=>e.rep[q[0]]), oui=tous&&Q.every(q=>e.rep[q[0]]==='oui');
+ return `<h1>Capacités manquantes</h1><p class="sous">Ce que les analystes n'ont pas pu dire, tous projets réunis.</p><div class="caps">${CAPS.map(c=>{const d=e.dec[c.k];return`<section class="cap"><div class="tete"><h2>${c.t}</h2>${d?`<span class="marque ${ISSUE[d][0]}">${ISSUE[d][1]}</span>`:''}</div><p class="aide">${c.d}</p>
+ ${c.q&&!d?`<div>${Q.map(([k,t])=>`<div class="quest"><span id="q-${k}">${t}</span><span class="acts" role="group" aria-labelledby="q-${k}">${['oui','non'].map(v=>btn(`rep:${k}:${v}`,v==='oui'?'Oui':'Non',e.rep[k]===v?'est-accent':'','',`aria-pressed="${e.rep[k]===v}"`)).join('')}</span></div>`).join('')}</div>${tous?`<p class="verdict ${oui?'ok':''}">${oui?'Générale : elle a sa place dans defar.':'Trop particulière pour defar, telle qu\'elle est décrite.'}</p>`:''}`:''}
+ ${d?`<div class="acts">${btn('dec:'+c.k+':','Revenir sur ce choix','est-nu')}${d==='ajouter'&&c.q?btn('vers:arrivee','Voir la suite'):''}</div>`:`<div class="acts">${btn('dec:'+c.k+':ajouter','Retenir pour defar',c.q&&oui?'est-principal':'','',c.q&&!oui?'aria-disabled="true"':'')}${btn('dec:'+c.k+':attendre','Attendre une autre demande')}${btn('dec:'+c.k+':unique','Cas unique','est-nu')}</div>`}</section>`}).join('')}</div><p class="aide" style="margin-top:16px;max-width:70ch">Retenir n'ajoute rien tout de suite : la capacité est conçue, validée, puis prouvée sur les mêmes exemples dans l'essai et dans l'application livrée.</p>`};
+
+/* ---- 6 ---- */
+const arrivee=()=>`<button class="lk fil" data-a="vers:liste">${I('retour',14)}Règles et actions</button><div class="tete"><h1>Montant en toutes lettres</h1><span class="marque ${e.prise?'est-ajoute':'est-modifie'}">${e.prise?'Faite avec des blocs':'En attente'}</span></div>
+ <div class="notif" role="status"><span>${e.prise?'<b>C\'est fait.</b> Le bon de commande n\'a pas changé : il appelle toujours la même règle.':'<b>defar sait maintenant écrire un nombre en toutes lettres.</b> Cette règle l\'attendait depuis douze jours.'}</span>${e.prise?btn('vers:liste','Retour à la liste'):btn('prendre','Remplacer','est-principal')}</div>
+ <div class="compare"><section><h2>Avec des blocs</h2><div class="formule"><span class="jeton">en toutes lettres</span><span>de</span><span class="jeton r">Nombre</span></div><p class="aide">Reçoit un nombre, rend un texte : comme avant.</p></section>
+ <section><h2>Vos exemples, rejoués</h2>${exemples(['Nombre','Attendu'],e.ex,r=>{const n=nombre(r[0]);return n===null?null:lettres(n)},'ex')}</section></div>
+ <p class="aide" style="margin-top:20px;max-width:72ch">Si elle avait été codée, la même page comparerait le code et les blocs sur ces exemples, et proposerait de retirer le code.</p>`;
+
+const PAGE={liste,regle,appel,manque,admin,arrivee};
+function dessiner(){
+ const a=document.activeElement,id=a?.id,da=a?.dataset?.a,val=a?.name==='voie'?a.value:null,pos=a?.selectionStart,h=$('.cadre-contenu')?.scrollTop,adm=SIT[page][1].admin,ici=page==='appel'?'objets':'regles';
+ $('#scene').innerHTML=`<div class="cadre"><header class="barre"><button class="barre-projet"><strong>${adm?'Studio defar':'Suivi des achats'}</strong></button><span class="barre-ressort"></span>${adm?'':`<button class="bouton est-simple" data-a="rien">${I('jouer',16)}<span>Essayer</span></button>`}</header><nav class="cadre-menu menu-m" aria-label="Menu">${(adm?MENU_ADMIN:MENU).map(([t,...l])=>(t?`<h2>${t}</h2>`:'')+l.map(x=>{const[i,m]=x.split(':');return`<a class="${i===ici?'ici':''}">${I(i)}${m}</a>`}).join('')).join('')}</nav><main class="cadre-contenu"><div class="page est-large">${PAGE[page]()}</div></main></div>`;
+ const n=$('.cadre-contenu');n.scrollTop=h||0;
+ const c=id&&document.getElementById(id)||val&&$(`input[name=voie][value=${val}]`)||da&&document.querySelector(`[data-a="${CSS.escape(da)}"]`);
+ if(c){c.focus({preventScroll:true});try{if(pos!=null)c.setSelectionRange(pos,pos)}catch{}}
+}
+const aller=k=>{history.replaceState(null,'','#'+k);charger()};
+const agir=b=>{const[a,x,y]=b.dataset.a.split(':');if(b.getAttribute('aria-disabled')==='true')return;({
+ vers:()=>aller(x),quoi:()=>poser({quoi:x}),faire:()=>poser({faite:1}),annuler:()=>poser({faite:0}),corriger:()=>poser({lecture:'total'}),envoyer:()=>poser({envoye:1}),
+ plus:()=>poser({[x]:[...e[x],['10 000','5','']]}),rep:()=>poser({rep:{...e.rep,[x]:y}}),dec:()=>poser({dec:{...e.dec,[x]:y}}),prendre:()=>poser({prise:1})}[a]??(()=>{}))()};
+document.addEventListener('click',v=>{const b=v.target.closest('[data-a]');if(b)agir(b)});
+document.addEventListener('input',v=>{const t=v.target,m=/^(taux|ex)-(\d+)-(\d+)$/.exec(t.id);
+ if(m){const l=e[m[1]].map(r=>[...r]);l[m[2]][m[3]]=t.value;poser({[m[1]]:l})}
+ else if(t.id==='lecture')poser({lecture:t.value});else if(t.id==='general')poser({general:t.value});else if(t.name==='voie')poser({voie:t.value})});
+$('#situation').innerHTML=Object.entries(SIT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('');
+const charger=()=>{page=SIT[location.hash.slice(1)]?location.hash.slice(1):'liste';e=DEP();$('#situation').value=page;dessiner();$('.cadre-contenu').scrollTop=0};
+$('#situation').onchange=v=>aller(v.target.value);
+addEventListener('hashchange',charger);
+charger();
+}
+</script></body></html>

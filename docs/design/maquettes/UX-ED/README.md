@@ -1,6 +1,6 @@
 # UX-ED : l'espace développeur
 
-Maquette proposée le 2 janvier 2027, à valider par Ismaël avant tout code. Conception : [`docs/conception-espace-developpeur.md`](../../../conception-espace-developpeur.md). Contenu fictif.
+Maquette proposée le 2 janvier 2027, puis mise de côté le même jour : voir [UX-FN](../UX-FN/README.md). Conception : [`docs/conception-espace-developpeur.md`](../../../conception-espace-developpeur.md). Contenu fictif.
 
 `node construire.mjs <sortie.html>` assemble la page : style et icônes repris de UX-AP et de UX-AN, corps dans `corps.html`. La liste en haut montre chaque situation. Le code de la partie « Total en lettres » est vraiment exécuté par la page : on peut le modifier et l'essayer.
 
