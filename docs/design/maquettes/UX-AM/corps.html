@@ -1,0 +1,204 @@
+.page.est-large{max-width:1240px}
+.deux.comp{grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:36px}
+.fil{display:flex;align-items:center;gap:6px;color:var(--ink-secondary);margin-bottom:6px}
+.tete{display:flex;flex-wrap:wrap;gap:12px;align-items:start;justify-content:space-between}
+.moment{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;font:400 15px/34px var(--font-sans);padding:14px 0;border-bottom:1px solid var(--hairline)}
+.puce{font:500 14px/20px var(--font-sans);color:var(--accent-ink);background:var(--accent-soft);border:0;border-bottom:2px solid var(--accent);border-radius:7px 7px 3px 3px;min-height:32px;padding:0 9px;max-width:100%}
+input.puce{width:min(400px,100%)}
+.etapes{display:grid}
+.etapes>li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 12px;padding:16px 0;border-bottom:1px solid var(--hairline)}
+.etapes .no{font:600 13px/32px var(--font-sans);color:var(--ink-secondary);text-align:right}
+.etapes .dit{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font:400 15px/32px var(--font-sans)}
+.etapes .dit b{font-weight:600}
+.etapes .rang{display:flex;gap:0;align-items:start}
+.etapes .suite-p{grid-column:2/4;display:grid;gap:8px}
+.etapes .suite-p .dit{font-size:14px;color:var(--ink-tertiary)}
+.etapes li.sans{opacity:.55}.etapes li.arret .no{color:var(--removed)}.etapes li.ok .no{color:var(--added)}
+.cor{display:grid;margin:2px 0}.cor>div{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:12px;align-items:center;min-height:38px;border-top:1px solid var(--hairline-soft)}.cor>div:first-child{border-top:0}.cor .puce{justify-self:start}
+.ajout{display:grid;gap:10px;padding:16px 0}
+.ajout form{display:flex;gap:8px}.ajout form input{flex:1;min-width:0;border:1px solid var(--field-border);border-radius:var(--radius-md);min-height:36px;padding:0 10px;background:var(--bg)}
+.verbes{display:flex;flex-wrap:wrap;gap:6px}.verbes button{border:1px solid var(--control-border);border-radius:99px;min-height:34px;padding:0 13px;display:inline-flex;gap:6px;align-items:center}.verbes button:hover{background:var(--surface-muted)}
+.res{position:sticky;top:0;display:grid;gap:14px;align-content:start}
+.res h2{font-size:17px}.verdict{font:600 16px/23px var(--font-sans)}.verdict.ok{color:var(--added)}.verdict.non{color:var(--removed)}.verdict.rien{color:var(--ink-secondary)}
+.fiche{border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:12px 14px;display:grid;gap:6px;background:var(--bg)}
+.fiche h3{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px}
+.fiche dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px}.fiche dt{color:var(--ink-secondary)}.fiche dd{text-align:right}
+.fiche del{color:var(--ink-secondary);margin-right:6px}
+.tb{width:100%;border-collapse:collapse;font-size:13px}.tb th{font:500 12px/16px var(--font-sans);color:var(--ink-secondary);text-align:left;padding:6px 8px 6px 0}.tb td{border-top:1px solid var(--hairline-soft);padding:8px 8px 8px 0}.tb .d{text-align:right;padding-right:0;padding-left:8px}
+.app-f .tb{font-size:14px}.app-f .tb th{color:#475467}.app-f .tb td{border-color:#e6e9ee}.app-f .tb input{width:84px;text-align:right;border:1px solid #98a2b3;border-radius:6px;min-height:36px;padding:0 9px;background:#fff;color:#1D2939}.app-f .tb input[aria-invalid=true]{border-color:#b3261e;outline:1px solid #b3261e}
+.app-f .erl{color:#b3261e;font-size:12.5px;display:block}.app-f p.dit-app{color:#475467;max-width:62ch}
+.ok-app{background:#e8f5ec;color:#14532b;border-radius:8px;padding:12px 14px}
+.app-f .note-app{font-size:12.5px;color:#475467}.refus-app small{display:block;color:inherit;font-size:13px}
+.pan{display:grid;grid-template-columns:minmax(0,1fr) 420px;min-height:100%}.pan>section{padding:24px;background:var(--surface-detail)}.pan>aside{border-left:1px solid var(--hairline);padding:22px;display:grid;gap:16px;align-content:start}
+.pan h2{font-size:19px}.ensuite{display:grid}.ensuite li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--hairline-soft)}.ensuite li small{display:block}
+.menu-v{border:1px solid var(--hairline);border-radius:var(--radius-lg);box-shadow:var(--shadow-window);padding:5px;background:var(--bg);display:grid}.menu-v button{text-align:left;padding:9px 10px;border-radius:var(--radius-sm)}.menu-v button:hover{background:var(--surface-control)}.menu-v small{display:block}
+.trajet{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:28px}.geste-c.sel{color:var(--accent-ink);font-weight:600}.geste-c.sel::after{background:var(--accent);height:2px}
+.quest{border:1px solid var(--hairline);border-radius:var(--radius-xl);padding:20px;display:grid;gap:14px;max-width:760px;margin-top:20px}.quest h2{font-size:18px}
+.puces-l{display:grid;gap:7px;padding-left:18px;list-style:disc}
+@media(max-width:1000px){.deux.comp,.pan{grid-template-columns:minmax(0,1fr)}.res{position:static;border-top:1px solid var(--hairline);padding-top:20px}.pan>aside{border-left:0;border-top:1px solid var(--hairline)}}
+@media(max-width:560px){.etapes>li{grid-template-columns:18px minmax(0,1fr)}.etapes .rang{grid-column:2;justify-content:flex-end}.etapes .suite-p{grid-column:2}.puce,.verbes button{min-height:40px}.cor>div{grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0}.etapes .rang .bouton-icone{width:40px;height:40px}.ajout form{flex-wrap:wrap}.ajout form input{flex-basis:100%;min-height:40px}input.puce{width:100%}}
+</style></head><body>
+<div class="choix"><label for="situation">Maquette UX-AM, contenu fictif. Situation :</label><select id="situation"></select></div>
+<div id="scene"></div>
+<script>
+{
+/*ICONES*/
+const $=s=>document.querySelector(s), I=(n,t=18)=>`<svg class="icone" width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}" stroke-width="1.6"/></svg>`;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), F=n=>Number(n).toLocaleString('fr-FR').replace(/\u202f/g,'\u00a0');
+const MENU=[['','accueil:Accueil','besoin:Besoin'],['Décrire','objets:Objets gérés','regles:Fonctionnalités','cycles:Cycles de vie','ecrans:Écrans','droits:Droits','automatismes:Automatismes'],['Vérifier','scenarios:Scénarios','anomalies:Anomalies'],['Changer','assistant:Assistant','changements:Changements'],['Livrer','livraison:Livraison']];
+const btn=(a,t,c='',i='',plus='')=>`<button class="bouton ${c}" data-a="${a}" ${plus}>${i?I(i,16):''}<span>${t}</span></button>`;
+const ico=(a,t,i,plus='')=>`<button class="bouton-icone" data-a="${a}" aria-label="${t}" title="${t}" ${plus}>${I(i,16)}</button>`;
+const choix=(id,nom,l,v)=>`<select class="puce" id="${id}" data-c="${id}" aria-label="${nom}">${l.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select>`;
+const SIT={
+ cycle:['1. Ajouter une action à « Approuver »',{v:'cycle'}],
+ phrases:['2. Écrire et essayer une action',{v:'budget'}],
+ refus:['3. Essai : l\'action refuse',{v:'budget',cas:'clim'}],
+ suite:['4. Préparer un document avec ses lignes',{v:'recep'}],
+ appli:['5. Dans l\'application : réceptionner en deux fois',{v:'appli'}],
+ tout:['6. Dans l\'application : tout ou rien',{v:'tout'}],
+ relire:['7. Relire avant d\'accepter',{v:'relire'}]};
+const DEP=()=>({v:'cycle',menu:0,cas:'ordi',mom:'approuver',manque:'refuser',haut:'oui',
+ p:[{k:'deja'},{k:'trouver'},{k:'refuser'},{k:'creer'}],ecrit:'',dit:'',
+ rl:'reste',rq:'reste',tol:'0',rmode:'montrer',
+ l:[{n:'Fauteuil de bureau',q:10,r:4},{n:'Bureau droit',q:5,r:5},{n:'Lampe de bureau',q:12,r:0}],form:null,msg:'',err:{},
+ dem:'clim',fait:0,rep:null});
+let e;
+const poser=x=>{e={...e,...x};dessiner()};
+/* ---- Données d'essai ---- */
+const CAS={
+ ordi:{o:'Ordinateurs portables',m:1200000,c:'Informatique',s:'Service des études',l:['2027-ETU-INFO',3000000,0]},
+ chaises:{o:'Chaises de réunion',m:480000,c:'Mobilier',s:'Cellule Études Nord',l:['2027-DIR-MOB',900000,2]},
+ clim:{o:'Climatiseurs',m:650000,c:'Équipement',s:'Service des études',l:null},
+ serveur:{o:'Serveur de fichiers',m:4500000,c:'Informatique',s:'Service des études',l:['2027-ETU-INFO',3000000,0]},
+ imp:{o:'Imprimantes',m:300000,c:'Informatique',s:'Service des études',l:['2027-ETU-INFO',3000000,0],deja:1}};
+/* Rejoue les phrases, dans l'ordre, sur un exemple : rien n'est écrit. */
+function jouer(){
+ const c=CAS[e.cas], r={ecrits:[],pas:[]}; let ligne=null;
+ for(const p of e.p){
+  const stop=(v,t)=>{r.pas.push('arret');r.v=v;r.t=t};
+  if(p.k==='deja'){if(c.deja){stop('rien','Rien à faire : un engagement existe déjà pour cette demande.');break}}
+  if(p.k==='trouver'){ligne=c.l&&(e.haut==='oui'||!c.l[2])?c.l:null;if(!ligne){if(e.manque==='refuser'){stop('non','Refusé : aucune ligne budgétaire ouverte pour cette catégorie.');break}stop('rien','Rien à faire : aucune ligne budgétaire. La demande est approuvée sans engagement.');break}}
+  if(p.k==='refuser'){if(!ligne){stop('err','Cette phrase parle de la ligne budgétaire : placez-la après « Trouver ».');break}if(c.m>ligne[1]){stop('non',`Refusé : le disponible de la ligne est dépassé de ${F(c.m-ligne[1])} FCFA.`);break}}
+  if(p.k==='creer'){if(!ligne){stop('err','Cette phrase parle de la ligne budgétaire : placez-la après « Trouver ».');break}r.ecrits.push(['Engagement','À créer',[['Objet',c.o],['Montant',F(c.m)+' FCFA'],['Ligne budgétaire',ligne[0]],['Demande',c.o]]]);r.ecrits.push([`Ligne ${ligne[0]}`,'Recalculé',[['Disponible',`<del>${F(ligne[1])}</del>${F(ligne[1]-c.m)} FCFA`]]])}
+  if(p.k==='modifier')r.ecrits.push(['Demande d\'achat','À modifier',[['Date d\'engagement','<del>vide</del>02/01/2027']]]);
+  if(p.k==='avancer')r.ecrits.push(['Alerte budgétaire','À faire avancer',[['État','<del>Ouverte</del>Close']]]);
+  if(p.k==='supprimer')r.ecrits.push(['Devis en brouillon','À supprimer',[['Fiches','2']]]);
+  r.pas.push('ok');
+ }
+ if(!r.v){r.v=r.ecrits.length?'ok':'rien';r.t=r.ecrits.length?'L\'approbation passe, et ceci s\'écrit avec elle :':'Cette action n\'écrit rien pour l\'instant.'}
+ if(r.v!=='ok')r.ecrits=[];
+ return r;
+}
+/* ---- 1. Le cycle de vie ---- */
+const cycle=()=>`<div class="pan"><section><h1>Cycle de vie : Demande d'achat</h1><p class="sous">Touchez un passage pour régler qui le franchit, et ce qui se fait ensuite.</p>
+ <div class="trajet"><span class="etat-c">Brouillon</span><span class="geste-c">Soumettre</span><span class="etat-c">Soumise</span><span class="geste-c">Viser</span><span class="etat-c">Visée</span><span class="geste-c sel">Approuver</span><span class="etat-c">Approuvée</span><span class="geste-c">Commander</span><span class="etat-c">Commandée</span><span class="geste-c">Solder</span><span class="etat-c fin">Reçue</span></div></section>
+ <aside aria-label="Passage Approuver"><h2>Approuver</h2><p class="aide">De « Visée » à « Approuvée », après le circuit « Décision d'achat ».</p>
+ <section><h3>Ce qui se fait ensuite</h3><ul class="ensuite" style="margin-top:8px"><li>${I('assistant',16)}<span>Prévenir le demandeur<small>Message « Demande approuvée »</small></span>${ico('rien','Modifier le message','crayon')}</li></ul>
+ ${btn('menu','Ajouter','','plus',`aria-expanded="${!!e.menu}"`)}
+ ${e.menu?`<div class="menu-v" style="margin-top:8px" role="menu">${[['rien','Prévenir quelqu\'un','Un message à une personne ou à un rôle'],['rien','Remplir un champ de la demande','Une date, un numéro, une valeur'],['rien','Produire un document','Un PDF figé, joint à la demande'],['versbudget','Agir sur d\'autres fiches','Trouver, vérifier, créer, modifier, faire avancer, supprimer'],].map(([a,t,d])=>`<button role="menuitem" data-a="${a}">${t}<small>${d}</small></button>`).join('')}</div>`:''}</section></aside></div>`;
+/* ---- 2 et 3. Écrire une action ---- */
+const VERBES={trouver:['Trouver','chercher'],refuser:['Vérifier','coche'],creer:['Créer','plus'],modifier:['Modifier','crayon'],avancer:['Faire avancer','droite'],supprimer:['Supprimer','corbeille']};
+const DIT={
+ deja:()=>['<b>Ne rien faire</b> si un '+choix('obj','Objet',[['e','engagement']],'e')+' existe déjà pour '+choix('pour','Lien',[['d','cette demande']],'d')],
+ trouver:()=>['<b>Trouver</b> la '+choix('quoi','Objet cherché',[['l','ligne budgétaire']],'l')+' dont <button class="puce" data-a="rien">l\'exercice est ouvert aujourd\'hui</button> et <button class="puce" data-a="rien">la catégorie est celle de la demande</button> et <button class="puce" data-a="rien">la structure est celle du demandeur</button>',
+  `<div class="dit">Si cette structure n'en a pas, ${choix('haut','Autres structures',[['oui','chercher dans la structure au-dessus'],['non','ne pas chercher ailleurs']],e.haut)}</div><div class="dit">S'il n'y en a aucune, ${choix('manque','En cas d\'absence',[['refuser','refuser l\'approbation'],['rien','ne rien faire']],e.manque)}${e.manque==='refuser'?'en disant <input class="puce" id="mess" aria-label="Message du refus" value="Aucune ligne budgétaire ouverte pour cette catégorie">':''}</div>`],
+ refuser:()=>['<b>Refuser</b> si <button class="puce" data-a="rien">le montant de la demande</button> '+choix('cmp','Comparaison',[['d','dépasse']],'d')+' <button class="puce" data-a="rien">le disponible de la ligne trouvée</button>'],
+ creer:()=>['<b>Créer</b> un '+choix('cr','Objet créé',[['e','engagement']],'e')+' avec :',
+  `<div class="cor">${[['Objet','l\'objet de la demande'],['Montant','le total de la demande'],['Ligne budgétaire','la ligne trouvée'],['Demande','cette demande']].map(([a,b])=>`<div><span>${a}</span><button class="puce" data-a="rien">${b}</button></div>`).join('')}</div><p class="aide">Date d'engagement et statut prennent leur valeur habituelle.</p>`],
+ modifier:()=>['<b>Modifier</b> '+choix('mo','Fiche',[['d','cette demande']],'d')+' : mettre <button class="puce" data-a="rien">Date d\'engagement</button> à <button class="puce" data-a="rien">aujourd\'hui</button>'],
+ avancer:()=>['<b>Faire avancer</b> '+choix('av','Fiche',[['a','l\'alerte budgétaire de la demande']],'a')+' par <button class="puce" data-a="rien">« Clore »</button>'],
+ supprimer:()=>['<b>Supprimer</b> les '+choix('su','Objet',[['d','devis']],'d')+' dont <button class="puce" data-a="rien">la demande est celle-ci</button> et <button class="puce" data-a="rien">l\'état est Brouillon</button>']};
+const MOM=[['approuver','Approuver'],['bouton','un bouton sur la fiche'],['evt','un événement d\'un autre module'],['nuit','chaque jour, à une heure fixée']];
+const TITRE_M={approuver:'L\'action réussit avec l\'approbation, ou l\'approbation est refusée.',bouton:'L\'action réussit entièrement, ou rien n\'est écrit.',evt:'L\'autre module a déjà terminé : un échec est signalé et peut être rejoué.',nuit:'Chaque fiche est traitée à part : un échec n\'arrête pas les autres.'};
+function budget(){
+ const r=jouer();
+ return `<button class="lk fil" data-a="verscycle">${I('retour',14)}Cycle de vie : Demande d'achat</button><div class="tete"><h1>Engager le budget</h1><div class="acts">${btn('rien','Annuler','est-nu')}${btn('rien','Enregistrer','est-principal','',r.v==='err'?'aria-disabled="true"':'')}</div></div>
+ <div class="deux comp"><section><div class="moment">Quand ${choix('mom','Moment',MOM,e.mom)}${e.mom==='approuver'?'est franchi, sur une demande d\'achat':', sur une demande d\'achat'}</div><p class="aide" style="padding-top:8px">${TITRE_M[e.mom]}</p>
+ <ol class="etapes">${e.p.map((p,i)=>{const[d,s]=DIT[p.k]();return`<li class="${r.pas[i]??'sans'}"><span class="no">${i+1}</span><div class="dit">${d}</div><span class="rang">${ico('monter:'+i,`Monter la phrase ${i+1}`,'haut',i?'':'disabled style="opacity:.3"')}${ico('retirer:'+i,`Retirer la phrase ${i+1}`,'corbeille')}</span>${s?`<div class="suite-p">${s}</div>`:''}</li>`}).join('')}</ol>
+ <div class="ajout"><h3>Ajouter une phrase</h3><div class="verbes">${Object.entries(VERBES).map(([k,[t,i]])=>`<button data-a="verbe:${k}">${I(i,15)}${t}</button>`).join('')}</div><form data-f="ecrire"><input id="ecrire" aria-label="Écrire la phrase" value="${esc(e.ecrit)}" placeholder="ou l'écrire : mettre la date d'engagement à aujourd'hui"><button class="bouton">Écrire</button></form>${e.dit?`<p class="aide" role="status">${e.dit}</p>`:''}</div></section>
+ <section class="res" aria-live="polite"><div class="acts" style="justify-content:space-between"><h2>Essai, sans rien écrire</h2></div><label class="champ"><span class="champ-label">Demande du jeu d'essai</span>${choix('cas','Demande du jeu d\'essai',Object.entries(CAS).map(([k,c])=>[k,`${c.o}, ${F(c.m)}`]),e.cas).replace('puce','champ-controle')}</label><p class="aide">${CAS[e.cas].c}, ${CAS[e.cas].s}</p>
+ <p class="verdict ${r.v==='err'?'non':r.v}">${r.t}</p>${r.v==='non'?'<p>La demande reste « Visée » et aucune fiche ne change.</p>':''}
+ ${r.ecrits.map(([t,m,l])=>`<div class="fiche"><h3>${t}<span class="marque ${m==='À créer'?'est-ajoute':'est-modifie'}">${m}</span></h3><dl>${l.map(([a,b])=>`<dt>${a}</dt><dd class="num">${b}</dd>`).join('')}</dl></div>`).join('')}
+ ${r.v==='err'?'':btn('scen',e.scen?'Scénario ajouté':'En faire un scénario','',e.scen?'coche':'scenarios')}</section></div>`;
+}
+/* ---- 4. Préparer un document ---- */
+const reste=l=>l.q-l.r;
+function recep(){
+ const l=e.l.filter(x=>e.rl==='toutes'||reste(x)>0);
+ return `<button class="lk fil" data-a="verscycle">${I('retour',14)}Cycle de vie : Demande d'achat</button><div class="tete"><h1>Préparer une réception</h1><div class="acts">${btn('rien','Annuler','est-nu')}${btn('rien','Enregistrer','est-principal')}</div></div>
+ <div class="deux comp"><section><div class="moment">Quand <select class="puce" aria-label="Moment"><option>un bouton sur la fiche</option></select> est touché, sur une demande <button class="puce" data-a="rien">commandée</button>, par <button class="puce" data-a="rien">le réceptionnaire</button></div>
+ <ol class="etapes"><li class="ok"><span class="no">1</span><div class="dit"><b>Créer</b> une <select class="puce" aria-label="Objet créé"><option>réception</option></select> et ${choix('rmode','Enregistrement',[['montrer','la montrer avant d\'enregistrer'],['direct','l\'enregistrer tout de suite']],e.rmode)}</div><span class="rang"></span>
+ <div class="suite-p"><div class="cor"><div><span>Demande</span><button class="puce" data-a="rien">cette demande</button></div><div><span>Date de réception</span><button class="puce" data-a="rien">aujourd'hui</button></div><div><span>N° du bon de livraison</span><span>${e.rmode==='montrer'?'laissé à la personne':'<span style="color:var(--removed)">obligatoire : à remplir ici, ou montrer la fiche d\'abord</span>'}</span></div></div>
+ <div class="dit">Avec une ligne pour ${choix('rl','Lignes reprises',[['reste','chaque ligne dont il reste à recevoir'],['toutes','chaque ligne de la demande']],e.rl)}</div>
+ <div class="cor"><div><span>Désignation</span><button class="puce" data-a="rien">la désignation de la ligne</button></div><div><span>Quantité reçue</span>${choix('rq','Quantité',[['reste','le reste à recevoir'],['q','la quantité demandée']],e.rq)}</div></div>
+ <div class="dit">Ne jamais dépasser la quantité demandée, avec une tolérance de ${choix('tol','Tolérance',[['0','0 %'],['5','5 %'],['10','10 %']],e.tol)}</div><p class="aide">Ce contrôle vaut partout, même pour une réception saisie à la main. Le studio ajoute « Déjà reçu » et « Reste à recevoir » à la ligne de demande.</p></div></li></ol>
+ <div class="ajout"><h3>Ajouter une phrase</h3><div class="verbes">${Object.values(VERBES).map(([t,i])=>`<button data-a="rien">${I(i,15)}${t}</button>`).join('')}</div></div></section>
+ <section class="res" aria-live="polite"><h2>Essai, sans rien écrire</h2><p class="aide">Demande « Équipement de la salle 3 », commandée. Dix fauteuils demandés, quatre déjà reçus.</p>
+ <div class="fiche"><h3>Réception<span class="marque est-ajoute">${e.rmode==='montrer'?'Montrée d\'abord':'À créer'}</span></h3><dl><dt>Demande</dt><dd>Équipement de la salle 3</dd><dt>Date de réception</dt><dd class="num">02/01/2027</dd></dl><table class="tb"><thead><tr><th>Ligne</th><th class="d">Demandé</th><th class="d">Reçu</th><th class="d">Ici</th></tr></thead><tbody>${l.map(x=>`<tr><td>${x.n}</td><td class="d num">${x.q}</td><td class="d num">${x.r}</td><td class="d num"><b>${e.rq==='reste'?reste(x):x.q}</b></td></tr>`).join('')}</tbody></table></div>
+ ${e.rq==='q'&&l.some(x=>x.r+x.q>x.q*(1+e.tol/100))?'<p class="verdict non">Refusé à l\'enregistrement : la quantité demandée serait dépassée pour '+l.filter(x=>x.r+x.q>x.q*(1+e.tol/100)).map(x=>'« '+x.n+' »').join(' et ')+'.</p>':''}${btn('versappli','Voir dans l\'application','','jouer')}</section></div>`;
+}
+/* ---- 5. L'application : deux réceptions ---- */
+const barre=(q)=>`<div class="essai-barre"><strong class="nomapp">Essai de Suivi des achats</strong><span class="r"></span><label for="qui">Essayer comme</label><select id="qui"><option>${q}</option></select><button data-a="rien">Quitter l'essai</button></div>`;
+function appli(){
+ const fini=e.l.every(x=>reste(x)<=0);
+ const corps=e.form?`<header><h2>Nouvelle réception</h2><span class="st">Non enregistrée</span></header><p class="dit-app">Remplie depuis la demande. Corrigez ce qui a vraiment été livré, puis enregistrez.</p>
+ ${Object.keys(e.err).length?'<div class="refus-app" role="alert"><span>La réception n\'est pas enregistrée : corrigez les champs signalés.</span></div>':''}
+ <div class="chps"><div class="chp">Demande<span class="lu">Équipement de la salle 3</span></div><div class="chp">Date de réception<span class="in num">02/01/2027</span></div><label class="chp ${e.err.bon?'err':''}"><span><em>*</em> N° du bon de livraison</span><input class="in" id="bon" data-b="1" value="${esc(e.form.bon)}">${e.err.bon?'<span class="erl">Ce numéro est obligatoire.</span>':''}</label></div>
+ <table class="tb"><thead><tr><th>Ligne</th><th class="d">Reste</th><th class="d">Quantité reçue</th></tr></thead><tbody>${e.form.l.map((x,i)=>`<tr><td>${x.n}${e.err[i]?`<span class="erl" id="er${i}">${e.err[i]}</span>`:''}</td><td class="d num">${x.max}</td><td class="d"><input class="num" inputmode="numeric" id="q${i}" data-q="${i}" aria-label="Quantité reçue, ${x.n}" value="${esc(x.v)}" ${e.err[i]?`aria-invalid="true" aria-describedby="er${i}"`:''}></td></tr>`).join('')}</tbody></table>
+ <div class="bts"><button class="bt p" data-a="garder">Enregistrer</button><button class="bt" data-a="laisser">Abandonner</button></div>`
+ :`<header><h2>Équipement de la salle 3</h2><span class="st">${fini?'Reçue':e.l.some(x=>x.r)?'Commandée, reçue en partie':'Commandée'}</span></header>${e.msg?`<p class="ok-app" role="status">${e.msg}</p>`:''}
+ <div class="chps"><div class="chp">Demandeur<span class="lu">Awa Diop</span></div><div class="chp">Fournisseur<span class="lu">Mobilier du Plateau</span></div></div>
+ <table class="tb"><thead><tr><th>Ligne</th><th class="d">Demandé</th><th class="d">Déjà reçu</th><th class="d">Reste</th></tr></thead><tbody>${e.l.map(x=>`<tr><td>${x.n}</td><td class="d num">${x.q}</td><td class="d num">${x.r}</td><td class="d num"><b>${reste(x)}</b></td></tr>`).join('')}</tbody></table>
+ <div class="bts">${fini?'<span class="note-app">Tout est reçu : il n\'y a plus rien à préparer.</span>':'<button class="bt p" data-a="prep">Préparer une réception</button>'}</div>`;
+ return `<div class="essai">${barre('Mariama Sow, réceptionnaire')}<div class="zone"><div class="app-f">${corps}</div></div></div>`;
+}
+/* ---- 6. L'application : tout ou rien ---- */
+function tout(){
+ const c=CAS[e.dem], ok=c.l&&c.m<=c.l[1];
+ return `<div class="essai">${barre('Modou Sarr, directeur')}<div class="zone"><div class="app-f"><header><h2>${c.o}</h2><span class="st">${e.fait&&ok?'Approuvée':'Visée, à approuver'}</span></header>
+ ${e.fait?(ok?`<p class="ok-app" role="status">Demande approuvée. ${F(c.m)} FCFA sont engagés sur la ligne ${c.l[0]}.</p>`:`<div class="refus-app" role="alert"><span><b>${c.l?'Le disponible de la ligne budgétaire ne suffit pas.':'Aucune ligne budgétaire ouverte pour cette catégorie.'}</b><small>La demande n'est pas approuvée, et rien n'a été enregistré.</small></span><button data-a="rien">Pourquoi ?</button></div>`):''}
+ <div class="chps"><div class="chp">Demandeur<span class="lu">Awa Diop, ${c.s}</span></div><div class="chp">Catégorie<span class="lu">${c.c}</span></div><div class="chp">Total<span class="lu num">${F(c.m)} FCFA</span></div>${e.fait&&ok?`<div class="chp">Engagement<span class="lu">${c.l[0]}</span></div>`:''}</div>
+ <div class="bts">${e.fait&&ok?'':'<button class="bt p" data-a="approuver">Approuver</button><button class="bt" data-a="rien">Refuser</button>'}<button class="bt" data-a="autre">Ouvrir ${e.dem==='clim'?'« Ordinateurs portables »':'« Climatiseurs »'}</button></div></div></div></div>`;
+}
+/* ---- 7. Relire ---- */
+const relire=()=>`<h1>Engager le budget d'une demande approuvée</h1><p class="sous">Proposé par l'assistant. Une question vous revient avant d'accepter.</p>
+ <section class="quest"><h2>L'application peut-elle créer des engagements à la place du directeur ?</h2><p>Le directeur qui approuve n'a pas le droit de créer un engagement lui-même. L'action le fera au nom de l'application, seulement dans ce cas précis.</p>
+ <ul class="puces-l"><li>Elle crée un engagement par demande approuvée, jamais deux.</li><li>Elle refuse l'approbation s'il n'y a pas de ligne budgétaire, ou si le disponible ne suffit pas.</li><li>L'historique garde le nom du directeur et celui de l'action.</li></ul>
+ <div class="acts">${btn('rep:oui','Oui, elle le peut',e.rep==='oui'?'est-accent':'')}${btn('rep:non','Non, retirer cette action',e.rep==='non'?'est-accent':'')}<button class="lk" data-a="versbudget">Relire les phrases</button></div></section>
+ <section style="margin-top:26px;max-width:760px"><h3>Vérifié sur les scénarios</h3><ul class="suivi" style="margin-top:6px"><li><span class="ok">${I('coche',16)}</span><span><b>Une demande approuvée engage le budget de sa structure</b></span></li><li><span class="ok">${I('coche',16)}</span><span><b>Sans ligne budgétaire, l'approbation est refusée et rien n'est écrit</b></span></li></ul></section>
+ <div class="acts" style="margin-top:22px">${btn('rien',e.rep==='non'?'Accepter sans cette action':'Accepter','est-principal','',e.rep?'':'aria-disabled="true"')}${e.rep?'':'<span class="aide">Répondez d\'abord à la question.</span>'}</div>`;
+const PAGE={cycle:['cycles',cycle],budget:['cycles',budget],recep:['cycles',recep],relire:['changements',relire]};
+function dessiner(){
+ const a=document.activeElement, id=a?.id, da=a?.dataset?.a, pos=a?.selectionStart, z=$('.cadre-contenu,.zone'), h=z?.scrollTop;
+ if(!PAGE[e.v])$('#scene').innerHTML=e.v==='appli'?appli():tout();
+ else{const[p,f]=PAGE[e.v];$('#scene').innerHTML=`<div class="cadre"><header class="barre"><button class="barre-projet"><strong>Suivi des achats</strong></button><span class="barre-ressort"></span><button class="bouton est-simple" data-a="rien">${I('jouer',16)}<span>Essayer</span></button></header><nav class="cadre-menu menu-m" aria-label="Menu">${MENU.map(([t,...l])=>(t?`<h2>${t}</h2>`:'')+l.map(x=>{const[i,m]=x.split(':');return`<a class="${i===p?'ici':''}">${I(i)}${m}</a>`}).join('')).join('')}</nav><main class="cadre-contenu">${e.v==='cycle'?f():`<div class="page est-large">${f()}</div>`}</main></div>`}
+ const n=$('.cadre-contenu,.zone');if(n)n.scrollTop=h||0;
+ const c=id&&document.getElementById(id)||da&&document.querySelector(`[data-a="${CSS.escape(da)}"]`);
+ if(c){c.focus({preventScroll:true});try{if(pos!=null&&(c.type==='text'))c.setSelectionRange(pos,pos)}catch{}}
+}
+const aller=k=>{history.replaceState(null,'','#'+k);charger()};
+const garder=()=>{
+ const err={};if(!e.form.bon.trim())err.bon=1;
+ e.form.l.forEach((x,i)=>{const v=Number(x.v);if(!Number.isFinite(v)||v<0)err[i]='Un nombre est attendu.';else if(v>x.max)err[i]=`Plus que le reste à recevoir (${x.max}).`});
+ if(Object.keys(err).length)return poser({err});
+ const recu=Object.fromEntries(e.form.l.map(x=>[x.n,Number(x.v)])), l=e.l.map(x=>({...x,r:x.r+(recu[x.n]||0)})), f=l.every(x=>reste(x)<=0);
+ poser({l,form:null,err:{},msg:f?'Réception enregistrée. Tout est reçu : la demande est soldée.':'Réception enregistrée. Le reste est à jour.'});
+};
+const ajouter=k=>{const p=e.p.some(x=>x.k===k)&&['trouver','refuser','creer'].includes(k);poser(p?{dit:'Cette maquette ne montre qu\'une phrase de cette sorte à la fois.'}:{p:[...e.p,{k}],dit:'Phrase ajoutée à la fin.',ecrit:''})};
+const agir=b=>{const[a,x]=b.dataset.a.split(':');if(b.getAttribute('aria-disabled')==='true')return;({
+ menu:()=>poser({menu:!e.menu}),versbudget:()=>aller('phrases'),verscycle:()=>aller('cycle'),versappli:()=>aller('appli'),
+ verbe:()=>ajouter(x),retirer:()=>poser({p:e.p.filter((_,i)=>i!==+x),dit:''}),monter:()=>{const p=[...e.p];if(+x)[p[x-1],p[x]]=[p[x],p[x-1]];poser({p,dit:''})},scen:()=>poser({scen:1}),
+ prep:()=>poser({msg:'',err:{},form:{bon:'',l:e.l.filter(y=>reste(y)>0).map(y=>({n:y.n,max:reste(y),v:String(reste(y))}))}}),garder,laisser:()=>poser({form:null,err:{}}),
+ approuver:()=>poser({fait:1}),autre:()=>poser({dem:e.dem==='clim'?'ordi':'clim',fait:0}),rep:()=>poser({rep:x})}[a]??(()=>{}))()};
+document.addEventListener('click',v=>{const b=v.target.closest('[data-a]');if(b)agir(b)});
+document.addEventListener('submit',v=>{v.preventDefault();const t=$('#ecrire').value.toLowerCase();const k=/suppr|effac/.test(t)?'supprimer':/avanc|cl[oô]|annul/.test(t)?'avancer':/cr[ée]/.test(t)?'creer':/trouv|cherch/.test(t)?'trouver':/refus|d[ée]pass|v[ée]rif/.test(t)?'refuser':/mettre|modif|rempl|date/.test(t)?'modifier':null;e.ecrit=$('#ecrire').value;k?ajouter(k):poser({dit:'Phrase non reconnue. Commencez par trouver, vérifier, créer, modifier, faire avancer ou supprimer.'})});
+document.addEventListener('input',v=>{const d=v.target.dataset;if(d?.q!==undefined)e.form.l[d.q].v=v.target.value;if(d?.b)e.form.bon=v.target.value});
+document.addEventListener('change',v=>{const c=v.target.dataset?.c;if(c&&c in e)poser({[c]:v.target.value,scen:0})});
+document.addEventListener('keydown',v=>{if(v.key==='Escape'&&e.menu)poser({menu:0})});
+$('#situation').innerHTML=Object.entries(SIT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('');
+const charger=()=>{const k=SIT[location.hash.slice(1)]?location.hash.slice(1):'cycle';e={...DEP(),...SIT[k][1]};$('#situation').value=k;dessiner();const z=$('.cadre-contenu,.zone');if(z)z.scrollTop=0};
+$('#situation').onchange=v=>aller(v.target.value);
+addEventListener('hashchange',charger);
+charger();
+}
+</script></body></html>
