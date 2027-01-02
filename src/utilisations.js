@@ -51,6 +51,7 @@ export function elementDuLieu(espace, fichier, chemin = []) {
     case 'feature': return { sorte: 'fonctionnalite', module, nom: f };
     case 'screen': return { sorte: 'ecran', module, fonctionnalite: f, nom: base(fichier) };
     case 'rules': return c1 !== undefined ? { sorte: 'regle', module, fonctionnalite: f, nom: c1 } : { sorte: 'fonctionnalite', module, nom: f };
+    case 'actions': return c1 !== undefined ? { sorte: 'action', module, fonctionnalite: f, nom: c1 } : { sorte: 'fonctionnalite', module, nom: f };
     case 'subscriptions': {
       const a = c1 !== undefined ? doc?.subscriptions?.[c1] : null;
       return a ? { sorte: 'abonnement', module, fonctionnalite: f, nom: a.id ?? String(c1) } : { sorte: 'fonctionnalite', module, nom: f };
@@ -86,7 +87,7 @@ export function elementDuLieu(espace, fichier, chemin = []) {
  * Chaque utilisation brute : { source (elementDuLieu), cause (genre de la référence), fichier, chemin, via? }.
  */
 export function indexDesUtilisations(espace, { precedent = null, changes = null } = {}) {
-  const { champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne } = outilsDesReferences(espace);
+  const { champsDe, cibleDe, entiteDuComposant, entiteDe: entiteDeLaReference, lecteurDExpression } = outilsDesReferences(espace);
   // Utilisations de chaque fichier (premier saut) : [clé de l'élément cité, utilisation], dans l'ordre de lecture.
   const parFichier = new Map();
   let courantes = null;
@@ -139,8 +140,7 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
         if (!source) continue;
         const u = { source, cause: d.genre, fichier, chemin: `/${c.chemin.join('/')}` };
         const noter = (cible) => { if (cible) ajouter(cible, u); };
-        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : d.entite === '~ligne' ? entiteDeLaLigne(document, c, moduleFichier) : contexte(d.entite, document, c);
-        const entite = typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : (ctx ?? null);
+        const entite = entiteDeLaReference(d, document, c, moduleFichier);
         const membre = (ent, nom) => (ent && typeof nom === 'string' ? noter({ sorte: 'membre', module: ent.module, entite: ent.nom, nom }) : null);
         /** Chemin « relation.….attribut » : chaque maillon est un membre de l'entité où il est lu. */
         const chemin = (texte, depart) => {
@@ -201,15 +201,16 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
             valeurs(v, entite);
             break;
           case 'expression':
-          case 'expression-regles':
+          case 'expression-regles': {
+            const lecteur = lecteurDExpression(sorte, d, document, c, moduleFichier, entite);
             parcourirExpression(v, (type, _chemin, details) => {
-              const mesuree = type === 'variable-mesuree' ? details.entite : details.mesuree;
-              const lieu = mesuree ? resoudre(mesuree, moduleFichier) : d.genre === 'expression' ? entite : null;
+              const lieu = details.mesuree ? resoudre(details.mesuree, moduleFichier) : d.genre === 'expression' ? entite : null;
+              const lue = lecteur.lire(type, details);
               if (type === 'mesure') {
                 const lue = resoudre(details.entite, moduleFichier);
                 noter({ sorte: 'entite', module: lue.module, nom: lue.nom });
                 if (details.champ) chemin(details.champ, lue);
-              } else if (type === 'variable' || type === 'variable-mesuree') { if (lieu) chemin(details.nom, lieu); }
+              } else if (lue) chemin(lue.nom, lue.entite);
               else if (type === 'regle') {
                 noter(regleCible(details.ref, moduleFichier));
                 if (lieu) for (const nom of champsDe(details.ref, moduleFichier)) membre(lieu, details.params?.[nom]);
@@ -217,8 +218,9 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
                 const r = resoudre(details.ref, moduleFichier);
                 noter({ sorte: 'parametre', module: r.module, nom: r.nom });
               } else if (type === 'role' && typeof details.ref === 'string') noter({ sorte: 'role', module: moduleFichier, nom: details.ref });
-            });
+            }, ...lecteur.suite);
             break;
+          }
           case 'appel-regle':
           case 'parametres-regle': {
             if (v === null || typeof v !== 'object') break;
@@ -290,8 +292,12 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
             if (w) noter({ sorte: 'cycle', module: entite.module, fonctionnalite: w.fonctionnalite, nom: w.nom });
             break;
           }
+          case 'action':
+            if (typeof v === 'string') noter({ sorte: 'action', module: moduleFichier, nom: v });
+            break;
           case 'cle-role':
           case 'cle-regle':
+          case 'cle-action':
             break; // définitions
           case 'element':
           case 'cle-element':
@@ -314,8 +320,8 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
             // fonctionnalité de l'écran, sinon ailleurs dans le module (un écran d'approbation vit souvent dans une
             // autre fonctionnalité que le cycle qu'il fait avancer : valider-reservation et reserver-salle).
             if (typeof v !== 'string') break;
-            if (!fonctionnaliteFichier) {
-              // Hors d'un écran (champ d'un document) : la transition d'un cycle de vie de l'entité donnée.
+            if (sorte !== 'screen') {
+              // Hors d'un écran (champ d'un document, étape d'une action) : la transition d'un cycle de vie de l'entité donnée.
               if (!entite) break;
               const w = (workflowsParModule.get(entite.module) ?? []).find((x) => typeof x.doc.entity === 'string' && resoudre(x.doc.entity, entite.module).nom === entite.nom && (x.doc.transitions ?? []).some((t) => t?.id === v));
               if (w) noter({ sorte: 'transition', module: entite.module, fonctionnalite: w.fonctionnalite, cycle: w.nom, nom: v });
@@ -448,6 +454,7 @@ export function ciblesDUnCheminDElement(texte, module) {
   if (p[0] === 'features' && p[2]) return [{ sorte: 'cycle', module, fonctionnalite: p[1], nom: p[2] }, ...(p[3] === 'transitions' && p[4] ? [{ sorte: 'transition', module, fonctionnalite: p[1], cycle: p[2], nom: p[4] }] : [])];
   if (p[0] === 'documents' && p[1]) return [{ sorte: 'document', module, nom: p[1] }];
   if (p[0] === 'imports' && p[1]) return [{ sorte: 'reprise', module, nom: p[1] }];
+  if (p[0] === 'actions' && p[1]) return [{ sorte: 'action', module, nom: p[1] }];
   return [];
 }
 

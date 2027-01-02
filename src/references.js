@@ -33,6 +33,7 @@
 // d'un document du module, ou « module:nom ») et cle-document (sa clé dans documents.json, ou « module:nom » dans signoffs.json) ; membre-qualifie
 // (« Entité.membre » du module du fichier : registre des spécimens d'un document). Reprises de données
 // (docs/conception-reprise.md, section 13) : reprise (nom d'une reprise du module) et cle-reprise (sa clé dans imports.json).
+// Actions en phrases : action (nom d'une action du module) et cle-action (sa clé dans actions.json).
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
@@ -148,6 +149,21 @@ export const REFERENCES_NOYAU = {
     ref('/api/*/filter', 'regle'),
     ref('/api/{i}/sort', 'tri', { entite: '@/api/{i}/entity' }),
   ],
+  // Actions en phrases (docs/conception-actions-metier.md). « ~etape » : l'objet de l'étape, celui que lit « var » et dont
+  // les champs sont écrits ; une fiche visée par « on » a l'objet de la fiche de départ ou de la recherche qui l'a trouvée.
+  actions: [
+    ref('/actions/*', 'cle-action'),
+    ref('/actions/*/entity', 'entite'),
+    ref('/actions/*/steps/*/check/exists', 'entite'),
+    ref('/actions/*/steps/*/*/entity', 'entite'),
+    ref('/actions/*/steps/*/*/where', 'expression', { entite: '~etape' }),
+    ref('/actions/*/steps/*/check/if', 'expression', { entite: '~etape' }),
+    ref('/actions/*/steps/*/*/set/*', 'cle-membre', { entite: '~etape' }),
+    ref('/actions/*/steps/*/*/set/*', 'expression', { entite: '~etape' }),
+    ref('/actions/*/steps/*/find/upward/field', 'membre', { entite: '~etape' }),
+    ref('/actions/{a}/steps/*/find/upward/from', 'chemin', { entite: '@/actions/{a}/entity' }),
+    ref('/actions/*/steps/*/advance/transition', 'transition', { entite: '~etape' }),
+  ],
   screen: [
     ref('/entity', 'entite'),
     ref('/header/reference', 'chemin', { entite: '@/entity' }),
@@ -187,6 +203,7 @@ export const REFERENCES_NOYAU = {
   subscriptions: [
     ref('/subscriptions/*/reaction/create/entity', 'entite'),
     ref('/subscriptions/{i}/reaction/create/set/*', 'cle-membre', { entite: '@/subscriptions/{i}/reaction/create/entity' }),
+    ref('/subscriptions/*/reaction/run', 'action'),
     ref('/subscriptions/*/reaction/notify/to/role', 'role'),
     ref('/subscriptions/*/when', 'expression-regles'),
     ref('/subscriptions/*/reaction/notify/to', 'expression-regles'),
@@ -271,6 +288,7 @@ export function sorteDeFichier(chemin) {
   if (!f) return { sorte: null, module };
   if (f[1] === 'feature.json') return { sorte: 'feature', module };
   if (f[1] === 'rules.json') return { sorte: 'rules', module };
+  if (f[1] === 'actions.json') return { sorte: 'actions', module };
   if (f[1] === 'subscriptions.json') return { sorte: 'subscriptions', module };
   if (f[1] === 'scenarios.json') return { sorte: 'scenarios', module };
   if (/^screens\/[^/]+\.json$/.test(f[1])) return { sorte: 'screen', module };
@@ -459,6 +477,7 @@ export function reecrireElement(texte, cible) {
   if (cible.genre === 'parametre' && categorie === 'settings' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'document' && categorie === 'documents' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'reprise' && categorie === 'imports' && parties[1] === cible.ancien) i = 1;
+  if (cible.genre === 'action' && categorie === 'actions' && parties[1] === cible.ancien) i = 1;
   if (i < 0) return null;
   parties[i] = cible.nouveau;
   return parties.join('.');
@@ -492,7 +511,7 @@ export function lecturesDuParametre(espace, module, nom) {
           if (type !== 'parametre') return;
           const r = resoudre(details.ref, moduleFichier);
           if (r.module === module && r.nom === nom) lectures.push({ fichier, chemin: [...c.chemin, ...chemin.map(String)] });
-        });
+        }, [], false, null, sorte === 'actions');
       }
     }
   }
@@ -532,19 +551,62 @@ export function outilsDesReferences(espace) {
     const relation = lire(document, [...chemin.slice(0, 4), 'relation']);
     return typeof d?.entity === 'string' && typeof relation === 'string' ? cibleDe(resoudre(d.entity, moduleFichier), relation) : null;
   };
-  return { domaine, champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne };
+  /** Entité dont parle une référence, d'après le contexte de son descripteur ; null si elle ne se déduit pas. */
+  const entiteDe = (descripteur, document, correspondance, moduleFichier) => {
+    const { entite } = descripteur;
+    if (entite === '~composant') return entiteDuComposant(document, correspondance, moduleFichier);
+    if (entite === '~ligne') return entiteDeLaLigne(document, correspondance, moduleFichier);
+    if (entite === '~etape') return fichesDeLEtape(document, correspondance, moduleFichier).etape;
+    const ctx = contexte(entite, document, correspondance);
+    return typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : ctx ?? null;
+  };
+  /**
+   * Lecture d'une expression du fichier : paramètres de parcourirExpression, et lire(type, details), qui rend
+   * { entite, nom } pour une variable. Dans une action, « self » lit la fiche de départ, « found » une fiche trouvée.
+   */
+  const lecteurDExpression = (sorte, descripteur, document, correspondance, moduleFichier, entite) => {
+    const fiches = sorte === 'actions' ? fichesDeLEtape(document, correspondance, moduleFichier) : null;
+    return {
+      suite: [[], false, null, Boolean(fiches)],
+      lire: (type, details) => {
+        if (type === 'variable') return { entite: descripteur.genre === 'expression' ? entite : null, nom: details.nom, prefixe: '' };
+        if (type === 'variable-mesuree') return { entite: resoudre(details.entite, moduleFichier), nom: details.nom, prefixe: '' };
+        if (type === 'variable-de-depart') return { entite: fiches.depart, nom: details.nom, prefixe: '' };
+        if (type !== 'variable-trouvee' || !details.nom.includes('.')) return null;
+        const i = details.nom.indexOf('.');
+        return { entite: fiches.trouvees.get(details.nom.slice(0, i)) ?? null, nom: details.nom.slice(i + 1), prefixe: details.nom.slice(0, i + 1) };
+      },
+    };
+  };
+  return { domaine, champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne, entiteDe, lecteurDExpression };
+}
+
+/**
+ * Fiches connues à une étape d'une action (actions/<a>/steps/<n>/…) : { depart, trouvees (nom → entité), etape : l'objet
+ * que « var » y lit, celui de la condition ou de la fiche visée }.
+ */
+export function fichesDeLEtape(document, { chemin }, moduleFichier) {
+  const action = lire(document, chemin.slice(0, 2));
+  const entite = (ref) => (typeof ref === 'string' ? resoudre(ref, moduleFichier) : null);
+  const depart = entite(action?.entity);
+  const trouvees = new Map();
+  const rang = Number(chemin[3]);
+  for (const { find } of (action?.steps ?? []).slice(0, rang)) if (find) trouvees.set(find.as, entite(find.entity));
+  const corps = Object.values(action?.steps?.[rang] ?? {})[0] ?? {};
+  const etape = corps.on === undefined ? entite(corps.entity ?? corps.exists) : corps.on === 'self' ? depart : trouvees.get(corps.on) ?? null;
+  return { depart, trouvees, etape };
 }
 
 /**
  * Renomme un élément d'un module local dans tout l'espace (définition et références).
- * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre' | 'document' | 'reprise' | 'fonctionnalite', module, ancien,
+ * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre' | 'document' | 'reprise' | 'action' | 'fonctionnalite', module, ancien,
  * nouveau, entite? (pour un membre) }.
  * Modifie l'espace en place et renvoie la liste des modifications [{ fichier, chemin, avant, apres }]. Une fonctionnalité
  * change aussi de dossier : ses fichiers sont déplacés, et les modifications les citent sous leur nouveau chemin.
  * Les structures (relations entre entités) sont lues avant toute modification.
  */
 export function renommerDansEspace(espace, cible) {
-  const { domaine, champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne } = outilsDesReferences(espace);
+  const { domaine, champsDe, cibleDe, entiteDe: entiteDeLaReference, lecteurDExpression } = outilsDesReferences(espace);
   const estCible = (r) => r.module === cible.module && r.nom === cible.ancien;
   const entiteCible = (r) => cible.genre === 'membre' && r && r.module === cible.module && r.nom === cible.entite;
   const nouvelleRef = (valeur) => (valeur.includes(':') ? `${valeur.slice(0, valeur.indexOf(':'))}:${cible.nouveau}` : cible.nouveau);
@@ -664,8 +726,7 @@ export function renommerDansEspace(espace, cible) {
 
     for (const d of descripteurs) {
       for (const c of correspondances(document, d.motif)) {
-        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : d.entite === '~ligne' ? entiteDeLaLigne(document, c, moduleFichier) : contexte(d.entite, document, c);
-        const entite = typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : (ctx ?? null);
+        const entite = entiteDeLaReference(d, document, c, moduleFichier);
         const cle = c.chemin.at(-1);
         const v = c.valeur;
         switch (d.genre) {
@@ -691,20 +752,22 @@ export function renommerDansEspace(espace, cible) {
             break;
           }
           case 'expression':
-          case 'expression-regles':
+          case 'expression-regles': {
+            const lecteur = lecteurDExpression(sorte, d, document, c, moduleFichier, entite);
             parcourirExpression(v, (type, chemin, details) => {
               // Condition d'une mesure (« measure ») : ses variables et ses règles parlent de l'objet mesuré.
-              const mesuree = type === 'variable-mesuree' ? details.entite : details.mesuree;
-              const lieu = mesuree ? resoudre(mesuree, moduleFichier) : d.genre === 'expression' ? entite : null;
+              const lieu = details.mesuree ? resoudre(details.mesuree, moduleFichier) : d.genre === 'expression' ? entite : null;
+              const lue = cible.genre === 'membre' ? lecteur.lire(type, details) : null;
               if (type === 'mesure') {
-                const lue = resoudre(details.entite, moduleFichier);
+                const mesuree = resoudre(details.entite, moduleFichier);
                 const ici = [...c.chemin, ...chemin.map(String), 'measure'];
-                if (cible.genre === 'entite' && estCible(lue)) noter(fichier, [...ici, '1'], details.entite, nouvelleRef(details.entite));
-                const nouveau = cible.genre === 'membre' && details.champ ? reecrireChemin(details.champ, lue) : null;
+                if (cible.genre === 'entite' && estCible(mesuree)) noter(fichier, [...ici, '1'], details.entite, nouvelleRef(details.entite));
+                const nouveau = cible.genre === 'membre' && details.champ ? reecrireChemin(details.champ, mesuree) : null;
                 if (nouveau) noter(fichier, [...ici, '0'], `${details.fonction}:${details.champ}`, `${details.fonction}:${nouveau}`);
-              } else if ((type === 'variable' || type === 'variable-mesuree') && cible.genre === 'membre' && lieu) {
-                const nouveau = reecrireChemin(details.nom, lieu);
-                if (!nouveau) return;
+              } else if (lue) {
+                const reecrit = lue.entite ? reecrireChemin(lue.nom, lue.entite) : null;
+                if (!reecrit) return;
+                const nouveau = lue.prefixe + reecrit;
                 const argument = lire(v, chemin);
                 if (Array.isArray(argument)) noter(fichier, [...c.chemin, ...chemin.map(String), '0'], argument[0], nouveau);
                 else noter(fichier, [...c.chemin, ...chemin.map(String)], argument, nouveau);
@@ -727,8 +790,9 @@ export function renommerDansEspace(espace, cible) {
                 const suite = Array.isArray(lu.hasRole) ? ['hasRole', '0'] : ['hasRole'];
                 noter(fichier, [...c.chemin, ...chemin.map(String), ...suite], details.ref, cible.nouveau);
               }
-            });
+            }, ...lecteur.suite);
             break;
+          }
           case 'appel-regle':
           case 'parametres-regle': {
             if (!entiteCible(entite) || v === null || typeof v !== 'object') break;
@@ -885,6 +949,12 @@ export function renommerDansEspace(espace, cible) {
             break;
           case 'cle-reprise':
             if (cible.genre === 'reprise' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
+            break;
+          case 'action':
+            if (cible.genre === 'action' && moduleFichier === cible.module && v === cible.ancien) noter(fichier, c.chemin, v, cible.nouveau);
+            break;
+          case 'cle-action':
+            if (cible.genre === 'action' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
             break;
           case 'membre-qualifie': {
             // « Entité.membre » du module du fichier (registre des spécimens d'un document).
